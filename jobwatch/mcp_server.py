@@ -943,8 +943,10 @@ def get_comps(
     the person's own follow-up reminder, never a company deadline), rounds (rounds done, the next one, whether it is
     flagged final and how many are left, or that this is not recorded), posted_pay, pay_year (by the YEAR, never
     a 4-year total: base (with where it came from: told, offered or posted), bonus, equity a year, the one-time
-    sign-on apart, total_a_year and first_year; a part nobody typed is "not recorded (unknown, not zero)" and one
-    that can't be priced "not valued"), comp (exactly what was typed with set_comp), negotiation (what was asked
+    sign-on apart, total_a_year and first_year; at a company kept as private, cash_a_year (base + bonus) instead of
+    total_a_year, and with_paper_equity beside it: its equity is paper, not cash, so compare on cash_a_year; a part
+    nobody typed is "not recorded (unknown, not zero)" and one that can't be priced "not valued"), comp (exactly
+    what was typed with set_comp), negotiation (what was asked
     and offered; nothing else of a negotiation is kept), fit, likelihood (the person's own estimate, set with
     set_comp only when they say it), health (only what was kept with set_company_health, its not_recorded naming
     the rest; stale means research it again), known_there (people the person knows at the company: their job

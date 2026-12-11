@@ -1053,9 +1053,9 @@
 
   // --- suggested answers, marked on the page --------------------------------------------------------------
   // A suggestion (an answer jobwatch drafted) goes into the form like any other, and the field is marked on the page
-  // itself: an outline and a small "Check" tag beside it, green (solid outline) when something of the person's own backs
-  // the answer and orange (dashed) when nothing quoted does (logic.js markTone), with the quoted fact, Looks right, Undo,
-  // and Draft again for an essay on hover. The mark lives outside the form (a shadow root on <body>, buttons that never
+  // itself: an outline and a small tag beside it, "From you" in green (solid outline) when something of the person's own
+  // backs the answer and "Check" in orange (dashed) when nothing quoted does (logic.js markTone), with the quoted fact,
+  // Looks right, Undo, and Draft again for an essay on hover. The mark lives outside the form (a shadow root on <body>, buttons that never
   // submit) and only sets the field's outline, so it changes neither its value nor what is sent, nor the layout. It
   // goes once the person edits the field or confirms it.
 
@@ -1083,9 +1083,11 @@
 
   // The two tones (see logic.js markTone): the field's outline, and the tag's words.
   const TONES = {
-    green: { line: '2px solid #1a7f37', words: '✓ Check', flash: 'rgba(26,127,55,.45)' },
+    green: { line: '2px solid #1a7f37', words: '✓ From you', flash: 'rgba(26,127,55,.45)' },
     amber: { line: '2px dashed #b7791f', words: '! Check', flash: 'rgba(183,121,31,.45)' },
   };
+
+  const CITED = { resume: 'Your resume', story: 'Your story', answer: 'Your earlier answer', details: 'Your details' };
 
   // The tag is only its words; what it says and its buttons open on hover or focus (the pop's padding bridges the gap,
   // so the pointer can reach them). --s is the text size chosen in Settings (1, 1.15 or 1.3). Nothing in it can be
@@ -1094,7 +1096,7 @@
 width:max-content;box-sizing:border-box;white-space:nowrap;cursor:pointer;font:700 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
 background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),linear-gradient(135deg,var(--c1),var(--c2));padding:3px 9px;border-radius:999px;
 box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 8px rgba(20,30,60,.3);pointer-events:auto;outline:none}
-.tag.amber{--c1:#8a5300;--c2:#b7791f}.tag:focus-visible{box-shadow:0 0 0 3px rgba(9,105,218,.55)}
+.tag.amber{--c1:#8a5300;--c2:#b7791f}.tag:hover,.tag:focus-within{z-index:2147483647}.tag:focus-visible{box-shadow:0 0 0 3px rgba(9,105,218,.55)}
 .pop{display:none;position:absolute;top:100%;right:0;padding-top:6px;cursor:default;white-space:normal;text-align:left}
 .card{width:max-content;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;background:#fff;color:#1b2030;
 font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:9px 11px;border-radius:12px;border:2px solid var(--c2);box-shadow:0 14px 34px rgba(15,25,60,.32)}
@@ -1273,6 +1275,14 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     acts.append(...[keep,
       undoable ? btn('Undo', 'Empty the field again', () => undo(m.id, reg, kind)) : null,
       info && info.essay ? btn('Draft again', 'Ask jobwatch for another draft', () => tell({ type: 'suggestion', id: m.id, how: 'redraft' })) : null].filter(Boolean));
+    // what a green one quotes, to read in jobwatch. The popover says only the kind; which one stays in this script's
+    // memory and goes to the background, so no address or id is ever in the page's DOM.
+    const cites = tone === 'green' ? ((info && info.cites) || []).filter((c) => CITED[c.kind]) : [];
+    if (cites.length) {
+      const links = div('acts');
+      links.append(...cites.map((cite) => btn(`${CITED[cite.kind]} ↗`, 'Open it in jobwatch', () => tell({ type: 'openSource', cite }))));
+      card.append(links);
+    }
     card.append(acts);
     pop.append(card);
     tag.append(words, pop);

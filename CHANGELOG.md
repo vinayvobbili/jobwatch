@@ -2,9 +2,39 @@
 
 ## Unreleased
 
-- Changed (browser extension): **a suggested answer's tag on the form is just "Check"**, green when a line of your
-  resume, stories, earlier answers or details backs it, orange (with a dashed outline) when nothing quoted does, such
-  as an essay or the pay figure. Hover it for why, Looks right and Undo. The side panel uses the same colours.
+- Fixed: **a sign-on, bonus or make-whole figure is never read as a base**, in a recruiter's note or beside a base.
+  An estimate that came from one goes away by itself.
+- Fixed: **a posted range's upper figure is no longer read as thousands twice**, from "$150K - $196000" or a line
+  starting with K after the figure. Ranges already kept that way read right. A range the posting gives as one
+  state's now says so for a job elsewhere ("California range").
+- Fixed: **`jobwatch ats --add` adds a keyword by the name you confirmed it under** when the posting abbreviates it.
+- Added: **`jobwatch attach KEY --remove NAME`** takes a file out of a package (moved to `.removed`, not deleted),
+  and attaching a new resume build says which older ones are still kept.
+- New: **a careers site whose sitemap lists no jobs is read from its job search page**, when the page lists roles at
+  `/job-search/` and links each to `/jobdetail/?jobId=…`. Watch it as a `sitemap:` board. Every place a role is
+  listed in is kept, and a link to a closed job that now shows another one reads as closed.
+- Fixed: **a posting whose text has line breaks inside its page markup is read**, and a title ending in a word like
+  "R&D" is no longer lost.
+- Added: **the Interviews tab shows who you are still waiting on.** Under the meetings, **Waiting to hear back** lists
+  every application in screening or interviewing with no meeting there, with its pay, next step and follow-up date,
+  coloured by stage; the follow-up chip warms as the day nears and turns red once it has passed.
+- Changed: **cash first for a private company's pay.** Its equity can't be sold yet, so an application card shows
+  **Cash a year** (base + bonus) in bold, the equity under it as paper, and a quieter **With paper equity**. Comps,
+  `jobwatch comps`, get_comps and the best-of-row mark compare on the cash, with the paper figure beside it. A public
+  company's equity stays in the **Total a year**. Where nobody said whether the company is public or private, the
+  equity counts as before and the card asks once: **Public or private?** (with Undo).
+- Changed: **a follow-up that is due reads "Mark done"**, with an empty circle and a plain outline, so it reads as
+  something to do rather than something done. The green tick shows once it is done.
+- Fixed (browser extension): **the side panel stops saying "press Submit" once the application has been sent**.
+- Changed: **Prepare and Apply look like a pair**: the same colour, shape, height and weight, wherever they appear. The
+  next step is the filled one and the other is tinted. Prepare no longer carries the small (i); its tooltip is unchanged.
+- Changed (browser extension): **a suggested answer's tag on the form says "From you" or "Check"**: a green "✓ From
+  you" when a line of your resume, stories, earlier answers or details backs it, an orange "! Check" (with a dashed
+  outline) when nothing quoted does, such as an essay or the pay figure. Hover it for why, Looks right and Undo. The
+  side panel uses the same words and colours.
+- New (browser extension): **a green tag links back to what it quotes**. Its popover has "Your resume", "Your story",
+  "Your earlier answer" or "Your details", which opens that item on your jobwatch page with the quoted words marked.
+  The employer's page gets no new words, ids or addresses. Update both jobwatch and the extension.
 - Changed: **"I applied" is off the job cards.** The browser extension records an application when you press Submit.
   If you applied without it, open the job and press "Mark it as applied" (with an optional note, and Undo).
 - Changed: **a queued job reads Prepare, then Apply**, and the filled button is the next step: Prepare until the

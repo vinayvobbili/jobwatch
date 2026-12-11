@@ -234,6 +234,24 @@ def test_the_page_lists_interviews_with_their_sheets(watchlist, tmp_path, web):
     assert app.get_interviews({})["interviews"] == [] and app.get_job({"key": [key]})["meeting"] is None
 
 
+def test_an_application_with_no_meeting_listed_is_waiting_to_hear_back(watchlist, web):
+    app = App(watchlist)
+    day = date.today() + timedelta(days=3)
+
+    def add(company, status, **more):
+        return app.post_add({"company": company, "title": "Field Engineer", "status": status, **more})["key"]
+
+    add("Initech", "interviewing", next_step=f"Interview with Sam {day:%m/%d} 3:00 PM")
+    quiet = add("Globex", "screening")
+    asked = add("Umbrella", "interviewing", next_step="Wait for the verdict", follow_up=day.isoformat())
+    add("Hooli", "applied", next_step="Wait for a reply")
+    d = app.get_interviews({})
+    assert [i["company"] for i in d["interviews"]] == ["Initech"]
+    assert [(a["key"], a["status"]) for a in d["waiting"]] == [(asked, "interviewing"), (quiet, "screening")]
+    assert (d["waiting"][0]["next_step"], d["waiting"][0]["follow_up"]) == ("Wait for the verdict", day.isoformat())
+    assert {"pay", "told_pay", "est_pay"} <= d["waiting"][0].keys()  # what the card's pay is read from
+
+
 def test_the_badge_falls_back_to_the_kind_of_the_round_booked(watchlist, web):
     app = App(watchlist)
     day = date.today() + timedelta(days=4)

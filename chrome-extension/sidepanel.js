@@ -570,13 +570,13 @@
   // marked there for the person to check.
   const TIERS = {
     ready: ['Ready to fill', 'Your sure answers: filled when you press Fill this application, or Fill for any added after.'],
-    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, each marked Check: green where a line of yours backs it, orange where none does. Change any on the page; its Undo empties the field.'],
+    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, each marked ✓ From you (green: a line of yours backs it) or ! Check (orange: none does). Change any on the page; its Undo empties the field.'],
     check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
     need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
     left: ['Left as they are', 'The page has these already, or they stay empty. Nothing here is changed unless you press Use ours.'],
   };
 
-  const CHECK = { green: '✓ Check', amber: '! Check' }; // the words on the form's tags (page.js TONES)
+  const CHECK = { green: '✓ From you',amber: '! Check' }; // the words on the form's tags (page.js TONES)
 
   function resultLine(item) {
     if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
@@ -954,6 +954,15 @@
   function drawSummary() {
     const box = $('summary');
     if (!box || !state) return;
+    // sent: nothing is left to fill or press, whatever is drawn again later (the recorded card says what was kept)
+    if (state.sent) {
+      box.replaceChildren(h('div', { id: 'summary-line', class: 'sline', textContent: 'This form has been sent. Nothing left to do on it.' }));
+      $('waiting')?.remove();
+      $('suggest-ask')?.remove();
+      if ($('blanks')) $('blanks').hidden = true;
+      followFill();
+      return;
+    }
     const items = state.items;
     const filled = items.filter((it) => it.result && it.result.ok && !it.onPage).length;
     const toFill = items.filter(JW.willFill).length;
@@ -990,8 +999,8 @@
         h('button', { class: 'link', textContent: 'Try again', onclick: () => scan(true) })) : null,
       run && run.end && !run.failure && run.unsupported ? h('div', { id: 'suggest-none', class: 'meta warnline',
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
-      marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
-        marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
+      marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Suggested:' }),
+        marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
       h('div', { class: 'hint', textContent: 'jobwatch never presses the page\'s buttons: you do.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
@@ -1135,7 +1144,7 @@
   };
 
   const ON_PAGE = 'Drafted by jobwatch and put in the form, marked there: read it on the page and change what is wrong.';
-  const drafted = (item, answer, fact) => Object.assign(item, { value: answer, fact: fact || '', source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
+  const drafted = (item, answer, fact, cites) => Object.assign(item, { value: answer, fact: fact || '', cites: cites || [], source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
     tier: 'drafted', why: ON_PAGE, draftError: '', seen: false, mine: false });
   const NOTHING = 'Nothing in your resume, stories or past answers supports an answer: yours to give.';
   const unsupported = (item) => Object.assign(item, { tier: 'need', why: NOTHING });
@@ -1151,7 +1160,7 @@
     for (const it of items.filter((x) => x.suggested && !x.noDraft)) {
       if (it.key === 'salary') { Object.assign(it, { source: 'pay', onPage: true, value: it.current, result: { ok: true } }); continue; }
       const had = written[it.question];
-      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', why: ON_PAGE, result: { ok: true } });
+      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', cites: (had && had.cites) || [], why: ON_PAGE, result: { ok: true } });
     }
     const can = items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')));
     const pay = items.filter(payToPlace);
@@ -1199,7 +1208,8 @@
   async function putWaiting(item) {
     if (!String(item.value || '').trim()) return toast('Nothing to put in: type or pick an answer first.', false);
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'held',
-      suggest: { tone: JW.markTone(item), why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.' } }] });
+      suggest: { tone: JW.markTone(item), why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.',
+        cites: item.key === 'salary' ? [] : [{ kind: 'details' }] } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     if (got && got.ok) Object.assign(item, { waiting: false, onPage: true });
@@ -1243,7 +1253,7 @@
   async function place(item, replace) {
     const pay = item.source === 'pay'; // its page reason never names the floor (jobwatch/paysuggest.py)
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: pay ? 'pay' : 'draft',
-      suggest: { tone: JW.markTone(item), ...(pay ? { why: item.payWhy || '' } : { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace }) } }] });
+      suggest: { tone: JW.markTone(item), ...(pay ? { why: item.payWhy || '' } : { fact: item.fact || '', cites: item.cites || [], essay: item.kind === 'textarea', replace: !!replace }) } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     item.onPage = !!(got && got.ok);
@@ -1261,7 +1271,7 @@
     for (const item of queue) {
       if (state !== mine) return;
       if (!run.failure && !item.value && !item.skipped) {
-        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact } : null;
+        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact, cites: item.kept.cites } : null;
         if (!r) {
           item.drafting = { since: Date.now() };
           redraw(item);
@@ -1273,8 +1283,8 @@
         }
         if (!r.ok) run.failure = r.error || 'jobwatch gave no answer';
         else if (!item.value && !item.skipped) {
-          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '' });
-          if (r.answer) { drafted(item, r.answer, r.fact); await place(item); if (state !== mine) return; }
+          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '', cites: r.cites });
+          if (r.answer) { drafted(item, r.answer, r.fact, r.cites);await place(item); if (state !== mine) return; }
           else { unsupported(item); run.unsupported += 1; moved = true; }
         }
       }
@@ -1355,8 +1365,8 @@
       return redraw(item);
     }
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact);
-    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    drafted(item, r.answer, r.fact, r.cites);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
     await place(item, wasOn);
     if (state === mine) render();
   }
@@ -1555,8 +1565,8 @@
     }
     // straight into the form, marked there for the person to check
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact);
-    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    drafted(item, r.answer, r.fact, r.cites);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
     await place(item, wasOn);
     if (state === mine) render();
   }
@@ -1576,8 +1586,8 @@
     $('next')?.replaceChildren(h('b', { textContent: 'Next: ' }), JW.nextStep({ filling: true }));
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact }, i) => ({ id, kind, value, source, which,
-      suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', essay: kind === 'textarea' } : undefined })) });
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites }, i) => ({ id, kind, value, source, which,
+      suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
     busy = false;
     mine.filling = false;
     done('Fill');
@@ -1679,6 +1689,11 @@
     if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
     if (msg && msg.type === 'answered' && state && sender.tab && sender.tab.id === tabId) {
       for (const item of JW.answeredOnPage(state.items, sender.frameId, msg.fields)) redraw(item);
+    }
+    // the page confirmed the application: stop saying what to press, before jobwatch has finished recording it
+    if (msg && msg.type === 'sent' && state && msg.tabId === tabId) {
+      state.sent = true;
+      drawSummary();
     }
     if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
       toast(msg.text, msg.ok);

@@ -67,6 +67,11 @@ secondary 20/share" --signon 15K` (made-up figures). The rules:
   total not said)". Type what you learn and it is valued.
 - **Sign-on** is one-time. It is shown apart and never in the total a year; only **first year** adds it.
 - **Total a year** = base + bonus + equity, each per year, with the parts it added up.
+- **Cash first at a private company.** When its health says it is private (`jobwatch health Initech --listing
+  private`, or **Public or private?** on its card), its equity is paper: its shares can't be sold yet. The total is
+  then the **cash a year** (base + bonus), which every comparison uses, and the equity is added only in a second
+  figure, **with paper equity**, shown beside it. A public company's equity stays in the total. Where neither is
+  kept, the equity counts as before and the card and Comps ask.
 
 A part with no figure says so and is never counted as 0. Not typed: "not given". Typed but impossible to turn into a
 number (no share price, no strike, a vesting that is unclear such as "TBD" or "performance", options given in dollars,

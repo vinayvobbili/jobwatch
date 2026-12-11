@@ -176,6 +176,22 @@ def test_command_line(watchlist, web, tmp_path, capsys):
     assert "Nothing kept yet" in capsys.readouterr().out
 
 
+def test_an_older_resume_stays_until_it_is_removed_by_name(watchlist, web, tmp_path, capsys):
+    old, new = tmp_path / "resume-old.pdf", tmp_path / "resume-new.pdf"
+    old.write_bytes(b"%PDF old")
+    new.write_bytes(b"%PDF new")
+    cli.main(["-c", str(watchlist), "fetch"])
+    cli.main(["-c", str(watchlist), "attach", "c1", str(old)])
+    cli.main(["-c", str(watchlist), "attach", "c1", str(new)])
+    assert "also still kept: resume-old.pdf" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        cli.main(["-c", str(watchlist), "attach", "c1", "--remove", "resume-old.pdf", "--remove", "posting.md"])
+    cli.main(["-c", str(watchlist), "attach", "c1", "--remove", "resume-old.pdf"])
+    out = capsys.readouterr().out
+    assert "removed resume-old.pdf" in out and "Files: resume-new.pdf (resume" in out
+    assert len(list(tmp_path.rglob(".removed/*resume-old.pdf"))) == 1
+
+
 def test_mcp_tools(watchlist, web, tmp_path, monkeypatch):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))

@@ -174,7 +174,7 @@ def evidence(row: dict, facts: list[dict], known: dict[str, dict]) -> tuple[list
                 out.insert(0, {"id": "", "text": hit["said"], "where": "In your words", "how": "confirmed",
                                "words": ""})
             return out[:EVIDENCE] or [{"id": "", "text": "Confirmed before", "where": "", "how": "confirmed",
-                                       "words": ""}], name.get("as_written") or name["term"]
+                                       "words": ""}], hit["term"]  # as confirmed: "machine learning", not "ML"
     for how in ("same words", "other words"):
         for name in _names(row):
             rxs = [name["pattern"]] if how == "same words" else \

@@ -49,7 +49,7 @@ from email.utils import parsedate_to_datetime
 from functools import cache
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
-from . import __version__, otherpay, titlematch
+from . import __version__, otherpay, searchpage, titlematch
 from .countries import COUNTRY_FORMS, normalize
 from .models import Job
 from .text import (
@@ -1733,7 +1733,8 @@ def job_postings(page: str) -> list[dict]:
     for m in re.finditer(r"<script[^>]*type=[\"']?application/ld(?:\+|&#x2B;|&#43;)json[\"']?[^>]*>(.*?)</script>",
                          page, re.S | re.I):
         try:
-            found += _postings_in(json.loads(m.group(1).strip()))
+            # strict=False: some sites write a description's line breaks into the string as they are
+            found += _postings_in(json.loads(m.group(1).strip(), strict=False))
         except json.JSONDecodeError:
             continue
     return found
@@ -2486,8 +2487,6 @@ def _sitemap_listed(host: str, get, allows: Callable[[str], bool], named: list[s
         if (job := _sitemap_job(link)) and allows(link):
             if job[0] not in found or (_sitemap_english(link) and not _sitemap_english(found[job[0]][2])):
                 found[job[0]] = (*job, link)
-    if not found:
-        raise SourceError(f"{host}: no job pages in its sitemap (robots.txt names none or /sitemap.xml has none)")
     return list(found.values())
 
 
@@ -2495,11 +2494,18 @@ def fetch_sitemap(board: str, get=None, search=(), wanted=None, known=None, cap=
     """The roles on a careers site whose titles have one of the `search` terms' words (all of them, with no
     terms), listed from its sitemap; only the ones whose titles pass `wanted` and that aren't in `known` are
     read in full, from their pages. The first `cap` are returned; a sitemap that lists more returns a Listed whose
-    `also` has the keys of the rest: the sitemap is the whole board, so they are still open."""
+    `also` has the keys of the rest: the sitemap is the whole board, so they are still open. A site whose sitemap
+    links no job pages is read from its job search page (searchpage.py)."""
     get = get or get_text
     host = _sitemap_board(board)
     named, allows = _site_robots(host, get)
-    listed = [item for item in _sitemap_listed(host, get, allows, named) if not search or _title_has(item[1], search)]
+    every = _sitemap_listed(host, get, allows, named)
+    if not every:
+        if (jobs := searchpage.fetch(board, host, get, allows, search, wanted, known, cap)) is not None:
+            return jobs
+        raise SourceError(f"{host}: no job pages in its sitemap (robots.txt names none or /sitemap.xml has none) "
+                          "or on a job search page")
+    listed = [item for item in every if not search or _title_has(item[1], search)]
 
     def job(item) -> Job:
         pid, title, link = item
@@ -2612,6 +2618,9 @@ def _sitemap_read(j: Job, get) -> Job:
     SourceError when the page has no posting markup."""
     page = get(j.url) or ""
     data = _posting_markup(page)
+    numbered = searchpage.job_id(j.url)  # a search page's job: see searchpage.py
+    if numbered and searchpage.page_id(page) not in ("", numbered):  # a closed job's link shows another job
+        raise NotFound(f"that posting ({j.id}) has closed")
     if not data:
         if _SITEMAP_CLOSED.search(page) or ("jobDisplayShell" in page and _SF_CLOSED.search(page)):
             raise NotFound(f"that posting ({j.id}) has closed")
@@ -2620,8 +2629,8 @@ def _sitemap_read(j: Job, get) -> Job:
     j.company_name = _ld_text((data.get("hiringOrganization") or {}).get("name")) or j.company_name
     j.department = next(iter(_as_list(data.get("industry"))), None) or _ld_text(data.get("occupationalCategory")) \
         or j.department
-    j.posted = _time(data.get("datePosted")) or j.posted
-    j.locations = _sitemap_places(data) or j.locations
+    j.posted = _time(data.get("datePosted")) or (numbered and searchpage.posted(data.get("datePosted"))) or j.posted
+    j.locations = (numbered and searchpage.page_places(page)) or _sitemap_places(data) or j.locations
     j.remote = True if any(is_remote(p) for p in j.locations) \
         or str(data.get("jobLocationType")).upper() == "TELECOMMUTE" else None
     j.description = _ld_text(data.get("description"))
@@ -2635,11 +2644,13 @@ def _sitemap_posting(url: str, get, hosts=()) -> Job | None:
     """One job on a careers site, read from its link: a site named in `hosts` (watched boards), or else one whose
     robots.txt allows the page. None when the link isn't to a job page, or (for a site not in `hosts`, which may
     be anything) the page isn't one."""
-    found = _sitemap_job(url)
+    numbered = searchpage.job_id(url)
+    found = (numbered, "") if numbered else _sitemap_job(url)
     parsed = urlparse(url if "//" in url else f"https://{url}")
     if not found or not parsed.netloc:
         return None
-    host, link = parsed.netloc.lower(), parsed._replace(scheme="https", query="", fragment="").geturl()
+    host = parsed.netloc.lower()
+    link = parsed._replace(scheme="https", query=f"jobId={numbered}" if numbered else "", fragment="").geturl()
     watched = host in {h.lower() for h in hosts}
     get = get or get_text
     try:
@@ -4209,7 +4220,7 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
                     return [("jibe", host, jobs)]
             except SourceError:
                 pass
-        if not boards:
+        if not hits:  # no board linked, or none of those linked can be read (an apply portal with no list)
             host = urlparse(company if "//" in company else f"https://{company}").netloc.lower()
             try:
                 if jobs := _sitemap_peek(host, page):

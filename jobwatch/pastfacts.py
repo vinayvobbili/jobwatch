@@ -76,7 +76,7 @@ def relevant(store: Store, question: str, bank: list[stories.Story] | None = Non
             continue
         flat = _scrub(" ".join(text.split()), a.get("company") or "")
         out.append({"question": q, "answer": flat if len(flat) <= EACH else flat[:EACH].rsplit(" ", 1)[0] + " …",
-                    "company": a.get("company") or "", "score": round(score, 2)})
+                    "company": a.get("company") or "", "key": a.get("key") or "", "score": round(score, 2)})
     out.sort(key=lambda x: -x["score"])
     return out[:MOST]
 

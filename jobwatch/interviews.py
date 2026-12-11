@@ -5,7 +5,8 @@ A next step is read the way the calendar feed reads it (ics.meetings): a date an
 one card for each meeting it names (a step with two calls is on the tab twice). One
 that names a meeting but no time it can read ("panel interview, the recruiter to schedule") is listed as not scheduled
 yet while its follow-up day is today or ahead, so it isn't lost, once the application is past applied (before
-that, "wait for a recruiter screen" is a hope, not an interview). A card's prep sheet is the one written for its round
+that, "wait for a recruiter screen" is a hope, not an interview). Under them the page lists the other applications in
+screening or interviewing, as waiting to hear back (`waiting`). A card's prep sheet is the one written for its round
 (roundsheets.for_interview), among the application's sheets: the .html files in the watchlist's prep.sheets folder
 whose name starts with the company's ("acme-onsite.html" for Acme) and the ones its note or next step names. An
 application with no round ahead has a main sheet instead (sheet_fields): the one its note or next step names ("Prep
@@ -107,6 +108,15 @@ def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int
     timed.sort(key=lambda i: i.meeting.start.astimezone())  # a floating time is read as this computer's
     untimed.sort(key=lambda i: i.day)
     return timed + untimed
+
+
+def waiting(rows: list[tuple[Job, dict]], listed: set[str]) -> list[dict]:
+    """The applications in screening or interviewing with no meeting on the tab (`listed`: the job keys that have
+    one), as its quiet "Waiting to hear back" group takes them: soonest follow-up first, those with none last."""
+    found = [(j, rec) for j, rec in rows if rec.get("status") in ("screening", "interviewing") and j.key not in listed]
+    found.sort(key=lambda r: (r[1].get("follow_up") or "9999", r[0].display_company.lower()))
+    return [{"key": j.key, "title": j.title, "company": j.display_company, "pay": j.pay(),
+             **{k: rec.get(k) for k in ("status", "next_step", "follow_up")}} for j, rec in found]
 
 
 def _slug(name: str) -> str:

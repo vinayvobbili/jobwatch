@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from jobwatch import cli, comps, config
+from jobwatch import cardfields, cli, comps, config
 from jobwatch.score import resume_id
 from jobwatch.store import Store
 from jobwatch.web import ApiError, App
@@ -159,7 +159,7 @@ def test_cli_prints_the_pay_by_the_year_part_by_part(tracked, capsys):
         "  base (per year): $180K",
         "  bonus (per year): $12.6K (7% target)",
         "  equity (per year): about $12.5K a year (1,000 ISO x $10 spread + 2,000 RSU x $20 = $50K over 4 years "
-        "(4-year vesting assumed, no cliff counted))",
+        "(4-year vesting assumed, no cliff counted)) (public or private? not kept: counted as cash)",
         "  one-time sign-on: $15K (not in the yearly total)",
         "  total a year: $205.1K (base + bonus + equity)",
         "  first year: $220.1K (total a year + sign-on)"]
@@ -388,6 +388,36 @@ def test_a_company_with_no_job_is_a_column_of_its_own(tracked):
     assert ids["Wayne Enterprises"]["label"] == "Wayne Enterprises (company only)"  # not listed twice if it has a job
     assert "Hooli" not in ids  # it has a job (applied), so the job is the choice
     assert "Wayne Enterprises [company only]" in comps.text(v) and "company: private / Series A" in comps.text(v)
+    store.close()
+
+
+def test_a_private_companys_equity_is_paper_kept_out_of_the_cash_it_is_compared_on(tracked):
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("acme", base="120K", bonus="20K")  # public: all cash
+    store.set_comp("globex", base="120K", equity="160K RSUs over 4 years")  # private: 40K a year, on paper
+    store.set_comp("initech", base="120K", equity="30K a year")  # nobody said public or private
+    store.set_health("Acme", listing="public")
+    store.set_health("Globex", listing="private")
+    v = comps.view(cfg, store)
+    year = {o["company"]: o["pay_year"] for o in v["opportunities"]}
+    assert (year["Globex"]["total"]["name"], year["Globex"]["total"]["high"]) == ("cash a year", 120000)
+    assert year["Globex"]["with_paper"]["high"] == 160000 and year["Globex"]["equity"]["paper"] is True
+    assert year["Acme"]["total"]["name"] == "total a year" and year["Acme"]["with_paper"] is None
+    # unknown: counted as before, never guessed, and asked
+    assert (year["Initech"]["total"]["high"], year["Initech"]["ask_listing"]) == (150000, True)
+    # the paper never wins a comparison: the highest total is Initech's 150K, then Acme's 140K, not Globex's 160K
+    assert v["best"]["total"] == ["manual:initech:ml-engineer"]
+    globex = next(r for r in comps.for_tool(v, {})["opportunities"] if r["company"] == "Globex")["pay_year"]
+    assert "total_a_year" not in globex and globex["cash_a_year"].startswith("$120K")
+    assert globex["with_paper_equity"].startswith("$160K")
+    # the offer (Initech) against Globex: on cash, the paper beside it
+    assert any("Globex pays $30K less a year" in line and "$160K with paper equity" in line
+               for line in comps.for_tool(v, {})["versus_offer"])
+    lines = cardfields.pay_lines(store.comp("manual:globex:data-lead"), None, "private")
+    assert [(x["label"], x["text"], x["bold"]) for x in lines if x["key"] in ("total", "equity", "paper")] == [
+        ("Cash a year", "$120K", True), ("Paper equity a year", "$40K", False), ("With paper equity", "$160K", False)]
+    assert any(x.get("ask") for x in cardfields.pay_lines(store.comp("manual:initech:ml-engineer"), None, None))
     store.close()
 
 

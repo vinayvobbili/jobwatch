@@ -11,7 +11,7 @@ The extension does what those tools don't, because it works with your jobwatch:
 - **It drafts the new ones.** A question nothing matches gets a **Draft with jobwatch** button. The draft comes from
   your resume, your stories, the posting and a few of your earlier answers to related questions (never pay, work
   authorization, self-identification, consent or background ones; another company's name never carries over). It goes
-  into the form, marked there "Check", green when a line of yours backs it and orange when none does (the fact behind
+  into the form, marked there "✓ From you" (green) when a line of yours backs it and "! Check" (orange) when none does (the fact behind
   it, Looks right, Undo, and Draft again for an essay on hover) until you change it, and never over what you typed or picked. To have the empty questions
   suggested as the form is read, say **Yes, always** when the panel first asks, or turn on **Draft written answers
   automatically** in the extension's Settings (off by default, since it sends each question to jobwatch's model

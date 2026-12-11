@@ -1,0 +1,273 @@
+/* the people you know (peopleList): a card's slim rows, or Details' and the Company tab's full ones, one person to a line */
+.know { color: var(--good); font-size: 13.5px; margin-top: 4px; min-width: 0; }
+.kv .know { margin-top: 0; }
+.know-head { display: flex; gap: 6px; align-items: center; font-weight: 600; margin-bottom: 2px; }
+.know-more { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.know a, .know .pmore-open { color: var(--muted); text-decoration: none; }
+.know a:hover, .know .pmore-open:hover { color: var(--accent); text-decoration: underline; }
+.know .pmore-open { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.know .pmore-open:focus-visible, .know .dont:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.know .dont, .person .dont { font-size: 12px; padding: 0 8px; background: none; border: 1px solid var(--line);
+  border-radius: 999px; color: var(--muted); cursor: pointer; }
+.know .dont:hover, .person .dont:hover { color: var(--bad); border-color: var(--bad); }
+.know .pnote { color: var(--muted); font-style: italic; }
+.pstar { color: var(--accent); font-size: 12px; white-space: nowrap; cursor: default; }
+.pstar-w { display: none; }
+.plist.full .pstar-w { display: inline; }
+.plist.full .person { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 12px; padding: 6px 0; }
+.plist.full .person + .person { border-top: 1px solid var(--line); }
+.plist.full .ptext { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.45; }
+.plist.full .pname { font-weight: 600; }
+.plist.full .pnote { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; line-height: 1.45; }
+#dialog .know { margin-top: 12px; }
+.plist.full .pctl { margin-left: 0; padding-top: 1px; }
+.kn-cell > div + div { margin-top: 2px; }
+/* referrals: a card per company in a grid that fills the width; its jobs are a summary and the people you know there slim
+   rows; the rest opens in a large dialog (rank-dialog's frame) */
+.ref-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 2px 0 16px; }
+.ref-search { position: relative; flex: 1 1 280px; max-width: 460px; }
+.ref-search .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ref-search input[type=text] { padding: 8px 34px 8px 36px; border-radius: 999px; }
+.ref-search kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font: inherit; font-size: 12px;
+  color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.ref-search input:focus ~ kbd, .ref-search input:not(:placeholder-shown) ~ kbd { display: none; }
+.ref-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; cursor: pointer; color: var(--muted); background: var(--chip); transition: color .15s, background .15s; }
+.ref-clear[hidden] { display: none; }
+.ref-clear:hover, .ref-clear:focus-visible { color: #fff; background: var(--grad); outline: none; }
+select.ref-sort { width: auto; border-radius: 999px; padding: 7px 14px; }
+.ref-total { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ref-bar mark, .ref-grid mark, .ref-list mark { background: color-mix(in srgb, var(--accent-2) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
+.ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); grid-auto-rows: auto; gap: 14px; align-items: stretch; }  /* a row is as tall as its tallest card, which the others match */
+.ref-grid > .empty { grid-column: 1 / -1; }
+.ref-grid.again > .card { animation: none; }
+.ref-grid > .card { margin: 0; }
+/* a card stands off the page: a mid-tone edge and a left bar in its company's colour (--h; edges 3:1 or more against the page,
+   tests/test_referrals_page.py checks), a tinted band behind the name, a layered shadow, and a coloured glow on hover; a job
+   you are working there turns the bar green (queued) or amber (in progress) and hangs a ribbon from the top */
+:root { --ref-page: #e3e7f6; --ref-tint-a: #eceffb; --ref-tint-b: #dbe0f3; --ref-edge-s: 38%; --ref-edge-l: 37%; --ref-ac-l: 48%; --ref-band: .13;
+  --ref-shadow: 0 1px 2px rgba(20, 26, 46, .12), 0 8px 16px -8px rgba(20, 26, 46, .22), 0 22px 36px -22px rgba(50, 60, 140, .34); }
+:root[data-theme="dark"] { --ref-page: #0a0d16; --ref-tint-a: #0d111d; --ref-tint-b: #090b13; --ref-edge-s: 42%; --ref-edge-l: 54%; --ref-ac-l: 62%;
+  --ref-band: .17; --ref-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 26px -14px rgba(0, 0, 0, .95), 0 2px 6px rgba(0, 0, 0, .5); }
+body:has(.ref-grid) { background-color: var(--ref-page);
+  background-image: radial-gradient(1100px 560px at 8% -12%, var(--glow-1), transparent 62%),
+    radial-gradient(900px 520px at 102% -6%, var(--glow-2), transparent 60%), linear-gradient(180deg, var(--ref-tint-a), var(--ref-tint-b)); }
+.card.ref { --h: 230; --ac: hsl(var(--h) 66% var(--ref-ac-l)); --edge: hsl(var(--h) var(--ref-edge-s) var(--ref-edge-l)); --stripe: var(--ac);
+  --rj: 28px; --rp: 60px; container: refcard / inline-size;  /* a job row and a person row: the same height in every card */
+  display: flex; flex-direction: column; gap: 6px; padding: 0 16px 10px 18px; border: 1px solid var(--edge); box-shadow: var(--ref-shadow);
+  background: radial-gradient(120% 70% at 100% 0%, hsl(var(--h) 80% 60% / .10), transparent 60%), var(--panel-solid); }
+.card.ref::before { width: 5px; }
+.card.ref.live-queued { --stripe: var(--good); }
+.card.ref.live-working { --stripe: var(--warn); }
+.card.ref:hover { transform: translateY(-3px); border-color: var(--ac);
+  box-shadow: 0 0 0 1px var(--ac), 0 0 0 5px color-mix(in srgb, var(--ac) 20%, transparent), 0 22px 40px -18px color-mix(in srgb, var(--ac) 60%, transparent); }
+.ref-ribbon { position: absolute; top: 0; right: 14px; z-index: 1; padding: 3px 10px 4px; border-radius: 0 0 10px 10px; color: #fff; font-size: 11.5px;
+  font-weight: 800; letter-spacing: .03em; background: var(--rb, #0a7a56); box-shadow: 0 5px 10px -5px var(--rb, #0a7a56); }
+.card.ref.live-queued .ref-ribbon { --rb: #0a7a56; } .card.ref.live-working .ref-ribbon { --rb: #b45309; }
+.ref-top { display: flex; gap: 12px; align-items: center; margin: 0 -16px 0 -18px; padding: 15px 16px 12px 18px;
+  background: linear-gradient(100deg, hsl(var(--h) 80% 55% / var(--ref-band)), hsl(var(--h) 80% 55% / 0) 88%);
+  border-bottom: 1px solid color-mix(in srgb, var(--edge) 28%, transparent); }
+.ref-av { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px;
+  letter-spacing: .02em; background: linear-gradient(135deg, hsl(var(--h) 75% 58%), hsl(calc(var(--h) + 45) 80% 50%));
+  box-shadow: 0 6px 14px -6px hsl(var(--h) 80% 50%), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ref-top .mono, .ref-dialog .rk-head .mono { display: grid; }  /* a phone hides the other lists' logos; here the logo is the card's face */
+.ref-top .mono { flex: none; width: 46px; height: 46px; border-radius: 14px; font-size: 16px; box-shadow: 0 6px 14px -8px hsl(var(--h) 80% 40%); }
+.ref-top { min-height: 66px; flex: none; box-sizing: border-box; padding-top: 11px; padding-bottom: 9px; overflow: hidden; }
+.card.ref.live .ref-top { padding-top: 16px; padding-bottom: 4px; }  /* the row sits below the stage ribbon, so the name and the people chip never touch it */
+.ref-logo { flex: none; display: grid; border: 0; padding: 0; background: none; border-radius: 14px; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+a.ref-logo { cursor: pointer; } a.ref-logo:hover { transform: scale(1.06); box-shadow: 0 8px 18px -8px hsl(var(--h) 80% 40%); }
+.ref-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 750; letter-spacing: -.01em;
+  color: var(--text); text-decoration: none; cursor: pointer; }
+.ref-name:hover { text-decoration: underline; text-decoration-color: var(--ac); text-underline-offset: 3px; }
+/* the Company tab's "Careers ↗" chip, beside the company's name */
+.co-careers { flex: none; white-space: nowrap; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; align-self: center;
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: transparent; transition: background .15s, color .15s; }
+.co-careers:hover, .co-careers:focus-visible { color: #fff; background: var(--grad); border-color: transparent; }
+.ref-know { flex: none; margin-left: auto; line-height: 18px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+  color: var(--chip-text); background: var(--chip); border: 1px solid color-mix(in srgb, hsl(var(--h) 60% 50%) 35%, transparent); }
+.ref-know:hover { border-color: var(--ac); color: var(--ac); }
+/* the people at the company: four rows of one height, then a soft line; each a grid of three lines: name and buttons, title,
+   how close you are and the note; it is the same in every card, so the cards line up across the page */
+.ref-people { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 6px; }
+.ref-p { height: var(--rp); flex: none; box-sizing: border-box; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-rows: 22px 17px 17px; grid-template-areas: "av name act" "av sub sub" "av sub2 sub2"; gap: 0 10px; align-items: center; padding: 2px 0; }
+.ref-p > .ref-avbtn { grid-area: av; align-self: start; margin-top: 3px; display: grid; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
+.ref-p .ref-av { width: 34px; height: 34px; font-size: 12px; }
+.pp-name { grid-area: name; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.pp-namebtn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.pp-namebtn:hover { color: var(--accent); text-decoration: underline; }
+.pp-name .chip { flex: none; white-space: nowrap; font-size: 11px; padding: 0 7px; }
+.pp-act .pp-clear { padding: 3px 6px; display: inline-grid; place-items: center; color: var(--muted); border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+.pp-sub { grid-area: sub; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.pp-sub2 { grid-area: sub2; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; font: inherit; font-size: 12px; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.pp-sub2:hover .pp-notetxt { text-decoration: underline; }
+.pp-why { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-notetxt { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--accent); }
+.pp-notetxt::before { content: "· "; color: var(--muted); font-style: normal; }
+.ref-soft { padding: 3px 0; font-size: 12.5px; color: var(--muted); opacity: .8; font-style: italic; }
+.pp-act { grid-area: act; display: flex; gap: 5px; align-items: center; }
+.pp-act .btn { padding: 2px 10px; font-size: 12.5px; }
+.pp-act .btn.primary { color: #fff; border-color: transparent; background: var(--grad); }
+/* a person's choice, one pill: Ask? (nothing chosen: grey outline), ★ Ask first (purple, filled), Skip (muted, struck through) */
+.ref-pill { position: relative; overflow: hidden; display: inline-flex; align-items: center; white-space: nowrap; padding: 1px 10px; border-radius: 999px; font: inherit;
+  font-size: 12.5px; font-weight: 650; cursor: pointer; transition: transform .12s, background .15s, color .15s, box-shadow .15s; }
+.ref-pill::after { content: ""; position: absolute; inset: 0 0 50% 0; background: linear-gradient(rgba(255, 255, 255, .28), transparent); pointer-events: none; opacity: 0; transition: opacity .15s; }
+.ref-pill:hover { transform: translateY(-1px); } .ref-pill:hover::after, .ref-pill:focus-visible::after { opacity: 1; }
+.ref-pill.none { color: var(--muted); background: transparent; border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); }
+.ref-pill.use { color: #fff; border: 1.5px solid transparent; background: var(--grad); box-shadow: 0 2px 8px -3px var(--accent); }
+.ref-pill.skip { color: var(--muted); background: var(--chip); border: 1.5px solid color-mix(in srgb, var(--text) 18%, transparent); text-decoration: line-through; }
+.ref-pill:hover.none { color: var(--accent); border-color: var(--accent); }
+/* the editor at the top of a person's dialog: a segmented control of three, each with a line saying what it does */
+.ref-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.ref-opt { position: relative; overflow: hidden; text-align: left; font: inherit; cursor: pointer; padding: 11px 14px; border-radius: 14px; color: var(--text);
+  background: var(--panel); border: 1.5px solid color-mix(in srgb, var(--text) 22%, transparent); transition: transform .12s, border-color .15s, background .15s; }
+.ref-opt:hover { transform: translateY(-1px); border-color: var(--accent); }
+.ref-opt b { display: block; font-size: 15px; }
+.ref-opt span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.ref-opt[aria-checked="true"] { border-color: transparent; background: var(--grad); }
+.ref-opt[aria-checked="true"].skip { background: var(--chip); border-color: var(--muted); }
+.ref-opt[aria-checked="true"]:not(.skip) b, .ref-opt[aria-checked="true"]:not(.skip) span { color: #fff; }
+.ref-opt[aria-checked="true"].none { background: var(--accent-soft); border-color: var(--accent); }
+.ref-opt[aria-checked="true"].none b, .ref-opt[aria-checked="true"].none span { color: var(--text); }
+@media (max-width: 640px) { .ref-seg { grid-template-columns: 1fr; } }
+/* the one-line legend under the page's subtitle */
+.ref-legend { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 12px; padding: 7px 8px 7px 14px; border-radius: 12px; font-size: 13px; color: var(--muted);
+  background: linear-gradient(100deg, var(--accent-soft), transparent 70%); border: 1px solid var(--line); }
+.ref-legend .ref-pill { cursor: default; padding: 0 9px; font-size: 12px; } .ref-legend .ref-pill:hover { transform: none; }
+.ref-legend .ref-gotit { margin-left: auto; padding: 1px 12px; font-size: 12.5px; }
+.ref-notsug { white-space: nowrap; }
+.pp-act .pp-notebtn { padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); color: var(--muted); display: inline-grid; place-items: center; }
+.pp-act .pp-notebtn.has { color: var(--accent); border-color: var(--accent); }
+.pp-act .pp-notebtn:hover { color: var(--accent); }
+.pp-note { grid-area: note; margin-top: 4px; } .pp-note[hidden] { display: none; }
+.pp-note input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 11px; font-size: 13px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent); background: var(--panel-solid); }
+.ref-list, .ref-left { container-type: inline-size; }
+/* a narrow card (a phone) gives each person a fourth line for Use / Don't use, so the name keeps its room; every card does it */
+@container refcard (max-width: 410px) {
+  .ref-people { --rp: 84px; }
+  .ref-p { grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: 22px 17px 17px 26px; grid-template-areas: "av name" "av sub" "av sub2" "av act"; }
+  .ref-p .pp-act { flex-wrap: nowrap; }
+}
+/* in a dialog a person's row is as tall as it needs, with more room around it */
+.ref-list .ref-p, .ref-left .ref-p { height: auto; grid-template-rows: auto auto auto; padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.ref-list .ref-p > .ref-avbtn, .ref-left .ref-p > .ref-avbtn { margin-top: 2px; }
+.ref-list .ref-p .ref-av, .ref-left .ref-p .ref-av { width: 40px; height: 40px; font-size: 14px; }
+.ref-list .ref-p, .ref-left .ref-p { grid-template-columns: 40px minmax(0, 1fr) auto; }
+@container (max-width: 440px) {
+  .ref-list .ref-p, .ref-left .ref-p { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "av name" "av sub" "av sub2" "av act"; }
+  .ref-list .ref-p .pp-act, .ref-left .ref-p .pp-act { margin: 4px 0 2px; flex-wrap: wrap; }
+}
+.ref-more { padding: 3px 12px; font-size: 13px; color: var(--accent); }
+.ref-more:hover { color: #fff; background: var(--grad); border-color: transparent; }
+.ref-left { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 28px; padding: 6px 4px; }
+/* the jobs: a head line, up to three rows of one height and "+ N more"; a card with no good fit has the head line alone */
+.ref-jobs { flex: none; display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.ref-jobs > .ref-job { height: var(--rj); flex: none; box-sizing: border-box; }
+.ref-foot { flex: none; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.ref-foot .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ref-jhead { height: 26px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 4px 10px; overflow: hidden; }
+.ref-jhead > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-n { cursor: pointer; font: inherit; border: 0; }
+.ref-n { font-size: 12px; font-weight: 700; color: #fff; background: var(--grad); border-radius: 999px; padding: 2px 11px; }
+.ref-n.none { color: var(--muted); background: var(--chip); border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); padding: 1px 10px; }
+.ref-of { font-size: 12px; color: var(--muted); opacity: .85; cursor: help; }
+/* "2 may have closed, checking": a quiet line under the jobs, an amber dot, and a click lists them */
+.ref-checking { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 2px; padding: 2px 0; font: inherit;
+  font-size: 12.5px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.ref-checking::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); opacity: .8; flex: none; }
+.ref-checking:hover, .ref-checking:focus-visible { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 3px; }
+.ref-tabs { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 22px 0; border-bottom: 1px solid var(--line); }
+.ref-tab { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent;
+  padding: 7px 12px 9px; margin-bottom: -1px; cursor: pointer; border-radius: 10px 10px 0 0; transition: color .15s, background .15s; }
+.ref-tab:hover { color: var(--text); background: var(--accent-soft); }
+.ref-tab.on { color: var(--accent); border-bottom-color: var(--accent); background: var(--accent-soft); }
+.ref-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ref-hint { grid-column: 1 / -1; margin: 4px 0 8px; padding: 9px 14px; border-radius: 12px; font-size: 13.5px; color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 9%, transparent); border: 1px dashed color-mix(in srgb, var(--warn) 50%, transparent); }
+.ref-job, .ref-row { font: inherit; color: var(--text); text-align: left; border: 0; background: transparent; cursor: pointer; border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; min-width: 0; transition: background .12s, transform .12s; }
+.ref-job { padding: 3px 6px; margin: 0 -6px; }
+.ref-job .t { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-job:hover, .ref-row:hover { background: var(--accent-soft); }
+.ref-job:hover { transform: translateX(2px); }
+.ref-job:focus-visible, .ref-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fitpill { flex: none; min-width: 36px; text-align: center; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; border-radius: 999px;
+  padding: 1px 8px; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent); }
+.fitpill.none { --c1: var(--muted); border-style: dashed; font-weight: 600; }
+.apps-order { width: auto; max-width: 100%; }
+.ref-job .stagebadge { flex: none; padding: 0 8px; font-size: 11.5px; }
+.empty.ref-first { max-width: 720px; margin: 28px auto; padding: 28px 30px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--panel-solid); }
+.empty.ref-first h2 { margin: 6px 0 0; font-size: 21px; } .empty.ref-first p { margin: 0; line-height: 1.5; }
+.empty.ref-first ol { margin: 4px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+.empty.ref-first a { color: var(--accent); font-weight: 650; }
+.ref-nofit { margin: 0 0 12px; color: var(--muted); background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.ref-nofit a { color: var(--accent); font-weight: 650; }
+.ref-hint .ref-showmore { padding: 2px 12px; margin-left: 8px; font-size: 13px; }
+.ref-morehost { display: flex; justify-content: center; } .ref-morehost:not(:empty) { margin: 16px 0 6px; }
+.ref-showmore { padding: 7px 22px; font-size: 14px; color: var(--accent); }
+.ref-showmore:hover { color: #fff; background: var(--grad); border-color: transparent; }
+.ref-list > .ref-showmore { justify-self: center; grid-column: 1 / -1; margin: 10px 0; }
+.ref-list.over { display: block; }
+.ref-over { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-bottom: 12px; }
+.ref-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ref-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; color: #fff; background: var(--grad);
+  box-shadow: 0 10px 20px -14px var(--accent); }
+.ref-tile b { font-size: 24px; font-variant-numeric: tabular-nums; } .ref-tile span { font-size: 12.5px; opacity: .92; }
+.ref-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 88%, var(--accent) 3%); }
+.ref-sec h3 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ref-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 18px; }
+.ref-fact { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.ref-fact > span { font-size: 12px; color: var(--muted); } .ref-fact.wide { grid-column: 1 / -1; }
+.ref-note { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 14px; resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent); background: var(--panel-solid); color: var(--text); }
+.pp-act.big { flex-wrap: wrap; gap: 8px; } .pp-act.big .btn { padding: 6px 16px; font-size: 14px; }
+.who-host { display: flex; flex-direction: column; gap: 10px; }
+.ref-all { padding: 4px 12px; font-size: 13px; color: var(--accent); }
+.ref-all:hover { color: #fff; background: var(--grad); border-color: transparent; }
+.dialog.rank-dialog.ref-dialog { display: flex; flex-direction: column; overflow: hidden; max-width: 1500px; }
+.ref-dialog .rk-head { position: static; flex: none; }
+.ref-tools { flex: none; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 22px; border-bottom: 1px solid var(--line); }
+.ref-tools input[type=text] { flex: 1 1 260px; max-width: 420px; width: auto; border-radius: 999px; padding: 7px 14px; }
+.ref-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 22px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 28px;
+  align-content: start; }
+.ref-list > .empty { grid-column: 1 / -1; margin-top: 20px; }
+.ref-list:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ref-row { padding: 8px 10px; border-bottom: 1px solid var(--line); border-radius: 12px; }
+.ref-row .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ref-row .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-row .s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--muted); font-size: 13px; }
+.ref-row .paychip { font-size: 12px; padding: 0 8px; }
+@media (min-width: 1100px) { .ref-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .ref-tabs { padding: 8px 14px 0; } .ref-tools { padding: 10px 14px; } .ref-list { padding: 8px 12px 16px; }
+  .ref-dialog .rk-head { padding: 10px 14px; gap: 8px; }
+  .ref-dialog .rk-title { order: 5; flex: 1 0 100%; } .ref-dialog .rk-head .mono { order: 0; }
+  .ref-dialog .rk-step { margin-left: auto; } }
+/* people added by hand: the toolbar's Add a person, the card's + Add, the tag on a person, and the add/change dialog (a form in the
+   Referrals dialogs' frame: a centred column of sections, so a wide window isn't a wide form) */
+.ref-add { display: inline-flex; align-items: center; gap: 6px; }
+.ref-addbtn { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 650;
+  color: var(--accent); border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); background: transparent; cursor: pointer; white-space: nowrap; }
+.ref-addbtn:hover { color: #fff; background: var(--grad); border-color: transparent; transform: translateY(-1px); }
+.pp-name .chip.ref-hand { color: var(--accent-2, var(--accent)); background: color-mix(in srgb, var(--accent-2, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-2, var(--accent)) 40%, transparent); font-weight: 650; }
+/* on a card's name row: just a +, at the right beside the people chip (the chip keeps the far right) */
+.ref-addbtn.ref-addcard { margin-left: auto; padding: 0; width: 20px; height: 20px; justify-content: center; line-height: 18px; }
+.ref-addcard + .ref-know { margin-left: 0; }
+.ref-delete { color: var(--bad); }
+.ref-delete:hover { color: #fff; background: var(--bad); border-color: transparent; }
+.person-dialog .ref-over { max-width: 760px; }
+.person-dialog .rk-head .addp-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: var(--grad); flex: none; }
+.addp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+.addp-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.addp-l { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.addp-f input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 14px; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent); background: var(--panel-solid); }
+.addp-f input[aria-invalid="true"] { border-color: var(--bad); }
+.addp-f input:focus-visible, .person-dialog .ref-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.addp-reach { display: flex; flex-wrap: wrap; gap: 8px; }
+.addp-err { margin-top: 2px; }
+.addp-dup { margin-top: 2px; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--warn) 16%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }
+.addp-actions { align-items: center; gap: 10px; flex-wrap: wrap; }

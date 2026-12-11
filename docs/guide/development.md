@@ -54,13 +54,13 @@ is fixed within a day or deleted. A change that adds more test lines than code l
 
 jobwatch is a desktop web app; no phone-width tests.
 
-**The page's files.** `jobwatch/static/index.html` is the markup; its styles are `static/page/page.css` and its script
-is `static/page/*.js`, plain files with no build step, linked from `index.html` and loaded in order: `core.js` (the
-helpers, Pip, sounds, the morning brief), `layout.js`, `cards.js`, `rounds.js`, `tabs.js`, `firstrun.js`,
-`applications.js`, `settings.js`, `referrals.js`, `comps.js`, `insights.js`, then `shell.js`, which starts the page. They
-are classic scripts sharing one global scope (inline `onclick` handlers and calls between files work as before), but a
-file's top-level code runs before the later files exist: code that runs while a file loads may only use what that file
-or an earlier one declares. Only what the server fills in for each request (the token and role) and what must run
+**The page's files.** `jobwatch/static/index.html` is the markup; its styles are `static/page/*.css` and its script is
+`static/page/*.js`, one file per feature, plain files with no build step, linked from `index.html` and loaded in the
+order it lists them (a later style rule wins, so that order matters). The scripts start with `core.js` (the helpers) and
+end with `app.js`, which starts the page. They are classic scripts sharing one global scope (inline `onclick` handlers
+and calls between files work as before), but a file's top-level code runs before the later files exist: code that runs
+while a file loads may only use what that file or an earlier one declares. Keep a file under about 500 lines;
+`scripts/split_page.py` cuts one and checks that only text moved. Only what the server fills in for each request (the token and role) and what must run
 before the first paint (the theme) stays inline in `index.html`'s head. The server serves `/page/<name>` from that
 folder alone, each link carrying the file's hash (`?v=`) so a browser never runs an old part with a new page; tests and
 scripts that look something up in the page's code read the whole of it through `jobwatch.pagesource.page_source()`.

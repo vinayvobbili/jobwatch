@@ -6,7 +6,8 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
-from .text import RATE_UNITS, is_remote, pay_label, sane_pay
+from . import payplace
+from .text import RATE_UNITS, is_remote, pay_label, repaired_top, sane_pay
 
 TENANT_NAMED = ("workday", "eightfold", "oracle", "taleo")
 
@@ -135,7 +136,10 @@ class Job:
         """The posted pay as shown everywhere: "$150K–$196K", or for a rate "$40–$80/hr, about $83K–$166K a year"."""
         if self.salary_min is None:
             return ""
-        return pay_label(self.salary_min, self.salary_max or self.salary_min, self.pay_per, self.currency)
+        high = self.salary_max or self.salary_min
+        label = pay_label(self.salary_min, high, self.pay_per, self.currency)
+        place = payplace.elsewhere(self.description, self.salary_min, high, self.locations)
+        return f"{label} ({place} range)" if place else label
 
     def age_days(self, now: datetime | None = None) -> int | None:
         if not self.posted:
@@ -183,4 +187,6 @@ class Job:
         d = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
         if d.get("posted"):
             d["posted"] = datetime.fromisoformat(d["posted"])
+        if d.get("salary_max"):
+            d["salary_max"] = repaired_top(d.get("salary_min"), d["salary_max"], d.get("currency") or "")
         return cls(**d)

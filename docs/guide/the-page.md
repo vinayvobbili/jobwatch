@@ -250,7 +250,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   because the dialog is open: **Watch the video** loads it (from YouTube, in a `youtube-nocookie.com` frame, or from
   the project's site where a video has no YouTube id), and **Open on YouTube** (or **Open on GitHub**) is always
   beside it. Esc or a click outside closes the dialog and puts you back on the **i**. The words are
-  the `TAB_INFO` list in `jobwatch/static/page/comps.js` and the videos are `jobwatch/data/videos.json` (each with its
+  the `TAB_INFO` list in `jobwatch/static/page/tab-info.js` and the videos are `jobwatch/data/videos.json` (each with its
   GitHub address, which the README links, and its YouTube id once it has one), so both are easy to edit.
 - **Ask Pip:** a chat with Pip, jobwatch's helper, from a button on every tab (about today's jobs, your queue and
   your applications, with suggested questions that fit the tab) and beside each job's details (about that posting).

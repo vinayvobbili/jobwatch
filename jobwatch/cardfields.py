@@ -17,7 +17,8 @@ sentence and a note.
           after one); the page draws the same words
   pay     the pay, one fact a line and only the ones with a figure: Published (the posted band), Told, Asked, Offered,
           then by the year (payyear.py, never a 4-year total): Base, Bonus, Equity, One-time sign-on and Total a year
-          (left out when only the base is known)
+          (left out when only the base is known); at a private company Cash a year, then the equity as paper and
+          the quieter With paper equity
   fields which of with, prep, last, follow and pay have data, in card order: a field with none is left out
 
 One pass over data the list already loaded: the rounds' timeline (timeline.timelines), the place's follow kind and
@@ -29,7 +30,7 @@ import re
 from datetime import date
 
 from . import appstatus, payyear
-from .comps import amount
+from .comps import base_amount
 from .contacts import link_of, person_search
 from .store import ENDED
 
@@ -133,35 +134,51 @@ def _line(key: str, label: str, text: str, tip: str = "", bold: bool = False) ->
     return {"key": key, "label": label, "text": text, "tip": tip, "bold": bold}
 
 
-def pay_lines(comp: dict | None, posted: tuple | None) -> list[dict]:
+def pay_lines(comp: dict | None, posted: tuple | None, listing: str | None = None) -> list[dict]:
     """The pay as lines {key, label, text, tip, bold}, one fact each and only the ones with a figure (a part told in
     words alone, or one that cannot be valued, is left out; the typed words stay in the Comps page): what was
     published, told, asked and offered; then, when a bonus, equity or sign-on has a figure, the year's base, bonus,
     equity (payyear.py: a year, never over its vesting), the one-time sign-on and the total a year, in bold. With only
-    a base the by-the-year lines would repeat the lines above: none. `posted` is (low, high, label) of the job."""
+    a base the by-the-year lines would repeat the lines above: none. `posted` is (low, high, label) of the job.
+
+    Cash first: at a company kept as private (`listing`, from its health) the bold line is the cash a year (base +
+    bonus); the equity follows it as paper ("paper": true, it can't be sold yet), then the quieter total with paper
+    equity. When nobody kept whether the company is public or private, the equity line carries "ask": true and the
+    total stays as before, for the page to ask once per company."""
     comp = comp or {}
     lines = []
     if posted and posted[2]:
         lines.append(_line("published", "Published", posted[2], "The pay range in the posting"))
     named = (("told", "Told", "base"), ("asked", "You asked", "asked"), ("offered", "Offered", "offered"))
     for key, label, field in named:
-        if got := amount(comp.get(field)):
+        if got := base_amount(comp.get(field)):
             lines.append(_line(key, label, payyear.span(*got), " ".join(comp[field].split())))
-    year = payyear.breakdown(comp, posted) if comp else None
+    year = payyear.breakdown(comp, posted, listing) if comp else None
     shown = {name: year[name] for name in ("bonus", "equity", "signon")
              if year and year[name]["state"] == payyear.VALUED and year[name]["high"]}
     if not shown:
         return lines
     base, from_ = year["base"], {"offered": "the offer", "base": "the base you were told", "posted": "the posted range"}
+    paper = year["with_paper"] if year["total"] else None
+    equity = shown.get("equity")
     if base["state"] == payyear.VALUED:
         lines.append(_line("base", "Base a year", base["label"], f"From {from_.get(base['from'], 'what is known')}"))
     if part := shown.get("bonus"):
         lines.append(_line("bonus", "Bonus a year", part["label"], part["text"]))
-    if part := shown.get("equity"):
-        lines.append(_line("equity", "Equity a year", payyear.span(part["low"], part["high"]), part["detail"]))
+    if equity and not paper:
+        lines.append({**_line("equity", "Equity a year", payyear.span(equity["low"], equity["high"]),
+                              equity["detail"]), **({"ask": True} if year["ask_listing"] else {})})
     if part := shown.get("signon"):
-        lines.append(_line("signon", "One-time sign-on", part["label"], "Paid once: not in the total a year"))
-    if year["total"] and len(year["total"]["includes"]) > 1:
+        lines.append(_line("signon", "One-time sign-on", part["label"], f"Paid once: not in the {year['total']['name']}"
+                           if year["total"] else "Paid once"))
+    if paper:
+        lines.append(_line("total", "Cash a year", year["total"]["label"], " + ".join(year["total"]["includes"]),
+                           bold=True))
+        lines.append({**_line("equity", "Paper equity a year", payyear.span(equity["low"], equity["high"]),
+                              f"Private company: its shares can't be sold yet. {equity['detail']}"), "paper": True})
+        lines.append({**_line("paper", "With paper equity", paper["label"], " + ".join(paper["includes"])),
+                      "quiet": True})
+    elif year["total"] and len(year["total"]["includes"]) > 1:
         lines.append(_line("total", "Total a year", year["total"]["label"], " + ".join(year["total"]["includes"]),
                            bold=True))
     return lines
@@ -173,10 +190,11 @@ def _cut(text: str | None, most: int = OUTCOME_MAX) -> str:
 
 
 def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = None, comp: dict | None = None,
-          posted: tuple | None = None, companies: tuple = (), known=None, links=()) -> dict:
+          posted: tuple | None = None, companies: tuple = (), known=None, links=(), listing: str | None = None) -> dict:
     """The card's fields. `tl` is the application's timeline (timeline.build), `follow` its report.follow_kind,
     `sheet` roundsheets.for_card (the prep sheet of the next round, if there is one), `comp` what a recruiter said
-    about pay and `posted` the job's posted range (low, high, label). `companies` are the names the job's company
+    about pay, `posted` the job's posted range (low, high, label) and `listing` its company's public or private (from
+    its health; see pay_lines). `companies` are the names the job's company
     goes by, `known` the Contacts and `links` the profile links saved on their own (Store.profile_links), for the
     LinkedIn links of the people at the next event."""
     ended = rec.get("status") in ENDED or tl.get("over")
@@ -208,6 +226,6 @@ def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = No
            "prep": prep,
            "last": last and {"what": last["label"], "day": last.get("day"),
                              "outcome": _cut(last.get("outcome") or last.get("note"))},
-           "follow": follow_field or None, "pay": pay_lines(comp, posted)}
+           "follow": follow_field or None, "pay": pay_lines(comp, posted, listing)}
     out["fields"] = [k for k in ("with", "prep", "last", "follow", "pay") if out[k]]
     return out

@@ -3,8 +3,8 @@
 fit.gaps is a list, but one entry can join several requirements with " · " (degrees.reconcile writes them that way,
 and a scorer may). A page, a prep sheet and the terminal each show a gap on a line of its own, so a joined entry is
 split here. The split is only at " · " outside brackets: "Kafka (nice to have, partly)" and "Go (must-have · missing)"
-stay whole, and so does a gap with no separator. The page has the same split (splitGap in static/page/cards.js); a test
-holds the two to the same answers.
+stay whole, and so does a gap with no separator. The page has the same split (splitGap in static/page/card-advice.js);
+a test holds the two to the same answers.
 """
 
 from __future__ import annotations

@@ -251,7 +251,8 @@ def _handler(state: State):
                     remote = "Remote" in (body.get("options") or [])
                     answer, fact = ((shown[0], "ran the on-call rotation") if shown
                                     else ("Remote", "worked remotely for three years") if remote else ("", ""))
-                self._json(200, {"answer": answer, "fact": fact, "model": "fake-model"})
+                cites = [{"kind": "story", "id": "on-call", "quote": fact, "at": ""}] if "on-call" in fact else []
+                self._json(200, {"answer": answer, "fact": fact, "model": "fake-model", "cites": cites})
             elif self.path in ("/ext/ats", "/ext/cover", "/ext/tailor"):
                 feature = {"/ext/ats": "ats", "/ext/cover": "cover"}.get(self.path)
                 if feature and feature not in state.features:  # an older jobwatch has no such call

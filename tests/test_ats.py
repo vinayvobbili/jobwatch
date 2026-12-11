@@ -358,6 +358,12 @@ def test_the_command_prints_the_check_and_json(ctx, capsys):
     assert got["key"] == key and {"found", "missing", "checks", "score"} <= set(got)
 
 
+def test_a_keyword_confirmed_by_its_long_name_is_added_by_that_name():
+    row = {"term": "Machine learning", "as_written": "ML"}
+    known = {"machine learning": {"term": "machine learning", "said": "Built ranking models at Globex"}}
+    assert atsterms.evidence(row, [], known)[1] == "machine learning"
+
+
 def test_every_repeated_add_is_added(ctx, capsys, monkeypatch):
     _, _, key, path = ctx
     rows = [{"term": t, "add": t, "sort": "supported", "evidence": []} for t in ("Kafka", "Rust", "Go")]

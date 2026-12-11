@@ -141,6 +141,7 @@ from .contacts import REACH, clean_link, link_keys, link_of, parse_link
 from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day, local_when
+from .package import REMOVED
 from .rounds import ROUNDS
 from .score import (
     INSTALL_HINT,
@@ -1713,7 +1714,19 @@ def _answers(path: Path) -> list[dict]:
 
 def cmd_attach(args, cfg, store):
     pkg = store.package(args.key)
+    if unknown := [n for n in args.remove or [] if not pkg.file(n)]:  # all or nothing: a typo removes none
+        kept = ", ".join(f["name"] for f in pkg.data()["files"]) or "no files"
+        raise ValueError(f"no file {', '.join(map(repr, unknown))} in this package (it keeps: {kept}); "
+                         "nothing was changed")
     _attach(pkg, args.files, args.kind)
+    for name in dict.fromkeys(args.remove or []):
+        pkg.remove(name)
+        print(f"  removed {name} (moved to {pkg.dir / REMOVED}, not deleted)")
+    if args.files:  # an older build is never dropped by itself: say it is still there, and how to take it out
+        new = {pkg.same(f.expanduser().read_bytes()) for f in args.files}
+        others = [f["name"] for f in pkg.data()["files"] if f["kind"] == "resume" and f["name"] not in new]
+        if others and any(pkg.file(n).get("kind") == "resume" for n in new if n):
+            print(f"  also still kept: {', '.join(others)} (take one out: `jobwatch attach {args.key} --remove NAME`)")
     dropped = pkg.write(answers=_answers(args.answers) if args.answers else None,
                         note=args.message.expanduser().read_text(encoding="utf-8") if args.message else None)
     askedpay.keep(store, pkg.key)
@@ -4752,6 +4765,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--answers", type=Path, metavar="FILE",
                    help="YAML or JSON: question: answer pairs; replaces the answers already kept, so include them all")
     p.add_argument("--message", type=Path, metavar="FILE", help="a cover letter or message you pasted in, as text")
+    p.add_argument("--remove", action="append", metavar="NAME",
+                   help="take this file, by the name it is kept under, out of the package (repeat for more); it is "
+                        "moved to the package's .removed folder, not deleted")
     p.set_defaults(func=cmd_attach)
 
     p = sub.add_parser("package", help="what you sent with an application")
