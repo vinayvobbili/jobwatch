@@ -108,6 +108,7 @@ from . import (
     prep,
     prepare,
     prepedit,
+    promptweb,
     providers,
     quiet,
     reached,
@@ -151,7 +152,6 @@ from .score import (
     error_text,
     failure_reason,
     interactive_calls,
-    prompt_info,
     provider_key,
     resume_id,
     soft_gaps,
@@ -1208,11 +1208,7 @@ class App:
                 "database": str(self._state()),  # the one this page is on, whether or not the file names it
                 # what each setting left out is, for the page to show
                 "defaults": config.defaults(),
-                # the prompts fit scoring sends: shortlist-ai's, with the edited ones (scoring.prompts) in place
-                "fit_prompts": prompt_info(scoring.get("prompts") if isinstance(scoring.get("prompts"), dict) else {}),
-                # the chat's instructions: its own, or the edited one (chat.prompt)
-                "chat_prompt": {"default": chat.SYSTEM, "text": talk.get("prompt") or chat.SYSTEM,
-                                "edited": bool(talk.get("prompt")), "placeholders": list(config.CHAT_PLACEHOLDERS)},
+                # (the prompts, edited or not, are /api/prompts': promptweb.py)
                 # as written (YAML reads a bare off as false); unset: the default
                 "fetch_every": "off" if every is False else ", ".join(map(str, every)) if isinstance(every, list)
                 else str(every) if every is not None else None}
@@ -4117,6 +4113,7 @@ ROUTES = {
     ("POST", "/api/followup"): App.post_followup,
     ("POST", "/api/package"): App.post_package,
     ("POST", "/api/package/remove"): App.post_package_remove,
+    **promptweb.ROUTES,  # Settings > Prompts
 }
 
 

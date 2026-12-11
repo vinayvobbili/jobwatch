@@ -1211,7 +1211,10 @@ class Config:
     score_batch_api: bool = False  # scoring.batch_api: background scoring in half-price batches (Claude first)
     score_rest: int = 10       # scoring.rest: minutes it rests between batches
     unload_after: int = 5      # scoring.unload_after: read and ignored (the local model server unloads when idle)
-    prompts: dict[str, str] = field(default_factory=dict)  # scoring.prompts: the edited fit-score prompts
+    prompts: dict[str, str] = field(default_factory=dict)  # the edited fit-score prompts (promptfiles, scoring.prompts)
+    # the other edited prompts by name (promptbook.py), from the prompts folder beside the watchlist (promptfiles.py);
+    # the chat's and prep's are in chat.prompt and prep.prompt
+    prompt_edits: dict[str, str] = field(default_factory=dict)
     # scoring.context: what the fit scorer reads about you (see scorecontext.py): resume (the default), resume_facts
     # or resume_facts_stories; scoring.context_deny: words no fact or story line may carry to it (beside the
     # profile's guardrails).
@@ -2057,6 +2060,8 @@ def load(explicit: str | Path | None = None) -> Config:
         fetch_every=None if (at := _at(raw.get("fetch_every"), path)) else _every(raw.get("fetch_every"), path),
         fetch_at=at,
     )
+    from . import promptfiles  # the prompts it reads import this module
+    cfg = promptfiles.overlay(cfg)
     return _scoring_by_order(cfg) if cfg.llm.order else cfg
 
 
@@ -2257,7 +2262,7 @@ scoring:
   # auto: true          # `jobwatch ui` scores every new match in the background (default: on for local)
   # batch: 10            # ...this many jobs in a row, then rests (0: no rests)
   # rest: 10             # ...for this many minutes
-  # prompts: {}          # edited fit-score prompts, by name (Settings > Fit score prompt; see --show-prompts)
+  # prompts: {}          # older edits of the fit-score prompts; edit any prompt with `jobwatch prompts` instead
   # context: resume      # what the scorer reads about you: resume, resume_facts (+ your profile's confirmed facts)
   #                      # or resume_facts_stories (+ a sanitized digest of your stories); see
   #                      # `jobwatch scores --show-context`
@@ -2269,7 +2274,7 @@ scoring:
 #   claude_model: claude-sonnet-5-5
 #   max_tokens: 1500                                # the longest reply
 #   max_turns: 24                                   # the latest messages sent with each question
-#   # prompt: |                                     # its instructions (Settings > Chat); keep {today} and {context}
+#   # prompt: |                                     # older edit of its instructions; now `jobwatch prompts edit chat`
 
 # One order of AIs, tried first to last, for every model call (docs/guide/chat.md); unset, each feature keeps its own
 # setting. Set, Ask Pip, drafts, answers, stories, letters, prep and fit scores send what they need (your resume,
@@ -2285,7 +2290,7 @@ scoring:
 # stories: ~/Documents/stories.yaml
 # prep:
 #   max_tokens: 4000                                # the longest draft
-#   # prompt: |                                     # the drafting instructions; keep {context}
+#   # prompt: |                                     # older edit; now `jobwatch prompts edit prep_answers`
 #   # sheets: ~/Documents/prep                      # prep sheets you wrote (acme-onsite.html), on Interviews
 #   # scripts: ~/Documents/prep-scripts             # your own helper scripts rehearse may run; unset: none run
 #   # cache_max: 15G                                # slidecast's clip cache cap when an edit re-renders a drill video

@@ -94,6 +94,8 @@ from . import (
     prep,
     profile,
     profilegaps,
+    promptbook,
+    promptcli,
     prune,
     questions,
     quiet,
@@ -1370,7 +1372,8 @@ def _story_check(args, cfg, store):
         ask = lambda system, messages: llmorder.complete(  # noqa: E731
             cfg, llmorder.Prompt(system, messages, storyfit.MAX_TOKENS))[0]
     run = storyfit.run(store, keys, {k: fits[k] for k in keys if k in fits}, bank, model=model,
-                       progress=lambda msg: print(msg, file=sys.stderr), ask=ask, who=who)
+                       progress=lambda msg: print(msg, file=sys.stderr), ask=ask, who=who,
+                       template=promptbook.edited(cfg, "story_fit"))
     how = f"your stories' skills and words and {judge}" if model else "your stories' skills and words"
     told = f"{len(bank)} stor{'y' if len(bank) == 1 else 'ies'}"
     print(f"Checked {plural(run.checked, 'scored job')} against your {told} by {how}.")
@@ -3014,7 +3017,7 @@ def _club(cards, judged: bool, cfg=None):
     try:
         judge = None
         if judged:
-            judge = drillclub.local_judge(_order_judge(cfg) if ordered else None)
+            judge = drillclub.local_judge(_order_judge(cfg) if ordered else None, cfg)
         out = drillclub.club(cards, judge)
     except drillclub.JudgeUnavailable as e:
         who = "llm.order" if ordered else "the local model"
@@ -4168,6 +4171,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--examples", action="store_true", help="add what each rule finds in the saved jobs")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_rules, needs_config=False)
+
+    promptcli.add_parser(sub)
 
     p = sub.add_parser("title-order", help="compare title matching as written with matching a title's words in any "
                        "order, on the open jobs already stored: how many roles it adds or drops, with their titles. "

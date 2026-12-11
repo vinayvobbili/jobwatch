@@ -99,8 +99,8 @@ prep never fails because the model did.
 It uses the chat's model (`chat.backend`): `local` keeps everything on your computer; with `claude` the
 posting, your resume and your stories go to Anthropic. A draft takes a while, so it's kept in the state file
 and opening the sheet again reads it; a change to the posting, resume, stories, stage, model or instructions
-drafts afresh. Its instructions are `drafts.PROMPT`, or your own in `prep.prompt` (keep `{context}`, where the
-posting, resume and stories go); `prep.max_tokens` (4000) is the longest draft. MCP clients ask for it with
+drafts afresh. Its instructions are the `prep_answers` prompt: edit it under Settings → Prompts or with
+`jobwatch prompts edit prep_answers` (keep `{context}`, where the posting, resume and stories go); `prep.max_tokens` (4000) is the longest draft. MCP clients ask for it with
 `get_interview_prep`'s `draft_answers`, and for role questions `role_questions`; the sheet it returns has
 `brief`, `pay` and `role_questions` as fields of their own.
 

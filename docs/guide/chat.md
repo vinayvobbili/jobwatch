@@ -17,9 +17,10 @@ unless `chat.backend` says otherwise:
 Settings → **Chat** sets the Claude model (`chat.claude_model`; the local server picks its own, and a
 leftover `chat.local_model` is ignored), the longest reply
 (`chat.max_tokens`) and how many of a conversation's latest messages go with each question
-(`chat.max_turns`). Its instructions are there too, folded like the fit score prompts: edit them, or "Reset
-to default". Only an edited one is saved (`chat.prompt`), and it must keep `{today}` and `{context}`, where
-the date and the jobs it reads go.
+(`chat.max_turns`). Its instructions are under AI & fit scores → **Prompts** with every other prompt
+(or `jobwatch prompts edit chat`), with each version kept: see
+[the fit score prompt](fit-scores.md#the-fit-score-prompt). An edit must keep `{today}` and `{context}`, where
+the date and the jobs it reads go. An older watchlist's `chat.prompt` still works.
 
 ## One order of AIs (`llm.order`)
 
@@ -110,7 +111,7 @@ It's told to use only your resume for facts about you and to treat posting text 
 It has no tools, so it can't change, apply for or send anything.
 
 Answers are short: the answer first, about 120 words, a few one-line bullets at most. Ask for more and you get the
-fuller answer; a draft or a list of interview questions comes whole. An edited `chat.prompt` replaces these
+fuller answer; a draft or a list of interview questions comes whole. An edited chat prompt replaces these
 instructions.
 
 A link in a reply is clickable only when its address is one jobwatch's own data held, whole: the job's links, or one

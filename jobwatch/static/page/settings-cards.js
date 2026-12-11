@@ -208,46 +208,8 @@ function storyFitField(d, set) {
     "the score (\"68 · 74 with stories\") and is what the fit minimum and Today's Fit chip compare. The score itself never changes.");
 }
 
-// One prompt in a fold, closed until opened: its text to edit, "edited" while it isn't the default, "Reset to
-// default", and the placeholders it must keep. p: {name, about, text, default, placeholders}. {fold, text, changed}.
-function promptFold(p, editable = true) {
-  const text = h("textarea", { spellcheck: "false", readonly: !editable, "aria-label": p.name,
-    rows: Math.min(20, p.text.split("\n").length + 1) });
-  text.value = p.text;
-  const mark = h("span", { class: "chip hit" }, "edited");
-  const reset = h("button", { class: "btn", onclick: () => { text.value = p.default; sync(); } }, "Reset to default");
-  const changed = () => text.value.trim() !== p.default.trim();
-  const sync = () => { mark.style.display = changed() ? "" : "none"; reset.disabled = !changed(); };
-  text.addEventListener("input", sync);
-  sync();
-  const keep = p.placeholders.length ? h("span", { class: "hint" }, "Keep ",
-    p.placeholders.map((x, i) => [i ? ", " : "", h("code", {}, `{${x}}`)]), ": the data goes there.") : h("span");
-  const fold = h("details", { class: "prompt" },
-    h("summary", {}, h("code", {}, p.name), mark, h("span", { class: "hint" }, p.about)),
-    text, editable ? h("div", { class: "row" }, keep, reset) : null);
-  return { text, changed, fold };
-}
-
-// The prompts fit scoring sends (shortlist-ai's), one fold each. Only the edited ones are saved (scoring.prompts),
-// with the rest of Settings; "Reset to default" puts one back. Read-only, with a note, when the installed
-// shortlist-ai can't take edited prompts; no card when fit scoring isn't installed. card.edited() gives what to save.
-function fitPromptsCard(info) {
-  if (!info || !info.installed) return null;
-  const boxes = info.prompts.map(p => ({ p, ...promptFold(p, info.editable) }));
-  const c = setCard("prompts", "Fit score prompt", "what the model is told when it scores a job",
-    h("p", { class: "small muted lead" }, "An edited prompt changes fit scores from the next one on. The scores you have " +
-      "were made with the prompts as they were: saving an edit sets them aside and Today's jobs are scored again " +
-      "(putting the prompts back brings those scores back)."),
-    info.note ? h("p", { class: "small error" }, info.note) : null,
-    boxes.map(b => b.fold));
-  c.classList.add("full");
-  c.editable = info.editable;
-  c.edited = () => Object.fromEntries(boxes.filter(b => b.changed()).map(b => [b.p.name, b.text.value]));
-  return c;
-}
-
-// The chat (Ask jobwatch): where its model runs, which model, how long it goes on, and its instructions (chat.prompt,
-// saved only when edited). card.values() gives the chat section to save.
+// The chat (Ask jobwatch): where its model runs, which model and how long it goes on. Its instructions are edited in
+// Settings > Prompts; an older watchlist's chat.prompt is kept as it is. card.values() gives the chat section to save.
 function chatCard(s) {
   const c = s.chat || {}, d = s.defaults.chat;
   const backend = choice([["", "Same as fit scores"], ["claude", "Claude API (needs ANTHROPIC_API_KEY)"],
@@ -255,18 +217,18 @@ function chatCard(s) {
   const claude = textInput(c.claude_model, d.claude_model);
   const tokens = numInput(c.max_tokens, d.max_tokens, { min: 1, max: 64000, step: 100 });
   const turns = numInput(c.max_turns, d.max_turns, { min: 1, max: 200 });
-  const prompt = promptFold({ name: "chat prompt", about: "what the assistant is told before every question: its " +
-    "rules, then today's date and the jobs, applications and resume it reads", ...s.chat_prompt });
   const el = setCard("chat", "Chat", [askName(), ", on every tab and beside each job"],
     h("div", { class: "fields" },
       field("Runs on", backend, "Claude gets your question, resume and the jobs; this Mac keeps them here."),
       field("Claude model", claude, "When it runs on Claude."),
       field("Longest reply", tokens, "In tokens, about ¾ of a word each."),
       field("Messages sent", turns, "The latest messages of a conversation sent with each question.")),
-    prompt.fold);
+    h("p", { class: "small muted" }, "What it's told before every question: ",
+      h("a", { href: "#set-prompts", onclick: e => { e.preventDefault(); document.getElementById("set-prompts")?.scrollIntoView({ behavior: "smooth" }); } },
+        "Prompts › Chat assistant"), "."));
   el.classList.add("full");
   el.values = () => merged(c, { backend: backend.value || null, claude_model: textOf(claude),
-    max_tokens: numberOf(tokens), max_turns: numberOf(turns), prompt: prompt.changed() ? prompt.text.value : null });
+    max_tokens: numberOf(tokens), max_turns: numberOf(turns) });
   return el;
 }
 

@@ -422,8 +422,11 @@ def segments(cards: Sequence[drill.Card], title: str, pause: float = drill.PAUSE
 
 _JUDGE_SYSTEM = (
     "You review the script of a spoken interview practice video, to stop it reading the same answer twice. You are "
-    "strict: two answers about the same topic or system that tell different things are NOT the same answer. Reply with "
-    "JSON only.")
+    "strict: two answers about the same topic or system that tell different things are NOT the same answer. "
+    "{reply_format}")
+# Fixed, whatever an edited prompt says (see promptbook.py): read_verdict reads the reply as this JSON.
+JUDGE_SYSTEM_FORMAT = "Reply with JSON only."
+JUDGE_FORMAT = 'Reply exactly like {{"same": true, "missing": [2]}}.'
 _JUDGE_ASK = """SHORT question: {short_q}
 SHORT answer, sentence by sentence:
 {numbered}
@@ -437,12 +440,13 @@ SHORT question could be given the LONG answer, and a listener would feel they he
 2. "missing": the numbers of the SHORT sentences that state a fact, step, example, figure or claim the LONG answer does
 not state in any words. A sentence the LONG answer states in other words is not missing.
 
-Reply exactly like {{"same": true, "missing": [2]}}."""
+{reply_format}"""
 
 
-def judge_prompt(short: Pair, long: Pair) -> str:
+def judge_prompt(short: Pair, long: Pair, cfg=None) -> str:
+    from . import promptbook
     numbered = "\n".join(f"{i}. {s}" for i, s in enumerate(sentences(short[1]), 1))
-    return _JUDGE_ASK.format(short_q=short[0], numbered=numbered, long_q=long[0], long_a=long[1])
+    return promptbook.render(cfg, "drill_judge", short_q=short[0], numbered=numbered, long_q=long[0], long_a=long[1])
 
 
 def read_verdict(reply: str) -> frozenset[int] | None:
@@ -475,14 +479,17 @@ def _ask_local(system: str, prompt: str) -> str:
         raise JudgeUnavailable(str(e)) from e
 
 
-def local_judge(ask: Callable[[str, str], str] | None = None) -> Judge:
+def local_judge(ask: Callable[[str, str], str] | None = None, cfg=None) -> Judge:
     """A judge that asks the model server on this computer (LOCAL_LLM_URL, a loopback address only), each pair once.
-    `ask(system, prompt)` stands in for the server in tests. Raises JudgeUnavailable when it can't be asked."""
+    `ask(system, prompt)` stands in for the server in tests. Raises JudgeUnavailable when it can't be asked. cfg: the
+    watchlist, for its edited judge prompts (promptbook.py)."""
+    from . import promptbook
     seen: dict[tuple[Pair, Pair], frozenset[int] | None] = {}
+    system = promptbook.render(cfg, "drill_judge_system")
 
     def judge(short: Pair, long: Pair) -> frozenset[int] | None:
         if (short, long) not in seen:
-            seen[short, long] = read_verdict((ask or _ask_local)(_JUDGE_SYSTEM, judge_prompt(short, long)))
+            seen[short, long] = read_verdict((ask or _ask_local)(system, judge_prompt(short, long, cfg)))
         return seen[short, long]
 
     return judge

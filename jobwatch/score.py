@@ -4,7 +4,8 @@ shortlist-ai (https://github.com/vinayvobbili/shortlist-ai) turns a posting into
 nice-to-have requirements and judges each one against the resume, with quotes it checks. It is
 slow next to keyword relevance, so only the top few jobs get scored, and each score is stored
 against that exact resume file and the prompts it was scored with. The prompts can be edited in
-Settings (scoring.prompts holds the edited ones), with a shortlist-ai that takes edited prompts.
+Settings > Prompts or with `jobwatch prompts` (promptfiles.py keeps them; an older watchlist's scoring.prompts
+still counts), with a shortlist-ai that takes edited prompts.
 """
 
 from __future__ import annotations
@@ -197,19 +198,39 @@ def _editable_prompts():
     return PROMPTS
 
 
+# jobwatch's own lines that go with shortlist-ai's prompts (see sent_prompts), editable by these names beside
+# shortlist-ai's (`jobwatch prompts`): an edit is kept with the others in scoring.prompts' place, so it is part of
+# resume_id like them. They are never sent to shortlist-ai under these names.
+JOBWATCH_RULES = {"fit_soft_traits": ("job_system", softtraits.RULE),
+                  "fit_facts": ("score_system", FACTS_RULE)}
+
+
+def guard_lines(default: str) -> list[str]:
+    """The lines of a shortlist-ai prompt that tell the model to ignore instructions in what it reads: kept whatever
+    an edit says (sent_prompts adds back one an edit dropped)."""
+    return [line for line in default.splitlines() if "untrusted input" in line and "instructions" in line]
+
+
 def sent_prompts(prompts: Mapping[str, str] | None, facts: bool = False) -> dict[str, str]:
-    """The prompts to send: the edited ones (scoring.prompts), with softtraits.RULE added to job_system (the edited
-    text, or shortlist-ai's own) so the scorer skips personality traits, and with facts (the context carries profile
-    facts or a story digest: scorecontext.adds_facts) scorecontext.RULE added to score_system, so a requirement the
-    facts cover is no gap and no fact is stretched past its words. job_system also gets aireading.RULE: the posting's
-    travel and screening asks, read in the same call (see aireading.py). Every backend scores through these. Not part
-    of resume_id: it is how jobwatch uses the prompt, not an edit, so it never makes a stored score stale. A
-    shortlist-ai that can't take prompts gets none."""
-    out = dict(prompts or {})
+    """The prompts to send: the edited ones (scoring.prompts), with softtraits.RULE (or its edit, fit_soft_traits)
+    added to job_system (the edited text, or shortlist-ai's own) so the scorer skips personality traits, and with
+    facts (the context carries profile facts or a story digest: scorecontext.adds_facts) scorecontext.RULE (or
+    fit_facts) added to score_system, so a requirement the facts cover is no gap and no fact is stretched past its
+    words. job_system also gets aireading.RULE, which is fixed: the posting's travel and screening asks, read in the
+    same call (see aireading.py). An edited prompt that dropped shortlist-ai's guard against instructions in what it
+    reads gets it back (guard_lines). Every backend scores through these. The rules and guards are not part of
+    resume_id (an edited rule is, as an edit): it is how jobwatch uses the prompt, so it never makes a stored score
+    stale. A shortlist-ai that can't take prompts gets none."""
+    out = {k: v for k, v in (prompts or {}).items() if k not in JOBWATCH_RULES}
     if (defaults := _editable_prompts()) is None:
         return out
-    for name, rule, wanted in (("job_system", softtraits.RULE, True), ("job_system", aireading.RULE, True),
-                               ("score_system", FACTS_RULE, facts)):
+    for name, text in list(out.items()):
+        if name in defaults:
+            missing = [g for g in guard_lines(defaults[name].default) if g.strip() not in text]
+            out[name] = "\n".join([text.rstrip(), *missing]) if missing else text
+    rules = [(home, (prompts or {}).get(key) or rule, key == "fit_soft_traits" or facts)
+             for key, (home, rule) in JOBWATCH_RULES.items()]
+    for name, rule, wanted in (rules[0], ("job_system", aireading.RULE, True), rules[1]):
         if not wanted or name not in defaults:
             continue
         base = out.get(name) or defaults[name].default
@@ -220,11 +241,17 @@ def sent_prompts(prompts: Mapping[str, str] | None, facts: bool = False) -> dict
 
 def check_prompts(prompts: Mapping[str, str]) -> str | None:
     """What's wrong with these edited prompts (scoring.prompts), or None. Checked by the shortlist-ai that's
-    installed; without one that takes edited prompts they aren't checked here (scoring says so instead)."""
+    installed; without one that takes edited prompts they aren't checked here (scoring says so instead). jobwatch's
+    own rules (JOBWATCH_RULES) need only some text."""
+    for name in JOBWATCH_RULES:
+        if name in prompts and not str(prompts[name] or "").strip():
+            return f"prompt {name!r} is empty: leave it out to use the default"
     if _editable_prompts() is None:
         return None
     from shortlist_ai.prompts import PromptError, check
     for name, text in prompts.items():
+        if name in JOBWATCH_RULES:
+            continue
         try:
             check(name, text)
         except PromptError as e:
@@ -236,7 +263,7 @@ def prompt_info(edited: Mapping[str, str] | None = None) -> dict:
     """The prompts fit scoring sends, for Settings: installed (shortlist-ai is), editable (it takes edited prompts),
     a note when it can't, and each prompt's name, about (one line), placeholders (ones a template must keep),
     default, text (the edited one, or the default) and edited."""
-    edited = dict(edited or {})
+    edited = {k: v for k, v in (edited or {}).items() if k not in JOBWATCH_RULES}
     defaults = _editable_prompts()
     if defaults is not None:
         rows = [(p.name, p.about, list(p.placeholders), p.default) for p in defaults.values()]

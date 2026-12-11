@@ -173,17 +173,12 @@ function renderSettings() {
   aiS.onChain(showBatch); showBatch();
   const top = numInput(scoring.top, D.scoring.top);
   const perCompany = numInput(scoring.per_company, 0);
-  const prompts = fitPromptsCard(s.fit_prompts);
-  const scoringValues = () => {
-    const out = merged(scoring, { ...aiS.values(), top: numberOf(top), auto: auto.box.checked === autoDefault() ? null : auto.box.checked,
-      batch_api: aiS.first() === "claude" && batchApi.box.checked ? true : null,
-      per_company: numberOf(perCompany) || null });
-    if (prompts && prompts.editable) {  // otherwise the watchlist's are kept as they are
-      const edited = prompts.edited();
-      if (Object.keys(edited).length) out.prompts = edited; else delete out.prompts;
-    }
-    return out;
-  };
+  // every prompt, edited and versioned in its own dialog (prompts.js); an older watchlist's scoring.prompts and
+  // chat.prompt are kept as they are by the save below
+  const prompts = promptsCard();
+  const scoringValues = () => merged(scoring, { ...aiS.values(), top: numberOf(top), auto: auto.box.checked === autoDefault() ? null : auto.box.checked,
+    batch_api: aiS.first() === "claude" && batchApi.box.checked ? true : null,
+    per_company: numberOf(perCompany) || null });
   const chatC = chatCard(s), payC = payCard(s), alertsC = alertsCard(s), goalsC = goalsCard(s);
   const applicantC = applicantCard(s), extensionC = extensionCard(), incomingC = incomingCard(s), autoreadC = autoreadCard(s);
   const resumeKit = textInput(s.resume_kit, "resume");
@@ -384,7 +379,7 @@ function renderSettings() {
   };
   grid.addEventListener("input", dirty);
   grid.addEventListener("change", dirty);
-  grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .kwx, .prompt .btn, .list-item .btn")) dirty(e); });
+  grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .kwx, .list-item .btn")) dirty(e); });
   put(head, bar, grid,
     h("div", { class: "row end" }, h("button", { class: "btn primary", onclick: save }, icon("check", 14), "Save settings")),
     // jobwatch has no usage tracking, so a star is the only way its author learns anyone uses it

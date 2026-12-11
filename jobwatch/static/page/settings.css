@@ -136,15 +136,6 @@ label.check input { flex: none; width: auto; margin: 0; }
 .settings-grid input[type=file]::file-selector-button:hover { background: var(--accent); color: #fff; border-style: solid; }
 details.howto { margin-top: 8px; } details.howto > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }
 details.howto .help { margin-top: 6px; }
-.settings-grid .prompt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-top: 8px;
-  background: var(--panel-solid); }
-.settings-grid .prompt:last-child { padding-bottom: 10px; }
-.settings-grid .prompt > summary { list-style: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.settings-grid .prompt > summary::-webkit-details-marker { display: none; }
-.settings-grid .prompt > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .2s; margin: 0 4px 0 2px; }
-.settings-grid .prompt[open] > summary::before { transform: rotate(45deg); }
-.settings-grid .prompt[open] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .snav .links { gap: 4px; }
 .snav .links a { padding: 5px 12px; border-radius: 999px; transition: background .15s, color .15s; }
 .snav .links a.on { color: #fff; background: var(--grad); }
@@ -156,14 +147,5 @@ details.howto .help { margin-top: 6px; }
 .snav .links [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-grid > .card[hidden] { display: none; }
 @media (max-width: 640px) { .settings-grid .fields, .set-panel { padding: 2px 10px 10px; } .set-orb { width: 34px; height: 34px; } }
-/* Settings: prompts, one per fold, closed until opened */
-.prompt { border-top: 1px solid var(--line); padding: 9px 0; }
-.prompt:last-child { padding-bottom: 0; }
-.prompt summary { cursor: pointer; }
-.prompt summary code { font-weight: 650; margin-right: 6px; }
-.prompt summary .hint { margin-left: 4px; }
 details.fold { margin-top: 6px; }
 details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 4px 0; }
-.prompt textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
-  line-height: 1.5; margin-top: 8px; }
-.prompt .row { justify-content: space-between; margin-top: 6px; }

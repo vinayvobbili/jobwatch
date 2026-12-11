@@ -9,7 +9,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 import yaml
 
-from jobwatch import cli, config, score, watch
+from jobwatch import cli, config, promptfiles, promptweb, score, watch
 from jobwatch.score import ScoringUnavailable, prompt_info, resume_id, score_jobs
 from jobwatch.store import Store
 from jobwatch.web import App
@@ -164,15 +164,32 @@ def test_without_a_shortlist_ai_that_takes_them_edited_prompts_load_unchecked(wa
 def test_settings_show_every_prompt_and_which_are_edited(watchlist, shortlist):
     shortlist("editable")
     _with_prompts(watchlist, {"score_system": STRICT})
-    info = App(watchlist).get_settings({})["fit_prompts"]
-    assert (info["installed"], info["editable"], info["note"]) == (True, True, None)
-    by_name = {p["name"]: p for p in info["prompts"]}
-    assert list(by_name) == ["score_system", "score_request"]
-    assert by_name["score_system"] == {"name": "score_system", "about": "Judges each requirement.",
-                                       "placeholders": [], "default": "Judge each requirement.",
-                                       "text": STRICT, "edited": True}
+    info = promptweb.get_prompts(App(watchlist), {})  # Settings > Prompts
+    by_name = {p["name"]: p for p in info["prompts"] if p["group"] == "Fit scores"}
+    assert list(by_name) == ["score_system", "score_request", "fit_facts"]  # fit_facts goes with score_system
+    shown = ("about", "placeholders", "default", "text", "edited", "source")
+    assert {k: by_name["score_system"][k] for k in shown} == {
+        "about": "Judges each requirement.", "placeholders": [], "default": "Judge each requirement.", "text": STRICT,
+        "edited": True, "source": "watchlist"}
     assert by_name["score_request"]["placeholders"] == ["title", "requirements", "profile"]
     assert not by_name["score_request"]["edited"]
+
+
+def test_a_prompt_saved_in_the_prompts_folder_keys_the_scores_as_scoring_prompts_did(resume_watchlist, shortlist):
+    shortlist("editable")
+    cfg = config.load(resume_watchlist)
+    plain = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
+    promptfiles.save(resume_watchlist, "score_system", STRICT)
+    promptfiles.save(resume_watchlist, "fit_facts", "- Count a confirmed fact like a resume line.")
+    cfg = config.load(resume_watchlist)
+    assert cfg.prompts == {"score_system": STRICT, "fit_facts": "- Count a confirmed fact like a resume line."}
+    assert resume_id(cfg.resume, cfg.prompts, cfg.context_id) != plain  # set aside, as an edit in Settings did
+    sent = score.sent_prompts(cfg.prompts, facts=True)
+    assert "fit_facts" not in sent and sent["score_system"] == f"{STRICT}\n- Count a confirmed fact like a resume line."
+    promptfiles.reset(resume_watchlist, "score_system")
+    promptfiles.reset(resume_watchlist, "fit_facts")
+    cfg = config.load(resume_watchlist)
+    assert resume_id(cfg.resume, cfg.prompts, cfg.context_id) == plain  # putting them back brings the scores back
 
 
 def test_an_older_shortlist_ai_shows_its_prompts_read_only(shortlist):
@@ -312,9 +329,11 @@ def test_with_a_real_shortlist_ai_that_takes_edited_prompts(tmp_path, monkeypatc
                           to_text=lambda: "Robotics Engineer at Acme Robotics. Must know ROS.")
     results, errors = score_jobs([job], cv, "local", tmp_path, prompts={"score_system": STRICT})
     assert results[job.key]["score"] == 100 and not errors
-    # job_system carries jobwatch's soft-trait rule (score.sent_prompts); no facts sent, so score_system is as edited
+    # job_system carries jobwatch's soft-trait rule (score.sent_prompts); no facts sent, so score_system is as edited,
+    # with shortlist-ai's guard against instructions in the profile kept
     job_system = f"{prompts.JOB_SYSTEM}\n{score.softtraits.RULE}\n{score.aireading.RULE}"
-    assert model.systems == [job_system, prompts.RESUME_SYSTEM, STRICT]
+    guard = score.guard_lines(prompts.SCORE_SYSTEM)
+    assert guard and model.systems == [job_system, prompts.RESUME_SYSTEM, "\n".join([STRICT, *guard])]
 
 
 def test_the_scorer_module_needs_no_shortlist_ai_to_import(shortlist):

@@ -18,7 +18,7 @@ import os
 import re
 import time
 
-from . import agytext, chat, resumechain, writer
+from . import agytext, chat, promptbook, resumechain, writer
 from .config import Config, fallback_entry
 from .store import Store
 
@@ -95,8 +95,9 @@ def _ask(cfg: Config, store: Store | None, entry: str, prompt: str, ask: str) ->
 def write(cfg: Config, store: Store | None, posting: str, resume: str, titles: list[str], check) -> dict:
     """Have a writer draft {headline, summary} and `check` it (resume-kit's `wording --set --by`: returns its state,
     or raises ValueError with what failed). {by, state} when one passed, else {by: "", tried: [why each failed]}."""
-    prompt = PROMPT.format(titles="\n".join(f"- {t}" for t in titles) or "- (none: use the resume's latest title)",
-                           posting=posting.strip()[:MAX_POSTING], resume=resume.strip())
+    prompt = promptbook.render(cfg, "headline",
+                               titles="\n".join(f"- {t}" for t in titles) or "- (none: use the resume's latest title)",
+                               posting=posting.strip()[:MAX_POSTING], resume=resume.strip())
     tried: list[str] = []
     start, left = time.monotonic(), TRIES
     for entry in chain(cfg):

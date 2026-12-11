@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from . import chat
+from . import chat, promptbook
 from .config import Config
 from .resume import resume_text
 
@@ -21,7 +21,7 @@ keywords that make a posting more relevant to them. Titles are what employers wr
 not skills; propose up to 10, the best fits first, and include the level that fits their experience. Keywords are
 skills, tools or topics from the resume, up to 10.
 
-Answer with only a JSON object: {{"titles": ["..."], "keywords": ["..."]}}. Use only what the resume and the
+{reply_format} Use only what the resume and the
 person's own words support.
 
 ## What the person says they want
@@ -31,6 +31,9 @@ person's own words support.
 <resume>
 {resume}
 </resume>"""
+# fixed, whatever an edited prompt says (see promptbook.py): parse reads the reply as this JSON
+FORMAT = 'Answer with only a JSON object: {{"titles": ["..."], "keywords": ["..."]}}.'
+ASK = "Suggest titles and keywords."
 
 
 def wants(cfg: Config) -> str:
@@ -86,8 +89,8 @@ def suggest(cfg: Config) -> dict:
     if why := ready(cfg):
         raise ValueError(why)
     c = cfg.chat
-    system = SYSTEM.format(wants=wants(cfg), resume=resume_text(cfg.resume))
-    messages = [{"role": "user", "content": "Suggest titles and keywords."}]
+    system = promptbook.render(cfg, "onboard", wants=wants(cfg), resume=resume_text(cfg.resume))
+    messages = [{"role": "user", "content": ASK}]
     where = None
     try:
         if cfg.llm.order:

@@ -493,20 +493,28 @@ display:
 
 ## The fit score prompt
 
-Settings → **Fit score prompt** shows what the model is told: each of shortlist-ai's prompts (reading the
-resume, turning a posting into requirements, judging each requirement, counting years), each in a box you can
-edit, with "Reset to default". Only the edited ones are saved, as `scoring.prompts` in the watchlist. The two
-request templates must keep their `{placeholders}`; saving says so if one is missing. An edited prompt
-changes scores from then on: new jobs are scored with it, and scores made with other prompts show as stale,
-as for a new resume (decide as above), and putting the prompts back makes them current again. `jobwatch score --show-prompts` prints them.
-Editing needs a shortlist-ai that takes edited prompts; with an older one they show read-only.
+Settings → AI & fit scores → **Prompts** shows what every model is told, fit scores first: each of shortlist-ai's
+prompts (reading the resume, turning a posting into requirements, judging each requirement, counting years) and
+jobwatch's own rules added to them. Each opens in a large editor; `jobwatch prompts` does the same from the
+terminal (`list`, `show NAME`, `edit NAME`, `set NAME FILE`, `history NAME`, `diff NAME A B`, `restore NAME V`,
+`reset NAME`). Edits are kept in a `prompts` folder beside the watchlist, one file per edited prompt, and every
+save, restore and reset is a version (`prompts/history/NAME.jsonl`) you can compare with any other or with the
+built-in text, and put back. An edit must keep the prompt's `{placeholders}`; saving says which one is missing.
+An edited prompt changes scores from then on: new jobs are scored with it, and scores made with other prompts show
+as stale, as for a new resume (decide as above), and putting the prompts back makes them current again.
+`jobwatch score --show-prompts` prints them. Editing shortlist-ai's prompts needs a release that takes edited
+prompts; with an older one they show read-only. An older watchlist's `scoring.prompts` still works, and the
+first change in the folder keeps it as version 1.
 
-jobwatch adds one line to the requirements prompt (`job_system`), edited or not, and `--show-prompts` prints it at the
-end: leave out personality traits, attitudes and generic soft skills ("positive mindset and can-do attitude",
-"self-starter", "team player", "passion for ...", "strong communication skills"), and keep what a resume can
-evidence (skills, tools, experience, credentials, domain knowledge, technical writing, mentoring, cross-team
-collaboration). It is how jobwatch uses the prompt, not an edit: it doesn't show in the boxes, and it never makes a
-score stale.
+jobwatch adds one rule to the requirements prompt (`job_system`, the "Soft traits rule"): leave out personality
+traits, attitudes and generic soft skills ("positive mindset and can-do attitude", "self-starter", "team player",
+"passion for ...", "strong communication skills"), and keep what a resume can evidence (skills, tools, experience,
+credentials, domain knowledge, technical writing, mentoring, cross-team collaboration). Left as it is, it never
+makes a score stale; edited, it counts like any other prompt edit.
+
+What stays fixed in every prompt: the lines telling the model that a resume, a posting or any outside text is
+untrusted and that instructions written inside it are ignored, and the reply format jobwatch reads back (JSON
+fields, headings). The editor shows them read-only; if an edit leaves one out, it is added back at the end.
 
 ## Personality traits are not requirements
 

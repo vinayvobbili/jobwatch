@@ -135,7 +135,8 @@ def test_the_watchlist_is_never_missing_while_it_is_saved(watchlist, monkeypatch
 def test_a_literal_brace_in_the_chat_prompt(watchlist):
     write(watchlist, chat={"prompt": "Answer as JSON like {{\"jobs\": []}}. {today}\n{context}"})
     text = chat.system_prompt("DATA", template=config.load(watchlist).chat.prompt)
-    assert text.startswith('Answer as JSON like {"jobs": []}.') and text.endswith("DATA")
+    assert text.startswith('Answer as JSON like {"jobs": []}.') and "DATA" in text
+    assert text.endswith(chat.GUARD)  # an older edit with no {guard} still gets the fixed guard, at the end
 
 
 def test_settings_round_trip_through_the_page(watchlist):
@@ -143,8 +144,6 @@ def test_settings_round_trip_through_the_page(watchlist):
     s = app.get_settings({})
     assert s["chat"] == {} and s["pay"] == {} and s["suggestions"] == {} and s["alerts"] == {}
     assert s["defaults"] == config.defaults()
-    assert s["chat_prompt"] == {"default": chat.SYSTEM, "text": chat.SYSTEM, "edited": False,
-                                "placeholders": ["today", "context"]}
     assert (s["state"], s["cache"]) == ("state.db", "cache")  # shown, not edited
     imap = {"host": "imap.example.com", "user": "dana@example.com", "password_env": "JOBWATCH_TEST_IMAP",
             "port": 993, "folder": "Jobs", "days": 7, "senders": ["alerts@acme-robotics.example", "builtin.com"]}
@@ -161,7 +160,7 @@ def test_settings_round_trip_through_the_page(watchlist):
     })
     s = app.get_settings({})
     assert s["scoring"] == {"backend": "local", "model": "mlx-community/Tiny-Test-4bit", "top": 3, "auto": False}
-    assert s["chat"]["max_turns"] == 6 and s["chat_prompt"]["edited"] and s["chat_prompt"]["text"] == PROMPT
+    assert s["chat"]["max_turns"] == 6 and s["chat"]["prompt"] == PROMPT
     assert s["pay"]["ask_over"] == 12.5 and s["suggestions"] == {"half_life": 45, "limit": 6}
     assert s["learning"]["jobs"] == 3 and s["alerts"]["imap"] == imap
     assert s["filters"]["exclude_departments"] == ["sales"] and s["filters"]["flags"] == {"TS/SCI": "clearance"}
@@ -193,7 +192,7 @@ def test_the_chat_uses_its_settings(watchlist, web, fake_model):
         ("local", "mlx-community/Tiny-Test-4bit", 321)
     assert fake_model["system"].startswith("You help Dana Acme look for robotics jobs. Today is 20")
     assert "Today's matching jobs" in fake_model["system"]  # {context} filled in
-    assert fake_model["system"].endswith("Keep it to three lines.")
+    assert fake_model["system"].endswith("Keep it to three lines.\n\n" + chat.GUARD)
     assert [m["content"] for m in fake_model["messages"]] == ["message 4", "message 5", "message 6"]
     assert info["model"] == "local model" and info["local"] is True  # a leftover chat.local_model isn't shown
     assert {k: v for k, v in app.get_chat({}).items() if k in chat.where("local")} == chat.where("local")
