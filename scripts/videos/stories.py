@@ -536,6 +536,8 @@ NEUTRAL_LIST = """() => {
   document.title = 'Open jobs (demo)';
   document.querySelector('header').textContent = 'Open jobs';
   document.querySelector('h1').textContent = 'Jobs near you';
+  for (const place of document.querySelectorAll('.l'))  // Initech's job is where its posting and the Queue say
+    if (place.textContent.includes('Austin')) place.textContent = 'Boulder, CO or Remote';
   const s = document.createElement('style');
   s.textContent = `body { background: #f4f1ff !important;
       font-family: -apple-system, 'Helvetica Neue', sans-serif !important; }
@@ -590,7 +592,7 @@ VIDEOS: dict[str, Video] = {
                     "and say, open jobwatch. Without Claude, in a terminal, install uv, then jobwatch. "
                     "Next, watch Getting started.",
         finale="It never applies for you.",
-        finale_say="Less typing, more applying. And jobwatch never applies for you."),
+        finale_say="Less typing, more applying."),
 }
 
 __all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "apply_bridge", "ext_apply", "ext_list", "list_url"]
