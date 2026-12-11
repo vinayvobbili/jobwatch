@@ -72,6 +72,17 @@
 .pe-versions b { min-width: 34px; font-variant-numeric: tabular-nums; color: var(--accent); }
 .pe-when { font-variant-numeric: tabular-nums; }
 .pe-vbtns { margin-left: auto; display: flex; gap: 4px; }
+.pe-forget-all { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.pe-forget-all .btn { padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.pe-del:disabled { opacity: .35; cursor: not-allowed; }
+/* the question before a version is removed for good (prompt-forget.js) */
+.overlay.pf-shade { align-items: center; }
+.pf-dialog { width: min(480px, 92vw); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; border: 2px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--grad) border-box; box-shadow: 0 24px 70px rgba(0, 0, 0, .45); }
+.pf-head { display: flex; align-items: center; gap: 10px; } .pf-head h2 { margin: 0; font-size: 18px; }
+.pf-orb { background: linear-gradient(135deg, oklch(66% .2 25), oklch(58% .22 5)); }
+.pf-dialog p { margin: 0; line-height: 1.5; }
+.pf-warn { color: var(--bad); font-weight: 600; }
 .pe-vbtns .btn { padding: 2px 10px; font-size: 12px; }
 .pe-compare { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; margin: 6px 0; }
 .pe-compare select { padding: 3px 6px; }

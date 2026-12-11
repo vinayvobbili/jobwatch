@@ -84,7 +84,19 @@ def post_prompt_reset(app, body) -> dict:
     return _after(app, name, got)
 
 
+def post_prompt_forget(app, body) -> dict:
+    """{name, version} or {name, old: true} -> those versions removed from the history for good (the one in use is
+    refused, 400); the prompt itself is unchanged."""
+    path = _app_path(app)
+    name = _name(body)
+    with app.lock:
+        got = promptfiles.forget(path, name, body.get("version"), old=bool(body.get("old")))
+    row = next(r for r in promptfiles.listing(path) if r["name"] == name)
+    return {**got, "prompt": row}
+
+
 ROUTES = {
+    ("POST", "/api/prompts/forget"): post_prompt_forget,
     ("GET", "/api/prompts"): get_prompts,
     ("GET", "/api/prompts/history"): get_prompt_history,
     ("GET", "/api/prompts/diff"): get_prompt_diff,

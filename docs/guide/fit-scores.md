@@ -499,7 +499,10 @@ jobwatch's own rules added to them. Each opens in a large editor; `jobwatch prom
 terminal (`list`, `show NAME`, `edit NAME`, `set NAME FILE`, `history NAME`, `diff NAME A B`, `restore NAME V`,
 `reset NAME`). Edits are kept in a `prompts` folder beside the watchlist, one file per edited prompt, and every
 save, restore and reset is a version (`prompts/history/NAME.jsonl`) you can compare with any other or with the
-built-in text, and put back. An edit must keep the prompt's `{placeholders}`; saving says which one is missing.
+built-in text, and put back. To take a version out of the file for good (say you pasted something private), use its
+delete button in the editor, "Clear old versions", or `jobwatch prompts forget NAME VERSION` (`forget NAME --old`
+for all but the one in use); it can't be undone, and the version in use stays until you restore another or reset.
+An edit must keep the prompt's `{placeholders}`; saving says which one is missing.
 An edited prompt changes scores from then on: new jobs are scored with it, and scores made with other prompts show
 as stale, as for a new resume (decide as above), and putting the prompts back makes them current again.
 `jobwatch score --show-prompts` prints them. Editing shortlist-ai's prompts needs a release that takes edited

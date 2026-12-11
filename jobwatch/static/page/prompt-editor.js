@@ -71,8 +71,18 @@ function promptView(p, nav) {
   save.onclick = doSave;
   reset.onclick = () => act(reset, "/api/prompts/reset", {}, v => `Back to the built-in prompt (version ${v}). Restore an older version to undo.`);
   const restore = (v, btn) => act(btn, "/api/prompts/restore", { version: v }, n => `Version ${v} is back in use, as version ${n}.`);
+  // Removing versions is asked first (prompt-forget.js); the text in use is not touched, only the history file.
+  const forget = (what, detail, body) => askForget({ what, detail, go: async () => {
+    const r = await api("/api/prompts/forget", { name: p.name, ...body });
+    p = r.prompt;
+    say([icon("check", 14), " ", r.removed.length === 1 ? `Version ${r.removed[0]} is removed for good.` : `${r.removed.length} old versions are removed for good.`], "good");
+    nav.saved();
+    loadHistory();
+  } });
+  const forgetOne = v => forget(`version ${v}`, `Version ${v} of the ${p.title} prompt is taken out of its history. Your other versions keep their numbers.`, { version: v });
+  const forgetOld = () => forget("every old version", "Every version except the one in use is taken out of this prompt's history. The prompt in use is not changed.", { old: true });
   const loadHistory = () => api(`/api/prompts/history?name=${encodeURIComponent(p.name)}`)
-    .then(r => fill(history, promptHistory(p, r.versions, restore)), e => fill(history, h("p", { class: "small error" }, e.message)));
+    .then(r => fill(history, promptHistory(p, r.versions, restore, { one: forgetOne, old: forgetOld })), e => fill(history, h("p", { class: "small error" }, e.message)));
   sync();
   loadHistory();
   const el = h("div", { class: "pe-wrap" },
@@ -115,7 +125,7 @@ function promptFixed(p) {
 }
 
 // The versions, newest first, each with Compare (against the one in use) and Restore; and a diff of any two.
-function promptHistory(p, versions, restore) {
+function promptHistory(p, versions, restore, forget) {
   const out = h("div", { class: "pe-diff-out" });
   const opts = [["default", "built-in"], ...versions.map(v => [String(v.v), `v${v.v}`]), ["current", "in use now"]];
   const pick = val => { const s = h("select", { "aria-label": "Version" }, opts.map(([v, label]) => h("option", { value: v }, label))); s.value = val; return s; };
@@ -129,13 +139,20 @@ function promptHistory(p, versions, restore) {
   };
   const when = at => { const d = new Date(at); return isNaN(d) ? at : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
   const ACTION = { save: "saved", restore: "restored", reset: "reset to built-in", "from the watchlist": "from the watchlist" };
+  const newest = versions.length ? versions[versions.length - 1].v : 0;
   return h("div", {},
+    versions.length > 1 ? h("div", { class: "pe-forget-all" },
+      h("button", { class: "btn ghost danger", type: "button", title: "Take every version but the one in use out of the history file, for good",
+        onclick: forget.old }, icon("trash", 13), "Clear old versions")) : null,
     versions.length ? h("ol", { class: "pe-versions", reversed: true }, [...versions].reverse().map(v => h("li", {},
       h("b", {}, `v${v.v}`), h("span", { class: "pe-act" }, ACTION[v.action] || v.action, v.from ? ` (from v${v.from})` : ""),
       h("span", { class: "muted small pe-when" }, when(v.at)),
       h("span", { class: "pe-vbtns" },
         h("button", { class: "btn ghost", type: "button", title: `What changed between v${v.v} and the prompt in use`, onclick: () => compare(String(v.v), "current") }, "Compare"),
-        h("button", { class: "btn ghost", type: "button", title: `Put v${v.v} back in use (kept as a new version)`, onclick: e => restore(v.v, e.currentTarget) }, "Restore")))))
+        h("button", { class: "btn ghost", type: "button", title: `Put v${v.v} back in use (kept as a new version)`, onclick: e => restore(v.v, e.currentTarget) }, "Restore"),
+        h("button", { class: "btn ghost danger pe-del", type: "button", "aria-label": `Remove version ${v.v}`, disabled: v.v === newest,
+          title: v.v === newest ? "This is the version in use. Restore another version or reset first, then remove it."
+            : `Remove v${v.v} from the history for good`, onclick: () => forget.one(v.v) }, icon("trash", 13))))))
       : h("p", { class: "small muted" }, p.source === "watchlist" ? "No versions yet: the first save keeps your watchlist's edit as version 1."
         : "No versions yet: this is jobwatch's built-in prompt. Your first save is version 1."),
     h("div", { class: "pe-compare" }, "Compare", a, "with", b,

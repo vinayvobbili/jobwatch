@@ -55,6 +55,13 @@ def cmd_prompts(args):
         return _say(name, promptfiles.restore(watchlist, name, args.version))
     if action == "reset":
         return _say(name, promptfiles.reset(watchlist, name))
+    if action == "forget":
+        if not args.old and not args.version:
+            raise SystemExit("Say which version to remove (forget NAME VERSION), or --old for all but the one in use.")
+        got = promptfiles.forget(watchlist, name, args.version, old=args.old)
+        gone = ", ".join(f"v{v}" for v in got["removed"])
+        print(f"{name}: removed {gone} from the history for good." if gone else f"{name}: no old versions to remove.")
+        return
     raise ValueError(f"unknown action {action!r}")
 
 
@@ -159,4 +166,9 @@ def add_parser(sub):
     a.add_argument("version", metavar="N", help="the version number, from history")
     a = acts.add_parser("reset", help="go back to the built-in prompt (kept as a version too)")
     a.add_argument("name", metavar="NAME")
+    a = acts.add_parser("forget", help="remove a version from the history for good (its text leaves the file), or "
+                        "every old one with --old; the version in use stays")
+    a.add_argument("name", metavar="NAME")
+    a.add_argument("version", nargs="?", metavar="N", help="the version number, from history")
+    a.add_argument("--old", action="store_true", help="every version but the one in use")
     p.set_defaults(func=cmd_prompts, needs_config=False, format="text")

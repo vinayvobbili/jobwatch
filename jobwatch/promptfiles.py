@@ -118,7 +118,7 @@ def state(watchlist: Path, name: str, old: dict[str, str] | None = None) -> dict
 
 def _append(watchlist: Path, name: str, action: str, text: str | None, **more) -> dict:
     versions = history(watchlist, name)
-    item = {"v": (versions[-1]["v"] if versions else 0) + 1, "at": datetime.now().isoformat(timespec="seconds"),
+    item = {"v": max((x["v"] for x in versions), default=0) + 1, "at": datetime.now().isoformat(timespec="seconds"),
             "action": action, "text": text, **more}
     path = _log(folder(watchlist), name)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,6 +195,36 @@ def restore(watchlist: Path, name: str, which: str | int) -> dict:
             text = "\n\n".join([text.rstrip(), "\n".join("{" + k + "}" for k in left)])
     return save(watchlist, name, text, action="restore", **({"from": int(str(which).lstrip("v"))}
                                                             if str(which).lstrip("v").isdigit() else {}))
+
+
+def forget(watchlist: Path, name: str, which: str | int | None = None, old: bool = False) -> dict:
+    """Take versions out of the history for good: one (`which`) or every one but the text in use (`old`). The rest keep
+    their numbers. The version in use (the newest) is refused: put another back or reset first, and the text you meant
+    to remove is then an old version. The history file is rewritten whole and swapped in, so it is never half written.
+    -> {removed: [numbers], kept: how many versions are left}."""
+    promptbook.entry(name)
+    versions = history(watchlist, name)
+    if not versions:
+        raise PromptError(f"{name} has no versions to remove.")
+    in_use = versions[-1]["v"]
+    if old:
+        gone = [x["v"] for x in versions if x["v"] != in_use]
+        if not gone:
+            return {"removed": [], "kept": len(versions)}
+    else:
+        try:
+            v = int(str(which).strip().lower().lstrip("v"))
+        except ValueError:
+            raise PromptError(f"a version is a number from the history, not {which!r}") from None
+        if v not in [x["v"] for x in versions]:
+            raise PromptError(f"{name} has no version {v}: `jobwatch prompts history {name}` lists them")
+        if v == in_use:
+            raise PromptError(f"Version {v} is the one in use, so it can't be removed. Restore another version or "
+                              "reset to the built-in prompt first, then remove it.")
+        gone = [v]
+    keep = [x for x in versions if x["v"] not in gone]
+    _write(_log(folder(watchlist), name), "".join(json.dumps(x) + "\n" for x in keep))
+    return {"removed": gone, "kept": len(keep)}
 
 
 def diff(watchlist: Path, name: str, a: str | int = "default", b: str | int = "current") -> list[str]:

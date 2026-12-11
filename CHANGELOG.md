@@ -6,6 +6,11 @@
   person) by board or source, kind of work or company, week by week. Bars grow and overtake each other, the top 8
   shown, with the week large behind them and Pip cheering the leader. Replay, pause, restart, a scrubber and a speed;
   it follows the tab's dates. With reduced motion it holds still and the scrubber steps week by week.
+- New: **a prompt's versions can be removed for good.** In the prompt editor each old version has a delete button
+  and the history has "Clear old versions", both asking first; `jobwatch prompts forget NAME VERSION` and
+  `forget NAME --old` do the same. The text leaves the history file (rewritten whole), so a private detail pasted
+  into a prompt can be taken back out. The version in use can't be removed (restore another or reset first); the
+  others keep their numbers.
 - Changed: **`jobwatch ats` has a model read the posting's keywords** (through `llm.order`, else the chat's model),
   so plain phrases a recruiter searches for ("model serving", "fine-tuning") count, not only tools and acronyms.
   Read once per posting text and kept; a term counts only when the posting has it. With no model to answer, the

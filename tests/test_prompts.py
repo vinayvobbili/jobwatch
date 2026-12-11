@@ -134,3 +134,36 @@ def test_the_prompts_command(watchlist, tmp_path, capsys):
     with pytest.raises(SystemExit, match="must keep"):
         edit.write_text("Write the email.")
         run("set", "followup", str(edit))
+
+
+def test_a_version_can_be_removed_for_good_but_not_the_one_in_use(watchlist, capsys):
+    secret = cover.PROMPT.replace("two to four short paragraphs", "a note for Initech's Jane Doe")
+    for text in (secret, cover.PROMPT.replace("two to four", "three"), cover.PROMPT.replace("two to four", "five")):
+        promptfiles.save(watchlist, "cover", text)
+    log = promptfiles.folder(watchlist) / "history" / "cover.jsonl"
+    with pytest.raises(promptbook.PromptError, match=r"in use.*Restore another"):
+        promptfiles.forget(watchlist, "cover", 3)
+    assert promptfiles.forget(watchlist, "cover", 1) == {"removed": [1], "kept": 2}
+    assert "Jane Doe" not in log.read_text()  # gone from the file, not hidden
+    assert not list(log.parent.glob("*.new"))
+    assert [v["v"] for v in promptfiles.history(watchlist, "cover")] == [2, 3]
+    with pytest.raises(promptbook.PromptError, match="no version 1"):
+        promptfiles.version_text(watchlist, "cover", 1)
+    assert "three" in promptfiles.version_text(watchlist, "cover", 2)
+    assert promptfiles.diff(watchlist, "cover", 2, "current")  # a gap in the numbers is fine
+    assert promptfiles.restore(watchlist, "cover", 2)["version"] == 4  # numbers are never reused
+    promptfiles.save(watchlist, "cover", secret)  # a newest version that can't be removed until another is in use
+    with pytest.raises(promptbook.PromptError, match="in use"):
+        promptfiles.forget(watchlist, "cover", 5)
+    assert promptfiles.restore(watchlist, "cover", 4)["version"] == 6
+    assert promptfiles.forget(watchlist, "cover", 5)["removed"] == [5]
+
+    app = App(watchlist)
+    got = promptweb.post_prompt_forget(app, {"name": "cover", "old": True})
+    assert got["removed"] == [2, 3, 4] and got["prompt"]["versions"] == 1
+    assert [v["v"] for v in promptfiles.history(watchlist, "cover")] == [6]
+    assert promptfiles.forget(watchlist, "cover", old=True)["removed"] == []
+    cli.main(["-c", str(watchlist), "prompts", "forget", "cover", "--old"])
+    assert "no old versions" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="in use"):
+        cli.main(["-c", str(watchlist), "prompts", "forget", "cover", "6"])
