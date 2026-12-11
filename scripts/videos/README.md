@@ -43,6 +43,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |
+| `swap_end_card.py` | Replaces only the closing card of a finished video, keeping its sound (`python scripts/videos/swap_end_card.py OLD.mp4 NEW.mp4 --demo-closing`) |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |
 | `build.py` | Records the scenes, assembles the reel, renders it, writes its captions, a subtitled review copy (`OUT/review-with-subtitles/NAME.mp4`), and fails when the narration doesn't match |
 | `band.py` | Finds the flat grey strip a recording sometimes has along its bottom; build.py records the video again when it does (`python scripts/videos/band.py CLIP.mp4`) |
