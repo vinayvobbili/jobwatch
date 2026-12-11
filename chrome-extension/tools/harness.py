@@ -32,6 +32,7 @@ HOSTS = ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "j
          "my.greenhouse.io", "initech.wd5.myworkdayjobs.com", "apply.workable.com")
 TLS_HOSTS = ("jobs.ashbyhq.com", "apply.workable.com")
 ROUTES = [
+    (r"^/jobs/platform-engineer$", "job-posting.html"),  # the videos' job posting (careers.initech.example)
     (r"^/hostile$", "hostile.html"),  # a page that hides questions and fakes a Submit (careers.initech.example)
     (r"^/hostile-frame$", "hostile-frame.html"),  # the see-through frame it holds, from another site
     (r"^/initech/j/\w+/apply/?$", "workable.html"),

@@ -36,8 +36,9 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `tutorials.py` | The seven tutorials |
 | `extension.py` | The extension's demo: its answers, its "check" tags, the panel docked beside a LinkedIn list |
 | `beside.py` | An application's form and the side panel recorded side by side, so the tags sit inside the form |
+| `realpages.py` | The company's pages from a real Chromium: the job posting (recorded), the side panel coming in beside the application, and the forms in the opening's "same form" picture. Nothing of a company's page is drawn |
 | `gif.py` | `site/demo.gif`: Today, the extension on an application, the tracked applications |
-| `cards.py` | The title card (silent 3 s), the warm opening with its drawn pictures, the turn, the bridge cards (a company's job board, the toolbar icon and the panel sliding in) and the closing card with the next step, with Pip. The tour's last card is `chrome-extension/tools/pip_slide.py`'s, shared with the on-form suggestions video |
+| `cards.py` | The title card (silent 3 s), the warm opening with its drawn pictures, the turn, the bridge cards and the closing card with the next step, with Pip. The tour's last card is `chrome-extension/tools/pip_slide.py`'s, shared with the on-form suggestions video |
 | `install_card.py` | The two ways to install, as worded on the getting-started card and the tour's closing card |
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |

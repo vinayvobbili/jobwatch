@@ -133,18 +133,20 @@ def opening_delays(delays: list[float], hero: str = "") -> list[float]:
     return list(delays) if hero else [0.4, *delays[1:]]
 
 
-def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str = "") -> str:
+def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str = "",
+                 shots: list[str] | None = None) -> str:
     """The warm opening: the problem in the middle, drawn as the voice says it, and a small Pip in a corner.
 
     `pictures` are (name in pictures.PICTURES, label); `delays` are when each drops in (seconds, in step with the
     narration). `hero` ("gears": the moving parts) is drawn big for the first line and leaves as the first picture
     arrives; without one the first picture is there from the start. Animated with CSS only (slidecast steps the
-    animations frame by frame); the last frame holds for as long as the narration runs."""
+    animations frame by frame); the last frame holds for as long as the narration runs. `shots` are the real pictures
+    of application forms that the "form" picture shows (realpages.opening_shots)."""
     import pictures as art
 
     delays = opening_delays(delays, hero)
     cells = "".join(
-        f'<figure class="pic" style="animation-delay:{delays[i]:.2f}s">{art.art(key)}'
+        f'<figure class="pic" style="animation-delay:{delays[i]:.2f}s">{art.art(key, shots)}'
         f'<figcaption>{html.escape(label)}</figcaption></figure>' for i, (key, label) in enumerate(pictures))
     width = {1: 820, 2: 700, 3: 560}[len(pictures)]
     big = f'<div class="hero">{getattr(art, hero)()}</div>' if hero else ""
@@ -200,83 +202,9 @@ def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = ()) 
     return _page(css, body, drawing)
 
 
-WINDOW = """
-.win { position: absolute; left: 210px; top: 100px; width: 1500px; height: 880px; border-radius: 22px; overflow: hidden;
-  background: #fff; box-shadow: 0 50px 120px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.2); color: #2a2150; }
-.chrome { height: 84px; background: #e9e6fb; display: flex; align-items: center; gap: 18px; padding: 0 26px; }
-.dots { display: flex; gap: 10px; } .dots i { width: 16px; height: 16px; border-radius: 50%; background: #ff5f57; }
-.dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
-.url { flex: 1; height: 48px; border-radius: 24px; background: #fff; display: flex; align-items: center; padding: 0 24px;
-  font-size: 26px; color: #5b5380; }
-.tools { display: flex; align-items: center; gap: 18px; }
-.tool { width: 44px; height: 44px; border-radius: 12px; background: #cfc9ee; }
-.page { padding: 56px 80px; }
-.bar { height: 18px; border-radius: 9px; background: #e6e2fa; margin-top: 20px; }
-"""
-
-
 def icon_uri() -> str:
     """The extension's toolbar icon, to put in a page."""
     return "data:image/png;base64," + base64.b64encode(ICON.read_bytes()).decode()
-
-
-def jobboard_card() -> str:
-    """A company's own job board opening in a new browser tab: an invented company and a neutral page of our own
-    style (no real board's layout or brand), with the Apply button the application starts from."""
-    css = WINDOW + f"""
-    .jwi {{ width: 52px; height: 52px; border-radius: 14px; background: url({icon_uri()}) center/cover; }}""" + """
-    .win { animation: grow .9s .2s cubic-bezier(.2,1,.3,1) both; transform-origin: 14% 96%; }
-    @keyframes grow { from { opacity: 0; transform: scale(.25); } to { opacity: 1; transform: none; } }
-    h2 { font-size: 40px; color: #7c5cff; letter-spacing: -.01em; }
-    h1 { font-size: 78px; margin-top: 30px; letter-spacing: -.02em; }
-    .meta { margin-top: 20px; display: flex; gap: 16px; }
-    .meta span { font-size: 30px; padding: 8px 24px; border-radius: 30px; background: #efecff; font-weight: 650; }
-    .apply { display: inline-block; margin-top: 56px; font-size: 40px; font-weight: 750; color: #fff; padding: 20px 54px;
-      border-radius: 18px; background: linear-gradient(135deg, #7c5cff, #c55cff); }
-    """
-    body = ('<div class="win"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div>'
-            '<div class="url">careers.initech.example/jobs/platform-engineer</div>'
-            '<div class="tools"><div class="tool"></div><div class="tool"></div><div class="jwi"></div></div></div>'
-            '<div class="page"><h2>Initech Careers</h2><h1>Platform Engineer</h1>'
-            '<div class="meta"><span>Remote</span><span>Full time</span></div>'
-            '<div class="bar" style="width:70%"></div><div class="bar" style="width:62%"></div>'
-            '<div class="bar" style="width:66%"></div><div class="bar" style="width:48%"></div>'
-            '<span class="apply">Apply for this job</span></div></div>')
-    return _page(css, body)
-
-
-def toolbar_card() -> str:
-    """Where the side panel comes from: the browser's toolbar with the jobwatch icon ringed, a click, and the panel
-    sliding in from the right edge. The real panel (and its glowing Fill button) takes over in the next scene."""
-    icon = icon_uri()
-    css = WINDOW + """
-    .jw { position: relative; width: 52px; height: 52px; border-radius: 14px; background: url(ICON) center/cover;
-      animation: ring 1.2s 1.4s 2 ease-out; box-shadow: 0 0 0 0 rgba(124,92,255,0); }
-    .jw::after { content: ""; position: absolute; inset: -10px; border-radius: 22px; border: 5px solid #7c5cff;
-      box-shadow: 0 0 30px 6px rgba(124,92,255,.7); opacity: 0; animation: show .5s .7s forwards; }
-    @keyframes show { to { opacity: 1; } }
-    @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(124,92,255,.7); } 100% { box-shadow: 0 0 0 28px rgba(124,92,255,0); } }
-    .cursor { position: absolute; left: 700px; top: 520px; width: 52px; height: 52px; z-index: 5;
-      animation: glide 1.3s .3s cubic-bezier(.4,0,.2,1) forwards; }
-    @keyframes glide { to { left: 1396px; top: 40px; } }
-    .panel { position: absolute; right: 0; top: 84px; bottom: 0; width: 460px; background: #fff; z-index: 4;
-      box-shadow: -14px 0 50px rgba(30,20,80,.3); border-left: 2px solid #d9d3ff; transform: translateX(110%);
-      animation: slide .8s 1.9s cubic-bezier(.2,1,.3,1) forwards; padding: 30px; }
-    @keyframes slide { to { transform: none; } }
-    .panel h3 { display: flex; align-items: center; gap: 16px; font-size: 40px; }
-    .panel h3 i { width: 52px; height: 52px; border-radius: 14px; background: url(ICON) center/cover; }
-    h1 { font-size: 54px; } .field { margin-top: 26px; height: 56px; border-radius: 12px; border: 3px solid #e6e2fa; }
-    """.replace("ICON", icon)
-    body = ('<div class="win"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div>'
-            '<div class="url">careers.initech.example/jobs/platform-engineer/apply</div>'
-            '<div class="tools"><div class="tool"></div><div class="tool"></div><div class="jw"></div></div></div>'
-            '<div class="page" style="width:1030px"><h1>Apply to Initech</h1><div class="field"></div>'
-            '<div class="field"></div><div class="field"></div><div class="field" style="height:140px"></div></div>'
-            '<svg class="cursor" viewBox="0 0 24 24"><path d="M3 2 L3 19 L8 15 L11 22 L14 21 L11 14 L18 14 Z" '
-            'fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>'
-            '<div class="panel"><h3><i></i>jobwatch</h3>'
-            '<div class="bar" style="margin-top:34px"></div><div class="bar" style="width:60%"></div></div></div>')
-    return _page(css, body)
 
 
 def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
@@ -292,8 +220,11 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(EXTENSION_TOOLS))
     delays = cue_times(video.problem_say, video.problem_cues)
+    import realpages
+
     pages = {"title": title_card(video.subtitle),
-             "opener": opener_scene(video.problem_art, delays, video.problem_hero),
+             "opener": opener_scene(video.problem_art, delays, video.problem_hero,
+                                    realpages.opening_shots(video.problem_art, out / "stills")),
              "turn": turn_card(video.tagline), "closing": closing_card(*video.closing)}
     if video.finale:
         pages["finale"] = finale_card(video.finale)

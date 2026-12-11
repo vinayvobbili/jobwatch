@@ -4,9 +4,9 @@ picture per part of the problem), bridges every change of place, and ends on wha
 
 from __future__ import annotations
 
-import cards
 from common import Scene, Video
 from extension import form_url, list_url
+from realpages import posting_scene
 from stories import (
     APPLY_SAY,
     INSTALL,
@@ -117,14 +117,14 @@ TUTORIALS: dict[str, Video] = {
          Scene("Press Queue on the ones worth applying to. The Queue tab is your short list, and Prepare on a card "
                "gets your resume and cover letter ready.", queue_one, name="queue"),
          Scene("Or use Quick triage, one job at a time. Press Q to queue, or S to skip.", triage, name="triage"),
-         Scene("When you are ready, press Apply. It opens the posting on the company's own job board.",
-               html=cards.jobboard_card(), seconds=5.0, name="jobboard"),
+         posting_scene("When you are ready, press Apply. It opens the posting on the company's own job board."),
          Scene("Apply there, and press Submit yourself. With the jobwatch extension, it's recorded for you.",
                recorded, start="queue", name="applied"),
          Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
                start="applied", name="track"),
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
-        demo="more", problem_cues=("a dozen tabs", "a spreadsheet"),
+        demo="more", extension=True,  # for the demo's job posting page
+        problem_cues=("a dozen tabs", "a spreadsheet"),
         turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. Here is a ten-minute routine.",
         closing=("Tomorrow morning, give it ten minutes.", "Next: Where the AI runs"),
         closing_say="Tomorrow, give it ten minutes. Next, watch Where the AI runs."),

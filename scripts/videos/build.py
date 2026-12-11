@@ -25,6 +25,7 @@ import cards
 import extension
 import frame
 import narration_check
+import realpages
 from beside import beside
 from common import (
     EXTENSION_TOOLS,
@@ -151,7 +152,8 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues)
-    reel.problem(cards.opener_scene(video.problem_art, delays, video.problem_hero), video.problem_say,
+    shots = realpages.opening_shots(video.problem_art, where / "stills")
+    reel.problem(cards.opener_scene(video.problem_art, delays, video.problem_hero, shots), video.problem_say,
                  seconds=seconds)
     reel.add_animated(cards.turn_card(video.tagline), video.turn, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):

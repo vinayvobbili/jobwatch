@@ -5,10 +5,10 @@ Short, plain sentences. Show the page and the side panel, never a command: insta
 
 from __future__ import annotations
 
-import cards
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
 from install_card import INSTALL, WAYS
+from realpages import posting_scene, toolbar_card
 
 ABOUT = "Senior software engineer. I want to build LLM products again, and I'd rather join a smaller company."
 
@@ -504,12 +504,12 @@ def prepare_job(rec, demo):
 
 def apply_bridge() -> list[Scene]:
     """Where the extension's scene comes from (the Queue to the company's form is the jump the viewer lost): the Queue
-    held on Apply while the first line is read, the company's job board opening, then the toolbar icon and the panel
-    sliding in. The next scene opens on the real panel."""
+    held on Apply while the first line is read, the company's job board, recorded, then the toolbar icon and the panel
+    coming in (realpages.py). The next scene opens on the real panel."""
     return [Scene(PREPARE_SAY, prepare_job, start="queue", name="prepare"),
             Scene(APPLY_BRIDGE, apply_button, start="queue", name="apply-bridge"),
-            Scene(BOARD_SAY, html=cards.jobboard_card(), seconds=6.0, name="jobboard"),
-            Scene(ICON_SAY, html=cards.toolbar_card(), seconds=5.0, name="toolbar")]
+            posting_scene(BOARD_SAY, click_cue="To fill"),
+            Scene(ICON_SAY, html=toolbar_card, seconds=5.0, name="toolbar")]
 
 
 def edits_scene() -> Scene:

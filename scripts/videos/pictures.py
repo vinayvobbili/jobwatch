@@ -1,6 +1,7 @@
 # ruff: noqa: E501
 """Original drawn pictures for the videos' opening scene: small SVG illustrations on made-up data (Initech, Globex,
-Umbrella), in jobwatch's violet look. No real site's logo, colours or page is imitated.
+Umbrella), in jobwatch's violet look. No real site's logo, colours or page is imitated. The application form is not
+drawn: "form" frames real pictures of the demo's forms (realpages.form_stills).
 
     art("spreadsheet")   # the SVG markup of one picture (viewBox 560 x 420)
 
@@ -68,23 +69,27 @@ def boards() -> str:
     return svg("".join(body))
 
 
-def form() -> str:
-    body = []
-    for dx, dy, op in ((44, 34, .45), (22, 17, .7)):  # the same form, again and again
-        body.append(paper(dx, dy, 470, 340, fill="#ffffff", extra=f'opacity="{op}"'))
-    body.append(paper(0, 0, 470, 340, fill="#ffffff"))
-    # the typing caret is part of the text, so the renderer puts it after the last letter whatever the font measures
-    caret = f'<tspan dx="3" fill="{VIOLET}" font-weight="400">|</tspan>'
-    labels = [("Name", "Maya Lee"), ("Email", "maya@example.com"), ("Notice period", "2 weeks"),
-              ("Why us?", "I love your mission and" + caret)]
-    for i, (label, value) in enumerate(labels):
-        y = 34 + i * 76
-        body += [text(30, y + 14, label, 20, "#6a6296", 600), paper(28, y + 24, 414, 38, fill=PAPER, stroke=MIST, r=10),
-                 text(42, y + 51, value, 22)]
-    body.append(f'<g transform="translate(470 250) rotate(10)"><circle r="50" fill="{VIOLET}"/>'
-                f'<path d="M-22 -8 A24 24 0 1 1 -6 22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
-                f'<path d="M-30 -22 L-16 -4 L-38 0 Z" fill="#fff"/></g>')
-    return svg(f'<g transform="translate(20 28)">{"".join(body)}</g>')
+def window(x: int, y: int, shot: str) -> str:
+    """A small browser window holding `shot`, a real picture of a page (blank without one)."""
+    clip = f"win-{x}-{y}"
+    image = (f'<image href="{shot}" x="{x}" y="{y + 34}" width="480" height="286" preserveAspectRatio="xMidYMin slice" '
+             f'clip-path="url(#{clip})"/>') if shot else ""
+    dots = "".join(f'<circle cx="{x + 22 + i * 20}" cy="{y + 17}" r="6" fill="{c}"/>'
+                   for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840")))
+    return (f'<clipPath id="{clip}"><rect x="{x}" y="{y}" width="480" height="320" rx="18"/></clipPath>' +
+            paper(x, y, 480, 320, fill="#ffffff") +
+            f'<rect x="{x}" y="{y}" width="480" height="34" fill="{MIST}" clip-path="url(#{clip})"/>' + dots + image +
+            f'<rect x="{x}" y="{y}" width="480" height="320" rx="18" fill="none" stroke="{VIOLET}" stroke-width="4"/>')
+
+
+def form(shots: list[str] | None = None) -> str:
+    """The same form again and again: real pictures of application forms (`shots`, back one first), stacked."""
+    back, front = (shots or ["", ""])[:2]
+    body = [window(52, 0, back), window(0, 78, front),  # the back one's company shows above the front one
+            f'<g transform="translate(480 300) rotate(10)"><circle r="50" fill="{VIOLET}"/>'
+            f'<path d="M-22 -8 A24 24 0 1 1 -6 22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
+            f'<path d="M-30 -22 L-16 -4 L-38 0 Z" fill="#fff"/></g>']
+    return svg(f'<g transform="translate(14 4)">{"".join(body)}</g>')
 
 
 def tabs() -> str:
@@ -216,9 +221,9 @@ PICTURES = {fn.__name__: fn for fn in (spreadsheet, boards, form, tabs, laptop, 
                                        stories, balance, people, resume, titles)}
 
 
-def art(key: str) -> str:
-    """The SVG of picture `key` (a name in PICTURES)."""
-    return PICTURES[key]()
+def art(key: str, shots: list[str] | None = None) -> str:
+    """The SVG of picture `key` (a name in PICTURES); `shots` go into the one that shows real pages, "form"."""
+    return form(shots) if key == "form" else PICTURES[key]()
 
 
 # -- "a lot of moving parts": four meshing gears, each carrying one part of a job hunt ---------------------------------

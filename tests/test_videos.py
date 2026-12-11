@@ -29,7 +29,8 @@ def stories():
         yield loaded
     finally:
         sys.path.remove(str(VIDEOS))
-        for name in ("common", "pictures", "cards", "stories", "tutorials", "extension", "install_card"):
+        for name in ("common", "pictures", "cards", "stories", "tutorials", "extension", "install_card", "realpages",
+                     "frame"):
             sys.modules.pop(name, None)
 
 
@@ -103,7 +104,7 @@ def test_the_scenes_with_the_side_panel_load_the_extension(stories):
 
 def test_no_real_pay_figure_is_written_in_the_story_files(stories):
     forbidden = re.compile(r"\b(200|185|225|240|250)\s?K\b|\b(200|185|225|240|250),?000\b")
-    for name in ("common", "cards", "stories", "tutorials", "extension", "build"):
+    for name in ("common", "cards", "stories", "tutorials", "extension", "build", "realpages"):
         text = (VIDEOS / f"{name}.py").read_text(encoding="utf-8")
         assert not forbidden.search(text), name
     assert not forbidden.search((VIDEOS.parent / "demo" / "seed.py").read_text(encoding="utf-8").split("BOARDS")[0])
@@ -180,11 +181,6 @@ def test_a_title_breaks_at_a_sentence_or_a_comma_and_only_when_it_must(stories):
     assert fit("Your job hunt shouldn't be a full-time job", 25) == ["Your job hunt shouldn't", "be a full-time job"]
 
 
-def test_the_drawn_forms_typing_caret_follows_its_text(stories):
-    """A caret placed at a fixed x landed inside the last word."""
-    assert "mission and<tspan" in stories["pictures"].form()
-
-
 def test_every_video_opens_warm_with_context_then_pictures_not_pills(stories):
     """The narration's first words are context, never a question or a grind; the card has Pip small in a corner and
     one drawn picture per part of the problem with a label of at most two words; the voice carries the rest."""
@@ -222,3 +218,12 @@ def test_the_application_form_is_bridged_from_the_queue_in_every_video_that_show
         if "apply" in scenes:
             at = scenes.index("apply")
             assert scenes[at - 3:at] == ["apply-bridge", "jobboard", "toolbar"], name
+
+
+def test_a_companys_job_page_is_recorded_from_a_real_browser_never_drawn(stories):
+    for name, video in all_videos(stories).items():
+        for scene in video.scenes:
+            if scene.name == "jobboard":
+                assert scene.run and not scene.html, name
+                assert video.extension, name  # the demo's pages are served with the extension's stack
+                assert scene.address.startswith("careers.initech.example/"), name

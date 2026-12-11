@@ -23,6 +23,11 @@ fieldset div { margin: 4px 0; }
 .drop-zone input { display: block; margin-bottom: 4px; }
 .ashby-application-form-submit-button { margin-top: 10px; font: 600 17px/1 inherit; font-family: inherit; color: #fff; background: #0f766e;
        border: 0; border-radius: 10px; padding: 14px 28px; cursor: pointer; }
+.posting { background: #fff; border: 1px solid #e3e6ef; border-radius: 14px; padding: 8px 26px 26px; }
+.posting h2 { font-size: 18px; margin: 18px 0 6px; }
+.posting p, .posting ul { margin: 0; }
+.posting .apply { display: inline-block; margin-top: 22px; font-weight: 600; font-size: 17px; color: #fff; background: #0f766e;
+       border-radius: 10px; padding: 12px 28px; text-decoration: none; }
 .field-error { color: #b00020; }
 .confirmation { background: #fff; border: 1px solid #b7e4d8; border-radius: 14px; padding: 40px 28px; text-align: center; font-size: 20px; }
 .confirmation b { display: block; font-size: 26px; color: #0f5f58; margin-bottom: 6px; }
