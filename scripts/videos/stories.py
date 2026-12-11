@@ -140,6 +140,13 @@ def queue_tab(rec, demo):
     rec.hold(0.8)
 
 
+def referral_first(rec, demo):
+    """The Queue tab before applying: the card says you know someone there, and names them."""
+    rec.hold(0.4)
+    ring(rec, said(rec, "You know 1 person there"), hold=1.6)
+    ring(rec, said(rec, "Sam Whitfield").locator("xpath=.."), hold=1.8)  # the whole line: who, and how well
+
+
 def recorded(rec, demo):
     """From the Queue to Applications, where a submitted application lands."""
     rec.hold(2.5)

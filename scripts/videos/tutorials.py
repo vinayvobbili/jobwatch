@@ -35,6 +35,7 @@ from stories import (
     queue_one,
     quiet,
     recorded,
+    referral_first,
     referrals,
     settings_alerts,
     sub,
@@ -152,6 +153,8 @@ TUTORIALS: dict[str, Video] = {
         "Most forms ask for the same details, again and again.",
         [Scene("Jobs you queue on Today wait on the Queue tab, in the order to apply to them. "
                "The steps on the left are the routine for each job.", open_queue, name="queue"),
+         Scene("Know someone there? Ask for a referral before you apply. It beats a cold application.",
+               referral_first, start="queue", name="referral"),
          *apply_bridge(),
          Scene(APPLY_SAY, ext_apply, start=form_url, side=True, name="apply"),
          edits_scene(),
@@ -205,19 +208,20 @@ TUTORIALS: dict[str, Video] = {
         "jobwatch-07-comps-and-contacts", "Comps and contacts: compare options, and ask the right person.",
         [("balance", "Offers"), ("people", "Contacts")],
         "Good news: you have options. "
-        "Now the hard part is how to compare offers, and who can help.",
-        [Scene("The Comps tab compares the jobs you're still in the running for, and says why.", comps,
+        "Now the hard part is how to compare offers, and who can get you in.",
+        [Scene("It ranks the jobs you're still in the running for, and says why.", comps,
                start="comps", name="comps"),
          Scene("Below, stage, next step and pay a year sit side by side. The best figure gets a star.", comps_rows,
                start="comps", name="rows"),
-         Scene("Next, who can help. A referral is when someone inside puts in a word for you. Your LinkedIn "
-               "connections export, which you download from LinkedIn, shows who you know at each company. "
+         Scene("Next, who can help. A referral is someone inside putting in a word for you. Ask before you apply: "
+               "it beats a cold application. Your LinkedIn connections export, which you download from LinkedIn, "
+               "shows who you know at each company. "
                "Mark whom to ask first.", referrals, start="referrals", name="referrals"),
          Scene("Your connections file goes in under Settings, People and pay. It stays on this computer.",
                settings_people, start="settings/people", name="people")],
-        demo="more", problem_cues=("compare offers", "who can help"),
+        demo="more", problem_cues=("compare offers", "who can get you in"),
         turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. "
-                 "Comps means compensation: what each job pays.",
+                 "Comps means comparisons: your opportunities, side by side.",
         closing=("That is the tour. Open jobwatch, and press Let's start.", "Or start again: Getting started"),
         closing_say="That is the tour. Press Let's start in jobwatch."),
 }
