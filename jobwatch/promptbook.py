@@ -101,6 +101,7 @@ def entries() -> dict[str, Entry]:
 @cache
 def _own() -> tuple[Entry, ...]:
     from . import (
+        atsai,
         autofill,
         chat,
         claims,
@@ -178,6 +179,9 @@ def _own() -> tuple[Entry, ...]:
         Entry("headline", "Writing", "Resume headline and summary", "The headline and summary at the top of a "
               "tailored resume, from your facts only.", fitwording.PROMPT, ("titles", "posting", "resume"),
               request=fitwording.ASK),
+        Entry("ats_terms", "Writing", "ATS keywords", "The keywords a recruiter would search for, read from a "
+              "posting for the ATS check.", atsai.SYSTEM, (), ((GUARD, atsai.GUARD), (FORMAT, atsai.FORMAT)),
+              optional=("most",), request="The posting, in <posting>."),
         Entry("form_answer", "Application forms", "Form answer", "A drafted answer to an open question on an "
               "application form.", autofill.DRAFT, ("words", "context"),
               ((FORMAT, autofill.DRAFT_FORMAT), (GUARD, autofill.PAGE)), request=form_request),

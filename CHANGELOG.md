@@ -13,8 +13,8 @@
 - Changed: **Insights' Funnel is a funnel**: centred stages that narrow, as tall as the card beside it, with each
   step's name, count and percent beside its stage.
 - New: **every prompt jobwatch sends a model can be edited, with its history.** Settings > AI & fit scores > Prompts
-  lists all 32 (fit scores, chat, prep, stories, mock interviews, drills, cover letters, follow-ups, outreach,
-  replies, forms, onboarding); each opens in a large editor. `jobwatch prompts` does the same from the terminal
+  lists all 33 (fit scores, chat, prep, stories, mock interviews, drills, cover letters, follow-ups, outreach,
+  replies, ATS keywords, forms, onboarding); each opens in a large editor. `jobwatch prompts` does the same from the terminal
   (`list`, `show`, `edit`, `set`, `history`, `diff`, `restore`, `reset`). Edits live in a `prompts` folder beside
   the watchlist; every save, restore and reset is kept as a version you can compare with any other or with the
   built-in one. An edit that drops a placeholder the prompt fills in is refused. What stays fixed: the lines that
