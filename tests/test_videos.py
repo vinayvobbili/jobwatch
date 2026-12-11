@@ -29,7 +29,7 @@ def stories():
         yield loaded
     finally:
         sys.path.remove(str(VIDEOS))
-        for name in ("common", "pictures", "cards", "stories", "tutorials", "extension"):
+        for name in ("common", "pictures", "cards", "stories", "tutorials", "extension", "install_card"):
             sys.modules.pop(name, None)
 
 
@@ -41,8 +41,9 @@ def estimated_length(stories, video) -> float:
     """Title card, opening, the turn, each scene held for its voice, and the closing card."""
     say = stories["common"].seconds_to_say
     scenes = sum((s.seconds if s.html else max(s.min_seconds, say(s.say))) + 0.3 for s in video.scenes)
+    finale = max(4.5, say(video.finale_say)) if video.finale else 0.0
     return (3.0 + stories["common"].problem_seconds(video.problem_say) + say(video.turn) + scenes
-            + max(6.0, say(video.closing_say)))
+            + max(6.0, say(video.closing_say)) + finale)
 
 
 def test_the_capture_has_the_frames_aspect_ratio_and_is_recorded_at_the_viewport_size(stories):
@@ -74,12 +75,30 @@ def test_the_tour_is_about_two_minutes(stories):
 
 def test_installing_names_both_ways_and_shows_no_command(stories):
     for name, video in all_videos(stories).items():
-        closing = [*video.closing[:2], *(way for ways in video.closing[2:] for way in ways)]
+        closing = [*video.closing[:2], *(word for way in video.closing[2:3] for pair in way for word in pair)]
         said = " ".join([video.problem_say, video.closing_say, *closing, *(s.say for s in video.scenes)])
         cards_shown = " ".join(s.html for s in video.scenes if isinstance(s.html, str))
         for command in ("uv tool", "curl -", "jobwatch ui", "I applied"):
             assert command not in said + cards_shown, (name, command)
     assert "jobwatch.mcpb" in stories["stories"].INSTALL and "terminal" in stories["stories"].INSTALL
+
+
+def test_no_opening_names_the_product_before_it_is_introduced(stories):
+    for name, video in all_videos(stories).items():
+        assert "jobwatch" not in video.problem_say.lower(), name
+        assert video.turn.startswith("Meet jobwatch."), name
+
+
+def test_the_tours_last_card_links_the_extensions_web_store_page(stories):
+    pytest.importorskip("segno")
+    tour = stories["stories"].VIDEOS["jobwatch-demo"]
+    page = stories["cards"].finale_card(tour.finale)
+    assert "More applying." in page and tour.finale in page and "github.com/vinayvobbili/jobwatch" in page
+    assert 'class="qr"' in page and "Get it on the Chrome Web Store" in page
+    import pip_slide
+
+    listing = Path(__file__).resolve().parents[1] / "chrome-extension" / "CHROMEWEBSTORE.md"
+    assert pip_slide.STORE_URL in listing.read_text(encoding="utf-8")
 
 
 def test_the_scenes_with_the_side_panel_load_the_extension(stories):

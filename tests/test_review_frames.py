@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "videos"))
 
-import review_frames  # noqa: E402
+import review_frames
 
 
 def test_plan_drops_ticks_next_to_cuts():

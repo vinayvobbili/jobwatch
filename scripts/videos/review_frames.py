@@ -59,8 +59,9 @@ def extract(video: Path, out: Path, every: float = 5.0, threshold: float = 0.3) 
     frames = []
     for second, kind in plan(cut_times(video, threshold), duration(video), every):
         target = out / name(second, kind)
-        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{second}", "-i", str(video),
-                        "-frames:v", "1", "-vf", "scale=960:-1", "-q:v", "4", str(target)], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{second}",
+                        "-i", str(video), "-frames:v", "1", "-vf", "scale=960:-1", "-q:v", "4", str(target)],
+                       check=True)
         frames.append(target)
     return frames
 

@@ -100,7 +100,9 @@ class Video:
     then the problem in one matter-of-fact beat); `problem_cues` are the phrases of that narration where each picture
     drops in. demo: which demo to seed (see demo_running), unless a scene says otherwise. extension: load the Chrome
     extension. max_seconds: the length this video must stay under. closing: the closing card's text (what to do now,
-    what comes next, optionally the ways to install it) and `closing_say` what the voice says over it.
+    what comes next, optionally the ways to install it and a line under them) and `closing_say` what the voice says
+    over it. finale: for a video that ends on the shared "Less typing. More applying." card after the closing one,
+    the line under its headline, and `finale_say` what the voice says over it.
     """
 
     name: str
@@ -117,6 +119,8 @@ class Video:
     turn_say: str = ""  # what the voice says over it (default: "Meet jobwatch." and the tagline)
     closing: tuple = ("", "")
     closing_say: str = ""
+    finale: str = ""
+    finale_say: str = ""
 
     @property
     def problem_intro(self) -> str:

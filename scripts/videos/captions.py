@@ -7,9 +7,10 @@ videos already rendered, without rendering anything: it reads the segments' leng
 lengths (sNNN.wav) that the render left in OUT/videos/NAME/work. The captions follow what the voice said then, so
 write them before editing a narration, and rebuild the video after.
 
-A reel is: a silent title card, the opening, the turn, one segment per scene, and the closing card. Each
-segment's narration starts with the segment; its words are spread over the spoken line's length, a sentence at a time
-(a long sentence is cut at its commas, then at spaces), in proportion to the letters each cue holds.
+A reel is: a silent title card, the opening, the turn, one segment per scene, the closing card, and for the tour
+its last card. Each segment's narration starts with the segment; its words are spread over the spoken line's
+length, a sentence at a time (a long sentence is cut at its commas, then at spaces), in proportion to the
+letters each cue holds.
 """
 
 from __future__ import annotations
@@ -26,7 +27,8 @@ MAX_CHARS = 80  # a cue is at most this many letters: two short lines, never a p
 
 def narrations(video) -> list[str]:
     """What each segment of the reel says, in order ("" for the silent title card)."""
-    return ["", video.problem_say, video.turn, *(scene.say for scene in video.scenes), video.closing_say]
+    return ["", video.problem_say, video.turn, *(scene.say for scene in video.scenes), video.closing_say,
+            *([video.finale_say] if getattr(video, "finale", "") else [])]
 
 
 def split_text(text: str, limit: int = MAX_CHARS) -> list[str]:

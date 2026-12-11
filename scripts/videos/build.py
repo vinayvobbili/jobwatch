@@ -134,6 +134,7 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     """The reel: title card, the warm opening, the turn, the clips with their narration, and the closing card."""
     where = work / video.name
     keep_old(where, video.name, keep_as)
+    keep_old(work / "review-with-subtitles", video.name, keep_as)
     # Nothing is carried over from the last render: its sNNN files are what the narration check and captions read.
     shutil.rmtree(where / "work", ignore_errors=True)
     clips = in_browser_window(video, clips, where)
@@ -159,6 +160,8 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
         else:
             reel.add_clip(clip, scene.say, tail_pad=0.3)
     reel.add_animated(cards.closing_card(*video.closing), video.closing_say, seconds=6.0, tail_pad=1.0)
+    if video.finale:
+        reel.add_animated(cards.finale_card(video.finale), video.finale_say, seconds=4.5, tail_pad=1.0)
     out = where / f"{video.name}.mp4"
     reel.render(out, make_poster=True, workdir=where / "work", youtube=youtube, cache=False)
     vtt = captions.write_for(video, where)

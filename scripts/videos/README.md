@@ -37,7 +37,8 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `extension.py` | The extension's demo: its answers, its "check" tags, the panel docked beside a LinkedIn list |
 | `beside.py` | An application's form and the side panel recorded side by side, so the tags sit inside the form |
 | `gif.py` | `site/demo.gif`: Today, the extension on an application, the tracked applications |
-| `cards.py` | The title card (silent 3 s), the warm opening with its drawn pictures, the turn, the bridge cards (a company's job board, the toolbar icon and the panel sliding in) and the closing card with the next step, with Pip |
+| `cards.py` | The title card (silent 3 s), the warm opening with its drawn pictures, the turn, the bridge cards (a company's job board, the toolbar icon and the panel sliding in) and the closing card with the next step, with Pip. The tour's last card is `chrome-extension/tools/pip_slide.py`'s, shared with the on-form suggestions video |
+| `install_card.py` | The two ways to install, as worded on the getting-started card and the tour's closing card |
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
@@ -51,8 +52,8 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `captions.py` | `NAME.vtt` from the narration and the rendered segments' lengths; run alone it captions videos already rendered, with no re-render (`python scripts/videos/captions.py`, then `publish.py --captions-only`) |
 
 The story follows slidecast's shape, warmed: a silent title card, a warm opening (a bright emoji and a smiling Pip while
-the voice sets the context, then one drawn picture per part of the problem), "Meet jobwatch. Your job hunt shouldn't be a
-full-time job." at the turn, the walkthrough with a bridge line before every change of place, and a closing card that
+the voice sets the context, then one drawn picture per part of the problem; the opening never names jobwatch, and the
+story never goes back to the problem after it), "Meet jobwatch. Your job hunt shouldn't be a full-time job." at the turn, the walkthrough with a bridge line before every change of place, and a closing card that
 says what to do now and which video is next. Each clip is held as long as its narration. `build.py --keep-as TAG` keeps
 the last render as `NAME.old-TAG.mp4` (and its poster and captions) before overwriting it.
 slidecast's `Recorder` moves the cursor and fails a scene when a sticky or fixed element is sliced by the frame's edge;

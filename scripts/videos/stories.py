@@ -8,6 +8,7 @@ from __future__ import annotations
 import cards
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
+from install_card import INSTALL, NO_AI, WAYS
 
 ABOUT = "Senior software engineer. I want to build LLM products again, and I'd rather join a smaller company."
 
@@ -521,8 +522,10 @@ NEUTRAL_LIST = """() => {
   document.querySelector('header').textContent = 'Open jobs';
   document.querySelector('h1').textContent = 'Jobs near you';
   const s = document.createElement('style');
-  s.textContent = `body { background: #f4f1ff !important; font-family: -apple-system, 'Helvetica Neue', sans-serif !important; }
-    header { background: linear-gradient(135deg, #7c5cff, #c55cff) !important; color: #fff !important; border: 0 !important; }
+  s.textContent = `body { background: #f4f1ff !important;
+      font-family: -apple-system, 'Helvetica Neue', sans-serif !important; }
+    header { background: linear-gradient(135deg, #7c5cff, #c55cff) !important;
+      color: #fff !important; border: 0 !important; }
     .t { color: #5b3fd0 !important; } .card { border-color: #d9d3ff !important; border-radius: 14px !important; }`;
   document.head.append(s);
 }"""
@@ -545,48 +548,13 @@ def to_watch(rec, demo):
     rec.hold(1.2)
 
 
-# -- the install card (two ways: one file and one press, or a terminal) ----------------------------------------------
-
-STEPS = (("Download", "jobwatch.mcpb", 3.6), ("Press Install", "in Claude Desktop", 6.2),
-         ("Say", "“open jobwatch”", 11.0))  # (the step, what with, when it pops in: in step with the narration)
-INSTALL = """<!doctype html><meta charset="utf-8"><style>
-* { margin: 0; box-sizing: border-box } body { width: 1920px; height: 1080px; overflow: hidden; position: relative;
-  font-family: -apple-system, sans-serif; color: #f4f3ff;
-  background: radial-gradient(1500px 900px at 85% -10%, #4b2bb8 0%, transparent 60%), #0e0d1f }
-.steps { position: absolute; left: 90px; right: 90px; top: 170px; display: flex; gap: 40px }
-.lead, .way { position: absolute; left: 90px; right: 90px; text-align: center }
-.lead { top: 40px; font-size: 56px; font-weight: 750; line-height: 1.3 }
-.lead span { display: block; font-size: 36px; font-weight: 600; color: #7ee2a8 }
-.step { flex: 1; text-align: center; padding: 44px 20px; border-radius: 34px; background: rgba(255,255,255,.09);
-  border: 2px solid rgba(255,255,255,.16); opacity: 0; animation: pop .6s cubic-bezier(.2,1.4,.4,1) forwards }
-.step b { display: grid; place-items: center; width: 96px; height: 96px; margin: 0 auto 28px; border-radius: 50%;
-  font-size: 52px; background: linear-gradient(135deg, #7c5cff, #c55cff) }
-.step span { display: block; white-space: nowrap; font-size: 56px; font-weight: 750; line-height: 1.3 }
-.step span + span { font-size: 44px; font-weight: 600; color: #cfcbe8 }
-.browser { position: absolute; left: 460px; top: 550px; width: 1000px; height: 345px; border-radius: 22px;
-  background: #fff; box-shadow: 0 30px 70px rgba(0,0,0,.45); overflow: hidden; color: #2a2150; opacity: 0;
-  animation: pop .7s 13s cubic-bezier(.2,1,.3,1) forwards }
-.top { background: #e9e6fb; padding: 18px 24px; font-size: 28px; color: #5b5380 }
-.top span { background: #fff; border-radius: 22px; padding: 8px 22px; display: inline-block }
-h2 { font-size: 70px; margin-top: 84px; text-align: center; letter-spacing: -.02em }
-p { font-size: 36px; margin-top: 22px; text-align: center; color: #6a6296 }
-.way { bottom: 96px; font-size: 40px; color: #7ee2a8; opacity: 0; animation: pop .6s 14.5s forwards }
-@keyframes pop { from { opacity: 0; transform: translateY(50px) scale(.9) } to { opacity: 1; transform: none } }
-</style><div class="lead">Two ways to install<span>Option A: with Claude Desktop</span></div><div class="steps">""" + "".join(
-    f'<div class="step" style="animation-delay:{at}s"><b>{n}</b><span>{what}</span><span>{with_}</span></div>'
-    for n, (what, with_, at) in enumerate(STEPS, 1)) + """</div>
-<div class="browser"><div class="top"><span>jobwatch.localhost:8765</span></div><h2>Welcome to jobwatch</h2>
-<p>It opens in your browser.</p></div>
-<p class="way">Option B: in a terminal, install uv (with curl on Mac or Linux), then jobwatch.</p>"""
-
-
 # -- the videos --------------------------------------------------------------
 
 VIDEOS: dict[str, Video] = {
     "jobwatch-demo": Video(
         "jobwatch-demo", "New roles at the companies you watch, ranked for you.",
         [("boards", "Job boards"), ("spreadsheet", "Spreadsheet"), ("form", "Same form")],
-        "Job hunting has a lot of moving parts. Here is how jobwatch keeps them in one place. "
+        "Job hunting has a lot of moving parts. "
         "You might check a dozen job boards every day, keep a spreadsheet, and type the same form again and again.",
         [Scene("Every morning, Today ranks the new roles at the companies you watch. "
                "Each one says why it fits, and what's missing.", today_ranked, name="today"),
@@ -602,11 +570,12 @@ VIDEOS: dict[str, Video] = {
                start="interviews", name="interviews")],
         demo="more", extension=True, max_seconds=135,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
-        closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
-                 ("Download jobwatch.mcpb, press Install in Claude Desktop, say “open jobwatch”.",
-                  "In a terminal: install uv (with curl on Mac or Linux), then jobwatch.")),
-        closing_say="There are two ways to get it. Download one file and press Install in Claude Desktop. "
-                    "Or, in a terminal, install uv, then jobwatch. Then watch the tour."),
+        closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS, NO_AI),
+        closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "
+                    "and say, open jobwatch. Without Claude, in a terminal, install uv, then jobwatch. "
+                    "No AI is needed to find, rank and track jobs. Next, watch Getting started.",
+        finale="It never applies for you.",
+        finale_say="Less typing, more applying. And jobwatch never applies for you."),
 }
 
 __all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "apply_bridge", "ext_apply", "ext_list", "list_url"]

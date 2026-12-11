@@ -17,6 +17,7 @@ from slidecast import Theme
 THEME = Theme()
 SCRIPTS = Path(__file__).resolve().parent.parent
 ICON = SCRIPTS.parent / "chrome-extension" / "icons" / "icon128.png"
+EXTENSION_TOOLS = SCRIPTS.parent / "chrome-extension" / "tools"
 
 BASE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -164,23 +165,37 @@ def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str
     return _page(css, f'<div class="corner">{mascot}</div>{big}<div class="row">{cells}</div>', drawing)
 
 
-def closing_card(now: str, upnext: str, ways: tuple[str, ...] = ()) -> str:
-    """The last card: what to do now, and which video comes next (or the one line that says where to get jobwatch).
-    Pip cheers; `ways` are the ways to install it, numbered smaller lines under the headline."""
+def finale_card(line: str) -> str:
+    """The very last card, the one the on-form suggestions video ends on: logo, headline, `line`, the repo link, the
+    QR code to the extension's Web Store page, and Pip with a balloon."""
+    if str(EXTENSION_TOOLS) not in sys.path:
+        sys.path.insert(0, str(EXTENSION_TOOLS))
+    import pip_slide
+
+    return pip_slide.end_card(pip_slide.end_slide(html.escape(line)), (1920, 1080))
+
+
+def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = (), note: str = "") -> str:
+    """The closing card: what to do now, and which video comes next. Pip cheers; `ways` are the ways to install it,
+    (name, what to do) lettered A and B under the headline, and `note` a line under them."""
     css = """
     body { display: flex; align-items: center; justify-content: center; gap: 60px; }
     h1 { font-size: 72px; line-height: 1.16; letter-spacing: -.02em; animation: rise .7s .3s both; }
     .how { margin-top: 34px; font-size: 40px; line-height: 1.45; color: #7ee2a8; animation: rise .7s 1s both; }
     .how b { display: block; color: #cfcbe8; }
-    .how p { display: flex; gap: 18px; margin-top: 14px; } .how i { font-style: normal; font-weight: 750; }
+    .how p { display: flex; gap: 22px; margin-top: 18px; } .how i { font-style: normal; font-weight: 750; }
+    .how em { font-style: normal; display: block; font-weight: 750; color: #f4f3ff; }
+    .note { margin-top: 30px; font-size: 40px; font-weight: 750; animation: rise .7s 1.2s both; }
     .next { display: inline-block; margin-top: 44px; font-size: 56px; font-weight: 750; padding: 16px 44px;
       white-space: nowrap; border-radius: 50px; background: linear-gradient(135deg, #7c5cff, #c55cff);
       animation: rise .7s 1.5s both; }
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
     drawing, mascot = pip("cheering", 340)
-    items = "".join(f"<p><i>{n}.</i><span>{lines(way, HOW_MOST)}</span></p>" for n, way in enumerate(ways, 1))
+    items = "".join(f"<p><i>{letter}</i><span><em>{html.escape(name)}</em>{lines(do, HOW_MOST)}</span></p>"
+                    for letter, (name, do) in zip("AB", ways, strict=False))
     more = f'<div class="how"><b>Two ways to install</b>{items}</div>' if ways else ""
+    more += f'<p class="note">{html.escape(note)}</p>' if note else ""
     body = (f'{mascot}<div class="words"><h1>{lines(now, CLOSING_MOST, accent=True)}</h1>{more}'
             f'<span class="next">{html.escape(upnext)}</span></div>')
     return _page(css, body, drawing)
@@ -269,7 +284,7 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     """`name`'s cards as pictures, each once its animation is done: the title, the opening, the turn, the closing
     card and any card scene of its own (the ones made at build time too), to check them by eye without rendering."""
     sys.path.insert(0, str(SCRIPTS / "videos"))
-    from common import EXTENSION_TOOLS, cue_times
+    from common import cue_times
     from playwright.sync_api import sync_playwright
     from stories import VIDEOS as TOUR
     from tutorials import TUTORIALS
@@ -281,6 +296,8 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     pages = {"title": title_card(video.subtitle),
              "opener": opener_scene(video.problem_art, delays, video.problem_hero),
              "turn": turn_card(video.tagline), "closing": closing_card(*video.closing)}
+    if video.finale:
+        pages["finale"] = finale_card(video.finale)
     done = []
     held = {}  # a card scene is pictured at its end: its pieces drop in as the narration names them
     with sync_playwright() as p:
