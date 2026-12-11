@@ -43,6 +43,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
+| `apply_demo.py` | The demo the applying scenes run on: the job whose Apply button is pressed is the one whose page opens |
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |
 | `swap_end_card.py` | Replaces only the closing card of a finished video, keeping its sound (`python scripts/videos/swap_end_card.py OLD.mp4 NEW.mp4 --demo-closing`) |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |

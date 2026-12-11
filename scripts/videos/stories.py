@@ -5,6 +5,7 @@ Short, plain sentences. Show the page and the side panel, never a command: insta
 
 from __future__ import annotations
 
+from apply_demo import COMPANY, TITLE
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
 from install_card import INSTALL, WAYS
@@ -123,10 +124,16 @@ def queue_one(rec, demo):
     rec.point_at(".card:has(.prepare-go)")
 
 
+def applied_card(rec):
+    """The queued card of the job the video applies to: the one whose posting opens (apply_demo.py)."""
+    title = rec.page.get_by_text(TITLE, exact=True)
+    return rec.page.locator(".card").filter(has=title).filter(has_text=COMPANY).first
+
+
 def apply_button(rec, demo):
     """The Queue tab, held on the green Apply button while the line about it is read."""
     rec.hold(0.4)
-    label = rec.page.get_by_text("Apply", exact=True).first  # the green link out to the posting
+    label = applied_card(rec).get_by_text("Apply", exact=True).first  # the green link out to the posting
     button = label.locator("xpath=ancestor-or-self::*[self::a or self::button][1]")
     button.scroll_into_view_if_needed(timeout=5000)
     ring(rec, button, hold=2.2)
@@ -143,8 +150,9 @@ def queue_tab(rec, demo):
 def referral_first(rec, demo):
     """The Queue tab before applying: the card says you know someone there, and names them."""
     rec.hold(0.4)
-    ring(rec, said(rec, "You know 1 person there"), hold=1.6)
-    ring(rec, said(rec, "Sam Whitfield").locator("xpath=.."), hold=1.8)  # the whole line: who, and how well
+    card = applied_card(rec)
+    ring(rec, card.get_by_text("You know 2 people there").first, hold=1.6)
+    ring(rec, card.get_by_text("Maya Okafor").first.locator("xpath=.."), hold=1.8)  # the whole line: who, how well
 
 
 def recorded(rec, demo):
@@ -481,7 +489,7 @@ PREPARE_CUES = ("It can build", "check it", "draft a cover")
 def prepare_job(rec, demo):
     """Prepare on a queued card: the dialog builds the tailored resume, checks its keywords and drafts the letter."""
     at = dict(zip(PREPARE_CUES, cue_times(PREPARE_SAY, PREPARE_CUES), strict=True))
-    button = rec.page.locator(".prepare-go").first
+    button = applied_card(rec).locator(".prepare-go").first
     button.scroll_into_view_if_needed(timeout=5000)
     ring(rec, button, hold=0.8)
     rec.click(button, after=0.6)
@@ -572,10 +580,10 @@ VIDEOS: dict[str, Video] = {
                                                                        "/initech/5d1a/application"),
                side=True, name="apply"),
          Scene("Your application shows up in Applications, with your next move first.", tracking, start="applied",
-               name="tracking"),
+               name="tracking", demo="more"),
          Scene("Interviews shows what's next, with your prep sheet.", interviews,
-               start="interviews", name="interviews")],
-        demo="more", extension=True, max_seconds=135,
+               start="interviews", name="interviews", demo="more")],
+        demo="apply", extension=True, max_seconds=135,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
         closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS),
         closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "

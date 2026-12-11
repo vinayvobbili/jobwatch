@@ -164,7 +164,7 @@ TUTORIALS: dict[str, Video] = {
                to_watch, name="watch"),
          Scene("And job alerts can come in from your own mailbox. Setup is a one-time step, covered in the docs.",
                settings_alerts, start="settings/alerts", name="alerts")],
-        demo="more", extension=True, problem_cues=("the same details",),
+        demo="apply", extension=True, problem_cues=("the same details",),
         closing=("Try it now: open your Queue, and press Prepare on one job.", "Next: Tracking"),
         closing_say="Try Prepare on one queued job. Next, watch Tracking."),
     "jobwatch-05-tracking": Video(

@@ -19,7 +19,7 @@ sys.path.insert(0, str(SCRIPTS))  # screenshots.py, demo/seed.py
 from demo import seed  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from screenshots import canned_chat, hide_folder, serving  # noqa: E402
-from videos import prepare_demo  # noqa: E402
+from videos import apply_demo, prepare_demo  # noqa: E402
 
 from jobwatch import localmodel  # noqa: E402
 
@@ -73,7 +73,7 @@ class Scene:
     start: str | Callable = "today"  # a tab ("today", "settings/ai"), a URL, or a function of the Demo giving one
     min_seconds: float = 0.0
     name: str = ""
-    demo: str | None = None  # "plain", "more" or "empty": which demo this scene runs on (default: the video's)
+    demo: str | None = None  # "plain", "more", "apply" or "empty": which demo it runs on (default: the video's)
     # a card instead of a recording: an animated page, shown for `seconds`. Or a function of (playwright, work folder)
     # that makes the page when the video is put together (a card holding close-ups taken then)
     html: str | Callable = ""
@@ -110,7 +110,9 @@ class Video:
     problem_art: list[tuple[str, str]]  # (a picture in pictures.PICTURES, its label of at most two words)
     problem_say: str
     scenes: list[Scene]
-    demo: str = "plain"  # "plain", "more" (comps, contacts, interviews, a package) or "empty" (first-run onboarding)
+    # "plain", "more" (comps, contacts, interviews, a package), "apply" (more, with the job the video applies to queued:
+    # apply_demo.py) or "empty" (first-run onboarding)
+    demo: str = "plain"
     extension: bool = False
     max_seconds: float = 120.0
     problem_cues: tuple[str, ...] = ()
@@ -148,7 +150,7 @@ EXTENSION_TOOLS = SCRIPTS.parent / "chrome-extension" / "tools"
 
 @contextmanager
 def demo_running(more: bool = False, empty: bool = False, extension: bool = False, record: Path | None = None,
-                 view: dict | None = None) -> Iterator[Demo]:
+                 view: dict | None = None, applying: bool = False) -> Iterator[Demo]:
     """The demo seeded into a fresh folder and served on a free port, with Chromium ready.
 
     more: the tutorials' extra records (comps, contacts, interviews, a saved package). empty: no companies, so the
@@ -167,7 +169,9 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
                 "cache: cache\nfetch_every: off\n")
             config = folder / "jobwatch.yaml"
         else:
-            config = seed.seed(folder, more=more)
+            config = seed.seed(folder, more=more or applying)
+            if applying:
+                apply_demo.stage(folder)
         canned_chat((SCRIPTS / "demo" / "chat-reply.md").read_text(encoding="utf-8"))
         # Settings shows the model the app itself suggests as running, never what this computer really serves.
         localmodel.running_model = lambda url, timeout=1.5: "Qwen3.5-9B-MLX-4bit"

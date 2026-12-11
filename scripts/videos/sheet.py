@@ -2,6 +2,7 @@
 
     python scripts/videos/sheet.py OUT.png VIDEO.mp4 [--every 4]     # a frame every 4 s, each labelled with its time
     python scripts/videos/sheet.py OUT.png VIDEO.mp4 --at 3,12.5     # those seconds only
+    python scripts/videos/sheet.py OUT.png clips/*.mp4 --at 0.1      # that second of each clip (how each scene opens)
     python scripts/videos/sheet.py OUT.png shot1.png folder/ ...      # still pictures (a folder: its PNG and JPGs)
 """
 
@@ -90,11 +91,16 @@ def main(argv: list[str] | None = None) -> None:
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is needed")
     with tempfile.TemporaryDirectory() as tmp:
-        if len(args.sources) == 1 and args.sources[0].suffix.lower() in VIDEO_SUFFIXES:
-            video = args.sources[0]
-            seconds = ([float(s) for s in args.at.split(",") if s] if args.at
-                       else times(duration_of(video), args.every))
-            pictures = from_video(video, seconds, Path(tmp))
+        videos = all(p.suffix.lower() in VIDEO_SUFFIXES for p in args.sources)
+        if videos and (len(args.sources) == 1 or args.at):  # several clips: the same seconds of each
+            pictures = []
+            for n, video in enumerate(args.sources):
+                seconds = ([float(s) for s in args.at.split(",") if s] if args.at
+                           else times(duration_of(video), args.every))
+                folder = Path(tmp) / str(n)
+                folder.mkdir()
+                label = f"{video.stem} " if len(args.sources) > 1 else ""
+                pictures += [(label + at, shot) for at, shot in from_video(video, seconds, folder)]
         else:
             pictures = stills(args.sources)
         print(sheet(pictures, args.out, width=args.width, columns=args.columns))

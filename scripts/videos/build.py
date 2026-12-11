@@ -46,8 +46,20 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
 PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bLinkedIn\b": "LinkedIn"}  # "A P I" read "AP, I"
 TITLE_SECONDS = 3.0
 PROBLEM_SECONDS = 7.0
-HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer { display: none !important }'; "
-             "document.head.append(s);")
+# The tags naming the model that made a score are noise to a first-time viewer. Added before the page loads: added
+# after it, they showed in a scene's first frame, which the reel holds for a moment.
+HIDE_TAGS = ("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
+             "s.textContent = '.scorer { display: none !important }'; document.head.append(s); });")
+
+
+def open_page(rec, demo, url: str) -> None:
+    """The scene's page, with the model tags and the temp folder's path hidden before the clip starts."""
+    rec.page.add_init_script(HIDE_TAGS)
+    rec.page.goto(url)
+    rec.page.wait_for_load_state("networkidle")
+    demo.hide_path(rec.page)
+    rec.page.wait_for_timeout(1200)
+    rec.begin()
 
 
 def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> None:
@@ -56,11 +68,12 @@ def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> N
         extension.prepare_suggestions(demo)
         opened = beside(demo, scene.url(demo), clip, view=SIDE_VIEW, size=(1920, 1080), shots=shots)
     else:
-        opened = Recorder.open(demo.browser, scene.url(demo), clip, shots=shots, pace=1.0)
+        url = scene.url(demo)
+        app = url.startswith(demo.url)  # jobwatch's own page, which open_page loads; any other loads as it is
+        opened = Recorder.open(demo.browser, "" if app else url, clip, shots=shots, pace=1.0)
     with opened as rec:
-        if not scene.side:  # the tags naming who made a score are noise to a first-time viewer
-            rec.page.add_init_script(f"document.addEventListener('DOMContentLoaded', () => {{ {HIDE_TAGS} }})")
-            rec.page.evaluate(f"() => {{ {HIDE_TAGS} }}")
+        if not scene.side and app:
+            open_page(rec, demo, url)
         if scene.run:
             scene.run(rec, demo)
         rec.hold_until(max(scene.min_seconds, seconds_to_say(scene.say)))
@@ -92,7 +105,8 @@ def record_once(video: Video, work: Path, dry: bool, broken: list[str] | None = 
     numbered = [(i, s) for i, s in enumerate(video.scenes, 1) if not s.html and (not only or s.name in only)]
     # Consecutive scenes on the same demo share one running copy of it.
     for kind, group in itertools.groupby(numbered, key=lambda item: video.kind(item[1])):
-        with demo_running(more=kind == "more", empty=kind == "empty", extension=video.extension, record=raw) as demo:
+        with demo_running(more=kind == "more", empty=kind == "empty", applying=kind == "apply",
+                          extension=video.extension, record=raw) as demo:
             for i, scene in group:
                 name = f"{i:02d}-{scene.name or 'scene'}"
                 print(f"  {video.name}: scene {name}", flush=True)

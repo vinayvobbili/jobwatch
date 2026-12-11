@@ -30,7 +30,7 @@ def stories():
     finally:
         sys.path.remove(str(VIDEOS))
         for name in ("common", "pictures", "cards", "stories", "tutorials", "extension", "install_card", "realpages",
-                     "frame"):
+                     "frame", "apply_demo"):
             sys.modules.pop(name, None)
 
 
@@ -227,3 +227,33 @@ def test_a_companys_job_page_is_recorded_from_a_real_browser_never_drawn(stories
                 assert scene.run and not scene.html, name
                 assert video.extension, name  # the demo's pages are served with the extension's stack
                 assert scene.address.startswith("careers.initech.example/"), name
+
+
+def test_the_card_the_videos_apply_from_is_the_job_whose_page_opens(tmp_path):
+    """The staged demo ranks that job first on the Queue, with no application in progress at its company to hold it
+    off, and says the same title and pay as the posting the video opens."""
+    sys.path.insert(0, str(VIDEOS.parent))
+    sys.path.insert(0, str(VIDEOS))
+    try:
+        import apply_demo
+        from demo import seed
+
+        from jobwatch import advice, applynext, config, watch
+        from jobwatch.store import Store
+
+        cfg = config.load(seed.seed(tmp_path / "demo", more=True))
+        apply_demo.stage(tmp_path / "demo")
+        store = Store(tmp_path / "demo" / "state" / "state.db")
+        try:
+            first = applynext.order(cfg, store, watch.queue(cfg, store)).ranked[0].entry
+            history = advice.History(store, quiet=cfg.quiet)
+            assert (first.job.company, first.job.title) == (apply_demo.COMPANY.lower(), apply_demo.TITLE)
+            assert not history.talking(first) and history.in_play(first) < advice.BUSY
+        finally:
+            store.close()
+    finally:
+        sys.path.remove(str(VIDEOS))
+        sys.path.remove(str(VIDEOS.parent))
+        sys.modules.pop("apply_demo", None)
+    page = (VIDEOS.parents[1] / "chrome-extension" / "demo" / "job-posting.html").read_text(encoding="utf-8")
+    assert apply_demo.TITLE in page and "${}K to ${}K".format(*(n // 1000 for n in apply_demo.PAY)) in page
