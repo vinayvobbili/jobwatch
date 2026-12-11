@@ -56,7 +56,8 @@ from jobwatch import chat, llmorder
 from jobwatch.config import STYLES
 from jobwatch.web import serve
 
-SIZES = {"ultrawide": (2560, 1440), "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
+SIZES = {"ultrawide": (2560, 1440), "monitor": (2400, 1300),
+         "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
          "narrow": (860, 900),  # a desktop window dragged narrow
          "phone": (390, 844)}
 TABS = ("today", "interviews", "queue", "applied", "comps", "skills", "settings")
@@ -226,8 +227,10 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     page.screenshot(path=out / f"{tab}-{theme}-{size}.png", full_page=full_page)
                     for width in (w for w in widths if w != "standard"):  # TAB-THEME-SIZE-WIDTH.png
                         page.evaluate(LOOK_JS, [theme, width])
-                        page.wait_for_timeout(400)
+                        page.wait_for_timeout(1600)  # cards drawn at their size (the Sankey) rise in again
                         page.screenshot(path=out / f"{tab}-{theme}-{size}-{width}.png", full_page=full_page)
+                        if wide := sideways(page):
+                            print(f"{theme}/{size}/{width}: {tab} scrolls sideways by {wide}px")
                         page.evaluate(LOOK_JS, [theme, "standard"])
                     if pages:
                         screens(page, out, f"{tab}-{theme}-{size}")
