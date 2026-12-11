@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **the Claude directory's copy of the plugin has no commands or web addresses in its skill**, which the
+  directory refuses; the full plugin keeps them. `scripts/check` builds that copy and fails on either.
+- New: **a travel limit.** Cards show the travel a posting asks for. Set the most you'll accept in Settings or as
+  `filters.max_travel` (off by default): a stated requirement above it leaves the job out of your picks, with Apply
+  anyway on its card; an "up to" figure above it is only flagged, to ask how much it really is.
 - Fixed: **a sign-on, bonus or make-whole figure is never read as a base**, in a recruiter's note or beside a base.
   An estimate that came from one goes away by itself.
 - Fixed: **a posted range's upper figure is no longer read as thousands twice**, from "$150K - $196000" or a line

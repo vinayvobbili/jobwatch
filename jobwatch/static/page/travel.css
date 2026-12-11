@@ -1,0 +1,7 @@
+/* the travel a posting asks for (travel.js): neutral, amber for "up to" more than your limit, red for a requirement */
+.badge.travel { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); color: var(--chip-text);
+  border: 1px solid var(--line); text-transform: none; letter-spacing: 0; cursor: help; }
+.badge.travel.ask { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn-text);
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.badge.travel.over { background: transparent; color: var(--bad); border-color: var(--bad); }
+.travel-ask { color: var(--warn-text); font-weight: 600; overflow-wrap: anywhere; }

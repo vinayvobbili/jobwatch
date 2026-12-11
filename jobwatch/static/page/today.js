@@ -212,8 +212,10 @@ function drawTodayPage(d, state) {
     // a must-have you'd answer No to: after the rest in any sort, and never among the picks
     jobs = [...jobs.filter(j => !j.knockout?.out), ...jobs.filter(j => j.knockout?.out)];
     const leftOut = jobs.filter(j => j.knockout?.out).length;
-    const leftNote = leftOut ? `, ${leftOut} left out for a must-have you'd answer No to` : "";
-    const lastNote = leftOut ? `, ${leftOut} with a must-have you'd answer No to last` : "";
+    const why = jobs.some(j => j.knockout?.out && j.travel?.over) ? "a must-have you'd answer No to or too much travel"
+      : "a must-have you'd answer No to";
+    const leftNote = leftOut ? `, ${leftOut} left out for ${why}` : "";
+    const lastNote = leftOut ? `, ${leftOut} with ${why} last` : "";
     const table = jobsView() === "table";  // every match as rows: no picks, no pages
     list.classList.toggle("sheet-host", table);
     list.classList.toggle("grid-cards", !table);

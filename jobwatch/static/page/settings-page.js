@@ -277,6 +277,8 @@ function renderSettings() {
       field("Posted within (days)", maxAge, "Older postings are left out."),
       field("Minimum fit score", h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
         "Hides jobs scored below it; jobs not scored yet still show."),
+      field("Most travel you'll accept", inp.travel.el, "A job that requires more is left out of your picks, with " +
+        "Apply anyway on its card. “Up to” more is only flagged, so you can ask.", "wide"),
       field("Warnings", flags.el,
         "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide")));
   filtersCard.classList.add("full");

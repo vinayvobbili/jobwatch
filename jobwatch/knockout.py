@@ -26,6 +26,8 @@ answer. Your files saying nothing is never a No:
 - the place, only with `knockouts: {location: on}` in the watchlist and applicant.relocate (or the answers'
   screening.relocate) saying no: relocation asked of you, or an on-site or office-days requirement for a job that is
   on-site outside your places (filters.onsite_elsewhere).
+- travel, only with filters.max_travel in the watchlist: a stated requirement above it (travel.py; "up to" that much
+  is only flagged on the card, never left out).
 
 Requirement lines are the ones under a requirements heading (prep.asks: not the preferred or nice-to-have ones);
 a posting with no headings has only its sentences that say required, must or minimum read. Nothing is sent anywhere
@@ -38,15 +40,15 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import candidatefacts, degrees, hardreqs, prep, workhistory
+from . import candidatefacts, degrees, hardreqs, prep, travel, workhistory
 from .filters import onsite_elsewhere
 from .gaplist import gap_items
 from .scorecontext import Rule, guardrails
 
-KINDS = ("managing", "experience", "years", "degree", "clearance", "sponsorship", "location")
+KINDS = ("managing", "experience", "years", "degree", "clearance", "sponsorship", "location", "travel")
 LABELS = {"managing": "Managing people", "experience": "Experience", "years": "Years of experience",
           "degree": "Degree", "clearance": "Security clearance", "sponsorship": "Visa sponsorship",
-          "location": "Location"}
+          "location": "Location", "travel": "Travel"}
 QUOTE = 220  # the most of a posting's line quoted
 
 # Words that make a line a preference, not a must-have
@@ -404,6 +406,8 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
         elif not job.remote and filters is not None and (there := onsite_elsewhere(job, filters)) and \
                 (m := hardreqs._ON_SITE.search(text)) and not _COUNTRY.search(m.group(0)):
             out.append(Hit("location", "On-site", _quote(_sentence(text, m)), f"{there}, and you won't relocate"))
+    if asked := travel.over(job, filters):
+        out.append(Hit("travel", asked.label, asked.quote, f"your limit is {filters.max_travel}%"))
     seen, kept = set(), []
     for h in sorted(out, key=lambda h: KINDS.index(h.kind)):
         if h.quote not in seen:

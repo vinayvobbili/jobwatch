@@ -6,7 +6,7 @@ import functools
 import re
 from dataclasses import dataclass, field
 
-from . import homecountry, money, otherpay, returnship, sources, titlematch
+from . import homecountry, money, otherpay, returnship, sources, titlematch, travel
 from .countries import countries_in
 from .dupes import companies, company_key
 from .models import Job
@@ -96,6 +96,8 @@ class Filters:
     max_age_days: int | None = None
     # Hide jobs whose fit score is below this (0-100; 0: off). Jobs not scored yet still show.
     min_fit: int = 0
+    # The most travel you'll accept, in percent (None: off); see travel.py for what above it does.
+    max_travel: int | None = None
     exclude_departments: list[str] = field(default_factory=list)  # regexes
     # regex -> why it matters, found in a posting's text: a warning on queued jobs, not a filter (boilerplate
     # can say "clearance" too). e.g. {"active (?:TS|top secret)": "clearance", "on-?site 5 days": "on-site"}
@@ -173,6 +175,7 @@ class Filters:
         if not 0 <= fit <= 100:
             raise ValueError(f"filters.min_fit: {self.min_fit!r} isn't a fit score from 0 to 100")
         self.min_fit = fit
+        self.max_travel = travel.limit(self.max_travel)
 
     @property
     def country(self) -> str:

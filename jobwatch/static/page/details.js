@@ -24,7 +24,8 @@ async function openDetails(key) {
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter`
           : j.est_pay ? j.est_pay.label.replace(/^Est\. /, "est. ") : "pay not posted")].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
         j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
-        h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), returnshipBadge(j)),
+        h("div", { class: "staff-row" }, travelBadge(j), staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), returnshipBadge(j)),
+        travelLine(j),
         detailsFacts(j),
         appliedElsewhere(j),
         j.meeting ? h("div", { class: "iv-banner" },
