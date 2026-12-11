@@ -1403,8 +1403,12 @@ STALE_DAYS = 7  # a job shown this long ago without being acted on goes below th
 def _stale(e: Entry, now: datetime) -> bool:
     """Shown in an earlier digest, first seen over STALE_DAYS ago, and still not queued, applied to or skipped."""
     seen = e.record.get("first_seen")
-    return e.record.get("status") == "shown" and bool(seen) and \
-        now - datetime.fromisoformat(seen) > timedelta(days=STALE_DAYS)
+    if e.record.get("status") != "shown" or not seen:
+        return False
+    when = datetime.fromisoformat(seen)
+    if when.tzinfo is None:  # a stamp with no zone ("2026-01-05", as scripts/time_queue.py seeds): read as UTC
+        when = when.replace(tzinfo=UTC)
+    return now - when > timedelta(days=STALE_DAYS)
 
 
 def _spread(entries: list[Entry], now: datetime | None = None, decay: AgeDecay = AGE_DECAY) -> list[Entry]:

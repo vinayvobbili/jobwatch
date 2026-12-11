@@ -14,6 +14,8 @@ def load():
 
 
 def test_it_times_todays_calls_while_writes_land(capsys):
-    assert load().main(["--jobs", "60", "--every", "0.01", "--runs", "1"]) == 0
+    # two runs: the warm one reads jobs the cold one marked shown (a zone-less first_seen failed it, and the cold
+    # one too when its calls raced, which made this flaky under load)
+    assert load().main(["--jobs", "60", "--every", "0.01", "--runs", "2"]) == 0
     out = capsys.readouterr().out
     assert "digest?part=list" in out and "hidden" in out and "failed" not in out and "filter passes" in out

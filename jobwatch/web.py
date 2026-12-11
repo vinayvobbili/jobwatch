@@ -26,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -4648,7 +4649,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             except (ConfigError, ScoringUnavailable, chat.ChatUnavailable, sources.SourceError, ValueError) as e:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             except Exception as e:  # show it in the page rather than hang the request
-                uilog.say(f"jobwatch ui: {type(e).__name__}: {e}")
+                at = traceback.extract_tb(e.__traceback__)[-1]  # where it broke, so the log alone can find it
+                uilog.say(f"jobwatch ui: {type(e).__name__}: {e} (at {Path(at.filename).name}:{at.lineno}, {at.name})")
                 self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
 
         @staticmethod
