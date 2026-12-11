@@ -1,0 +1,163 @@
+"use strict";
+// Insights' race card: a bar chart race. Running totals per week (insightsrace.py) for each board or source, kind of
+// work or company, the top INS_RACE_TOP shown, bars growing and overtaking each other week by week. It opens on the
+// last week's standings; Replay plays it from the first week. Play or pause, restart, a scrubber and a speed. Under
+// reduced motion (the computer's setting, or Settings' animations off) nothing moves: the scrubber and the step
+// buttons go week by week. The tab's date range picks the applications, so the race follows it.
+const INS_RACE_STEP_MS = 1000;  // one week at 1×
+const INS_RACE_ROW = 40;  // px per bar's lane
+const INS_RACE_SPEEDS = [0.5, 1, 2, 4];
+const INS_RACE_MIN_WEEKS = 3, INS_RACE_MIN_GROUPS = 2;
+// a colour per group, kept by its place in the final standings, so a bar keeps its colour as it moves
+const INS_RACE_COLORS = ["var(--accent)", "var(--ins-reached)", "var(--s-interviewing)", "var(--ins-open)", "var(--accent-2)",
+  "var(--ins-unseen)", "#0891b2", "#db2777", "#65a30d", "#64748b"];
+const insRaceView = { what: remembered("insights.race.what", "applied"), by: remembered("insights.race.by", "found"),
+  speed: Number(remembered("insights.race.speed", "1")) || 1 };
+const insRaceStill = () => stillQuery.matches || document.documentElement.dataset.animations === "off";
+const INS_RACE_ICONS = { found: "search", domain: "briefcase", company: "building" };  // beside each bar's name
+// Plays a one-shot CSS animation (a class) again on an element that already has it.
+const insRaceReplay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+const insRaceWeek = day => { const [y, m, d] = day.split("-").map(Number); return [`${MONTHS[m - 1]} ${d}`, String(y)]; };
+
+function insRace(race) {
+  const card = h("div", { class: "panel ins-race" });
+  const draw = () => fill(card, insRaceBody(race, card, draw));
+  draw();
+  return card;
+}
+
+// A row of chips that picks one of `items` ({id, label}) into insRaceView[key].
+function insRaceChips(items, key, label, redraw) {
+  return h("div", { class: "datebar-chips", role: "group", "aria-label": label }, items.map(it => h("button", { type: "button",
+    class: "datebar-chip", "aria-pressed": String(insRaceView[key] === it.id),
+    onclick: () => { insRaceView[key] = it.id; remember("insights.race." + key, it.id); redraw(); } }, it.label)));
+}
+
+function insRaceBody(race, card, redraw) {
+  const what = race.counts.some(c => c.id === insRaceView.what) ? insRaceView.what : race.counts[0].id;
+  const by = race.groups.some(g => g.id === insRaceView.by) ? insRaceView.by : race.groups[0].id;
+  const series = race.series[what][by], weeks = race.weeks;
+  const groupLabel = race.groups.find(g => g.id === by).label, countLabel = race.counts.find(c => c.id === what).label;
+  const head = h("div", { class: "ins-race-head" },
+    h("div", { class: "ins-race-title" }, h("i", { class: "ins-race-ic" }, icon("trendup", 17)),
+      h("div", {}, h("h4", {}, "Who leads, week by week"),
+        h("div", { class: "ins-race-sub" }, "Your boards, kinds of work or companies racing to the top, one week at a time."))),
+    h("div", { class: "ins-race-picks" },
+      h("span", { class: "ins-race-lbl" }, "Count"), insRaceChips(race.counts, "what", "What is counted", redraw),
+      h("span", { class: "ins-race-lbl" }, "By"), insRaceChips(race.groups, "by", "How it is grouped", redraw)));
+  if (weeks.length < INS_RACE_MIN_WEEKS || series.length < INS_RACE_MIN_GROUPS) {
+    const why = weeks.length < INS_RACE_MIN_WEEKS
+      ? `It needs applications across at least ${INS_RACE_MIN_WEEKS} weeks; these dates cover ${insPlural(weeks.length, "week")}.`
+      : series.length ? `Only one ${groupLabel.toLowerCase()} so far (${series[0].name}): a race needs two.`
+        : `Nothing counted as “${countLabel.toLowerCase()}” in these dates yet.`;
+    return [head, h("div", { class: "ins-race-few" }, pipHidden() ? h("i", { class: "ins-race-ic" }, icon("flag", 18)) : mascot("curious", 76),
+      h("div", {}, h("b", {}, "Not much of a race yet"), h("p", {}, why + " Try another grouping or a wider date range, " +
+        "or come back once a few more weeks are in."))), null];
+  }
+  return [head, ...insRaceStage(race, series, card, { what, by, groupLabel })];
+}
+
+// The stage (bars and the big week) and its controls.
+function insRaceStage(race, series, card, { what, by, groupLabel }) {
+  const weeks = race.weeks, top = race.top, last = weeks.length - 1, still = insRaceStill();
+  const color = new Map(series.map((s, i) => [s.name, INS_RACE_COLORS[i % INS_RACE_COLORS.length]]));
+  const bars = series.map((s, i) => {
+    const n = h("span", { class: "ins-race-n" }, "0"), track = h("span", { class: "ins-race-track" }, h("span", { class: "ins-race-fill" }), n);
+    const el = h("div", { class: "ins-race-bar", style: `--c:${color.get(s.name)};--i:${i}` },
+      h("span", { class: "ins-race-name", title: s.name }, h("span", {}, s.name), icon(INS_RACE_ICONS[by] || "flag", 14)), track);
+    return { s, el, n, track, shown: 0 };
+  });
+  // Pip cheers whoever leads (a trophy when Pip is hidden in Settings), and hops when the lead changes hands
+  const cheer = h("span", { class: "ins-race-cheer", title: "In the lead" },
+    pipHidden() ? icon("award", 18) : mascot("cheering", 34, "16 18 128 112"));
+  let leader = null;
+  const weekBig = h("b", {}, ""), weekSmall = h("small", {}, "");
+  const stage = h("div", { class: "ins-race-stage" + (still ? " still" : ""), role: "img", style: `height:${Math.max(4, Math.min(top, series.length)) * INS_RACE_ROW + 8}px` },
+    h("div", { class: "ins-race-week", "aria-hidden": "true" }, h("span", {}, "Week of"), weekBig, weekSmall), bars.map(b => b.el));
+  const scrub = h("input", { type: "range", min: "0", max: String(last), step: "1", "aria-label": "Week" });
+  let at = last, timer = 0, playing = false, tween = 0;
+  const stepMs = () => INS_RACE_STEP_MS / insRaceView.speed;
+
+  const show = (i, animate) => {
+    at = i;
+    scrub.value = String(i);
+    const ranked = bars.filter(b => b.s.n[i] > 0).sort((x, y) => y.s.n[i] - x.s.n[i] || x.s.name.localeCompare(y.s.name)).slice(0, top);
+    const most = Math.max(1, ranked.length ? ranked[0].s.n[i] : 1);
+    stage.style.setProperty("--race-ms", animate ? `${Math.round(stepMs() * .9)}ms` : "0ms");
+    for (const b of bars) {
+      const rank = ranked.indexOf(b), v = b.s.n[i];
+      b.el.style.transform = `translateY(${(rank < 0 ? top : rank) * INS_RACE_ROW}px)`;
+      b.el.style.opacity = rank < 0 ? "0" : "1";
+      b.el.style.setProperty("--w", String(Math.max(.015, v / most)));
+      b.el.setAttribute("aria-hidden", rank < 0 ? "true" : "false");
+    }
+    const lead = ranked[0] || null;
+    if (lead) lead.track.append(cheer);
+    for (const b of bars) b.el.classList.toggle("lead", b === lead);
+    if (lead !== leader && leader && animate) insRaceReplay(cheer, "hop");
+    leader = lead;
+    const [day, year] = insRaceWeek(weeks[i]);
+    if (animate && weekBig.textContent !== day) insRaceReplay(weekBig.parentElement, "tick");
+    weekBig.textContent = day;
+    weekSmall.textContent = `${year} · week ${i + 1} of ${weeks.length}`;
+    stage.setAttribute("aria-label", `${groupLabel}, week of ${day}, ${year}: ` +
+      ranked.map(b => `${b.s.name} ${b.s.n[i]}`).join(", "));
+    countTo(animate);
+  };
+  // the counts on the bars run up with them while playing; otherwise they jump
+  const countTo = animate => {
+    cancelAnimationFrame(tween);
+    const from = bars.map(b => b.shown), start = performance.now(), ms = stepMs() * .9;
+    const frame = now => {
+      const k = animate ? Math.min(1, (now - start) / ms) : 1;
+      bars.forEach((b, j) => { b.shown = Math.round(from[j] + (b.s.n[at] - from[j]) * k); b.n.textContent = String(b.shown); });
+      if (k < 1 && card.isConnected) tween = requestAnimationFrame(frame);
+    };
+    frame(start);
+  };
+
+  const ctl = (ic, label, tip) => h("button", { type: "button", class: "btn ins-race-btn", title: tip }, icon(ic, 15), h("span", {}, label));
+  const playBtn = ctl("play", "Replay", "Play the race from the first week"), restart = ctl("refresh", "Restart", "Back to the first week and play");
+  playBtn.classList.add("primary");
+  const setPlay = () => {
+    const [ic, label] = playing ? ["pause", "Pause"] : at >= last ? ["play", "Replay"] : ["play", "Play"];
+    fill(playBtn, icon(ic, 15), h("span", {}, label));
+    playBtn.setAttribute("aria-pressed", String(playing));
+  };
+  const stop = () => { clearTimeout(timer); playing = false; setPlay(); };
+  const tick = () => {
+    if (!card.isConnected) return stop();
+    if (at >= last) return stop();
+    show(at + 1, true);
+    if (at >= last) return stop();
+    timer = setTimeout(tick, stepMs());
+  };
+  const play = () => {
+    if (at >= last) show(0, false);
+    playing = true; setPlay();
+    timer = setTimeout(tick, Math.min(400, stepMs()));
+  };
+  playBtn.onclick = () => playing ? stop() : play();
+  restart.onclick = () => { stop(); show(0, false); play(); };
+  scrub.oninput = () => { stop(); show(Number(scrub.value), !still); };
+  const speed = h("select", { "aria-label": "Speed", title: "How fast the weeks go by" },
+    INS_RACE_SPEEDS.map(s => h("option", { value: String(s) }, `${s}×`)));
+  speed.value = String(insRaceView.speed);
+  speed.onchange = () => { insRaceView.speed = Number(speed.value) || 1; remember("insights.race.speed", speed.value); };
+  const stepBtn = (d, ic, tip) => h("button", { type: "button", class: "btn ins-race-btn", title: tip, "aria-label": tip,
+    onclick: () => show(Math.max(0, Math.min(last, at + d)), false) }, icon(ic, 15));
+  const back = stepBtn(-1, "chevron", "Week before"), next = stepBtn(1, "chevron", "Week after");
+  back.classList.add("flip");
+  const controls = h("div", { class: "ins-race-ctl" },
+    still ? [back, next] : [playBtn, restart],
+    h("label", { class: "ins-race-scrub" }, h("span", { class: "small muted" }, insRaceWeek(weeks[0]).join(", ")), scrub,
+      h("span", { class: "small muted" }, insRaceWeek(weeks[last]).join(", "))),
+    still ? null : h("label", { class: "ins-race-speed" }, h("span", { class: "small muted" }, "Speed"), speed));
+  const left = race.left_out[what][by];
+  const note = h("p", { class: "ins-note" }, `Running totals by the week applied; the top ${top} each week.` +
+    (left ? ` ${insPlural(left, "application")} with no ${groupLabel.toLowerCase()} recorded ${left === 1 ? "is" : "are"} left out.` : "") +
+    (still ? " Motion is reduced, so the scrubber steps week by week." : ""));
+  show(last, false);
+  setPlay();
+  return [stage, controls, note];
+}

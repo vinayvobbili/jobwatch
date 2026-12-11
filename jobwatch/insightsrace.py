@@ -1,0 +1,70 @@
+"""Insights' race card: cumulative counts per week for each group, which the page plays as a bar chart race (bars
+that grow and overtake each other week by week). Worked out from insights' rows; nothing is fetched or asked.
+
+race(rows) gives every week from the first application's Monday to the last one's, and for each thing counted
+(applications sent, reached a person) and each grouping (where the job was found, kind of work, company) the groups
+that are ever in the top TOP, each with its running total per week. Counts go by the week applied, as the rest of the
+tab does. A value that says a fact is missing ("unknown") is left out of the race and counted in `left_out`.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+TOP = 8
+COUNTS = (("applied", "Applications sent"), ("reached", "Reached a person"))
+GROUPS = (("found", "Board / source"), ("domain", "Role kind"), ("company", "Company"))
+MISSING = {"", "unknown", "not recorded", "not known"}
+
+
+def _monday(day: str) -> date:
+    d = date.fromisoformat(day[:10])
+    return d - timedelta(days=d.weekday())
+
+
+def counted(r: dict, what: str) -> bool:
+    """Whether a row (marked by insights.mark) counts toward `what`, an id from COUNTS."""
+    return what == "applied" or r.get("side") == "reached"
+
+
+def series(rows: list[dict], weeks: list[date], what: str, field: str, top: int = TOP) -> tuple[list[dict], int]:
+    """([{name, n: running total per week}] for the groups ever in the top `top`, biggest at the end first; ties by
+    name), and how many counted rows had no value for `field`."""
+    at = {w: i for i, w in enumerate(weeks)}
+    per: dict[str, list[int]] = {}
+    missing = 0
+    for r in rows:
+        if not r.get("applied") or not counted(r, what):
+            continue
+        name = str(r.get(field) or "").strip()
+        if name.lower() in MISSING:
+            missing += 1
+            continue
+        per.setdefault(name, [0] * len(weeks))[at[_monday(r["applied"])]] += 1
+    running = {name: [sum(n[:i + 1]) for i in range(len(n))] for name, n in per.items()}
+    ever = set()
+    for i in range(len(weeks)):
+        ranked = sorted((name for name in running if running[name][i]), key=lambda name: (-running[name][i], name))
+        ever.update(ranked[:top])
+    order = sorted(ever, key=lambda name: (-running[name][-1], name))
+    return [{"name": name, "n": running[name]} for name in order], missing
+
+
+def race(rows: list[dict], top: int = TOP) -> dict:
+    """The race card's data: {weeks, top, counts, groups, series: {count: {group: [...]}}, left_out: {count:
+    {group: n}}}."""
+    days = sorted(r["applied"] for r in rows if r.get("applied"))
+    weeks: list[date] = []
+    if days:
+        at, last = _monday(days[0]), _monday(days[-1])
+        while at <= last:
+            weeks.append(at)
+            at += timedelta(days=7)
+    out: dict = {"weeks": [w.isoformat() for w in weeks], "top": top,
+                 "counts": [{"id": k, "label": label} for k, label in COUNTS],
+                 "groups": [{"id": k, "label": label} for k, label in GROUPS], "series": {}, "left_out": {}}
+    for what, _ in COUNTS:
+        out["series"][what], out["left_out"][what] = {}, {}
+        for field, _ in GROUPS:
+            out["series"][what][field], out["left_out"][what][field] = series(rows, weeks, what, field, top)
+    return out

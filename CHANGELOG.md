@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **Insights has a race**: under Trends, a bar chart race of your applications sent (or the ones that reached a
+  person) by board or source, kind of work or company, week by week. Bars grow and overtake each other, the top 8
+  shown, with the week large behind them and Pip cheering the leader. Replay, pause, restart, a scrubber and a speed;
+  it follows the tab's dates. With reduced motion it holds still and the scrubber steps week by week.
 - Changed: **`jobwatch ats` has a model read the posting's keywords** (through `llm.order`, else the chat's model),
   so plain phrases a recruiter searches for ("model serving", "fine-tuning") count, not only tools and acronyms.
   Read once per posting text and kept; a term counts only when the posting has it. With no model to answer, the

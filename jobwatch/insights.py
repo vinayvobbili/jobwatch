@@ -16,6 +16,8 @@ What it gives (view):
   suggestions  a few plain lines from fixed rules (see suggest): a difference is called out only when it holds after
                allowing for the number of comparisons made (Holm's method); one that doesn't is at most "worth
                watching", and a group under rejections.MIN_DECIDED decided is "too few to say"
+  race         running totals per week by where the job was found, kind of work and company, for the race card
+               (insightsrace.py)
   coverage     how many applications each number rests on, why the rest lack it, and how many keyword checks can be
                worked out now (on this computer, free)
 
@@ -31,6 +33,7 @@ from statistics import median
 
 from . import rejections
 from .config import Config
+from .insightsrace import race
 from .rejections import MIN_DECIDED, UNSEEN, WAITING, in_group, kind_table, permutation_p, spread, value
 from .store import Store
 
@@ -393,6 +396,7 @@ def view(all_rows: list[dict], today: date | None = None, start: str = "", end: 
             "breakdowns": [{"id": f, "label": label, "values": kinds[f]} for f, label in BREAKDOWNS],
             "tests": done, "suggestions": lines, "coverage": coverage(picked, chosen),
             "checkable": checkable(picked), "scorer": chosen, "scorers": scorers, "min_decided": MIN_DECIDED,
+            "race": race(picked),
             "rows": [compact(r) for r in picked]}
 
 

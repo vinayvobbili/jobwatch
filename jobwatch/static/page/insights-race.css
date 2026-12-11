@@ -1,0 +1,70 @@
+/* Insights' race card (insights-race.js): glossy gradient bars in lanes that slide to their rank and grow, the week
+   large behind them, Pip cheering the leader, and the controls under the stage. Bars move by transform and width over
+   --race-ms; .still (reduced motion) never moves, and the gloss stays static. */
+.ins-race { margin: 0 0 14px; border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+.ins-race-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+.ins-race-title { display: flex; align-items: center; gap: 12px; }
+.ins-race-title h4 { margin: 0; }
+.ins-race-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ins-race-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; color: #fff;
+  background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
+.ins-race-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ins-race-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+.ins-race-stage { position: relative; overflow: hidden; border-radius: 14px; margin: 0 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); box-shadow: var(--gloss-edge-panel);
+  background: radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 45%),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, var(--panel-solid)), var(--panel-solid) 60%); }
+:root[data-theme="dark"] .ins-race-stage { box-shadow: none; }
+/* the week: big, in the accent gradient, with a small pop each time it turns */
+.ins-race-week { position: absolute; right: 18px; bottom: 10px; text-align: right; pointer-events: none; line-height: 1;
+  font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.ins-race-week span { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.ins-race-week b { display: block; font-size: clamp(44px, 5.4vw, 80px); font-weight: 850; letter-spacing: -.03em; min-width: 4.2ch;
+  background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: .55; }
+.ins-race-week small { display: block; font-size: 13px; font-weight: 650; margin-top: 4px; }
+.ins-race-week.tick b { animation: race-tick .5s cubic-bezier(.2, .7, .2, 1); }
+@keyframes race-tick { 30% { transform: translateY(-3px) scale(1.06); opacity: .8; } }
+.ins-race-bar { position: absolute; left: 0; right: 0; top: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  transition: transform var(--race-ms, 0ms) ease-in-out, opacity var(--race-ms, 0ms) ease; will-change: transform; }
+.ins-race-name { flex: 0 0 190px; display: flex; justify-content: flex-end; align-items: center; gap: 7px; min-width: 0;
+  font-size: 13.5px; font-weight: 650; }
+.ins-race-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-race-name .ico, .ins-race-name svg { flex: none; color: var(--c); }
+.ins-race-track { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* a glossy gradient bar in its colour, a soft glow under it, a sheen that sweeps across on hover, a small lift */
+.ins-race-fill { position: relative; overflow: hidden; height: 28px; border-radius: 9px; width: calc((100% - 96px) * var(--w, 0));
+  transform-origin: left; animation: grow .7s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 60ms);
+  transition: width var(--race-ms, 0ms) ease-in-out, transform .15s, box-shadow .15s, filter .15s;
+  background: var(--gloss-sheen), linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, var(--panel-solid)), var(--c));
+  box-shadow: var(--gloss-edge), 0 6px 14px -8px var(--c); }
+.ins-race-fill::after { content: ""; position: absolute; inset: 0; background: var(--gloss-sweep); transform: translateX(-100%); }
+.ins-race-bar:hover .ins-race-fill { transform: translateY(-2px); filter: brightness(1.06); box-shadow: var(--gloss-edge), 0 10px 18px -8px var(--c); }
+.ins-race-bar:hover .ins-race-fill::after { animation: sheen var(--gloss-ms) ease; }
+.ins-race-bar.lead .ins-race-fill { box-shadow: var(--gloss-edge), 0 8px 22px -6px var(--c); }
+.ins-race-n { font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; min-width: 3ch; color: var(--text); }
+.ins-race-bar.lead .ins-race-n { font-size: 16px; }
+.ins-race-cheer { display: inline-grid; place-items: center; flex: none; color: var(--s-interviewing); margin-left: -2px; }
+.ins-race-cheer.hop { animation: race-hop .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes race-hop { 40% { transform: translateY(-9px) rotate(-8deg); } }
+.ins-race-stage.still .ins-race-bar, .ins-race-stage.still .ins-race-fill { transition: none; }
+.ins-race-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ins-race-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 6.5em; justify-content: center; }
+.ins-race-btn.flip svg { transform: scaleX(-1); }
+.ins-race-ctl .ins-race-btn[aria-label] { min-width: 0; }
+.ins-race-scrub { flex: 1; min-width: 260px; display: flex; align-items: center; gap: 10px; margin: 0; }
+.ins-race-scrub input { flex: 1; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ins-race-speed { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+.ins-race-speed select { width: auto; margin: 0; font: inherit; font-size: 13px; font-weight: 600; padding: 5px 9px; border-radius: 10px;
+  color: var(--text); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid)); }
+/* too little to race: Pip, a warm line and what would help */
+.ins-race-few { display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 14px; animation: rise .4s both;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, var(--panel-solid)); }
+.ins-race-few > :first-child { flex: none; }
+.ins-race-few b { font-size: 15.5px; }
+.ins-race-few p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; max-width: 70ch; }
+@media (prefers-reduced-motion: reduce) {
+  .ins-race, .ins-race-few, .ins-race-fill, .ins-race-week.tick b, .ins-race-cheer.hop, .ins-race-bar:hover .ins-race-fill::after { animation: none !important; }
+  .ins-race-bar, .ins-race-fill { transition: none !important; }
+  .ins-race-bar:hover .ins-race-fill { transform: none; }
+}
