@@ -1,0 +1,13 @@
+# Words the Coaching tab explains when you point at them: written as [[Term]] in resume.yaml and profile.yaml.
+# One plain sentence each. The key is matched without regard to case.
+ATS: An applicant tracking system, the software employers use to collect resumes and search them for keywords.
+keywords: The skills, tools and terms a recruiter types into a search, such as "Python" or "project management".
+impact: What changed because of your work, such as money saved, time cut, users won or a risk removed.
+must-haves: The requirements a job posting says you need, as opposed to the nice-to-haves.
+repo: A repository, one project's folder of code and files on GitHub.
+README: The page a GitHub project shows first, explaining what the project is and how to use it.
+Pinned repos: Up to six projects you choose to show at the top of your GitHub profile.
+headline: The line under your name on LinkedIn, shown in every search result.
+About: The summary section near the top of your LinkedIn profile, in your own words.
+Featured: A LinkedIn section that shows links, posts and files you pick, with pictures, near the top of your profile.
+Open to work: A LinkedIn setting that tells recruiters you're looking for a job, shown to recruiters only or to everyone.

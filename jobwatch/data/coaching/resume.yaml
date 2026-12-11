@@ -1,0 +1,94 @@
+# The Resume section of the Coaching tab (coaching.py): one entry per check jobwatch runs on your resume.
+# Edit the words freely and keep each id: the code finds a check by it.
+#   title: the check's name on its card
+#   icon:  the icon beside it (one of the page's icon names)
+#   pass:  what the card says when the resume passes; fix: what it says when it doesn't, with one concrete step
+#          ({pages}, {impact}, {bullets}... are filled in by the code; the names each check fills are listed beside it)
+#   why:   the longer reading, opened in a large window. A blank line starts a new paragraph; "- " starts a bullet.
+# [[Term]] marks a word explained in terms.yaml: the page shows its meaning when you point at it.
+checks:
+  - id: length
+    title: Two pages at most
+    icon: file
+    # {pages}: how many pages; {about}: "about " when it is an estimate (a Word or text file)
+    pass: "{about}{pages} page(s): easy to read in one sitting."
+    fix: "{about}{pages} pages. Cut the oldest roles to a title and one line each, and drop bullets that repeat a skill you already show."
+    why: |
+      A recruiter spends well under a minute on a first read. Two pages is the most most of them will read, and one page
+      is fine early in a career.
+
+      - Keep the last ten years in detail. Older roles can be one line each: title, company, years.
+      - Cut bullets that say the same thing twice, or that only list a duty.
+      - Keep the font readable (10 to 12 points) instead of shrinking it to fit more.
+
+  - id: impact
+    title: Bullets show impact
+    icon: trendup
+    # {impact}: bullets with a number or a result; {bullets}: bullets read; {vague}: bullets that only name a duty
+    pass: "{impact} of {bullets} bullets show a result or a number. Nicely done!"
+    fix: "{vague} of {bullets} bullets only describe a duty. Rewrite them as what you did and what changed, with a number where you have one."
+    why: |
+      A bullet that shows [[impact]] says what you did and what changed because of it. A duty only says what the job was.
+
+      - Duty: "Responsible for the billing service."
+      - Impact: "Rebuilt the billing service, cutting failed payments by 30%."
+
+      A good pattern is: a strong verb, what you did, and the result (a number, a time saved, a customer won, a risk
+      removed). Not every bullet needs a number, but most should show an outcome. If you don't know the exact figure, a
+      fair round one ("about 20%", "from days to hours") is fine, as long as it's true.
+
+  - id: recent
+    title: Recent work first
+    icon: calendar
+    # {first}: the role or dates the resume starts with, when known
+    pass: "Your most recent work leads{first}."
+    fix: "Your newest role isn't first{first}. List roles and projects newest first, so a reader sees your latest work at once."
+    why: |
+      Readers start at the top and many stop after the first role. Put your newest job, and your newest projects inside
+      it, first.
+
+      - Order roles by date, newest at the top.
+      - Within a role, lead with the project you're proudest of from the last year or two.
+      - A side project that shows a skill your target jobs want can sit in its own Projects section near the top.
+
+  - id: keywords
+    title: Covers what your jobs ask for
+    icon: target
+    # {covered}: percent of the asks your resume shows; {jobs}: matching jobs read; {missing}: the top asks it doesn't show
+    pass: "Shows {covered}% of what your {jobs} matching jobs ask for most."
+    fix: "Shows {covered}% of what your {jobs} matching jobs ask for most. Missing: {missing}. Add the ones that are true of you, in a bullet that shows where you used them."
+    why: |
+      Many employers run resumes through an [[ATS]], software that searches them for [[keywords]] before a person reads
+      them. A resume that never names a skill the job asks for may not come up in that search, even if you have it.
+
+      - Use the job's own words for a skill you really have ("Kubernetes", not only "containers").
+      - Put each one in a bullet that shows where you used it, not only in a list.
+      - Never add a skill you don't have: an interview will find it.
+
+      The Skills section below lists every skill your jobs ask for, with courses for the ones you'd like to learn.
+
+  - id: format
+    title: Easy for software to read
+    icon: badge
+    # {problems}: what the reading found, joined
+    pass: "Contact details and section headings read cleanly."
+    fix: "{problems}"
+    why: |
+      An [[ATS]] reads your file as plain text. Fancy layouts, text in pictures, and icons instead of words can drop
+      your phone number or a whole section.
+
+      - Put your email and phone as text near the top.
+      - Use standard headings: Experience, Education, Skills.
+      - Export the PDF from your document, not from a scan or a picture.
+      - Plain bullets and common fonts read best.
+
+  - id: screener
+    title: What screeners noticed
+    icon: eye
+    # {scores}: resume scores kept; {average}: their average out of 100; {missing}: what they found missing most
+    pass: "Your last {scores} tailored resumes scored {average} out of 100 on average."
+    fix: "Your last {scores} tailored resumes scored {average} out of 100 on average. Missing most often: {missing}."
+    none: "No resume scores yet. Score a tailored resume from a queued job to see what a screener notices."
+    why: |
+      When you tailor a resume for a job and score it, jobwatch keeps what the screener said: the score, and the
+      [[must-haves]] it couldn't find. Something that's missing again and again is worth a bullet, if it's true of you.

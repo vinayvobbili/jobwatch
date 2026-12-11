@@ -1,0 +1,89 @@
+# The Profile section of the Coaching tab (coaching.py): what to show on your public profiles, as a checklist you tick.
+# jobwatch never opens LinkedIn or GitHub: you tick what you've done, and the ticks are kept on this computer.
+# Edit the words freely and keep each id: your ticks are saved under it.
+#   title: the item; how: one line on how to do it; why: the longer reading, opened in a large window
+#   (a blank line starts a new paragraph; "- " starts a bullet). [[Term]] marks a word explained in terms.yaml.
+groups:
+  - id: github
+    title: GitHub
+    icon: code
+    blurb: A place where anyone can see your work, not only read about it.
+    items:
+      - id: public-repo
+        title: A public repo that shows your skills
+        how: One project you built, in the language and tools your target jobs ask for.
+        why: |
+          A public [[repo]] lets a hiring manager see how you work: how you name things, test, and explain. One small,
+          finished, well-explained project beats ten half-done ones.
+
+          - Pick a problem you understand, and solve it with the tools your target jobs list.
+          - Keep it small enough to finish.
+          - Make it runnable: someone should be able to try it in a few minutes.
+      - id: readme
+        title: A README that explains it
+        how: What it does, why you built it, how to run it, and a screenshot.
+        why: |
+          Most visitors read the [[README]] and nothing else. In a few lines, say what the project does and who it's for,
+          then how to install and run it. A screenshot or a short animation helps a lot.
+      - id: pinned
+        title: Your best repos pinned
+        how: Pin up to six repos to the top of your GitHub profile.
+        why: |
+          [[Pinned repos]] are the first thing someone sees on your GitHub profile. Pin the ones that match the jobs you
+          want, not the oldest or the forks.
+      - id: github-bio
+        title: A short GitHub bio
+        how: Your name, what you work on, and a link to your LinkedIn or site.
+        why: |
+          One line is enough: who you are and what you build. Add a profile picture and a link back to your LinkedIn.
+
+  - id: linkedin
+    title: LinkedIn
+    icon: linkedin
+    blurb: Recruiters search here first. Make what they find say the right thing.
+    items:
+      - id: headline
+        title: A headline that names the job you want
+        how: The role you're after and two or three of your strongest skills.
+        why: |
+          Your [[headline]] shows under your name in every search result. "Software Engineer | Python, AWS, Data
+          Pipelines" is found far more often than a job title at a company alone.
+      - id: about
+        title: An About section in your own words
+        how: Three short paragraphs. What you do, what you've done, what you want next.
+        why: |
+          The [[About]] section is your pitch. Write it the way you'd introduce yourself to someone at an event:
+
+          - What you do and for whom.
+          - Two or three results you're proud of, with numbers where you have them.
+          - What you're looking for next.
+      - id: featured
+        title: Featured work
+        how: Pin a project, a write-up or a talk to the Featured section.
+        why: |
+          The [[Featured]] section sits near the top of your profile and shows pictures and links. Add your best GitHub
+          repo, a blog post, a talk or a portfolio piece.
+      - id: recent-projects
+        title: Your recent projects in Experience
+        how: Under your current role, two or three bullets on what you shipped lately.
+        why: |
+          Keep your Experience as current as your resume: your latest role on top, with the projects and results from
+          the last year or two. A profile that stops two years ago looks like a search that stopped too.
+      - id: skills-list
+        title: A skills list that matches your jobs
+        how: Add the skills your target jobs ask for most (the suggestions on the right), if they're true of you.
+        why: |
+          Recruiters filter LinkedIn by skill. Add the ones your target jobs ask for, put your top few first, and
+          remove ones you no longer use.
+      - id: open-to-work
+        title: Open to work, set the way you want
+        how: Turn it on for recruiters only, or for everyone, with the titles and places you want.
+        why: |
+          [[Open to work]] tells recruiters you're looking. You can show it to recruiters only (people at your current
+          company don't see it) or to everyone with the green frame. List the job titles and places you want.
+      - id: contact
+        title: Contact details people can use
+        how: An email you check, and a custom profile address (linkedin.com/in/your-name).
+        why: |
+          Make it easy to reach you: an email in your contact info that you actually read, and a short custom profile
+          address you can put on your resume.
