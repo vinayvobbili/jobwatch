@@ -338,6 +338,17 @@ def no_real_claude_for_followups(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_model_reads_ats_keywords(monkeypatch):
+    """The ATS check asks a model for a posting's keywords: in tests none answers, so the patterns read them, unless
+    a test fakes atsai.ask itself (tests/test_atsai.py)."""
+    from jobwatch import atsai
+
+    def unavailable(cfg, posting):
+        raise atsai.NoModel("no model in tests")
+    monkeypatch.setattr(atsai, "ask", unavailable)
+
+
+@pytest.fixture(autouse=True)
 def scoring_addon(monkeypatch):
     """Tests fake the scorer, so the add-on counts as installed whether or not shortlist-ai is here (CI hasn't it).
     A test of the plain install says otherwise (tests/test_score_addon.py)."""

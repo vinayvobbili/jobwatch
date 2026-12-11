@@ -267,7 +267,9 @@ def test_no_posting_text_or_no_resume_is_an_error_that_says_so(ctx, tmp_path):
         ats.check(cfg, store, key)
     other = tmp_path / "other.txt"
     other.write_text(RESUME)
-    assert ats.check(cfg, store, key, resume=other)["file"] == "other.txt"
+    named = ats.check(cfg, store, key, resume=other)
+    assert named["file"] == "other.txt"
+    assert "(the file you named;" in ats.render(named)  # not "your general resume": it may be the tailored one
 
 
 PROFILE = """location: Boulder, CO

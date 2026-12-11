@@ -35,13 +35,19 @@ _STRENGTH_END = re.compile(r"[,;:(]|\s(?:such as|including|e\.g\.|ideally|prefer
 _STRENGTH_LEAD = re.compile(  # (a list of them goes whole: "Deep, hands-on ...", "designing and deploying ...")
     r"^(?:\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\s+(?:of\s+)?|(?:(?:an?\s+)?(?:demonstrated|proven|strong|deep|solid|"
     r"extensive|hands-on|excellent|practical|working|professional|industry)|building|designing|developing|deploying|"
-    r"operating|architecting|working with|shipping|owning)(?![\w-])(?:\s*(?:,|&|\band\b))*\s*|"
+    r"operating|architecting|working with|shipping|owning|has|have|built|designed|developed|deployed|operated|"
+    r"architected|shipped|owned|led|scaled|delivered|implemented)(?![\w-])(?:\s*(?:,|&|\band\b))*\s*|"
     r"(?:experience|expertise|proficiency|understanding|knowledge|familiarity|background|fluency)\b\s*"
     r"(?:(?:with|in|of|using|on)\b)?\s*)", re.I)
 _STRENGTH_TAIL = re.compile(r"\s+(?:experience|expertise|skills?|knowledge|background)\.?$", re.I)
 # A cut that begins or ends mid-phrase ("a technical leader who", "and the") names nothing: better no bullet than that
 _JOINING = r"(?:and|or|an?|the|to|of|with|in|on|for)"
 _STRENGTH_BROKEN = re.compile(rf"^{_JOINING}\b|\b{_JOINING}$", re.I)
+# A cut that still opens on a verb ("Can prototype", "Is comfortable ...") or is one lowercase word ("prototyping")
+# doesn't read after "Resume shows": no bullet then either.
+_STRENGTH_VERB = re.compile(r"^(?:has|have|had|is|are|was|were|can|could|will|would|able|comfortable|enjoys?|"
+                            r"thrives?|loves?|wants?)\b", re.I)
+_STRENGTH_BARE = re.compile(r"^[a-z][a-z-]*$")
 
 
 def _subject(requirement: str) -> str:
@@ -54,6 +60,7 @@ def _subject(requirement: str) -> str:
     text = _STRENGTH_END.split(text, maxsplit=1)[0].strip()
     text = _STRENGTH_TAIL.sub("", text).strip(" .")
     if (not text or len(text.split()) > STRENGTH_WORDS or _STRENGTH_BROKEN.search(text)
+            or _STRENGTH_VERB.match(text) or _STRENGTH_BARE.match(text)
             or re.search(r"\bdegree\b|\bbachelor|\bmaster'?s\b", text, re.I)):
         return ""
     return text  # (as written: "Python services" isn't "python services")

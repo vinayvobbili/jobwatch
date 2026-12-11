@@ -4,10 +4,12 @@ it: from the built PDF's text, not from the version's source.
 
 The latest result for a job's own resume is kept (see prepare.py), so the Queue card shows it again after a reload.
 
-Everything is checked here, on this computer, with no model:
-- the keywords are the skills the posting names (the catalog behind `jobwatch skills`, so "K8s" and "Kubernetes"
-  are one) plus the tools and acronyms its requirement lines name (PostgreSQL, CI/CD, C++). One asked for under
-  the requirements is a must; one under the nice-to-haves or elsewhere in the posting counts for half as much;
+How it's checked:
+- the keywords are what a model reads in the posting (atsai.py: once per posting text, through llm.order), the
+  skills, tools, methods and domain terms a recruiter searches for, a catalog skill's aliases counting ("K8s" for
+  "Kubernetes"). With no model to answer, patterns read them here instead: the skills the posting names (the catalog
+  behind `jobwatch skills`) plus the tools and acronyms its requirement lines name (PostgreSQL, CI/CD, C++). One
+  asked for under the requirements is a must; one under the nice-to-haves or elsewhere counts for half as much;
 - the resume is the file kept with the job (the tailored PDF), else the watchlist's. A PDF is read with pdftotext
   (poppler) when it's installed, else with shortlist-ai, as `jobwatch ask` reads it;
 - the format checks are what makes a parser drop a field: no text at all (a scanned page), no email or phone, no
@@ -23,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import atsterms, boilerplate, hardreqs, prep, prepare, tailor
+from . import atsai, atsterms, boilerplate, hardreqs, prep, prepare, tailor
 from .autofill import resume_for
 from .config import Config
 from .learn import catalog
@@ -260,12 +262,44 @@ def _alternatives(rows: list[dict], text: str) -> list[dict]:
     return rows
 
 
-def keywords(title: str, company: str, description: str) -> list[dict]:
+def _read_rows(read: list[dict], description: str) -> list[dict]:
+    """The keywords a model read (atsai.terms) as rows: a one-word name or the very name of a catalog skill takes the
+    skill's name and pattern, so its aliases count ("K8s" for Kubernetes); the rest are checked as written
+    (atsai.pattern). A phrase a broad skill only lists ("model serving" under MLOps) stays itself: the resume naming
+    the broad skill doesn't show it."""
+    out, skills = [], {}
+    for r in read:
+        own = atsai.pattern(r["term"])
+        skill = next((s for s in catalog() if s.pattern.fullmatch(r["term"])
+                      and (len(r["term"].split()) == 1 or own.fullmatch(s.name))), None)
+        name = skill.name if skill else r["term"]
+        if same := skills.get(skill.id if skill else "") or skills.get(name.lower()):
+            if r["kind"] == "must":  # two spellings of one skill ("agentic", "AI agents"): the stronger ask
+                same["kind"] = "must"
+            continue
+        rx = skill.pattern if skill else own
+        row = {"term": name, "kind": r["kind"],
+               "count": max(1, len(rx.findall(description))), "pattern": rx, "as_written": r["term"]}
+        if skill:
+            row["skill"] = skill.id
+            skills[skill.id] = row
+        skills[name.lower()] = row
+        out.append(row)
+    return out
+
+
+def keywords(title: str, company: str, description: str, read: list[dict] | None = None) -> list[dict]:
     """The posting's keywords, requirements first: [{term, kind (must | nice | mentioned), count, pattern}], at most
-    MOST. `pattern` is the regex the resume is checked with (the catalog's, so aliases count). A degree and its
-    fields are left out: they are a requirement a form screens on (hardreqs.py), not words to match; so are the
-    notices written to every applicant (boilerplate.py)."""
+    MOST. `pattern` is the regex the resume is checked with (the catalog's, so aliases count). `read`: the keywords
+    a model read in it (atsai.terms), which are then the keywords; without them the patterns below find them. A
+    degree and its fields are left out: they are a requirement a form screens on (hardreqs.py), not words to match;
+    so are the notices written to every applicant (boilerplate.py)."""
     description = _DEGREE_CLAUSE.sub(" ", boilerplate.strip(description))
+    if read:
+        out = _alternatives(_read_rows(read, description), description)
+        rank = {"must": 0, "nice": 1, "mentioned": 2}
+        out.sort(key=lambda k: rank[k["kind"]])  # stable: the model's order of importance within each kind
+        return out[:MOST]
     asks = prep.asks(description, most=80)
     must = "\n".join(line for line, kind in asks if kind in ("need", "do"))
     nice = "\n".join(line for line, kind in asks if kind == "nice")
@@ -341,13 +375,16 @@ def _figure(r: dict | None) -> dict | None:
     return {"found": len(r["found"]), "total": len(r["found"]) + len(r["missing"]), "at": r.get("at", "")}
 
 
-def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans: bool = True) -> dict:
-    """The ATS check of a job's resume: {key, company, title, file, tailored, read_with, chars, score (0-100, must-haves
-    count double), found_n and total (x of y real keywords), found, missing (each {term, kind, count, sort, evidence,
-    add, plan}: see atsterms.py), ignored, hard (hardreqs.py), before and first ({found, total, at}: the check before
-    this one and the first one of this posting, when the resume changed since), checks}. `resume`: a file to check
-    instead of the one kept with the job; plans: False leaves out the proposed lines (resume-kit takes seconds).
-    ValueError when there's no posting text, no resume or nothing can read it."""
+def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans: bool = True,
+          ai: bool = True) -> dict:
+    """The ATS check of a job's resume: {key, company, title, file, tailored, given, read_with, chars, terms_by, score
+    (0-100, must-haves count double), found_n and total (x of y real keywords), found, missing (each {term, kind,
+    count, sort, evidence, add, plan}: see atsterms.py), ignored, hard (hardreqs.py), before and first ({found, total,
+    at}: the check before this one and the first one of this posting, when the resume changed since), checks}.
+    `resume`: a file to check instead of the one kept with the job (given: true); plans: False leaves out the
+    proposed lines (resume-kit takes seconds); ai: False reads the keywords with the patterns only (a report over
+    many jobs). terms_by: who read the keywords, "" for the patterns. ValueError when there's no posting text, no
+    resume or nothing can read it."""
     job, _ = store.find(key)
     posting = store.linked(job) or job
     if not posting.description.strip():
@@ -357,8 +394,9 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     if not path:
         raise ValueError("no resume to check: tailor one for this job, or set one in Settings > Resume")
     text, how = read_file(Path(path).expanduser())
+    read, by = (atsai.terms(cfg, store, job, posting) if ai else None) or (None, "")
     rows = [{**k, "found": bool(k["pattern"].search(text))}
-            for k in keywords(posting.title, posting.display_company, posting.description)]
+            for k in keywords(posting.title, posting.display_company, posting.description, read)]
     atsterms.sort(rows, job.key, store, atsterms.profile_of(cfg))
     real = [r for r in rows if r.get("sort") != atsterms.IGNORED]
     weight = {"must": MUST_WEIGHT, "nice": 1, "mentioned": 1}
@@ -370,7 +408,8 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     if plans and not resume:
         _plans(cfg, store, job, missing)
     result = {"key": job.key, "company": job.display_company, "title": job.title, "file": Path(path).name,
-              "tailored": bool(kept), "read_with": how, "chars": len(text.strip()),
+              "tailored": bool(kept), "given": bool(resume), "read_with": how, "chars": len(text.strip()),
+              "terms_by": by,
               "score": round(100 * got / total) if total else None,
               "found_n": sum(r["found"] for r in real), "total": len(real),
               "found": [{k: r[k] for k in plain} for r in real if r["found"]], "missing": missing,
@@ -476,9 +515,13 @@ def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], 
 def render(r: dict) -> str:
     """The check as the text `jobwatch ats` prints: x of y real keywords (and where it started), the hard requirements
     a form screens on, then each missing keyword by what to do about it."""
-    which = "tailored for this job" if r["tailored"] else "your general resume, not tailored for this job"
+    which = ("the file you named" if r.get("given") else "tailored for this job" if r["tailored"]
+             else "your general resume, not tailored for this job")
     out = [f"{r['company']}: {r['title']}", f"Resume: {r['file']} ({which}; read with {r['read_with']}, "
            f"{r['chars']:,} characters)"]
+    if "terms_by" in r:
+        out.append(f"Keywords read by {r['terms_by']}" if r["terms_by"]
+                   else "Keywords read by patterns (no AI answered)")
     total = r.get("total", len(r["found"]) + len(r["missing"]))
     if r["score"] is None:
         out.append("The posting names no keywords to check.")

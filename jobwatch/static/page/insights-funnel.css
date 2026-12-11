@@ -1,0 +1,28 @@
+/* Insights' Funnel card (insights-funnel.js): centred narrowing stages that fill the height beside "What this
+   suggests"; name left, count and percent right, so a narrow stage never clips them. */
+.ins-row.ins-top { align-items: stretch; }
+.ins-top > .ins-fpanel { display: flex; flex-direction: column; }
+.ins-ffunnel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 280px; }
+.ins-fstage { flex: 1 1 0; min-height: 46px; display: grid; grid-template-columns: 116px minmax(0, 1fr) 112px; gap: 12px;
+  align-items: center; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left;
+  border-radius: 10px; animation: ins-frise .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i) * 90ms); }
+.ins-fname { font-weight: 600; text-align: right; line-height: 1.2; }
+.ins-flane { align-self: stretch; display: block; position: relative;
+  filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--fc) 30%, transparent)); transition: transform .18s ease, filter .18s ease; }
+.ins-fshape { position: absolute; inset: 0; display: block; overflow: hidden;
+  background: var(--gloss-sheen), linear-gradient(180deg, color-mix(in srgb, var(--fc) 88%, white), var(--fc)); }
+.ins-fshape::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%); transition: transform .6s ease; }
+.ins-fn { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; line-height: 1.1; display: flex; flex-direction: column; }
+.ins-fn small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+.ins-fstage:hover .ins-flane, .ins-fstage:focus-visible .ins-flane { transform: translateY(-2px);
+  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--fc) 45%, transparent)) brightness(1.06); }
+.ins-fstage:hover .ins-fshape::after { transform: translateX(120%); }
+.ins-fstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ins-fscale { margin-top: 6px; }
+@keyframes ins-frise { from { opacity: 0; transform: translateY(8px) scaleX(.9); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ins-fstage { animation: none; } .ins-flane, .ins-fshape::after { transition: none; }
+  .ins-fstage:hover .ins-flane { transform: none; } .ins-fstage:hover .ins-fshape::after { transform: translateX(-120%); }
+}
+@media (max-width: 1100px) { .ins-ffunnel { min-height: 0; } .ins-fstage { flex: 0 0 auto; min-height: 50px; } }

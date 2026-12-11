@@ -198,8 +198,9 @@ SETTINGS_OPEN = "for (const d of document.querySelectorAll('main details')) d.op
 
 
 def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES), full_page: bool = True,
-          reply: str = CANNED, tabs=TABS, pages: bool = False) -> int:
-    """Each of `tabs` in each theme and size, with the dialogs, forms and chats that open on those tabs.
+          reply: str = CANNED, tabs=TABS, pages: bool = False, widths=("standard",)) -> int:
+    """Each of `tabs` in each theme and size (and each of `widths`, the page's Standard / Wide / Full setting), with
+    the dialogs, forms and chats that open on those tabs.
     pages: each tab a screen at a time as well (see screens). Returns how many script errors and console errors
     (a failed request among them) the page had, each printed."""
     out.mkdir(parents=True, exist_ok=True)
@@ -223,6 +224,11 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     page.wait_for_timeout(1200)  # let entrance animations settle
                     hide_folder(page, folder)
                     page.screenshot(path=out / f"{tab}-{theme}-{size}.png", full_page=full_page)
+                    for width in (w for w in widths if w != "standard"):  # TAB-THEME-SIZE-WIDTH.png
+                        page.evaluate(LOOK_JS, [theme, width])
+                        page.wait_for_timeout(400)
+                        page.screenshot(path=out / f"{tab}-{theme}-{size}-{width}.png", full_page=full_page)
+                        page.evaluate(LOOK_JS, [theme, "standard"])
                     if pages:
                         screens(page, out, f"{tab}-{theme}-{size}")
                     if wide := sideways(page):
@@ -845,7 +851,8 @@ def main():
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for
     errors = shoot(args.config, args.out, tuple(args.theme or ("light", "dark")), sizes, full_page=not args.viewport,
-                   reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages)
+                   reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages,
+                   widths=tuple(args.width or ("standard",)))
     if args.strict and errors:
         print(f"{errors} page or console errors")
         return 1

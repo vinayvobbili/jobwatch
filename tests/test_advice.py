@@ -434,6 +434,10 @@ def req(text, verdict_="met", kind="must_have", core=False):
     ("Deep understanding of distributed systems", ["distributed systems"]),
     ("A hands-on, technical leader", ["technical leader"]),
     ("Strong", []),
+    ("Has designed, built and operated large-scale ML systems", ["large-scale ML systems"]),
+    ("Has designed", []),
+    ("Comfortable with rapid prototyping", []),
+    ("prototyping", []),
 ])
 def test_a_requirement_is_never_named_as_a_broken_off_piece(requirement, named):
     """The cards read "Resume shows Deep" and "Resume shows and deploying ...": a whole phrase, or no bullet."""

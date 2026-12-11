@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Changed: **`jobwatch ats` has a model read the posting's keywords** (through `llm.order`, else the chat's model),
+  so plain phrases a recruiter searches for ("model serving", "fine-tuning") count, not only tools and acronyms.
+  Read once per posting text and kept; a term counts only when the posting has it. With no model to answer, the
+  patterns read it as before. The output says which read it.
+- Fixed: **`jobwatch ats --resume FILE` no longer calls the file "your general resume"**: it says it checked the
+  file you named.
+- Fixed: **a card's Why bullets no longer read "Resume shows Has designed"**: a requirement cut to a verb or a lone
+  word gives no bullet, and "Has designed, built ..." is cut to what was built.
+- Changed: **Insights' Funnel is a funnel**: centred stages that narrow, as tall as the card beside it, with each
+  step's name, count and percent beside its stage.
 - New: **with fit scoring on, the scorer reads a posting's travel and knockout must-haves** (managing people, years
   of experience, degree, clearance) in the call it already makes, quoting the posting. A claim counts only when its
   quote is in the posting; anything missing or unquoted falls back to the patterns, which still read every job

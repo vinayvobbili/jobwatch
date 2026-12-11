@@ -356,7 +356,8 @@ def _ats(cfg: Config, store: Store, job, posting, resume: Path | None, cache: At
     if not check:
         return {"score": None, "keywords": 0, "file": resume.name, "why": NOT_CHECKED}
     try:
-        got = ats.check(cfg, store, job.key, resume=resume)  # with a file given, nothing is saved
+        # with a file given, nothing is saved; the patterns read the keywords, so a report over many jobs asks no model
+        got = ats.check(cfg, store, job.key, resume=resume, ai=False)
     except (ValueError, OSError) as e:
         why = "no posting text" if "no posting text" in str(e) else "resume can't be read"
         return {"score": None, "keywords": 0, "file": resume.name, "why": why}

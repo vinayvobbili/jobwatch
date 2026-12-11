@@ -60,14 +60,6 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
 .ins-says li b.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--k); margin-right: 6px; }
 .ins-says li button.link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer;
   text-decoration: underline; text-underline-offset: 3px; margin-left: 6px; }
-.ins-funnel { display: flex; flex-direction: column; gap: 8px; }
-.ins-funnel button { display: grid; grid-template-columns: 130px minmax(0, 1fr) 92px; gap: 10px; align-items: center; border: 0;
-  background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-.ins-funnel .lane { height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--muted) 12%, transparent); overflow: hidden; }
-.ins-funnel .fillbar { height: 100%; min-width: 4px; border-radius: 8px; background: var(--gloss-sheen), var(--fc);
-  box-shadow: var(--gloss-edge); transform-origin: left; animation: grow .7s cubic-bezier(.2, .7, .2, 1) both; }
-.ins-funnel .n { font-variant-numeric: tabular-nums; font-weight: 700; } .ins-funnel .n small { color: var(--muted); font-weight: 500; }
-.ins-funnel button:hover .fillbar { filter: brightness(1.08); }
 .ins-bars { display: flex; align-items: flex-end; gap: 3px; height: 170px; padding-top: 18px; }
 .ins-bars button { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
   border: 0; background: none; padding: 0; cursor: pointer; position: relative; font: inherit; color: inherit; }

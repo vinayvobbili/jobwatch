@@ -187,17 +187,12 @@ function drawInsights(d) {
         behind ? h("button", { class: "link", type: "button", onclick: () => open(s.value !== undefined ? `${s.value}` : s.text.split(":")[0], behind,
           s.value === undefined ? { sort: (x, y) => (y[s.field] ?? -1) - (x[s.field] ?? -1), note: "highest first" } : undefined) }, "Show them") : null));
   }));
-  const funnel = h("div", { class: "ins-funnel" }, d.funnel.map((s, i) => h("button", { type: "button",
-      title: `${s.label}: ${s.n}` + (s.of_previous !== null ? ` (${s.of_previous}% of the step before)` : ""),
-      onclick: () => open(i ? `Got to: ${s.label}` : "Applied", rows.filter(r => r.step >= i)) },
-    h("span", {}, s.label), h("div", { class: "lane" }, h("div", { class: "fillbar",
-      style: `width:${Math.max(1.5, s.of_applied || 0)}%;--fc:${INS_STEP_COLORS[i]};animation-delay:${i * 90}ms` })),
-    h("span", { class: "n" }, String(s.n), s.of_previous !== null ? h("small", {}, ` · ${s.of_previous}%`) : null))));
-  const top = h("div", { class: "ins-row" },
+  const funnel = insFunnel(d.funnel, INS_STEP_COLORS, open, rows);  // insights-funnel.js
+  const top = h("div", { class: "ins-row ins-top" },
     h("div", { class: "panel" }, h("h4", {}, "What this suggests"), says,
       h("p", { class: "ins-note" }, "From fixed rules on your own numbers. A difference is called out only when it holds after allowing for every " +
         "comparison made; hover a line for the figures.")),
-    h("div", { class: "panel" }, h("h4", {}, "Funnel"), funnel,
+    h("div", { class: "panel ins-fpanel" }, h("h4", {}, "Funnel"), funnel,
       h("p", { class: "ins-note" }, "Each step counts the ones that got at least that far; the percent is of the step before.")));
 
   // trends
