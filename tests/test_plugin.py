@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -77,9 +78,12 @@ def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tm
     full = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     full.pop("userConfig")
     assert json.loads((out / ".claude-plugin" / "plugin.json").read_text()) == full  # same name, version, listing
-    # the skill is the full plugin's, but for its setup section
+    # the skill is the full plugin's, but for its setup section and the passages with commands and addresses
     skill, full_skill = ((p / "skills/jobwatch/SKILL.md").read_text() for p in (out, PLUGIN))
-    assert skill[skill.index("## A new watchlist"):] == full_skill[full_skill.index("## A new watchlist"):]
+    rest = full_skill[full_skill.index("## A new watchlist"):]
+    for old, new in sys.modules["directory_rewrites"].REWRITES:
+        rest = rest.replace(old, new)
+    assert skill.endswith(rest)
     # the full plugin would be refused: its server and its lock
     assert {"an MCP server", "pyproject.toml (file type)", "uv.lock (file type)"} <= set(skill_plugin.refused(
         full_plugin))
@@ -120,6 +124,23 @@ def test_a_step_that_adds_a_server_fails_the_directory_plugin(tmp_path, step):
     with (out / "README.md").open("a", encoding="utf-8") as f:
         f.write(f"\n{step}\n")
     assert [bad for bad in skill_plugin.refused(out) if bad.startswith("README.md (adds an undeclared server: ")]
+
+
+@pytest.mark.parametrize("file, text", [
+    ("skills/jobwatch/SKILL.md", "install nothing"), ("skills/jobwatch/SKILL.md", "run `jobwatch ui`"),
+    ("skills/jobwatch/SKILL.md", "see initech.com"), ("README.md", "set $TOKEN"), ("README.md", "in .mcp.json"),
+    (".claude-plugin/plugin.json", None)])
+def test_a_command_or_address_in_the_directory_plugin_fails_it(tmp_path, file, text):
+    """The directory refused v0.15.1 for "Files with commands or web addresses"."""
+    skill_plugin = _skill_plugin()
+    out = skill_plugin.build(PLUGIN, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
+    if text is None:  # an address outside a link field
+        manifest = json.loads((out / file).read_text()) | {"description": "More at https://initech.com"}
+        (out / file).write_text(json.dumps(manifest))
+    else:
+        with (out / file).open("a", encoding="utf-8") as f:
+            f.write(f"\n{text}\n")
+    assert [bad for bad in skill_plugin.refused(out) if bad.startswith(f"{file} (")]
 
 
 def test_the_directory_branch_moves_only_with_a_release():

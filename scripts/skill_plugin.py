@@ -5,19 +5,28 @@ Verified organizations. So its copy is the full plugin without the server: the s
 manifest without the server's options, and plugin-skill/README.md. The directory also refuses, even in a README or a
 skill, a command that downloads and runs a package (a launcher such as npx or uvx) and any text that tells Claude or
 the person to add an MCP server the plugin doesn't declare (DP_TAG_BOUNCE): the copy only names the full plugin, and
-the skill's "## Setup" section is replaced by setup.md, which sits beside that README. On the `directory` branch,
+the skill's "## Setup" section is replaced by setup.md, which sits beside that README. It refuses commands and web
+addresses anywhere in the copy's text too (directory_text.py), so the skill's own are reworded
+(directory_rewrites.py). On the `directory` branch,
 scripts/directory-branch moves the full plugin to plugin-full/ (the marketplace installs it from there) and writes
 this copy to plugin/, the folder the directory submission follows.
 
     python3 scripts/skill_plugin.py SRC README DEST    # e.g. plugin-full plugin-skill/README.md plugin
     python3 scripts/skill_plugin.py --check FOLDER     # what the directory would refuse in a built copy
+    python3 scripts/skill_plugin.py --verify           # build this checkout's copy and check it (scripts/check)
 """
 
 import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests load this file by its path
+
+from directory_rewrites import rewrite
+from directory_text import findings
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 ALLOWED = {".md", ".txt", ".json", ".yaml", ".yml"} | IMAGES
@@ -46,7 +55,7 @@ def build(src: Path, readme: Path, dest: Path) -> Path:
     replaced = 0
     for skill in (dest / "skills").glob("*/SKILL.md"):
         body, n = SETUP.subn(lambda _: setup, skill.read_text(encoding="utf-8"))
-        skill.write_text(body, encoding="utf-8")
+        skill.write_text(rewrite(body) if n else body, encoding="utf-8")
         replaced += n
     if not replaced:
         raise SystemExit(f"no '## Setup' section in {src / 'skills'} to replace with {readme.parent / 'setup.md'}")
@@ -64,8 +73,8 @@ def build(src: Path, readme: Path, dest: Path) -> Path:
 
 def refused(folder: Path) -> list[str]:
     """Files the directory refuses from an organization that isn't Verified: a type outside the allowed ones, a
-    script (#!), text that isn't UTF-8 or has a NUL byte, a package launcher, a step that adds a server, and an MCP
-    server."""
+    script (#!), text that isn't UTF-8 or has a NUL byte, a package launcher, a step that adds a server, a command or
+    web address (directory_text.py), and an MCP server."""
     bad = []
     for p in sorted(x for x in folder.rglob("*") if x.is_file()):
         name = str(p.relative_to(folder))
@@ -84,13 +93,25 @@ def refused(folder: Path) -> list[str]:
                 if found := pattern.search(text):
                     line = text.count("\n", 0, found.start()) + 1
                     bad.append(f"{name} ({what}: {' '.join(found.group().split())!r} on line {line})")
+            bad += findings(p.relative_to(folder).as_posix(), text)
     manifest = folder / ".claude-plugin" / "plugin.json"
     if (folder / ".mcp.json").exists() or (manifest.is_file() and "mcpServers" in manifest.read_text()):
         bad.append("an MCP server")
     return bad
 
 
+def verify(root: Path) -> None:
+    """Build the directory's copy of the checkout at `root` in a temporary folder; build() exits with what's wrong."""
+    full = root / "plugin-full" if (root / "plugin-full").is_dir() else root / "plugin"
+    with tempfile.TemporaryDirectory() as tmp:
+        build(full, root / "plugin-skill" / "README.md", Path(tmp) / "plugin")
+    print("the Claude directory's copy of the plugin: nothing it would refuse")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--verify":
+        verify(Path(__file__).resolve().parents[1])
+        sys.exit(0)
     if sys.argv[1] == "--check":
         found = refused(Path(sys.argv[2]))
         print("\n".join(found) or "nothing the directory would refuse")

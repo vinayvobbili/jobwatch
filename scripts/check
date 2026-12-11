@@ -13,7 +13,7 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/check [--full] [--serial] [--python VERSION]...
 
-Runs ruff and the smoke tests (the `smoke` marker: tests/conftest.py says what is in it), then the privacy audit
+Runs ruff, a check of the Claude directory's plugin copy, and the smoke tests (the `smoke` marker: tests/conftest.py says what is in it), then the privacy audit
 (when PRE_PUSH_AUDIT is set). The whole suite runs in CI.
 
   --full             run the whole test suite instead of the smoke tests (what CI runs; every core, in parallel)
@@ -57,6 +57,8 @@ for v in "${VERSIONS[@]}"; do
   # The page's tests drive Chromium: fetch it (a no-op once present), and make a missing browser a failure, never a skip.
   "$env/bin/python" -m playwright install chromium
   "$env/bin/ruff" check .
+  # The Claude directory refuses commands and web addresses in its copy of the plugin: build it and check.
+  "$env/bin/python" scripts/skill_plugin.py --verify
   # One worker per core (pytest-xdist, in the dev extra); every test builds its own folders, so they don't share state.
   workers=(-n auto)
   if ((SERIAL)); then
