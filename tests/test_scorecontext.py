@@ -431,7 +431,7 @@ def test_only_resume_grade_fact_text_reaches_the_scorer_on_any_backend(watchlist
     from shortlist_ai.prompts import PROMPTS, request_text
     from shortlist_ai.schema import CandidateAssessment, JobSpec, Requirement, RequirementAssessment, Resume
 
-    from jobwatch import softtraits
+    from jobwatch import aireading, softtraits
     from jobwatch.models import Job
 
     folder = watchlist.parent
@@ -480,7 +480,8 @@ def test_only_resume_grade_fact_text_reaches_the_scorer_on_any_backend(watchlist
     # the system prompts are shortlist-ai's own, with only jobwatch's fixed rules added: no profile text
     defaults = {p.default for p in PROMPTS.values()}
     for system in systems:
-        assert system.replace(f"\n{softtraits.RULE}", "").replace(f"\n{scorecontext.RULE}", "") in defaults
+        assert system.replace(f"\n{softtraits.RULE}", "").replace(f"\n{scorecontext.RULE}", "") \
+            .replace(f"\n{aireading.RULE}", "") in defaults
     assert any(scorecontext.RULE in s for s in systems)  # how to read the facts
 
 

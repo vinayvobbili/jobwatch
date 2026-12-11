@@ -11,6 +11,9 @@ Two kinds of figure, kept apart because only one can hide a job:
 A wrong hide costs more than a missed flag, so a percentage counts only when the words tie it to travel (not a 401k
 match, a bonus, "travel reimbursement", "the travel industry" or "100% remote"), and a posting giving both reads as
 the ceiling. Nothing found is unknown (None), never zero.
+
+A job whose fit score carries the scorer's reading of the posting (aireading.py) takes its travel from that reading
+instead (from_reading), with the same two kinds; a score made without one keeps these patterns.
 """
 
 from __future__ import annotations
@@ -18,6 +21,8 @@ from __future__ import annotations
 import functools
 import re
 from dataclasses import dataclass
+
+from . import aireading
 
 QUOTE = 220  # the most of a posting's sentence quoted
 
@@ -75,6 +80,7 @@ class Travel:
     percent: int
     ceiling: bool  # "up to": the most it could be, not what is required
     quote: str     # the posting's words
+    by: str = ""   # "ai": the fit scorer's reading (aireading.py); "" the patterns here
 
     @property
     def label(self) -> str:
@@ -130,34 +136,55 @@ def read(text: str) -> Travel | None:
     return stated
 
 
-def for_job(job) -> Travel | None:
-    return read(f"{job.title}\n{job.description or ''}")
+def from_reading(fit: dict | None) -> tuple[bool, Travel | None]:
+    """(whether the fit scorer read the travel, what it read): the posting's highest stated figure, or its highest
+    "up to" when that is as high, as read() picks. A claim the model made a requirement still reads as a ceiling when
+    its own quote hedges or caps it ("may", "up to"): the model may show a job, never hide one past those words."""
+    if not aireading.reads(fit, "travel"):
+        return False, None
+    found = []
+    for a in aireading.asks(fit, "travel"):
+        quote, n = str(a["quote"]), a.get("n")
+        if not isinstance(n, int) or isinstance(n, bool):
+            return False, None
+        hedged = (t := read(quote)) is not None and t.ceiling
+        found.append(Travel(n, not a.get("required") or hedged, quote, by="ai"))
+    stated = max((f for f in found if not f.ceiling), key=lambda f: f.percent, default=None)
+    up_to = max((f for f in found if f.ceiling), key=lambda f: f.percent, default=None)
+    return True, up_to if up_to and (not stated or up_to.percent >= stated.percent) else stated
 
 
-def over(job, filters) -> Travel | None:
+def for_job(job, fit: dict | None = None) -> Travel | None:
+    """The travel a job asks for: the fit scorer's reading when its score (`fit`) has one, else the patterns'."""
+    done, t = from_reading(fit)
+    return t if done else read(f"{job.title}\n{job.description or ''}")
+
+
+def over(job, filters, fit: dict | None = None) -> Travel | None:
     """The stated requirement above filters.max_travel, the only figure that can leave a job out; None otherwise."""
     limit = getattr(filters, "max_travel", None)
     if limit is None:
         return None
-    t = for_job(job)
+    t = for_job(job, fit)
     return t if t and not t.ceiling and t.percent > limit else None
 
 
-def as_dict(job, filters) -> dict | None:
+def as_dict(job, filters, fit: dict | None = None) -> dict | None:
     """What a card and the job outputs show: {percent, ceiling, label, quote, limit, over (a requirement above your
-    limit), ask (a ceiling above it)}; None when the posting gives no figure."""
-    t = for_job(job)
+    limit), ask (a ceiling above it)}, and by: "ai" when the fit scorer read it; None when the posting gives no
+    figure."""
+    t = for_job(job, fit)
     if not t:
         return None
     limit = getattr(filters, "max_travel", None)
     above = limit is not None and t.percent > limit
     return {"percent": t.percent, "ceiling": t.ceiling, "label": t.label, "quote": t.quote, "limit": limit,
-            "over": above and not t.ceiling, "ask": above and t.ceiling}
+            "over": above and not t.ceiling, "ask": above and t.ceiling, **({"by": t.by} if t.by else {})}
 
 
-def line(job, filters) -> str:
+def line(job, filters, fit: dict | None = None) -> str:
     """The CLI's line: "Travel: up to 50% travel, above your 25% limit: ask how much it really is" ("" if unknown)."""
-    d = as_dict(job, filters)
+    d = as_dict(job, filters, fit)
     if not d:
         return ""
     note = f", over your {d['limit']}% limit" if d["over"] else \

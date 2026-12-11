@@ -9,7 +9,8 @@ function travelBadge(job) {
   const note = t.over ? `Requires more than your ${t.limit}% limit` + (kept ? ", kept in the picks anyway." : ".")
     : t.ask ? `Above your ${t.limit}% limit, but only “up to”: ask how much it really is.` : "";
   return h("span", { class: "badge travel" + (t.over && !kept ? " over" : t.ask ? " ask" : ""),
-    title: [note, `The posting says: “${t.quote}”`].filter(Boolean).join("\n") },
+    title: [note, `The posting says: “${t.quote}”`, t.by === "ai" ? "Read by the fit scorer's model." : ""]
+      .filter(Boolean).join("\n") },
     icon("plane", 12), t.label + (t.over ? (kept ? " (kept)" : ": over your limit") : ""));
 }
 // The Check row, for a ceiling above the limit: a flag, never a reason to leave the job out.

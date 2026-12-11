@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **with fit scoring on, the scorer reads a posting's travel and knockout must-haves** (managing people, years
+  of experience, degree, clearance) in the call it already makes, quoting the posting. A claim counts only when its
+  quote is in the posting; anything missing or unquoted falls back to the patterns, which still read every job
+  scored before and every job when scoring is off. No score is redone for it. A travel or knockout read this way
+  says so in its tooltip and output (`"by": "ai"`).
 - Changed: **the Claude directory's copy of the plugin has no commands or web addresses in its skill**, which the
   directory refuses; the full plugin keeps them. `scripts/check` builds that copy and fails on either.
 - New: **a travel limit.** Cards show the travel a posting asks for. Set the most you'll accept in Settings or as

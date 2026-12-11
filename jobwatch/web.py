@@ -1092,7 +1092,7 @@ class App:
                 # a must-have you'd answer No to: {hits: [{label, what, quote, you}], kept, out}, or null
                 "knockout": knockout.as_dict(e),
                 # the travel the posting asks for, against filters.max_travel (travel.py), or null when it says nothing
-                "travel": travel.as_dict(j, cfg.filters_for(j)),
+                "travel": travel.as_dict(j, cfg.filters_for(j), e.fit),
                 **origin.fields(j, e.record)}  # every source it was seen from, and when it was ingested
 
     def _pay(self, cfg, store, rows: list[tuple], most: int = 1000) -> dict[str, dict]:
@@ -2892,7 +2892,7 @@ class App:
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "agency": job.agency or None, "returnship": returnship.returnship(job),
-                    "travel": travel.as_dict(job, cfg.filters_for(job)),
+                    "travel": travel.as_dict(job, cfg.filters_for(job), fit),
                     **origin.fields(job, rec),
                     "pay": job.pay(), "salary_max": _pay_top(cfg, job), "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),

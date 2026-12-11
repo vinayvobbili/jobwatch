@@ -30,8 +30,11 @@ answer. Your files saying nothing is never a No:
   is only flagged on the card, never left out).
 
 Requirement lines are the ones under a requirements heading (prep.asks: not the preferred or nice-to-have ones);
-a posting with no headings has only its sentences that say required, must or minimum read. Nothing is sent anywhere
-and no model is asked.
+a posting with no headings has only its sentences that say required, must or minimum read. Your files are never sent
+anywhere. A job whose fit score was made with the scorer's reading of the posting (aireading.py) takes the managing,
+years, degree, clearance and travel asks from that reading, each with the posting's words it quotes and the same checks
+of them (a preference, an aside or another way in is never a knockout); the patterns read the rest, and everything for
+a score made without one.
 """
 
 from __future__ import annotations
@@ -40,7 +43,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import candidatefacts, degrees, hardreqs, prep, travel, workhistory
+from . import aireading, candidatefacts, degrees, hardreqs, prep, travel, workhistory
 from .filters import onsite_elsewhere
 from .gaplist import gap_items
 from .scorecontext import Rule, guardrails
@@ -133,10 +136,11 @@ class Hit:
     what: str   # "Managing people", "Terraform", "5+ years of llm"
     quote: str  # the posting's words
     you: str    # what your files say
+    by: str = ""  # "ai": read by the fit scorer (aireading.py); "" by the patterns here
 
     def to_dict(self) -> dict:
         return {"kind": self.kind, "label": LABELS[self.kind], "what": self.what, "quote": self.quote,
-                "you": self.you}
+                "you": self.you, **({"by": self.by} if self.by else {})}
 
     @property
     def line(self) -> str:
@@ -373,6 +377,39 @@ def _sentence(text: str, m: re.Match) -> str:
     return text[start + 1:min(stops) if stops else len(text)].strip()
 
 
+def _read_hits(fit: dict | None, t: Truth) -> list[Hit]:
+    """The asks the fit scorer's model read (aireading.py) that your files say No to. Only what it read as required,
+    and its quote checked as a pattern line is: a preference, an aside or another way in is never a knockout."""
+    out = []
+    for kind in ("managing", "years", "degree", "clearance"):
+        for a in aireading.asks(fit, kind):
+            q = str(a["quote"])
+            if not a.get("required") or _NICE.search(q) or _ASIDE.search(q):
+                continue
+            n = a.get("n") if isinstance(a.get("n"), int) else 0
+            hit = None
+            if kind == "managing" and t.managing is not None and not _NOT_A_MANAGER.search(q) and \
+                    (t.managing == 0 or (n and t.managing < n)):
+                hit = Hit("managing", f"{n}+ years managing people" if n else "Managing people", _quote(q),
+                          "your answers say no direct reports" if t.managing == 0 else
+                          f"your answers say {t.managing:g} years", "ai")
+            elif kind == "years" and t.career is not None and n > t.career and not _OTHER_WAY.search(q) and \
+                    not _OR.search(q) and re.search(r"\bexperience\b", q, re.I):  # (overall, not "6+ years of Go")
+                hit = Hit("years", f"{n}+ years of experience", _quote(q),
+                          f"your profile's roles add up to about {t.career} years", "ai")
+            elif kind == "degree" and t.degree is not None and isinstance(a.get("level"), int) and \
+                    not _OTHER_WAY.search(q) and not _ALTERNATIVE.match(q):
+                need = min({a["level"], *degrees.level_in(q)})  # the quote naming a lower one: the lower one
+                if need in degrees.LEVELS and need > t.degree:
+                    hit = Hit("degree", f"a {degrees.LEVELS[need]} degree", _quote(q),
+                              f"your profile's highest is a {degrees.LEVELS[t.degree]}", "ai")
+            elif kind == "clearance" and t.clearance is False and not _CLEARANCE_SOFT.search(q):
+                hit = Hit("clearance", "An active clearance", _quote(q), "your answers say you hold none", "ai")
+            if hit:
+                out.append(hit)
+    return out
+
+
 def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
     """The must-haves of a posting (a Job) that your files say you'd answer No to, one per line of the posting, in
     KINDS order; empty when there are none or the files don't say. `fit`: its fit score (the unmet must-haves are
@@ -381,14 +418,16 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
     if not text.strip():
         return []
     gaps = gap_items((fit or {}).get("gaps") or [])
-    out: list[Hit] = []
+    read = {k for k in aireading.KINDS if aireading.reads(fit, k)}  # the kinds the fit scorer's reading answers
+    out: list[Hit] = _read_hits(fit, t)
     for line in need_lines(text):
         found, named = _topic_hits(line, t)
-        hit = _managing(line, t) or (found[0] if found else None) or (None if named else _guardrail(line, t, gaps)) \
-            or _overall(line, t) or _degree(line, t)
+        hit = (None if "managing" in read else _managing(line, t)) or (found[0] if found else None) or \
+            (None if named else _guardrail(line, t, gaps)) or (None if "years" in read else _overall(line, t)) or \
+            (None if "degree" in read else _degree(line, t))
         if hit:
             out.append(hit)
-    if t.clearance is False:
+    if t.clearance is False and "clearance" not in read:
         if m := _FINAL_CLEARANCE.search(text):
             out.append(Hit("clearance", "A security clearance", _quote(m.group(0)), "your answers say you hold none"))
         else:
@@ -406,8 +445,8 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
         elif not job.remote and filters is not None and (there := onsite_elsewhere(job, filters)) and \
                 (m := hardreqs._ON_SITE.search(text)) and not _COUNTRY.search(m.group(0)):
             out.append(Hit("location", "On-site", _quote(_sentence(text, m)), f"{there}, and you won't relocate"))
-    if asked := travel.over(job, filters):
-        out.append(Hit("travel", asked.label, asked.quote, f"your limit is {filters.max_travel}%"))
+    if asked := travel.over(job, filters, fit):
+        out.append(Hit("travel", asked.label, asked.quote, f"your limit is {filters.max_travel}%", asked.by))
     seen, kept = set(), []
     for h in sorted(out, key=lambda h: KINDS.index(h.kind)):
         if h.quote not in seen:

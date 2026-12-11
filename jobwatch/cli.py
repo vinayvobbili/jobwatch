@@ -1587,10 +1587,10 @@ def cmd_show(args, cfg, store):
         print("\n".join(report.know_lines(known, most=10)))
     if home := store.candidate_home(job):
         print(f"Your applications there (sign in): {home}")
-    if travels := travel.line(job, cfg.filters_for(job)):
-        print(travels)
     fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
            if scorable(job) and cfg.resume and cfg.resume.is_file() else None)
+    if travels := travel.line(job, cfg.filters_for(job), fit):
+        print(travels)
     # Why a job that came in isn't on Today: the first filter it fails.
     if hidden := rejection(job, cfg.filters_for(job), fit, first_seen=rec.get("first_seen")):
         print(hidden_line(*hidden))

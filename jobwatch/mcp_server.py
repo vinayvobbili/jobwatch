@@ -483,7 +483,7 @@ def get_job(key: Key) -> dict:
                 "duplicate_of": same.to_dict() if same else None,
                 "staffing_firm": staffing_firm(job, cfg.staffing_firms, cfg.not_staffing_firms),
                 "staffing": cfg.staffing(job),
-                "agency": job.agency or None, "fit": fit, "travel": travel.as_dict(job, cfg.filters_for(job)),
+                "agency": job.agency or None, "fit": fit, "travel": travel.as_dict(job, cfg.filters_for(job), fit),
                 "unscored_reason": None if fit else unscored_reason(cfg, store, job, record=rec),
                 "contacts": known.at(job.display_company, job.company) if known else [],
                 "find_referral": contacts.linkedin_search(job.display_company),
@@ -1118,7 +1118,7 @@ def list_queued_jobs() -> list[dict]:
                  "closed_state": closed_state(e.record), "warnings": e.warnings, "staffing": e.staffing,
                  "duplicate_of": e.duplicate.to_dict() if e.duplicate else None, **_pay(e.pay, e.job),
                  **_lca(e.lca), "knockout": knockout.as_dict(e),
-                 "travel": travel.as_dict(e.job, cfg.filters_for(e.job))}
+                 "travel": travel.as_dict(e.job, cfg.filters_for(e.job), e.fit)}
                 for p in picks for e in [p.entry]]
     finally:
         store.close()

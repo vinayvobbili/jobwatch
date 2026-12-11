@@ -27,8 +27,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import softtraits
+from . import aireading, softtraits
 from .ai import INSTALL_SCORE
+from .fitbrief import SOFT_GAPS, STRENGTHS, brief, soft_gaps, strengths  # noqa: F401 (their old home)
 from .models import Job
 from .scorecontext import RULE as FACTS_RULE
 from .scorecontext import adds_facts
@@ -200,13 +201,15 @@ def sent_prompts(prompts: Mapping[str, str] | None, facts: bool = False) -> dict
     """The prompts to send: the edited ones (scoring.prompts), with softtraits.RULE added to job_system (the edited
     text, or shortlist-ai's own) so the scorer skips personality traits, and with facts (the context carries profile
     facts or a story digest: scorecontext.adds_facts) scorecontext.RULE added to score_system, so a requirement the
-    facts cover is no gap and no fact is stretched past its words. Every backend scores through these. Not part of
-    resume_id: it is how jobwatch uses the prompt, not an edit, so it never makes a stored score stale. A
+    facts cover is no gap and no fact is stretched past its words. job_system also gets aireading.RULE: the posting's
+    travel and screening asks, read in the same call (see aireading.py). Every backend scores through these. Not part
+    of resume_id: it is how jobwatch uses the prompt, not an edit, so it never makes a stored score stale. A
     shortlist-ai that can't take prompts gets none."""
     out = dict(prompts or {})
     if (defaults := _editable_prompts()) is None:
         return out
-    for name, rule, wanted in (("job_system", softtraits.RULE, True), ("score_system", FACTS_RULE, facts)):
+    for name, rule, wanted in (("job_system", softtraits.RULE, True), ("job_system", aireading.RULE, True),
+                               ("score_system", FACTS_RULE, facts)):
         if not wanted or name not in defaults:
             continue
         base = out.get(name) or defaults[name].default
@@ -284,88 +287,6 @@ def requirement_rows(result, spec) -> list[dict]:
                 row["covered_by"] = r.covered_by
         rows.append(row)
     return rows
-
-
-SOFT_GAPS = 8  # the most soft_gaps lists: the card shows a couple of lines of them
-
-
-def soft_gaps(fit: dict | None) -> list[str]:
-    """What a fit score found missing or only partly shown when it lists no gaps of its own. fit.gaps are the
-    must-haves not met; a posting with only a "what an ideal candidate has" list has no must-haves, so a weak fit
-    would show an empty Gaps row. Then the requirements judged missing come first, the partly met after, each
-    saying whether it is a must-have or a nice to have. Empty when the fit has gaps, or its requirements are all
-    met, or it kept none (scores saved before requirements were kept)."""
-    if not fit or fit.get("gaps"):
-        return []
-    rows = fit.get("requirements") or []
-    out = []
-    for verdict, said in (("not_met", "missing"), ("partial", "partly")):
-        for r in rows:
-            if r.get("verdict") == verdict:
-                kind = "must-have" if r.get("kind") == "must_have" else "nice to have"
-                out.append(f"{r.get('requirement', '')} ({kind}, {said})")
-    return out[:SOFT_GAPS]
-
-
-STRENGTHS = 2      # the most strengths a card's line names
-STRENGTH_WORDS = 6  # a requirement still longer than this once cut to its subject isn't named: it wouldn't read short
-# Where a requirement's subject ends ("Python services, ideally on AWS"), and the words around a subject that say
-# nothing of it ("5+ years of experience building ...", "Strong proficiency in ...", "... experience").
-_STRENGTH_END = re.compile(r"[,;:(]|\s(?:such as|including|e\.g\.|ideally|preferably|or equivalent|or similar)\b", re.I)
-_STRENGTH_LEAD = re.compile(  # (a list of them goes whole: "Deep, hands-on ...", "designing and deploying ...")
-    r"^(?:\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\s+(?:of\s+)?|(?:(?:an?\s+)?(?:demonstrated|proven|strong|deep|solid|"
-    r"extensive|hands-on|excellent|practical|working|professional|industry)|building|designing|developing|deploying|"
-    r"operating|architecting|working with|shipping|owning)(?![\w-])(?:\s*(?:,|&|\band\b))*\s*|"
-    r"(?:experience|expertise|proficiency|understanding|knowledge|familiarity|background|fluency)\b\s*"
-    r"(?:(?:with|in|of|using|on)\b)?\s*)", re.I)
-_STRENGTH_TAIL = re.compile(r"\s+(?:experience|expertise|skills?|knowledge|background)\.?$", re.I)
-# A cut that begins or ends mid-phrase ("a technical leader who", "and the") names nothing: better no bullet than that
-_JOINING = r"(?:and|or|an?|the|to|of|with|in|on|for)"
-_STRENGTH_BROKEN = re.compile(rf"^{_JOINING}\b|\b{_JOINING}$", re.I)
-
-
-def _subject(requirement: str) -> str:
-    """A requirement cut to what it asks for: "5+ years of experience building Python services, ideally on AWS" ->
-    "Python services". "" when that is still long, broken off, or names a degree (a credential, not what the work
-    rests on)."""
-    text = requirement.strip()
-    while (cut := _STRENGTH_LEAD.sub("", text, count=1).strip()) != text:
-        text = cut
-    text = _STRENGTH_END.split(text, maxsplit=1)[0].strip()
-    text = _STRENGTH_TAIL.sub("", text).strip(" .")
-    if (not text or len(text.split()) > STRENGTH_WORDS or _STRENGTH_BROKEN.search(text)
-            or re.search(r"\bdegree\b|\bbachelor|\bmaster'?s\b", text, re.I)):
-        return ""
-    return text  # (as written: "Python services" isn't "python services")
-
-
-def strengths(fit: dict | None) -> list[str]:
-    """What a fit score found the resume shows, a few words each, for the line saying why a job fits: the requirements
-    met, core ones first, then the other must-haves, then the nice-to-haves, each cut to its subject (see _subject);
-    the first STRENGTHS that read short. Empty for a score that kept no requirements, or met none that do."""
-    rows = [r for r in (fit or {}).get("requirements") or [] if r.get("verdict") == "met"]
-    rows.sort(key=lambda r: (not r.get("core"), r.get("kind") != "must_have"))
-    out = []
-    for r in rows:
-        if (s := _subject(str(r.get("requirement") or ""))) and s.lower() not in {o.lower() for o in out}:
-            out.append(s)
-        if len(out) == STRENGTHS:
-            break
-    return out
-
-
-def brief(fit: dict | None) -> dict | None:
-    """A fit score without its per-requirement detail, for lists of jobs (one job's view keeps it all). With no
-    gaps of its own it carries soft_gaps (see above), so its card can say why the number is low; with requirements
-    met, `strengths` (see above), so it can say why the number is high."""
-    if not fit:
-        return fit
-    out = {k: v for k, v in fit.items() if k != "requirements"}
-    if extra := soft_gaps(fit):
-        out["soft_gaps"] = extra
-    if good := strengths(fit):
-        out["strengths"] = good
-    return out
 
 
 def calls_at_once(backend: str, workers: int, provider: Provider | None = None) -> int:
@@ -473,14 +394,16 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
         (postings / f"{name}.md").write_text(job.to_text(), encoding="utf-8")
 
     out_of: list[str] = []  # the first error that says the step is out (quota, credit, a 429): no more calls this run
+    readings: dict[str, list] = {}  # by name: the jw_ items its extraction carried
 
     def one(name: str):
         job = by_name[name]
         if out_of:
             return name, None, out_of[0]
         progress(f"requirements  {job.display_company}: {job.title}")
-        try:
-            return name, extract_job(postings / f"{name}.md", model, cache, **edits), None
+        try:  # the jw_ items (aireading.py) come out before the resume is matched: read, never scored
+            spec, readings[name] = aireading.split(extract_job(postings / f"{name}.md", model, cache, **edits))
+            return name, spec, None
         except Exception as e:
             error = error_text(e)
             if paused_until(error):
@@ -516,6 +439,8 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
                 "scored_by": f"{getattr(model, 'name', backend)}:{getattr(model, 'model', '')}",
                 "context": made_with,
             }
+            if reading := aireading.parse(readings.get(m.job_id), by_name[m.job_id].to_text()):
+                results[by_name[m.job_id].key]["reading"] = reading
         return results, errors
 
     tokens.model = model

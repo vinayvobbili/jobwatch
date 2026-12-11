@@ -263,7 +263,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
             what = asked.what  # "Managing people" reads "managing people" mid-sentence; "AWS" stays
             what = what[:1].lower() + what[1:] if what[1:2].islower() else what
             skip.append(("knockout", f"it asks a must-have you'd answer No to ({what})"))
-        if over := travel.over(job, cfg.filters_for(job)):
+        if over := travel.over(job, cfg.filters_for(job), fit):
             skip.append(("travel", f"it requires {over.label}, over your {cfg.filters_for(job).max_travel}% limit"))
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
         skip.append(("must_haves", "most of its must-haves are missing"))  # (the card has the count)

@@ -313,7 +313,7 @@ def test_with_a_real_shortlist_ai_that_takes_edited_prompts(tmp_path, monkeypatc
     results, errors = score_jobs([job], cv, "local", tmp_path, prompts={"score_system": STRICT})
     assert results[job.key]["score"] == 100 and not errors
     # job_system carries jobwatch's soft-trait rule (score.sent_prompts); no facts sent, so score_system is as edited
-    job_system = f"{prompts.JOB_SYSTEM}\n{score.softtraits.RULE}"
+    job_system = f"{prompts.JOB_SYSTEM}\n{score.softtraits.RULE}\n{score.aireading.RULE}"
     assert model.systems == [job_system, prompts.RESUME_SYSTEM, STRICT]
 
 
