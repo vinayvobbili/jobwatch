@@ -134,6 +134,8 @@
     const fact = `Your earlier answer to "${past.question}": "${past.answer}"`;
     const answer = past.answer === d.from ? d.answer : past.answer; // no model here to reword your own words
     s.carried = { question, from: past, answer, reworded: answer !== past.answer };
+    // the panel drafts after its Fill press, so the notes may already be up: draw them again with this draft
+    if (document.querySelector('.notes-title')) setTimeout(carried, 0);
     return { answer, fact };
   }
 
@@ -144,8 +146,8 @@
   function planned(items) {
     s.items = items;
     coach('busy', s.app === 'initech'
-      ? 'The panel read the form, and the drafts are going in, tagged for you to check. Then press the big Fill button in the panel for the rest.'
-      : 'Read. Watch the questions Initech also asked, then press the big Fill button.');
+      ? 'The panel read the form, and the answers are going in, the drafts tagged for you to check.'
+      : 'Read. Watch the questions Initech also asked as the answers go in.');
   }
 
   const fillStart = () => { filling = true; };
@@ -263,6 +265,8 @@
         h('div', { className: 'earlier with', textContent: c.answer }),
         h('div', { className: 'meta', textContent: c.reworded ? 'Drafted for this demo in advance from the suggested edit; in jobwatch your model writes it from whatever you sent.'
           : 'No model in this page, so the draft is your Initech words as they were; in jobwatch your model words it for the new question.' })));
+    } else if (s.past.some((p) => /production systems/i.test(p.question) && p.answer)) {
+      parts.push(card('🔁', 'Your years answer', h('div', { className: 'meta', textContent: 'Being drafted from what you sent Initech...' })));
     } else {
       parts.push(card('🔁', 'Your years answer', h('div', { className: 'meta', textContent: 'You cleared it on Initech\'s form, so there was nothing to draft from. Replay and change it instead.' })));
     }
@@ -381,6 +385,7 @@
   $('ext-pip').append(pip('waiting', 20));
   $('end-pip').append(pip('cheering', 150));
   fit();
-  globalThis.JWTry = { url: () => app().url, onMessage, onEmployerSent, context, resumeFile, draft, planned, fillStart, filled, recorded, note, state: () => s };
+  globalThis.JWTry = { url: () => app().url, onMessage, onEmployerSent, context, resumeFile, draft, planned, fillStart, filled, recorded, note, state: () => s,
+    tryEdit, restart: start }; // the last two for the guided story (guide.js)
   start();
 })();

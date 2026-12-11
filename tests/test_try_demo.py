@@ -68,6 +68,9 @@ def test_a_visitor_fills_edits_sends_and_sees_the_next_form_start_from_it():
         browser.close()
     assert not errors
     assert asked and all(u.startswith(base) for u in asked), [u for u in asked if not u.startswith(base)]
+    # the guided story walked end to end on Next alone, each action pressed for the visitor
+    assert got["seen"] == ["welcome", "icon", "fill", "tags", "pay", "edit", "peek", "send", "kept", "next", "fill2",
+                           "carried", "send2", "end"] and got["end"]
     initech, globex = got["initech"], got["globex"]
     assert got["marks"] == 3                 # the years draft, the essay draft and the pay, tagged on the form
     assert got["counts"] == ("12", "3")      # every field filled, pay included; the visitor's: years, time zone, project

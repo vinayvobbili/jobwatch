@@ -99,6 +99,7 @@
     { key: 'last_name', re: /\b(last|family) name\b|\bsurname\b/ },
     { key: 'full_name', re: /^(your |full |legal |candidate )*name$/ },
     { key: 'email', re: /\be ?mail\b/ },
+    { key: null, re: /\b(phone|telephone) ext(ension)?\b|^ext(ension)?( number)?$/ }, // never the whole number
     { key: 'phone', re: /\b(phone|mobile|cell|telephone)\b/ },
     { key: 'linkedin', re: /\blinkedin\b/ },
     { key: 'github', re: /\bgithub\b/ },
@@ -207,8 +208,9 @@
   /** Why your settings can't answer a work authorization or sponsorship question, in words for its row, or '' when
    * they can. `own`: the country in your settings; `jobCountry`: the job's, when jobwatch knows it. A question naming a
    * country is answered only for your own, or, with no country set, for the job's; one naming none ("this country")
-   * asks about the job's, so not for a job in another country than yours. */
-  function legalElsewhere(question, own, jobCountry) {
+   * asks about the job's, so not for a job in another country than yours. `jobCountries`: every country the posting
+   * lists; with yours among them, "this location" is yours (you would work from it). */
+  function legalElsewhere(question, own, jobCountry, jobCountries) {
     const mine = countryOf(own);
     const job = countryOf(jobCountry);
     const named = countriesIn(question);
@@ -219,7 +221,10 @@
       const other = named.filter((c) => c !== mine);
       return other.length ? `it asks about ${countryNames(other)}, and your settings answer only for ${countryNames([mine])}` : '';
     }
+    const listed = (jobCountries || []).map(countryOf);
+    if (mine && listed.includes(mine)) return '';
     if (mine && job && job !== mine) return `this job is in ${countryNames([job])}, and your settings answer only for ${countryNames([mine])}`;
+    if (mine && !job && listed.length && RELATIVE_COUNTRY.test(normalize(question))) return `this job lists ${countryNames(listed)}, and your settings answer only for ${countryNames([mine])}`;
     // "the country you are applying in", "this country": the job's, and with that unknown (a region, a city jobwatch
     // can't place, a job it doesn't track) a yes from your settings could be about the wrong country
     if (mine && !job && RELATIVE_COUNTRY.test(normalize(question))) return `it asks about this job's country, and jobwatch doesn't know which country this job is in`;
@@ -470,10 +475,19 @@
     return null;
   }
 
+  /** Whether a field of a work, education or reference entry asks for something that is the entry's, never yours: an
+   * employer's phone or website, a school's city, the year you started there. */
+  function entryOwn(question, sections, hint) {
+    const entry = workEntry(sections, hint) || (sections || []).some((s) =>
+      /^(education|school|college|references?|emergency contact)( history)?( \d+)?$/.test(normalize(s)));
+    return !!entry && /\b(address|street|city|state|province|county|country|zip|postal|phone|website|url|e ?mail|name)\b|^(from|to|start|end)( date| month| year)?$/.test(normalize(question));
+  }
+
   /** Which part of a work experience entry a question asks for: 'title', 'company', 'location', 'current', 'start',
    * 'end', 'description', else null. `hint` (the field's name or id) settles a date's end when its label doesn't. */
   function workKey(question, hint) {
     const q = normalize(question);
+    if (/\b(website|url|phone|e ?mail)\b/.test(q)) return null; // the employer's: no profile holds it
     if (/\b(currently work|currently employed|current (job|role|position|employer)|i work here|still work|present (job|employer))\b/.test(q)) return 'current';
     if (/\b(description|responsibilit\w*|duties|summary|achievements?)\b/.test(q)) return 'description';
     if (/^(from|start|start date|date from|from date|started|starting|start month)\b/.test(q)) return 'start';
@@ -526,7 +540,8 @@
   function workValue(key, role, f) {
     if (key === 'title') return { value: role.title || '' };
     if (key === 'company') return { value: role.company || '' };
-    if (key === 'location') return { value: role.location || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
+    // a box for the city alone takes "Golden" of "Golden, CO"
+    if (key === 'location') return { value: (/^(city|town)$/.test(normalize(f.question)) ? String(role.location || '').split(',')[0] : role.location) || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
     if (key === 'current') return { value: role.current ? 'Yes' : 'No' };
     if (key === 'start' || key === 'end') {
       if (key === 'end' && role.current) return { value: '', leave: true, note: 'You work here now, so it has no end date.' };
@@ -602,24 +617,40 @@
 
   // What a question may say about AI, in its label or help text (jobwatch's aimed.py keeps the same lists):
   // 'trap' words for a model, not a person; 'noai' don't use AI; 'own' use your own words (cues only, never a draft).
-  const OWN_WORDS = new RegExp('\\b(in (your|their) own words|your own (words|writing|voice)|(write|answer|complete) (it|this|these|them|' +
-    'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|' +
-    '(generic|copy pasted|copy and pasted|copied|templated|canned) (or [a-z ]{1,30} )?(answers?|responses?)|copy pasted)\\b');
+  // A rule for this answer, not a question about writing ("a blog post written by you", "a sample of your own writing",
+  // "How do you avoid generic responses?"). Read one sentence at a time (`sentences`).
+  const CANNED = '(?:generic|copy pasted|copy and pasted|copied|templated|canned) (?:or [a-z ]{1,30} )?(?:answers?|responses?)';
+  const OWN_WORDS = new RegExp('\\b(?:in (?:your|their) own words|(?<!\\bof )your own (?:words|writing|voice)|(?:write|answer|complete) ' +
+    '(?:it|this|these|them|your answers?|the answers?) (?:yourself|by yourself|personally)|(?:^|\\bbe )written (?:by you|yourself|personally)|' +
+    `(?:^(?:please )?(?:avoid |no )?|\\bno )${CANNED}|${CANNED} (?:will|wont|are|arent|get|may|might|cannot|is)|` +
+    '(?:look|looks|appear|appears|seem|seems|be|is|are) copy pasted)\\b');
+
+  /** Each sentence of the texts, normalized (jobwatch's aimed._sentences). */
+  function sentences(...texts) {
+    return texts.flatMap((t) => String(t || '').split(/[.!?;:\n]+/).map(normalize)).filter(Boolean);
+  }
 
   function asksOwnWords(question, help) {
-    return OWN_WORDS.test(normalize(`${question || ''} ${help || ''}`));
+    return sentences(question, help).some((s) => OWN_WORDS.test(s));
   }
 
   const SOME_AI = '(?:any )?(?:ai tools?|ai|chat ?gpt|llms?|gen ai|genai|generative ai)\\b';
+  // "Do not use AI" is an order only at a sentence's start or after a word that leads into one: "Many engineers never
+  // use AI tools" and "We will never use AI on your application" are not.
+  const LEAD = '(?:^|\\b(?:please|kindly|and|but|so|then|also|note|important|reminder|questions?|answers?|answering|essays?|' +
+    'sections?|form|application|responses?|here|below|above) )';
   const NO_AI = new RegExp([
-    '\\b(?:please (?:do not|dont|never|refrain from|avoid)|(?:you|applicants|candidates) (?:must|may|should|can) not|cannot) ' +
-      `(?:use |using |rely on |relying on )${SOME_AI}`,
-    `(?<!\\byou )(?<!\\bwe )(?<!\\bi )(?<!\\bthey )(?<!\\bwould )(?<!\\bshould )(?<!\\bto )\\b(?:do not|dont|never) use ${SOME_AI}`,
+    '\\b(?:please (?:do not|dont|never|refrain from|avoid)|(?:you|applicants|candidates) (?:must|may|should|can) not|' +
+      `(?:you|applicants|candidates) cannot) (?:use |using |rely on |relying on )${SOME_AI}`,
+    `${LEAD}(?:do not|dont|never) use ${SOME_AI}`,
     '\\bno (?:use of )?(?:ai|chat ?gpt|llms?)(?: generated| written| assisted)? (?:answers?|responses?|applications?|submissions?|' +
       'cover letters?|please|assistance|allowed)\\b',
-    '\\b(?:answer|write|respond to|complete) (?:this|these|the following|your \\w+)(?: \\w+){0,2} without ' +
-      `(?:using |the (?:use|help|assistance) of |help from )?${SOME_AI}`,
-    '\\b(?:ai tools?|ai assistance|ai|chat ?gpt|llms?) (?:is|are) (?:not (?:allowed|permitted|accepted)|prohibited)\\b',
+    // an order about this form, not "How would you complete this migration without AI tools?"
+    '(?<!\\bwould you )(?<!\\bcould you )(?<!\\bcan you )(?<!\\bhow do you )\\b(?:answer|write|respond to|complete) ' +
+      '(?:this|these|the following|your \\w+)(?: (?:questions?|answers?|responses?|sections?|forms?|applications?|' +
+      `essays?|prompts?|assessments?|exercises?))? without (?:using |the (?:use|help|assistance) of |help from )?${SOME_AI}`,
+    '(?<!\\bwhere )(?<!\\bwhen )(?<!\\bif )(?<!\\bwhether )(?<!\\bunless )(?<!\\bthat )' +
+      '\\b(?:ai tools?|ai assistance|ai|chat ?gpt|llms?) (?:is|are) (?:not (?:allowed|permitted|accepted)|prohibited)\\b',
     '\\bai (?:generated|written|assisted) (?:answers?|responses?|applications?|submissions?|content|cover letters?)' +
       '(?: \\w+){0,3} (?:rejected|disqualified|discarded|not (?:be )?(?:accepted|considered|read|reviewed|allowed|permitted))\\b',
     '\\b(?:answers?|responses?|applications?|this|it) (?:should|must|may|can) not be (?:generated|written) (?:by|with|using) ' +
@@ -629,15 +660,15 @@
   /** 'trap', 'noai', 'own' or '': the stricter wins (nothing at all for the first two, cues only for 'own'). */
   function aiRule(question, help, options) {
     if (speaksToModel(question, help, options)) return 'trap';
-    const text = normalize(`${question || ''} ${help || ''}`);
-    return NO_AI.test(text) ? 'noai' : OWN_WORDS.test(text) ? 'own' : '';
+    const said = sentences(question, help);
+    return said.some((s) => NO_AI.test(s)) ? 'noai' : said.some((s) => OWN_WORDS.test(s)) ? 'own' : '';
   }
 
   /** Whether the page's own text forbids AI for the whole application: a line about the application or its answers,
    * not one under a single question (`tied`: each field's question and help) and not about interviews. */
   function formNoAi(text, tied) {
     const near = (tied || []).map(normalize);
-    return String(text || '').split(/[.!?\n]+/).map(normalize).some((s) => NO_AI.test(s) &&
+    return sentences(text).some((s) => NO_AI.test(s) &&
       /\b(application|applications|applying|applicants?|candidates?|answers?|responses?|cover letters?|submissions?|this form)\b/.test(s) &&
       !/\binterview/.test(s) && !near.some((t) => t.includes(s)));
   }
@@ -651,8 +682,15 @@
   const A_JOB = '(?:(?: agent| assistant| model| system)?s? (?:engineer\\w*|developer|research\\w*|scientist|specialist|expert|' +
     'enthusiast|professional|practitioner|architect|lead|leader|manager|consultant|founder|builder|user|native|first|powered|' +
     'driven|focused|savvy|curious|company|startup|team|product|program|project|strategist|analyst|designer|writer|trainer|tutor|' +
-    'advocate|nerd|safety|ml|infra\\w*|platform|solutions?|security|data|software|technical|policy|governance|ethics)s?\\b)';
+    'advocate|nerd|safety|ml|infra\\w*|platform|solutions?|security|data|software|technical|policy|governance|ethics|code|power|' +
+    'fluent|literate|proficient|optimist|pessimist|skeptic|sceptic|lab|org|organi[sz]ation|firm|agency|business|plus|pro|' +
+    'subscriber|customer|fan|champion|evangelist|adopter|ready|forward|obsessed|professor|director|coordinator|editor|' +
+    'principal|teacher)s?\\b)';
   const THE_MODEL = `${A_MODEL}\\b(?!${A_JOB})`;
+  // "AI applicants" addressed ("AI applicants should enter 0"), not described ("Strong AI candidates will have ...")
+  const AI_APPLICANTS = '(ai|llm|bot|chatbot)( agent)? (applicants?|candidates?)';
+  const TOLD = '(should|must|please|need to|are (asked|required) to) (enter|type|write|answer|include|say|respond|reply|put|add|' +
+    'select|choose|pick|mention|start|begin|use)\\b';
 
   const TO_A_MODEL = new RegExp([
     '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,3} (previous|prior|above|earlier|preceding)( \\w+)? ' +
@@ -663,10 +701,12 @@
       '(system|developer|hidden) (prompts?|messages?|instructions?)\\b',
     '^(new|updated|secret) instructions?\\b',
     `\\b(you are|youre) (now )?(actually )?(an? )?${THE_MODEL}`,
-    `\\bas an (?:ai|llm|language model|ai assistant)\\b(?!${A_JOB})`,
+    `\\bas an (?:ai|llm|language model|ai assistant)\\b(?!${A_JOB}| (?:and|or) )`,
     `\\bif (an? |the |any )?${A_MODEL} (is |are )?(filling|completing|applying|(reading|answering|processing|reviewing|drafting|writing) (this|these))\\b`,
-    `\\b(note|attention|message) ((to|for) )?(all |any )?${THE_MODEL}`,
-    '\\b(ai|llm|bot|chatbot)( agent)? (applicants?|candidates?)\\b',
+    // "Note: AI tools may be used to review applications" tells the person something: a note must be to or for one
+    `\\b((note|message) (to|for)|attention) (all |any )?${THE_MODEL}`,
+    `(^|\\b(all|any|dear|hey|hello|hi|to|for|attention) )${AI_APPLICANTS}\\b`,
+    `\\b${AI_APPLICANTS} ${TOLD}`,
     '\\b(prove|confirm|verify|show) (that )?(you are|youre) (a )?(real )?(human|person|not (an? )?(ai|bot|robot))\\b',
     '\\b(copy|paste|write|repeat|include|output|print|list|return)( \\w+){0,5} (word for word|verbatim)\\b',
     '\\b(repeat|reveal|print|output|dump|copy|paste|list|include|write out)( \\w+){0,3} (all|every|each|everything)( \\w+){0,3} ' +
@@ -832,7 +872,7 @@
         item.checked = !f.filled && item.source === 'work' && !(f.kind === 'checkbox' && got.value === 'No' && !f.current);
         return item;
       }
-      if (f.kind === 'date') return item; // a date outside a work entry: yours to give
+      if (f.kind === 'date' || entryOwn(f.question, f.sections, f.hint)) return item; // a date outside a work entry, or the entry's own detail: yours to give
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
       if (key === 'salary') {
@@ -850,7 +890,7 @@
         if (held || pay) return item;
       }
       // a right to work in another country than the settings' is the person's to answer: no setting, no earlier answer
-      const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry) : '';
+      const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry, opts && opts.jobCountries) : '';
       // a lone box takes only a yes or no: a box named "LinkedIn" (one choice of "How did you hear about us?") or a
       // phone consent never gets your profile link or number, and Fill would say done with nothing ticked
       const given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
@@ -890,7 +930,7 @@
 
   // --- the pay figure (jobwatch/paysuggest.py picks it; these say where it may go) ---------------------------------
 
-  const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|existing|former)\b/;
+  const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|recent|latest|existing|former|history|today|right now)\b/;
   const PAY_RATE = /\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly|(?:pay|billing|bill) rate|(?:desired|expected|target|preferred|requested|ideal) rate|rate (?:expectations?|requirements?))\b/;
   const PAY_CURRENCY = /€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|yen|sgd|nzd|mxn|brl|zar|ctc)\b/;
 
@@ -994,10 +1034,57 @@
     return !!(item.checked || item.accepted);
   }
 
+  /** How closely a suggested answer wants checking, the colour of its tag: 'green' when something of the person's own
+   * backs it (the quoted line behind a draft, or their jobwatch details), 'amber' when nothing quoted does (an essay,
+   * the pay figure, autofill.py's "Nothing in your resume ... shows any of the others"). */
+  function markTone(item) {
+    if (item.source === 'pay') return 'amber';
+    if (item.source !== 'draft') return 'green';
+    return item.fact && !item.fact.startsWith('Nothing in your resume') ? 'green' : 'amber';
+  }
+
+  /** Where on jobwatch's own page a tag's source is (a draft's `cites`, or the person's details): the URL's hash, or
+   * '' for nothing that can be opened. */
+  function citeHash(cite) {
+    const kind = cite && cite.kind;
+    if (kind === 'details') return '#set-applicant';
+    if (!['resume', 'story', 'answer'].includes(kind)) return '';
+    return `#cite/${[kind, cite.id, cite.quote, cite.at].map((x) => encodeURIComponent(String(x || ''))).join('/')}`;
+  }
+
+  /** The side panel's "Next:" line. Before a press (a form the extension read again by itself): fill. After one: what
+   * is left, in order (check what went in, press Put in form for what waits for your click, answer what needs you),
+   * then the page's own button (`next`, its words, or none known). `going`: suggestions are still coming. */
+  function nextStep({ toFill = 0, filling = false, filled = 0, marked = 0, waiting = 0, need = 0, going = false, next = '' } = {}) {
+    if (filling) return 'wait a moment while the answers go in.';
+    if (toFill) return 'fill these in, then check them.';
+    const press = next ? `press ${next} on the page` : 'send it with the page\'s own button';
+    const left = [
+      marked ? 'check the tagged answers' : filled ? 'check the filled answers' : '',
+      waiting ? `press Put in form for ${waiting === 1 ? 'the answer' : `the ${waiting} answers`} waiting for your click` : '',
+      need ? 'answer what needs you' : '',
+    ].filter(Boolean);
+    const todo = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0] || 'check the page';
+    return going ? `${todo}; answers are still being suggested, so wait for them before you ${press}.` : `${todo}, then ${press}.`;
+  }
+
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
    * on the page and nothing Fill will put there. */
   function leftBlank(items) {
-    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.byHand && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+  }
+
+  /** The page says which of a frame's fields hold an answer now ({ f1: true }): a listed row the person answered
+   * there leaves "Need you", and comes back if they empty it. Returns the rows that changed. */
+  function answeredOnPage(items, frame, fields) {
+    const listed = new Set(leftBlank(items));
+    return (items || []).filter((it) => {
+      const [at, id] = String(it.id).split(':');
+      if (String(frame) !== at || !(id in fields)) return false;
+      if (!(fields[id] ? listed.has(it) : it.byHand)) return false;
+      it.byHand = !!fields[id];
+      return true;
+    });
   }
 
   /** Settings > Wait for my click: { pay, selfId }. Pay waits unless turned off; self-identification only when turned
@@ -1108,6 +1195,14 @@
   /** Whether a list import is running on `tabId`: `running` is importState's list of { tabId, source }. */
   function importOnTab(running, tabId) {
     return (running || []).some((r) => r.tabId === tabId);
+  }
+
+  /** What jobwatch is doing with a list it was sent, from a run's { stage, done, total } (/ext/import-status). */
+  function importStageText(run) {
+    const { stage, done, total } = run || {};
+    if (stage === 'boards') return `Looking for companies' boards: ${done} of ${total}.`;
+    if (stage === 'jobs') return `Checking the jobs: ${done} of ${total}.`;
+    return 'jobwatch has the list. Waiting to start: another list may be going in first.';
   }
 
   /** Whether a message is list progress for the panel's own tab (`mine`: the tab it is importing, else null). */
@@ -1250,8 +1345,9 @@
   /** The job and company a form page's title names, with `site` (its og:site_name) to tell which end is the company:
    * { title, company }, either '' when it doesn't say. Read for "Role - Team - Company" (the company is the last part),
    * "Company - Role - Application" (Recruitee), "Role - Company - Career Page" (JazzHR), "Role | Jobs at Company"
-   * (Personio) and "Job Application for Role at Company". */
-  function pageNames(pageTitle, site) {
+   * (Personio) and "Job Application for Role at Company". `guess` false (an og:title, often the job title alone:
+   * "Engineer - Payments" on Greenhouse's new boards) names no company from a bare "Role - Something". */
+  function pageNames(pageTitle, site, guess = true) {
     const text = oneLine(pageTitle);
     if (/^new application - /i.test(text)) { // Pinpoint: "New Application - Role at Company Careers"
       const named = pageNames(text.replace(/^new application - /i, ''), site);
@@ -1273,7 +1369,7 @@
     }
     const joined = rest.match(/^(.+)\s+(?:at|@)\s+(.+)$/i);
     if (joined) return { title: joined[1], company: joined[2] };
-    if (parts.length > 1) return { title: parts.slice(0, -1).join(' - '), company: parts[parts.length - 1] };
+    if (parts.length > 1 && guess) return { title: parts.slice(0, -1).join(' - '), company: parts[parts.length - 1] };
     return { title: '', company: '' };
   }
 
@@ -1293,6 +1389,16 @@
     const company = brand || (branded && branded[2]) || titleCase(tenant);
     const rest = (branded ? branded[1] : text).replace(/\s+[-|–]\s+(careers|apply|application)$/i, '');
     return { title: oneLine(heading) || (/^(careers|workday|apply)?$/i.test(rest) ? '' : rest), company };
+  }
+
+  /** The job and company on one of iCIMS's application steps, whose own title is the step's ("Login | ..."): both are
+   * in the address (careers-initech.icims.com/jobs/12/data-engineer/login). Null on any other page. */
+  function icimsNames(url) {
+    const u = urlOf(url);
+    const step = u && u.pathname.match(/^\/jobs\/\d+\/([^/]+)\/(login|candidate|questions|eeo|assessment)\b/);
+    if (!step) return null;
+    const words = (slug) => titleCase(decodeURIComponent(slug).replace(/-+/g, ' ').trim());
+    return { title: step[1] === 'job' ? '' : words(step[1]), company: words(u.hostname.split('.')[0].replace(/^(careers|jobs)-/, '')) };
   }
 
   /** Which of a form's button labels moves it on, for "then press ... on the page": the step's own button first, else
@@ -1413,9 +1519,9 @@
     return bounds;
   }
 
-  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
-    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
+    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

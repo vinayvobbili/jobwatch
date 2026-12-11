@@ -1,0 +1,54 @@
+/* The guided story (guide.js): the light on one thing, the caption card beside it, the button that reopens it. */
+
+/* while the story is open, its card does the coaching */
+body.guiding #coach { display: none; }
+
+#guide-ring { position: fixed; z-index: 40; pointer-events: none; border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 0 100vmax rgba(14, 10, 40, .32);
+  transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; animation: gpulse 2.2s ease-in-out infinite; }
+:root[data-theme="dark"] #guide-ring { box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 0 100vmax rgba(0, 0, 0, .5); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #guide-ring { box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 0 100vmax rgba(0, 0, 0, .5); }
+}
+@keyframes gpulse { 50% { outline: 3px solid color-mix(in srgb, var(--accent-2) 45%, transparent); outline-offset: 6px; } }
+
+/* the caption card: calm surface, gradient border, a clear shadow so it stands off the page */
+.guide { position: fixed; z-index: 45; width: 360px; padding: 14px 16px 12px; border-radius: 18px; border: 2px solid transparent;
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box;
+  box-shadow: 0 24px 50px -18px rgba(30, 20, 90, .55), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: left .35s ease, top .35s ease; animation: rise .3s both; }
+.ghead { display: flex; align-items: center; gap: 10px; }
+.gpip { flex: none; width: 46px; display: grid; place-items: center; }
+.gpip .mascot { filter: drop-shadow(0 4px 8px rgba(110, 70, 240, .3)); }
+.gprog { flex: 1; display: grid; gap: 5px; }
+.gcount { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 11ch; }
+.gbar { display: block; height: 6px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+.gbar i { display: block; height: 100%; border-radius: 99px; background: var(--grad); transition: width .35s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+.guide h2 { margin: 10px 0 4px; font-size: 17px; letter-spacing: -.01em; line-height: 1.3; }
+.gbody p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+.gdo b { color: var(--accent); }
+.gdo .gor { color: var(--muted); }
+.gdo.ok { color: var(--good); font-weight: 650; }
+.gdo.ok b { color: var(--good); }
+.gwhy { display: flex; gap: 8px; padding: 8px 10px; border-radius: 11px; background: var(--chip); color: var(--text); font-size: 13.5px !important; }
+.gwhy b { color: var(--accent-2); }
+.gwhy-ico { flex: none; }
+.gfoot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.gfoot .go { margin-left: auto; min-width: 9.5em; justify-content: center; padding: 8px 14px; font-size: 14px; }
+.gfoot .ghost { padding: 6px 11px; font-size: 13px; }
+.gfoot .ghost:disabled { opacity: .45; cursor: default; }
+.guide .link, .guide-open.link { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+.guide .link:hover { color: var(--accent); }
+#guide-skip { margin-left: auto; align-self: flex-start; }
+.gspin { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .4); border-top-color: #fff; animation: spin .8s linear infinite; }
+.gsec { font-variant-numeric: tabular-nums; min-width: 3ch; }
+#guide-next[aria-disabled="true"] { opacity: .55; cursor: default; transform: none; }
+#guide-next.busy { opacity: 1; cursor: progress; }
+
+/* the button that brings the story back after Explore on my own */
+.guide-open { position: fixed; right: 26px; bottom: 26px; z-index: 45; border-radius: 99px; padding: 11px 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #guide-ring, .guide, .gbar i { transition: none; animation: none; }
+}

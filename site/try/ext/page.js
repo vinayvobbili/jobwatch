@@ -57,6 +57,11 @@
     { name: 'workday', match: (h) => /(^|\.)myworkday(jobs|site)\.com$/.test(h), names: () => JW.workdayNames(location.href,
       pick('[data-automation-id="jobPostingHeader"]'), clean(document.title),
       (document.querySelector('meta[property="og:site_name"]') || {}).content || '') },
+    // Paylocity: the page's title is "<company> - <job> Application", and the job's own dashes would split it wrong
+    { name: 'paylocity', match: (h) => h === 'recruiting.paylocity.com',
+      title: () => pick('.job-apply-title, .job-preview-title'),
+      company: () => pick('#LayoutLogoName') || (document.title.match(/^(.+?)\s+-\s+/) || [])[1] || '' },
+    { name: 'icims', match: (h) => /(^|\.)icims\.com$/.test(h), names: () => JW.icimsNames(location.href) },
   ];
   const adapter = () => ADAPTERS.find((a) => a.match(location.hostname)) || {};
 
@@ -68,14 +73,16 @@
 
   function info() {
     const a = adapter();
-    if (a.names) return { system: a.name, ...a.names() };
-    const og =(p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
+    const named = a.names && a.names();
+    if (named) return { system: a.name, ...named };
+    const og = (p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
     let title = (a.title && a.title()) || '';
     let company = (a.company && a.company()) || '';
     // og:title is often the job title alone (Greenhouse's new boards); the page's own title names the company
-    for (const pageTitle of [clean(og('og:title')), clean(document.title)]) {
+    // an og:title's "Engineer - Payments" is a team, never the company: only the page's own title may be guessed from
+    for (const [pageTitle, guess] of [[clean(og('og:title')), false], [clean(document.title), true]]) {
       if (title && company) break;
-      const named = JW.pageNames(pageTitle, og('og:site_name'));
+      const named = JW.pageNames(pageTitle, og('og:site_name'), guess);
       title = title || named.title;
       company = company || named.company;
     }
@@ -240,6 +247,8 @@
       const p = n.parentElement;
       const control = p.closest(CONTROLS);
       if ((control && label.contains(control)) || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden') continue;
+      const drop = p.closest('[aria-haspopup="listbox"]'); // a dropdown drawn inside its own label (Paylocity): its value is no part of the question
+      if (drop && drop !== label && label.contains(drop)) continue;
       shown += n.textContent;
     }
     if (clean(shown)) return clean(shown);
@@ -408,7 +417,7 @@
 
   // --- the headings a field sits under, and split dates ----------------------------------------------
 
-  const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', '[role="heading"]'];
+  const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', '[role="heading"]', '.section-heading']; // the last is Paylocity's
   const HEADING_SEL = HEADINGS.flatMap((s) => [`:scope > ${s}`, `:scope > * > ${s}`]).join(', ');
 
   /** The heading a box names itself by (aria-labelledby, a group's aria-label, a fieldset's legend, a heading of its own
@@ -531,11 +540,44 @@
   const menusShown = () => [...document.querySelectorAll(MENUS)].filter((m) => visible(m) && (m.getAttribute('role') === 'listbox' || m.querySelector('[role="option"], [class*="option" i]')));
   const opened = new WeakMap(); // combobox -> the menu that appeared when it was opened
 
+  /** The id of the list a dropdown says is its own: on the box typed into, or (Paylocity) on the box around it. */
+  function namedList(el) {
+    const owner = el.hasAttribute('aria-controls') || el.hasAttribute('aria-owns') ? el : el.closest('[aria-haspopup="listbox"][aria-owns]');
+    return owner ? owner.getAttribute('aria-controls') || owner.getAttribute('aria-owns') : '';
+  }
+
+  /** Paylocity's own list (role="list" of role="listitem" rows), which keeps only the rows in view on the page. */
+  function windowed(el) {
+    const box = comboListbox(el);
+    return !!box && box.id === namedList(el) && !box.querySelector('[role="option"]') && !!box.querySelector('[role="listitem"]');
+  }
+
+  /** Scrolls such a list from its top, handing `visit` the rows in view until it returns true or the list ends. */
+  async function walkList(el, visit) {
+    const box = comboListbox(el);
+    const scroller = [box, ...box.querySelectorAll('*')].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY));
+    if (scroller) scroller.scrollTop = 0;
+    for (let turn = 0; turn < 100; turn++) {
+      await wait(40); // the page draws the next rows on its scroll event
+      if (visit(comboOptions(el))) return;
+      if (!scroller || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1) return;
+      scroller.scrollTop += Math.max(1, Math.floor(scroller.clientHeight * 0.8));
+    }
+  }
+
+  /** What every choice of an open dropdown says. */
+  async function optionTexts(el) {
+    if (!windowed(el)) return comboOptions(el).map(textOf);
+    const texts = [];
+    await walkList(el, (opts) => { texts.push(...opts.map(textOf)); });
+    return texts;
+  }
+
   /** A dropdown's own menu: the one it names (aria-controls), else the one that appeared when it was opened, else, for
    * one that says it is open, the menu nearest it. Never just the first menu on the page: a menu another dropdown left
    * open (Rippling's) would give this one its options. */
   function comboListbox(el) {
-    const id = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+    const id = namedList(el);
     const box = id && document.getElementById(id);
     if (box && box.isConnected) return box;
     const mine = opened.get(el);
@@ -556,7 +598,8 @@
   function comboOptions(el) {
     const box = comboListbox(el);
     if (!box) return [];
-    const o = [...box.querySelectorAll('[role="option"]')];
+    let o = [...box.querySelectorAll('[role="option"]')];
+    if (!o.length && box.id === namedList(el)) o = [...box.querySelectorAll('[role="listitem"]')];
     return o.length ? o : [...box.querySelectorAll('[class*="option" i]')];
   }
 
@@ -616,7 +659,8 @@
     el.dispatchEvent(new Event('blur'));
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     const mine = opened.get(el);
-    if (mine && mine.isConnected && visible(mine)) await clickAway();
+    const named = document.getElementById(namedList(el) || '');
+    if ((mine && mine.isConnected && visible(mine)) || (named && visible(named) && named.getAttribute('role') === 'list')) await clickAway();
   }
 
   /** A password, one-time code, social security or card field (JW.isSecretField), told without looking at its value:
@@ -627,6 +671,16 @@
     if (JW.isSecretField({ question: label, type, autocomplete: el.getAttribute('autocomplete'), hint: hintOf(el) })) return true;
     if (label && !JW.GENERIC.test(JW.normalize(label))) return false;
     return JW.isSecretField({ question: sectionsOf(el)[0] || '' });
+  }
+
+  /** A box that searches the site or its job list, or sorts it, asks nothing of an application: iCIMS shows its search
+   * form where a closed posting was. A form that takes a file or writing is never one. */
+  function siteSearch(el) {
+    if (el.tagName === 'SELECT' && /sort/i.test(`${el.id} ${el.name}`) && /^sort( by)?\b/i.test(questionOf(el))) return true;
+    const form = el.closest('form, [role="search"]');
+    if (!form || form.querySelector('input[type="file"], textarea')) return false;
+    const path = (form.getAttribute('action') || '').split(/[?#]/)[0];
+    return form.getAttribute('role') === 'search' || /^(job)?search(form)?$/i.test(form.id || form.getAttribute('name') || '') || /\/search(\.\w+)?\/?$/i.test(path);
   }
 
   /** Every fillable field on the page (but the secret ones), with what it says now. Sync, so a submit handler can use
@@ -640,6 +694,7 @@
     const seen = new Set();
     const add = (f, reg) => {
       f.id = `f${++counter}`;
+      reg.kind = f.kind;
       into.set(f.id, reg);
       fields.push(f);
     };
@@ -649,13 +704,18 @@
       const tag = el.tagName;
       if (tag === 'INPUT' && ['hidden', 'submit', 'button', 'image', 'reset', 'search', 'range', 'color'].includes(type)) continue;
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
-      const combo = el.getAttribute('role') === 'combobox';
-      if (type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
+      if (siteSearch(el)) continue;
+      // Paylocity's dropdowns are a text box inside a box that opens a list, with no role of their own
+      const combo = el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
+      // Workday's search box shrinks away once its choice sits beside it as a pill: the box around both is the field
+      const prompt = tag === 'INPUT' && el.closest('[data-automation-id="multiSelectContainer"]');
+      const pills = prompt ? [...prompt.querySelectorAll('[data-automation-id="selectedItem"]')].map(textOf).filter(Boolean) : [];
+      if (pills.length ? concealed(prompt) : type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
-        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && [...(el.labels || [])].some(starred)),
+        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && ([...(el.labels || [])].some(starred) || !!el.closest('.form-group.form-required'))),
         sections: sectionsOf(el) };
 
       // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
@@ -697,6 +757,10 @@
         if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
         add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
           current: el.files && el.files[0] ? el.files[0].name : '' }, { els: [el] });
+        continue;
+      }
+      if (pills.length) { // chosen already: shown as it is, its list never opened
+        add({ ...base, kind: 'combobox', question: questionOf(el), options: [], filled: true, current: pills.join(', ') }, { els: [el], chosen: true });
         continue;
       }
       if (combo) {
@@ -756,11 +820,11 @@
     for (const f of fields) f.suggested = marks.has(f.id);
     const noAi = aiNotice(fields);
     for (const f of fields) {
-      if (f.kind !== 'combobox') continue;
+      if (f.kind !== 'combobox' || registry.get(f.id).chosen) continue;
       const el = registry.get(f.id).els[0];
       try {
         await openCombo(el);
-        f.options = [...new Set(comboOptions(el).map(textOf))].slice(0, 300);
+        f.options = [...new Set(await optionTexts(el))].slice(0, 300);
         await closeCombo(el);
       } catch {
         f.options = [];
@@ -937,7 +1001,15 @@
     let opts = comboOptions(el);
     let i = JW.optionIndex(value, opts.map(textOf));
     let typed = ''; // what was typed into the box to search its list
-    if (i < 0 && el.tagName === 'INPUT') {
+    const long = windowed(el);
+    if (long) { // scroll to the row: it is only on the page while in view
+      await walkList(el, (shown) => {
+        opts = shown;
+        i = JW.optionIndex(value, shown.map(textOf));
+        return i >= 0;
+      });
+    }
+    if (i < 0 && !long && el.tagName === 'INPUT') {
       typeInto(el, value);
       typed = value;
       await waitFor(() => comboOptions(el).length, 700);
@@ -982,8 +1054,9 @@
 
   // --- suggested answers, marked on the page --------------------------------------------------------------
   // A suggestion (an answer jobwatch drafted) goes into the form like any other, and the field is marked on the page
-  // itself: an outline and a small "jobwatch suggested: check" tag beside it, with the quoted fact on hover, Looks right,
-  // Undo, and Draft again for an essay. The mark lives outside the form (a shadow root on <body>, buttons that never
+  // itself: an outline and a small tag beside it, "From you" in green (solid outline) when something of the person's own
+  // backs the answer and "Check" in orange (dashed) when nothing quoted does (logic.js markTone), with the quoted fact,
+  // Looks right, Undo, and Draft again for an essay on hover. The mark lives outside the form (a shadow root on <body>, buttons that never
   // submit) and only sets the field's outline, so it changes neither its value nor what is sent, nor the layout. It
   // goes once the person edits the field or confirms it.
 
@@ -1009,20 +1082,31 @@
     return box || els[0];
   }
 
-  // max-content: one line where it fits. Compact (no room beside the field): only its words, on the field's border;
-  // its buttons and the why open on hover or focus. Mini (no room for those either): just "check". --s is the text size chosen in Settings (1, 1.15 or 1.3). Nothing in
-  // it can be selected: the page reads a selection's text (getSelection), closed root or not.
-  const MARK_CSS = `:host{all:initial}.tag{--s:1;position:absolute;z-index:2147483646;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;user-select:none;-webkit-user-select:none;
-width:max-content;box-sizing:border-box;font:600 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
-background:linear-gradient(135deg,#7c5cff,#ff5ca8);padding:3px 4px 3px 8px;border-radius:12px;box-shadow:0 2px 8px rgba(60,30,120,.35);
-pointer-events:auto;outline:none}.acts{display:flex;flex-wrap:wrap;gap:4px}.tag.compact .acts{display:none}
-.tag.compact:hover .acts,.tag.compact:focus-within .acts{display:flex}.tag.compact.measure .acts{display:none}
-.tag.compact{padding:2px 7px}.tag.mini:not(:hover):not(:focus-within) .long,.tag.mini.measure .long{display:none}
-button{all:unset;cursor:pointer;font:600 calc(12px*var(--s))/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
-white-space:nowrap;border-radius:999px;padding:3px 8px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}
-.pop{display:none;position:absolute;top:calc(100% + 6px);right:0;width:max-content;max-width:min(360px,90vw);white-space:normal;
-background:#fff;color:#1f1640;font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:8px 11px;border-radius:10px;
-border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{top:auto;bottom:calc(100% + 6px)}.tag:hover .pop,.tag:focus-within .pop{display:block}`;
+  // The two tones (see logic.js markTone): the field's outline, and the tag's words.
+  const TONES = {
+    green: { line: '2px solid #1a7f37', words: '✓ From you', flash: 'rgba(26,127,55,.45)' },
+    amber: { line: '2px dashed #b7791f', words: '! Check', flash: 'rgba(183,121,31,.45)' },
+  };
+
+  const CITED = { resume: 'Your resume', story: 'Your story', answer: 'Your earlier answer', details: 'Your details' };
+
+  // The tag is only its words; what it says and its buttons open on hover or focus (the pop's padding bridges the gap,
+  // so the pointer can reach them). --s is the text size chosen in Settings (1, 1.15 or 1.3). Nothing in it can be
+  // selected: the page reads a selection's text (getSelection), closed root or not.
+  const MARK_CSS = `:host{all:initial}.tag{--s:1;--c1:#1a7f37;--c2:#2da44e;position:absolute;z-index:2147483646;user-select:none;-webkit-user-select:none;
+width:max-content;box-sizing:border-box;white-space:nowrap;cursor:pointer;font:700 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
+background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),linear-gradient(135deg,var(--c1),var(--c2));padding:3px 9px;border-radius:999px;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 8px rgba(20,30,60,.3);pointer-events:auto;outline:none}
+.tag.amber{--c1:#8a5300;--c2:#b7791f}.tag:hover,.tag:focus-within{z-index:2147483647}.tag:focus-visible{box-shadow:0 0 0 3px rgba(9,105,218,.55)}
+.pop{display:none;position:absolute;top:100%;right:0;padding-top:6px;cursor:default;white-space:normal;text-align:left}
+.card{width:max-content;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;background:#fff;color:#1b2030;
+font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:9px 11px;border-radius:12px;border:2px solid var(--c2);box-shadow:0 14px 34px rgba(15,25,60,.32)}
+.head{font-weight:800;color:var(--c1)}.why{margin-top:4px;overflow-wrap:anywhere}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{all:unset;cursor:pointer;font:700 calc(12.5px*var(--s))/1 system-ui,-apple-system,sans-serif;white-space:nowrap;border-radius:999px;padding:6px 10px;
+border:1px solid #c9d1e3;color:#1b2030;background:linear-gradient(180deg,#fff,#eef1f8)}button:hover{border-color:var(--c2)}
+button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{color:#fff;border-color:transparent;background:#1a7f37}
+.tag.up .pop{top:auto;bottom:100%;padding:0 0 6px}.tag.left .pop{right:auto;left:0}.tag:hover .pop,.tag:focus-within .pop{display:block}
+@media (prefers-color-scheme:dark){.card{background:#161b22;color:#e6edf3}.head{color:var(--c2)}button{background:#222936;color:#e6edf3;border-color:#3d4656}}`;
 
   // Settings > Appearance > Text size, for the tags too
   const SCALE = { default: 1, large: 1.15, larger: 1.3 };
@@ -1063,12 +1147,12 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
   const LIP = 3; // px a tag may lap over a field's border
 
   /** Put a field's tag where it covers nothing: beside the field, level with its top; else on its top border at the
-   * right (or further left), in a group's own empty corner, or on its bottom border; else the same with only "check".
-   * With no clear spot at all, "check" goes where it covers least. `rects` gains the tag, so the next one avoids it. */
+   * right (or further left), in a group's own empty corner, or on its bottom border. With no clear spot at all, it goes
+   * where it covers least. `rects` gains the tag, so the next one avoids it. */
   function placeTag(m, rects) {
     const r = m.target.getBoundingClientRect();
     const tag = m.tag; // not the shadow root's first child: that is its <style>
-    tag.style.display = r.width || r.height ? 'flex' : 'none';
+    tag.style.display = r.width || r.height ? 'block' : 'none';
     if (!r.width && !r.height) return;
     const width = document.documentElement.clientWidth;
     // a box's text is inside it; a group's box has empty room of its own, and its words are among `rects`
@@ -1076,46 +1160,26 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     const itself = (q) => q.left === r.left && q.top === r.top && q.width === r.width && q.height === r.height;
     const avoid = [...rects.filter((q) => !itself(q)), ...own]; // the field's whole box is in `rects`: only its inside counts
     let best = null;
-    const attempt = (mode, w, h, x, y) => {
+    const attempt = (x, y, w, h) => {
       if (x < 0 || x + w > width || y + window.scrollY < 0) return false;
       const over = covered({ left: x, top: y, right: x + w, bottom: y + h }, avoid);
-      if (!best || over < best.over) best = { mode, w, h, x, y, over };
+      if (!best || over < best.over) best = { w, h, x, y, over };
       return !over;
     };
-    const shape = (mode) => {
-      tag.classList.toggle('compact', mode !== 'beside');
-      tag.classList.toggle('mini', mode === 'mini');
-      tag.style.maxWidth = mode === 'beside' ? '' : `${Math.max(40, r.width - 8)}px`;
-      return [tag.offsetWidth, tag.offsetHeight];
-    };
-    Object.assign(tag.style, { top: '0px', left: '0px', right: 'auto', bottom: 'auto' });
-    tag.classList.add('measure'); // its size at rest, even while the pointer is on it
-    const fits = ['beside', 'compact', 'mini'].some((mode) => {
-      const [w, h] = shape(mode);
-      if (attempt(mode, w, h, r.right + 8, r.top)) return true;
-      if (mode === 'beside') return false;
-      const xs = [0, 0.25, 0.5, 0.75].map((f) => r.right - w - f * Math.max(0, r.width - w));
-      return [r.top + LIP - h, r.top, r.bottom - LIP].some((y) => xs.some((x) => attempt(mode, w, h, x, y)));
-    });
-    if (!fits) { // packed all round: also try half over the top border
-      const [w, h] = shape('mini');
-      attempt('mini', w, h, r.right - w, r.top - h / 2);
-    }
-    if (!best) best = { mode: 'mini', w: 0, h: 0, x: r.left, y: r.top }; // a field off the window's side
-    shape(best.mode);
-    tag.classList.remove('measure');
-    // Anchored by the edges nearest the field, so what opens on hover grows away from its text. Measured from the
-    // host, which a positioned <body> moves off the page's own corner.
+    Object.assign(tag.style, { top: '0px', left: '0px' });
+    const [w, h] = [tag.offsetWidth, tag.offsetHeight];
+    const xs = [0, 0.25, 0.5, 0.75].map((f) => r.right - w - f * Math.max(0, r.width - w));
+    const fits = attempt(r.right + 8, r.top, w, h)
+      || [r.top + LIP - h, r.top, r.bottom - LIP].some((y) => xs.some((x) => attempt(x, y, w, h)));
+    if (!fits) attempt(r.right - w, r.top - h / 2, w, h); // packed all round: also try half over the top border
+    if (!best) best = { w, h, x: r.left, y: r.top }; // a field off the window's side
+    // Measured from the host, which a positioned <body> moves off the page's own corner.
     const o = m.host.getBoundingClientRect();
-    const side = best.x >= r.right;
-    if (side && best.mode !== 'beside') tag.style.maxWidth = `${width - best.x - 4}px`; // opened, it wraps in the margin
-    const up = !side && best.y < r.top;
-    const fromRight = !side && best.x + best.w >= width / 2;
-    tag.style.left = fromRight ? 'auto' : `${best.x - o.left}px`;
-    tag.style.right = fromRight ? `${o.left - (best.x + best.w)}px` : 'auto';
-    tag.style.top = up ? 'auto' : `${best.y - o.top}px`;
-    tag.style.bottom = up ? `${o.top - (best.y + best.h)}px` : 'auto';
-    tag.classList.toggle('up', up && r.top > 180); // the why opens upward too, where the window has room for it
+    tag.style.left = `${best.x - o.left}px`;
+    tag.style.top = `${best.y - o.top}px`;
+    // the popover grows into the window: from the tag's left edge in its left half, upward from a tag above its field
+    tag.classList.toggle('left', best.x + best.w / 2 < width / 2);
+    tag.classList.toggle('up', best.x < r.right && best.y < r.top && r.top > 180);
     rects.push({ left: best.x, top: best.y, right: best.x + best.w, bottom: best.y + best.h });
   }
 
@@ -1161,11 +1225,12 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     tell({ type: 'suggestion', id, how: 'undone' });
   }
 
-  /** Mark a field Fill just gave a suggestion: { fact, essay }. */
+  /** Mark a field Fill just gave a suggestion: { fact, essay, tone } (tone: logic.js markTone). */
   function mark(id, reg, kind, info) {
     unmark(id);
     const target = markTarget(reg.els, kind);
-    const m = { id, target, els: reg.els, outline: [target.style.outline, target.style.outlineOffset] }; // id: a rescan renumbers it
+    const tone = info && info.tone === 'green' ? 'green' : 'amber';
+    const m = { id, tone, target, els: reg.els, outline: [target.style.outline, target.style.outlineOffset] }; // id: a rescan renumbers it
     // a plain div: nothing the page can see (tag name, id, class, attribute, text) names the tool
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;';
@@ -1181,30 +1246,47 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
       return b;
     };
     const tag = document.createElement('div');
-    tag.className = 'tag';
+    tag.className = `tag ${tone}`;
     tag.setAttribute('role', 'note');
+    tag.setAttribute('aria-label', 'Suggested by jobwatch: check this answer');
     tag.tabIndex = 0; // the keyboard opens its buttons and the why, as the pointer does
     tag.style.setProperty('--s', String(scale));
     const words = document.createElement('span');
-    const long = document.createElement('span');
-    long.className = 'long';
-    long.textContent = 'jobwatch suggested: ';
-    words.append(long, 'check');
-    // the why, in a popover inside this closed root (not a title: slow to show, and tiny)
-    const pop = document.createElement('div');
-    pop.className = 'pop';
-    pop.setAttribute('role', 'tooltip');
-    pop.textContent = (info && info.why) || (info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.');
+    words.textContent = TONES[tone].words;
+    // who suggested it and why, with the buttons, in a popover inside this closed root (not a title: slow to show, and
+    // tiny, and the page could read one outside the root)
+    const div = (className, text) => {
+      const d = document.createElement('div');
+      d.className = className;
+      if (text) d.textContent = text;
+      return d;
+    };
+    const pop = div('pop');
+    const card = div('card');
+    card.setAttribute('role', 'tooltip');
+    const why = div('why', (info && info.why) || (info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.'));
+    card.append(div('head', 'Suggested by jobwatch'), why);
     const style = document.createElement('style');
     style.textContent = MARK_CSS;
     // a drawn radio, a Yes/No pair or a dropdown can't be emptied again: change the pick on the page instead
     const undoable = ['text', 'textarea', 'checkbox', 'checkboxes', 'select'].includes(kind) || (kind === 'radio' && !reg.els.some(drawnAs));
-    const acts = document.createElement('span');
-    acts.className = 'acts';
-    acts.append(...[btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed')),
+    const acts = div('acts');
+    const keep = btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed'));
+    keep.className = 'ok';
+    acts.append(...[keep,
       undoable ? btn('Undo', 'Empty the field again', () => undo(m.id, reg, kind)) : null,
       info && info.essay ? btn('Draft again', 'Ask jobwatch for another draft', () => tell({ type: 'suggestion', id: m.id, how: 'redraft' })) : null].filter(Boolean));
-    tag.append(words, acts, pop);
+    // what a green one quotes, to read in jobwatch. The popover says only the kind; which one stays in this script's
+    // memory and goes to the background, so no address or id is ever in the page's DOM.
+    const cites = tone === 'green' ? ((info && info.cites) || []).filter((c) => CITED[c.kind]) : [];
+    if (cites.length) {
+      const links = div('acts');
+      links.append(...cites.map((cite) => btn(`${CITED[cite.kind]} ↗`, 'Open it in jobwatch', () => tell({ type: 'openSource', cite }))));
+      card.append(links);
+    }
+    card.append(acts);
+    pop.append(card);
+    tag.append(words, pop);
     root.append(style, tag);
     document.body.append(host);
     // the person's own change (not a click into the box to read it; a Yes/No button has only its click)
@@ -1215,9 +1297,9 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     m.host = host;
     m.root = root;
     m.tag = tag;
-    m.pop = pop;
+    m.why = why;
     m.off =() => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
-    target.style.outline = '2px dashed #7c5cff';
+    target.style.outline = TONES[tone].line;
     target.style.outlineOffset = '2px';
     marks.set(id, m);
     if (marks.size === 1) { window.addEventListener('scroll', placeAll, true); window.addEventListener('resize', placeAll); }
@@ -1233,7 +1315,8 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const was = [target.style.boxShadow, target.style.transition];
     target.style.transition = 'box-shadow .3s';
-    target.style.boxShadow = '0 0 0 4px rgba(124,92,255,.45)';
+    const marked = [...marks.values()].find((m) => m.target === target);
+    target.style.boxShadow = `0 0 0 4px ${marked ? TONES[marked.tone].flash : 'rgba(124,92,255,.45)'}`;
     setTimeout(() => { target.style.boxShadow = was[0]; target.style.transition = was[1]; }, 1600);
     return true;
   }
@@ -1253,6 +1336,7 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
   async function fillField(item) {
     const reg = registry.get(item.id);
     if (!reg) return { id: item.id, ok: false, error: 'The page changed; scan again' };
+    if (reg.chosen) return { id: item.id, ok: false, kept: true, error: 'Chosen on the page already: change it there' };
     const els = reg.els;
     const value = String(item.value == null ? '' : item.value);
     // read in sight, then moved out of it (or its frame hidden) before Fill: nothing goes where the person can't see
@@ -1361,7 +1445,37 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     tell({ type: 'formChanged' });
   }
 
+  // The person answering on the page: after their own click or typing, say which of the scanned fields hold an answer
+  // (yes or no, never the value), so the panel stops asking for it. A Yes/No button pair has no change event, and a
+  // dropdown's list may hang outside the form, so every press on the page counts.
+  const ANSWERING = ['click', 'input', 'change', 'keyup'];
+  let answerTimer = 0;
+
+  function onAnswer(e) {
+    if (!e.isTrusted) return;
+    if (!alive()) return standDown();
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(tellAnswers, 250); // once the page has drawn what was pressed
+  }
+
+  function answeredNow(reg) {
+    if (reg.kind === 'date') return reg.els.every((n) => String(n.value || '').trim());
+    if (reg.kind !== 'file') return holds(reg, reg.kind);
+    // many upload boxes empty their input once they have the file: its name still on the page counts
+    const [input] = reg.els;
+    if (input.files && input.files[0]) reg.had = input.files[0].name;
+    return !!reg.had && (!!(input.files && input.files.length) || document.body.innerText.includes(reg.had));
+  }
+
+  function tellAnswers() {
+    const fields = {};
+    for (const [id, reg] of registry) if (reg.els.every((n) => n.isConnected)) fields[id] = !!answeredNow(reg);
+    tell({ type: 'answered', fields });
+  }
+
   function stopTracking() {
+    for (const type of ANSWERING) document.removeEventListener(type, onAnswer, true);
+    clearTimeout(answerTimer);
     if (observer) observer.disconnect();
     observer = null;
     clearTimeout(checkTimer);
@@ -1370,6 +1484,7 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
 
   function trackForm() {
     scanned = [...registry.values()].map((reg) => reg.els);
+    for (const type of ANSWERING) document.addEventListener(type, onAnswer, true); // the same one twice adds once
     if (observer) return;
     observer = new MutationObserver(() => {
       if (!alive()) return standDown();
@@ -1563,7 +1678,7 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
   // press of one of its buttons. The roots are closed, so nothing else can see inside them.
   const tags = () => [...marks.values()].map((m) => {
     const r = m.tag.getBoundingClientRect();
-    return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, why: m.pop.textContent, compact: m.tag.classList.contains('compact'),
+    return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, why: m.why.textContent, tone: m.tone,
       buttons: [...m.tag.querySelectorAll('button')].map((b) => b.textContent), style: getComputedStyle(m.root.querySelector('style')).display,
       // where each button is drawn, for the videos' pointer (a hidden one has no box)
       boxes: Object.fromEntries([...m.tag.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent, q.width ? { x: q.left, y: q.top, width: q.width, height: q.height } : null]; })) };

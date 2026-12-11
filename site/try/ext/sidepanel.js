@@ -35,6 +35,8 @@
   let homeToken = 0; // the newest home() call; an older one still reading the page gives up
   const DEFAULT_IDLE = 'Open a job application in this tab, then press Fill this application.';
   let importing = null; // the tab whose job list is being imported: its progress shows
+  let watching = null; // the list import jobwatch is on, while it is on screen: another view ends the asking
+  const IMPORT_ASK_MS = 1000;
 
   // The theme (System, Light or Dark) is applied by look.js, from the choice made in Settings.
 
@@ -66,6 +68,7 @@
   function view(...body) {
     stopWorking(); // any new view ends the elapsed counter of the one it replaces
     homeShown = null; // home() sets it again after drawing itself
+    watching = null;
     $('view').replaceChildren(...body);
   }
 
@@ -76,14 +79,18 @@
     workingTimer = null;
   }
   function showWorking(message, ...more) {
+    showWorkingSince(Date.now(), message, ...more);
+  }
+  /** The same for work that began at `started` (a list import followed again): the counter goes on from there. */
+  function showWorkingSince(started, message, ...more) {
+    const secs = () => JW.elapsedLabel((Date.now() - started) / 1000);
     view(h('div', { class: 'empty' }, pip('reading', 118),
       h('div', { class: 'msg working' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: message }),
-        h('span', { id: 'elapsed', class: 'elapsed', textContent: JW.elapsedLabel(0) })),
+        h('span', { id: 'elapsed', class: 'elapsed', textContent: secs() })),
       ...more));
-    const started = Date.now();
     workingTimer = setInterval(() => {
       const el = $('elapsed');
-      if (el) el.textContent = JW.elapsedLabel((Date.now() - started) / 1000);
+      if (el) el.textContent = secs();
       else stopWorking();
     }, 1000);
   }
@@ -127,8 +134,8 @@
     } else {
       pair.className = 'warn';
       pair.textContent = !s.paired
-        ? 'This needs jobwatch. Run "jobwatch", copy the token from its Settings, and paste it in Settings here.'
-        : `jobwatch is not running or did not accept the token (${s.error}). Start it with "jobwatch", then check again.`;
+        ? 'This needs jobwatch. Open its page (say "open jobwatch" in Claude Desktop, or run "jobwatch"), copy the token from its Settings, and paste it in Settings here.'
+        : `jobwatch is not running or did not accept the token (${s.error}). Open it (say "open jobwatch" in Claude Desktop, or run "jobwatch"), then check again.`;
     }
     return ready;
   }
@@ -174,7 +181,7 @@
     const job = ctx.kind === 'form' || ctx.kind === 'posting'; // a page that is a job's application or posting
     const groups = [
       ['Apply', '', [
-        tile({ id: 'scan', label: 'Fill this application', title: 'Fill this application', onclick: scan, lit: lit('scan') }),
+        tile({ id: 'scan', label: 'Fill this application', title: 'Fill this application', onclick: () => scan(false, true), lit: lit('scan') }),
         features.includes('posting') ? tile({ id: 'posting', label: POSTING_TILE[post], title: POSTING[post], onclick: savePosting, lit: lit('posting') }) : null,
         features.includes('ats') ? tile({ id: 'ats', label: 'ATS check', title: "Check this job's resume against the posting's keywords", onclick: checkAts, lit: job }) : null,
         features.includes('cover') ? tile({ id: 'cover', label: 'Cover letter', title: 'Draft a cover letter for this job', onclick: () => draftCover(), lit: job }) : null]],
@@ -272,7 +279,7 @@
 
   // What each lead card's big button says, and does (the same functions the tiles run).
   const LEAD = {
-    scan: ['Fill this application', () => scan()],
+    scan: ['Fill this application', () => scan(false, true)],
     reply: ['Draft reply to this conversation', () => draftReply()],
     'import-list': ['Read the jobs on this list', () => importList()],
     posting: [null, () => savePosting()],
@@ -311,11 +318,14 @@
     const mine = ++homeToken;
     const tab = await myTab().catch(() => null);
     const ctx = JW.pageContext(tab && tab.url, tab && tab.title);
-    const importing = ctx.kind === 'list' && features.includes('import-list') && tab
-      ? JW.importOnTab((await send({ type: 'importState' })).running, tab.id) : false;
+    const imports = ctx.kind === 'list' && features.includes('import-list') && tab ? await send({ type: 'importState' }) : null;
+    const importing = imports ? JW.importOnTab(imports.running, tab.id) : false;
     const s = await chrome.storage.local.get('passiveSeen');
     const seen = Object.keys(s.passiveSeen || {}).length;
     if (busy || mine !== homeToken) return; // the person pressed something, or the page changed again, while this was reading the page
+    // jobwatch is still on this tab's list (or on the jobs seen while browsing), or ended while nobody looked
+    const run = ((imports && imports.runs) || []).find((r) => r.tabId === tab.id || r.passive);
+    if (run) return follow(run);
     const cards = [leadCard(ctx, tab, importing), ...tileGroups(ctx, tab, seen, importing),
       features.includes('auto-read') ? autoReadCard() : null];
     const said = !message ? null : message === wentWrong
@@ -555,20 +565,23 @@
     return i < 0 ? null : item.options[i];
   };
 
-  // The review: one Fill button fills every sure answer. Answers that may not fit wait for Use (or an edit), fields with
-  // no answer sit folded under "Need you" (typing in one includes it), and any row can be skipped and brought back.
-  // Drafted answers go straight into the form, marked there for the person to check.
+  // The review: Fill this application fills every sure answer as soon as it has read the form (Fill, for any chosen
+  // after). Answers that may not fit wait for Use (or an edit), fields with no answer sit folded under "Need you" (typing
+  // in one includes it), and any row can be skipped and brought back. Drafted answers go straight into the form,
+  // marked there for the person to check.
   const TIERS = {
-    ready: ['Ready to fill', 'Filled when you press Fill.'],
-    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, marked "jobwatch suggested: check". Change any on the page; its Undo empties the field.'],
+    ready: ['Ready to fill', 'Your sure answers: filled when you press Fill this application, or Fill for any added after.'],
+    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, each marked ✓ From you (green: a line of yours backs it) or ! Check (orange: none does). Change any on the page; its Undo empties the field.'],
     check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
     need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
     left: ['Left as they are', 'The page has these already, or they stay empty. Nothing here is changed unless you press Use ours.'],
   };
 
+  const CHECK = { green: '✓ From you',amber: '! Check' }; // the words on the form's tags (page.js TONES)
+
   function resultLine(item) {
     if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
-    const done = item.onPage ? 'In the form, marked "jobwatch suggested: check"' : item.seen ? 'In the form: you checked it' : 'Filled';
+    const done = item.onPage ? `In the form, marked "${CHECK[JW.markTone(item)]}"` : item.seen ? 'In the form: you checked it' : 'Filled';
     return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `${done}${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
   }
 
@@ -618,7 +631,7 @@
       meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
       if ((JW.holdsValue(item) || item.onPage) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
-      will.textContent = item.skipped ? 'Skipped' : item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
+      will.textContent = item.skipped ? 'Skipped' : item.byHand && !JW.willFill(item) ? 'Answered on the page' :item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) || (item.result && item.result.ok) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = listed ? [...edit.querySelectorAll('input:checked')].map((b) => b.value).join('\n') : edit.value;
@@ -647,7 +660,8 @@
       if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
     }
     const m = item.matched;
-    return h('div', { class: `row t-${t}${item.skipped ? ' skipped' : ''}`, 'data-row': item.id, style: `animation-delay:${Math.min(i, 12) * 25}ms` },
+    const tone = item.onPage || t === 'drafted' ? ` tone-${JW.markTone(item)}` : '';
+    return h('div', { class: `row t-${t}${tone}${item.skipped ? ' skipped' : ''}`, 'data-row': item.id, style: `animation-delay:${Math.min(i, 12) * 25}ms` },
       h('div', { class: 'top' }, h('div', { class: 'q', textContent: (item.question || '(no label)') + (item.required ? ' *' : '') }), will),
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
       item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
@@ -681,7 +695,10 @@
     const r = state.resume;
     const label = JW.resumeLabel(r, item.which, res.why);
     const building = res.build === 'running';
-    const tag = building ? ['building', 'Building...'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
+    // a failed build, or no job description to tailor from: nothing went in, and the card's buttons say what can
+    const stuck = (res.build === 'failed' || res.build === 'notext') && !(item.result && item.result.ok);
+    const untracked = !state.job && state.kitReady && item.hold && !res.build;
+    const tag = building ? ['building', 'Building...'] : stuck ? ['none', 'None'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
     const fileName = item.value;
     const acts = [];
     if (fileName && !building) acts.push(h('button', { id: 'resume-open', class: 'small', textContent: 'Open', title: `Open ${fileName} to read it before you submit`, onclick: (e) => openResume(e.currentTarget) }));
@@ -690,10 +707,17 @@
         ? h('button', { id: 'resume-swap', class: 'small', textContent: `Use the ${r.auto_draft ? 'auto draft' : 'tailored one'}`, onclick: () => swapResume('kept') })
         : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
     }
-    if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
+    if (stuck) {
+      acts.push(res.build === 'failed'
+        ? h('button', { id: 'resume-retry', class: 'small go', textContent: 'Try again', onclick: () => buildResume() })
+        : h('button', { id: 'resume-add-posting', class: 'small', textContent: 'Add the posting', title: 'Add this job to jobwatch, to paste its posting there', onclick: (e) => addPosting(e.currentTarget) }));
+      if (r) acts.push(h('button', { id: 'resume-general', class: 'small', textContent: 'Attach general resume', onclick: () => attachGeneral() }));
+    } else if (untracked) {
+      acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Save the posting and tailor one', onclick: () => { state.pressed = true; trackThenBuild(); } }));
+    } else if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
     // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
     const held = label.tag === 'auto' && item.which !== 'general' && !item.checked;
-    if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
+    if (stuck || untracked) { /* its buttons are above */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
       const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
       acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
         onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
@@ -712,11 +736,12 @@
         h('span', { id: 'resume-tag', class: `tag ${tag[0]}`, textContent: tag[1] })),
       building ? h('div', { id: 'resume-building', class: 'meta working', title: 'resume-kit drafts it, checks every fact, then builds the PDF: a minute or two. Fill the rest meanwhile; Fill attaches it once it is ready.' },
         h('span', { class: 'spinner', 'aria-hidden': 'true' }),
-        h('span', { textContent: 'Building a resume for this job from your confirmed facts (a minute or two) ' }),
+        h('span', { textContent: res.saving ? 'Saving the posting to jobwatch, then building a resume for this job ' : 'Building a resume for this job from your confirmed facts (a minute or two) ' }),
         h('span', { class: 'elapsed', 'data-since': String(res.started || Date.now()), textContent: JW.elapsedLabel((Date.now() - (res.started || Date.now())) / 1000) })) : null,
-      res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}` }) : null,
-      !building && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
-      !building ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
+      res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}. Nothing is attached.` }) : null,
+      res.build === 'notext' ? h('div', { id: 'resume-notext', class: 'meta bad', textContent: `No resume attached: ${res.error || 'this page and its posting link show no job description to tailor one from'}.` }) : null,
+      !building && !stuck && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
+      !building && !stuck ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
       res.flag ? h('div', { class: 'meta warnline', textContent: `resume-kit flagged it: ${res.flag}` }) : null,
       ats && item.which !== 'general' && !building ? h('div', { id: 'resume-ats', class: `meta${ats.error ? ' bad' : ''}`, textContent: ats.error ? `ATS check: ${ats.error}`
         : ats.score == null ? 'ATS check: the posting names no keywords.' : `Keywords: ${ats.found_n ?? ats.found.length} of ${ats.total ?? ats.found.length + ats.missing.length} in the resume${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
@@ -734,8 +759,10 @@
   }
 
   /** After a scan: a tailored resume kept for the job is used (a hand-prepared one is never rebuilt); with none, one is
-   * built now when jobwatch tracks the job and resume-kit is set up; else the general resume goes in, labeled so. */
-  function settleResume() {
+   * built now when jobwatch tracks the job and resume-kit is set up. A job jobwatch doesn't track is saved to it first,
+   * on a press of Fill this application (`press`); read by itself, the resume waits for Fill. Only with resume-kit not
+   * set up (or an older jobwatch that doesn't say) does the general resume go in, labeled so. */
+  function settleResume(press) {
     const item = resumeItem();
     if (!item) return;
     const r = state.resume;
@@ -743,14 +770,45 @@
     item.which = 'kept';
     if (r && r.tailored) return resumeChecks();
     if (state.canTailor) return buildResume();
-    state.res.why = !state.job ? "jobwatch doesn't track this job, so nothing was tailored (save the posting to jobwatch first)" : "resume-kit isn't set up, so nothing was tailored";
+    if (!state.job && state.kitReady) {
+      if (press) return trackThenBuild();
+      item.hold = true; // Fill saves the posting and builds one; the general resume never goes in meanwhile
+      state.res.why = "jobwatch doesn't track this job yet: Fill saves its posting to jobwatch and builds a resume for it";
+      return drawResume();
+    }
+    state.res.why = !state.job ? "jobwatch doesn't track this job, so nothing was tailored (save the posting to jobwatch first)"
+      : "resume-kit isn't set up, so nothing was tailored. Set it up in jobwatch's Settings > Applying for a resume tailored to each job";
     drawResume();
+  }
+
+  /** Fill this application on a job jobwatch doesn't track, with resume-kit set up: its posting is saved to jobwatch
+   * (as a job to apply to), then a resume is built for it and goes in when ready. A page with no job description to
+   * tailor from saves nothing: the card says so, with Attach general resume and Add the posting. */
+  async function trackThenBuild() {
+    const item = resumeItem();
+    const mine = state;
+    Object.assign(mine.res, { build: 'running', saving: true, started: Date.now(), error: '' });
+    item.hold = true;
+    drawResume();
+    count();
+    const r = await send({ type: 'track', tabId });
+    if (state !== mine) return;
+    mine.res.saving = false;
+    if (!r.ok) {
+      item.hold = false;
+      Object.assign(item, { which: 'general', checked: false, accepted: false });
+      Object.assign(mine.res, { build: 'notext', error: r.error || '' });
+      drawResume();
+      return count();
+    }
+    Object.assign(mine, { job: { title: r.title, company: r.company }, canTailor: true });
+    return buildResume();
   }
 
   async function buildResume() {
     const item = resumeItem();
     const mine = state;
-    Object.assign(mine.res, { build: 'running', started: Date.now(), error: '', flag: '', ats: null, score: null });
+    Object.assign(mine.res, { build: 'running', started: mine.res.started && mine.res.build === 'running' ? mine.res.started : Date.now(), error: '', flag: '', ats: null, score: null, why: '' });
     item.hold = true; // not attached while it builds
     drawResume();
     count();
@@ -763,15 +821,45 @@
       Object.assign(state.res, { build: 'done', flag: r.checked ? '' : ((r.problems || [])[0] || "its checks didn't pass: review it in jobwatch") });
       drawResume();
       count();
+      attachPressed(item);
       return resumeChecks();
     }
+    // nothing goes in: the card says why, with Try again and Attach general resume
     Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file' });
-    if (state.resume) { // the general resume, said plainly
-      Object.assign(item, { which: 'general', checked: !item.filled });
-      state.res.why = 'building a tailored one failed (see above)';
-    }
+    Object.assign(item, { which: 'general', checked: false, accepted: false });
     drawResume();
     count();
+  }
+
+  /** Attach general resume, pressed on the card after a failed build or on a page with no job description. */
+  function attachGeneral() {
+    const item = resumeItem();
+    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, result: null });
+    state.res.why = state.res.build === 'failed' ? 'building a tailored one failed, so you chose this one' : 'no job description to tailor from, so you chose this one';
+    Object.assign(state.res, { build: null, error: '' });
+    drawResume();
+    count();
+    state.pressed = true;
+    attachPressed(item);
+  }
+
+  /** Add the posting, on a page with no job description: the job goes to jobwatch with what the page shows, and
+   * jobwatch opens on it so the posting's text can be pasted there. */
+  async function addPosting(btn) {
+    const done = busyButton(btn, 'Adding...');
+    const r = await send({ type: 'track', tabId, any: true });
+    done('Add the posting');
+    if (!r.ok) return toast(r.error, false);
+    toast(`${r.said}. Paste the posting's text in jobwatch, then press Rescan here.`, true);
+    window.open(r.link, '_blank', 'noopener');
+  }
+
+  /** A resume that was still being built when Fill this application (or Fill) was pressed: that press covered it, so it
+   * goes in now, with no second press. One labeled Auto draft still waits for Attach it anyway. */
+  function attachPressed(item) {
+    if (!state || !JW.willFill(item)) return;
+    if (state.filling || busy) state.attachAfter = item; // ready while answers are still going in: it goes in right after
+    else if (state.pressed) fill([item]);
   }
 
   /** The ATS keyword check (instant) and the resume score (started in the background; it can take 10 minutes or more). */
@@ -856,7 +944,9 @@
       h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(list.length) })),
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
         h('span', { class: 'bq', textContent: short(it.question) }),
-        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
+        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
+        // why a legal one was left (another country, a country jobwatch doesn't know, a setting not set)
+        it.legal && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
     ] : []));
   }
 
@@ -865,6 +955,15 @@
   function drawSummary() {
     const box = $('summary');
     if (!box || !state) return;
+    // sent: nothing is left to fill or press, whatever is drawn again later (the recorded card says what was kept)
+    if (state.sent) {
+      box.replaceChildren(h('div', { id: 'summary-line', class: 'sline', textContent: 'This form has been sent. Nothing left to do on it.' }));
+      $('waiting')?.remove();
+      $('suggest-ask')?.remove();
+      if ($('blanks')) $('blanks').hidden = true;
+      followFill();
+      return;
+    }
     const items = state.items;
     const filled = items.filter((it) => it.result && it.result.ok && !it.onPage).length;
     const toFill = items.filter(JW.willFill).length;
@@ -876,22 +975,17 @@
     const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '',
       waiting ? `${waiting} waiting for you` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
-    const press = state.next ? `press ${state.next} on the page` : 'send it with the page\'s own button';
-    const checked = marked.length ? 'check the tagged answers' : filled ? 'check the filled answers' : '';
-    // the one thing to do now, and the card's button for it (none when the next press is the page's own)
-    let step;
-    if (toFill) step = ['fill these in, then check them.', null];
-    else if (waiting) step = ['check the answer just below, then press Put in form.', null];
-    else if (going) step = ['wait a moment while answers are suggested.', null];
-    else if (need) {
-      step = [`answer what needs you${checked ? `, ${checked}` : ''}, then ${press}.`,
-        ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]];
-    } else if (marked.length) step = [`${checked}, then ${press}.`, ['Show the first to check', () => reveal(marked[0])]];
-    else step = [`${checked || 'check the page'}, then ${press}.`, null];
-    // kept across redraws while it is busy filling, so its seconds keep counting
+    // what is left to do, and the card's button for the first of it (none when the next press is Put in form, or the page's own)
+    const step = [JW.nextStep({ toFill, filling: !!state.filling, filled, marked: marked.length, waiting, need, going, next: state.next }),
+      toFill || waiting || going ? null : need ? ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]
+        : marked.length ? ['Show the first to check', () => reveal(marked[0])] : null];
+    // kept across redraws while it is busy filling, so its seconds keep counting. After Fill this application has
+    // filled, it is back only for what that press didn't cover: an answer typed or chosen since, or one the page refused.
     let go = $('fill');
     if (!go || !go.classList.contains('busy')) {
-      go = toFill ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: fill }) : null;
+      go = toFill && !state.filling ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: () => fill() })
+        : state.filling ? h('div', { id: 'filling', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: 'Putting your answers in...' }),
+          h('span', { class: 'elapsed', 'data-since': String(state.filling), textContent: JW.elapsedLabel((Date.now() - state.filling) / 1000) })) : null;
     }
     const act = !go && step[1] ? h('button', { id: 'next-act', class: 'go big', textContent: step[1][0], onclick: step[1][1] }) : null;
     box.replaceChildren(...[
@@ -906,8 +1000,8 @@
         h('button', { class: 'link', textContent: 'Try again', onclick: () => scan(true) })) : null,
       run && run.end && !run.failure && run.unsupported ? h('div', { id: 'suggest-none', class: 'meta warnline',
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
-      marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
-        marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${short(it.question)}`, textContent: JW.chipLabel(it.question), onclick: () => reveal(it) }))) : null,
+      marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Suggested:' }),
+        marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
       h('div', { class: 'hint', textContent: 'jobwatch never presses the page\'s buttons: you do.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
@@ -1002,8 +1096,10 @@
 
   // --- actions -------------------------------------------------------------------------------------
 
-  /** Read the form. `fresh` (Rescan pressed): questions nothing supported last time are asked about again. */
-  async function scan(fresh) {
+  /** Read the form. `fresh` (Rescan pressed): questions nothing supported last time are asked about again. `press`
+   * (Fill this application pressed): the sure answers go in at once, as Fill would put them. A read the panel starts
+   * by itself (the form's next step) or Rescan only reads, and offers Fill. */
+  async function scan(fresh, press) {
     fresh = fresh === true; // a tile's click passes its event
     if (busy) return;
     if (!tabId) {
@@ -1027,8 +1123,10 @@
     state.ask = ask || null;
     state.run = null;
     render();
-    settleResume();
+    settleResume(press === true); // first: a resume it starts building is held, and goes in once built
     loadCues(state.items);
+    if (press === true) await fill();
+    if (scanId !== tabId) return;
     if (pay && pay.length) await placePay(pay);
     if (queue.length) autoDraft(queue);
   }
@@ -1047,7 +1145,7 @@
   };
 
   const ON_PAGE = 'Drafted by jobwatch and put in the form, marked there: read it on the page and change what is wrong.';
-  const drafted = (item, answer, fact) => Object.assign(item, { value: answer, fact: fact || '', source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
+  const drafted = (item, answer, fact, cites) => Object.assign(item, { value: answer, fact: fact || '', cites: cites || [], source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
     tier: 'drafted', why: ON_PAGE, draftError: '', seen: false, mine: false });
   const NOTHING = 'Nothing in your resume, stories or past answers supports an answer: yours to give.';
   const unsupported = (item) => Object.assign(item, { tier: 'need', why: NOTHING });
@@ -1063,7 +1161,7 @@
     for (const it of items.filter((x) => x.suggested && !x.noDraft)) {
       if (it.key === 'salary') { Object.assign(it, { source: 'pay', onPage: true, value: it.current, result: { ok: true } }); continue; }
       const had = written[it.question];
-      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', why: ON_PAGE, result: { ok: true } });
+      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', cites: (had && had.cites) || [], why: ON_PAGE, result: { ok: true } });
     }
     const can = items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')));
     const pay = items.filter(payToPlace);
@@ -1111,7 +1209,8 @@
   async function putWaiting(item) {
     if (!String(item.value || '').trim()) return toast('Nothing to put in: type or pick an answer first.', false);
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'held',
-      suggest: { why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.' } }] });
+      suggest: { tone: JW.markTone(item), why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.',
+        cites: item.key === 'salary' ? [] : [{ kind: 'details' }] } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     if (got && got.ok) Object.assign(item, { waiting: false, onPage: true });
@@ -1155,7 +1254,7 @@
   async function place(item, replace) {
     const pay = item.source === 'pay'; // its page reason never names the floor (jobwatch/paysuggest.py)
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: pay ? 'pay' : 'draft',
-      suggest: pay ? { why: item.payWhy || '' } : { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace } }] });
+      suggest: { tone: JW.markTone(item), ...(pay ? { why: item.payWhy || '' } : { fact: item.fact || '', cites: item.cites || [], essay: item.kind === 'textarea', replace: !!replace }) } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     item.onPage = !!(got && got.ok);
@@ -1173,7 +1272,7 @@
     for (const item of queue) {
       if (state !== mine) return;
       if (!run.failure && !item.value && !item.skipped) {
-        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact } : null;
+        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact, cites: item.kept.cites } : null;
         if (!r) {
           item.drafting = { since: Date.now() };
           redraw(item);
@@ -1185,14 +1284,15 @@
         }
         if (!r.ok) run.failure = r.error || 'jobwatch gave no answer';
         else if (!item.value && !item.skipped) {
-          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '' });
-          if (r.answer) { drafted(item, r.answer, r.fact); await place(item); if (state !== mine) return; }
+          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '', cites: r.cites });
+          if (r.answer) { drafted(item, r.answer, r.fact, r.cites);await place(item); if (state !== mine) return; }
           else { unsupported(item); run.unsupported += 1; moved = true; }
         }
       }
       delete item.drafting;
       delete item.kept;
-      if (run.failure && !item.value) { Object.assign(item, { tier: 'need', draftError: `Not suggested: ${run.failure}` }); moved = true; }
+      // why is said once, on the card: a row only points there
+      if (run.failure && !item.value) { Object.assign(item, { tier: 'need', draftError: 'Not suggested: see the note at the top.' }); moved = true; }
       run.done += 1;
       // a box the person is typing in is not replaced under them: only its spinner goes
       if (item.value && item.source !== 'draft') document.querySelector(`[data-row="${CSS.escape(item.id)}"] .drafting`)?.remove();
@@ -1245,6 +1345,13 @@
         h('ul', { class: 'meta' }, item.cues.map((c) => h('li', { textContent: c })))] : null);
   }
 
+  /** What a row says when its draft failed: the reason in full only where the card or another row hasn't said it. */
+  function draftFailed(item, error) {
+    if (state.run && state.run.failure === error) return 'Not drafted: see the note at the top.';
+    if (state.items.some((it) => it !== item && it.draftError === `Not drafted: ${error}`)) return 'Not drafted: the same problem as above.';
+    return `Not drafted: ${error}`;
+  }
+
   /** Draft again, from the page's button: the new draft takes the place of jobwatch's own, still marked. */
   async function redraft(item) {
     if (item.noDraft) return;
@@ -1255,12 +1362,12 @@
     delete item.drafting;
     if (state !== mine) return;
     if (!r.ok || !r.answer) {
-      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact);
-    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    drafted(item, r.answer, r.fact, r.cites);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
     await place(item, wasOn);
     if (state === mine) render();
   }
@@ -1323,7 +1430,9 @@
     $('where').textContent = 'Job list imported';
     const sites = Object.entries(r.by_source || {}).map(([src, c]) => h('div', { class: 'row' },
       h('div', { class: 'q', textContent: `${SITE[src] || src}: ${c.seen} jobs` }),
-      h('span', { class: 'badge details', textContent: `Coverage ${pct(c.coverage)}` }),
+      // coverage leaves out what an import added: said in words, or it reads as wrong beside "already tracked" below
+      h('span', { class: 'badge details', textContent: `jobwatch found ${pct(c.coverage)} itself`,
+        title: `${c.tracked} of ${c.seen} were in jobwatch from its own sources, not from a list import` }),
       c.note ? h('div', { class: 'meta', textContent: c.note }) : null,
       h('div', { class: 'meta', textContent: `${c.tracked + c.earlier} already tracked${c.earlier ? ` (${c.earlier} by an earlier import)` : ''}, ${c.added} added from the company's board, ${c.unplaced} couldn't place.` })));
     const unplaced = (r.unplaced || []).map((j, i) => h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
@@ -1393,9 +1502,41 @@
     const r = await send({ type: 'importList', tabId: readId });
     busy = false;
     importing = null;
-    if (readId !== tabId) return;
     if (!r.ok) return failed(r.error);
+    if (readId !== tabId) return idle(DEFAULT_IDLE); // followed once the list's tab is in front again
+    if (r.run) return follow(r);
     imported(r);
+  }
+
+  /**
+   * jobwatch has the list and is taking it in ({ run, started }): asks how far it is until it ends, then shows what it
+   * did. Not reaching jobwatch is not a failure (it may well be working): it is said, and asked again. Leaving the
+   * view stops the asking; home() takes it up again.
+   */
+  async function follow({ run, started }) {
+    showWorkingSince(started, 'jobwatch is taking in the list...',
+      h('div', { id: 'progress', class: 'msg small', textContent: JW.importStageText() }),
+      h('div', { class: 'importbar', 'aria-hidden': 'true' }, h('span', { id: 'import-bar' })),
+      h('div', { class: 'msg small', textContent: "Each new job is looked for on its company's own board, so a long list takes many minutes. It carries on if you close this panel." }));
+    const mine = {};
+    watching = mine;
+    for (;;) {
+      const r = await send({ type: 'importStatus', run });
+      if (watching !== mine) return;
+      if (!r.ok) {
+        $('progress').textContent = `${r.error} Still asking.`;
+      } else if (r.state === 'running') {
+        $('progress').textContent = JW.importStageText(r);
+        $('import-bar').style.width = `${r.total ? Math.round((100 * r.done) / r.total) : 0}%`;
+      } else {
+        await send({ type: 'importClose', run });
+        if (watching !== mine) return;
+        if (r.state === 'error') return failed(`jobwatch couldn't finish reading the list: ${r.error}`);
+        return imported(r.result);
+      }
+      await new Promise((resolve) => setTimeout(resolve, IMPORT_ASK_MS));
+      if (watching !== mine) return;
+    }
   }
 
   /** Import the jobs passive mode noted while browsing (nothing is read from any page now). */
@@ -1407,6 +1548,7 @@
     const r = await send({ type: 'importPassive' });
     busy = false;
     if (!r.ok) return failed(r.error);
+    if (r.run) return follow(r);
     imported(r);
   }
 
@@ -1419,31 +1561,38 @@
     done(was);
     if (state !== mine) return;
     if (!r.ok || !r.answer) { // said on the row, not only in a toast that goes
-      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     // straight into the form, marked there for the person to check
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact);
-    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    drafted(item, r.answer, r.fact, r.cites);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
     await place(item, wasOn);
     if (state === mine) render();
   }
 
-  async function fill() {
-    const chosen = state.items.filter(JW.willFill);
+  /** Put every sure or chosen answer in the form (or only these): on Fill this application, straight after reading
+   * it, or on Fill. */
+  async function fill(only) {
+    const chosen = (only || state.items).filter(JW.willFill);
     const go = $('fill');
     if (busy || !go) return;
     busy = true;
+    const mine = state;
+    // pressed: what the press covered goes in by itself when it is ready (a resume still being built)
+    Object.assign(mine, { pressed: true, filling: Date.now() }); // when it started: its seconds show on the card
     if ($('fill-foot')) $('fill-foot').disabled = true;
     const done = busyButton(go, 'Filling...');
+    $('next')?.replaceChildren(h('b', { textContent: 'Next: ' }), JW.nextStep({ filling: true }));
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact }, i) => ({ id, kind, value, source, which,
-      suggest: marked(chosen[i]) ? { fact: fact || '', essay: kind === 'textarea' } : undefined })) });
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites }, i) => ({ id, kind, value, source, which,
+      suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
     busy = false;
+    mine.filling = false;
     done('Fill');
-    if (!state) return;
+    if (state !== mine) return;
     if (!r.ok) {
       count();
       toast(r.error, false);
@@ -1461,10 +1610,16 @@
       list.prepend(pipNote('cheering', 'Filled! Nicely done.'));
       list.scrollTop = 0;
     }
-    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
+    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: it goes in when it is ready.' : '';
     const blank = JW.leftBlank(state.items).length;
     const yours = blank ? ` ${blank} left blank for you: see the top of the list.` : '';
     toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${yours}${waiting}`, ok === chosen.length);
+    const later = state.attachAfter;
+    state.attachAfter = null;
+    if (later) attachPressed(later);
+    // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
+    const res = resumeItem();
+    if (res && res.hold && !state.job && state.kitReady && state.res && !state.res.build) trackThenBuild();
   }
 
   // --- what was recorded -----------------------------------------------------------------------------
@@ -1533,16 +1688,26 @@
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg && msg.type === 'formChanged' && sender.tab && sender.tab.id === tabId) stepChanged();
     if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
+    if (msg && msg.type === 'answered' && state && sender.tab && sender.tab.id === tabId) {
+      for (const item of JW.answeredOnPage(state.items, sender.frameId, msg.fields)) redraw(item);
+    }
+    // the page confirmed the application: stop saying what to press, before jobwatch has finished recording it
+    if (msg && msg.type === 'sent' && state && msg.tabId === tabId) {
+      state.sent = true;
+      drawSummary();
+    }
     if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
       toast(msg.text, msg.ok);
       if (msg.recorded) recordedCard(msg.recorded);
     }
     if (msg && JW.progressIsMine(msg, importing) && $('progress')) $('progress').textContent = msg.text;
+    if (msg && msg.type === 'listRead' && msg.tabId === tabId && !busy && homeShown !== null) home(homeShown);
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings && !busy && !state) init();
     // drafting turned on in Settings with a form already read: its questions are drafted now, no Rescan needed
-    if (area === 'local' && changes.autoDraft && changes.autoDraft.newValue === true && state && !busy) { state.ask = null; suggestNow(); }
+    // (while the sure answers go in, too: the drafts fill other fields)
+    if (area === 'local' && changes.autoDraft && changes.autoDraft.newValue === true && state && (!busy || state.filling)) { state.ask = null; suggestNow(); }
     if (area === 'local' && changes.passiveSeen && !busy && !state && !replyState && !resultState && homeShown !== null) home(homeShown); // the badge
   });
 

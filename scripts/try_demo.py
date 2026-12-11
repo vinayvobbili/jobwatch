@@ -138,70 +138,82 @@ EDIT = " Releases went from two hours to fifteen minutes."
 
 
 def tour(page, base: str, theme: str = "light", out: Path | None = None) -> dict:
-    """Walk a Playwright page through the whole tour as a visitor would, in `theme`; with `out`, a screenshot of each
-    step goes there. Returns what the test checks: each form's answers and the panel's words at the end."""
-    def shot(name):
+    """Walk a Playwright page through the guided story (site/try/guide.js) as a visitor would, in `theme`: Next for
+    every step, which presses the step's button where it has one, plus a few edits and the two Submits of the
+    visitor's own. With `out`, a
+    screenshot of each step goes there. Returns what the test checks: the steps seen, each form's answers and the
+    panel's words at the end."""
+    seen = []
+
+    def at(step: str):
+        """Wait for the story to reach `step`, then shoot it."""
+        page.wait_for_selector(f"#guide[data-step={step}]", timeout=30000)
+        seen.append(step)
         if out:
-            page.wait_for_timeout(700)   # the rise-in animations settle
-            page.screenshot(path=str(out / f"{theme}-{name}.png"))
+            page.wait_for_timeout(900)   # the light and the card glide over; the rise-in animations settle
+            page.screenshot(path=str(out / f"{theme}-{len(seen):02d}-{step}.png"))
+
+    def nxt(step: str):
+        """Shoot `step`, then press Next: on a step with an action, the first press does it."""
+        at(step)
+        page.click("#guide-next")
+
     form = page.frame_locator("#form-frame")
     panel = page.frame_locator("#panel-frame")
     answers = lambda *names: {n: form.locator(f"[name={n}]").first.input_value() for n in names}  # noqa: E731
 
-    def read_and_fill(start: str):
-        """The panel's own buttons: read the form, let the drafts land, then Fill N answers."""
-        panel.locator(start).click()
-        panel.locator("#fill").wait_for(timeout=20000)
-        panel.locator("#suggest-progress").wait_for(state="detached", timeout=20000)
-
     page.goto(f"{base}/try/")
     page.click(f"[data-theme-choice={theme}]")
-    panel.locator("#lead-go").wait_for()
-    shot("1-start")
-    read_and_fill("#lead-go")
-    panel.locator("#fill").click()
-    page.wait_for_selector("#try-edit")
+    nxt("welcome")
+    nxt("icon")
+    nxt("fill")                                           # Do it for me: Fill this application, in the panel
+    at("tags")                                            # moves on by itself once the form is filled
     frame = page.frame(url=lambda u: u.endswith("initech.html"))
     tag = next(t for t in frame.evaluate("JWPage.tags()") if t["buttons"].count("Draft again"))   # the essay's
     box = page.locator("#form-frame").bounding_box()
     page.mouse.move(box["x"] + (tag["left"] + tag["right"]) / 2, box["y"] + (tag["top"] + tag["bottom"]) / 2)
-    shot("2-filled")
-    panel.locator("#waiting .put").click()
-    panel.locator("#waiting").wait_for(state="detached")
+    page.click("#guide-next")
+    nxt("pay")                                            # Put in form
+    at("edit")
     marks = frame.evaluate("JWPage.suggested().length")   # the two drafts and the pay, tagged on the form
-    page.click("#try-edit")                               # the years answer, in the visitor's words
+    page.click("#guide-next")                             # the suggested edit typed into the years answer
+    page.wait_for_selector("#guide[data-done=true]")
     form.locator("#tz").fill(ZONE)
     form.locator("#proud").click()
     frame.evaluate("const b = document.querySelector('#proud'); b.setSelectionRange(b.value.length, b.value.length)")
     page.keyboard.type(EDIT)   # at the end of the draft, as a person would add a line
     initech = answers("first_name", "location", "salary", "years", "project", "timezone")
-    page.click("#peek-btn")
+    page.click("#guide-next")
+    nxt("peek")                                           # opens the peek; the second Next moves on
+    page.wait_for_selector("#guide[data-done=true]")
     peek = page.locator("#peek").inner_text()
     counts = (page.locator("#n-filled").inner_text(), page.locator("#n-typed").inner_text())
-    shot("3-edited")
-    form.locator(".submit").click()
-    page.wait_for_selector("#next-app", timeout=20000)
-    shot("4-sent")
+    page.click("#guide-next")
+    at("send")
+    form.locator(".submit").click()                       # the visitor's own press: the only one the extension counts
+    at("kept")
     sent = page.locator("#notes").inner_text()
     recorded = panel.locator("#recorded").inner_text()
     added = page.locator("#notes mark.mine").all_inner_texts()
-    page.click("#next-app")
-    page.wait_for_function("document.querySelector('#form-frame').contentWindow.location.href.endsWith('globex.html')")
-    page.wait_for_selector("#panel-frame[data-app=globex]")
-    read_and_fill("#lead-go")
-    panel.locator("#fill").click()
-    page.wait_for_selector(".notes-title", timeout=20000)
+    page.click("#guide-next")
+    nxt("next")                                           # Next application: Globex
+    nxt("fill2")
+    at("carried")
     frame = page.frame(url=lambda u: u.endswith("globex.html"))
     whys = [t["why"] for t in frame.evaluate("JWPage.tags()")]
-    shot("5-next")
     globex = answers("first_name", "salary", "years", "project", "timezone")
     notes = page.locator("#notes").inner_text()
     view = panel.locator("#view").inner_text()
+    page.click("#guide-next")
+    at("send2")
     form.locator(".submit").click()
-    page.wait_for_selector("#end:not([hidden])", timeout=20000)
-    shot("6-end")
-    return {"marks": marks, "peek": peek, "counts": counts, "initech": initech, "sent": sent, "recorded": recorded,
-            "added": added, "globex": globex, "whys": whys, "notes": notes, "view": view}
+    at("end")
+    end = not page.locator("#end").is_hidden()
+    page.click("#guide-next")                             # Finish: the story closes, the page stays to explore
+    page.wait_for_selector("#guide-open")
+    return {"seen": seen, "marks": marks, "peek": peek, "counts": counts, "initech": initech, "sent": sent,
+            "recorded": recorded, "added": added, "globex": globex, "whys": whys, "notes": notes, "view": view,
+            "end": end}
 
 
 def shots(out: Path) -> list[Path]:
