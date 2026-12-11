@@ -4,9 +4,10 @@
     chrome-extension/tools/record-suggestions-video                 # unattended, when nobody uses the Mac: the video
 
 The story, about 90 seconds: press Fill this application, and the sure answers and jobwatch's suggestions go into the
-application, each suggestion tagged on the form ("check"); hover a tag to see why (the pay figure explains the posted
-range and the target); Looks right and Undo; the one question left, answered on the page, leaves the panel's "Need
-you"; the person presses Submit, which jobwatch never does; What you sent, and an edit feeding the next draft. Pip,
+application, each suggestion tagged on the form (green "From you", orange "Check"); hover a tag to see why (the pay
+figure explains the posted range and the target); a green tag's source link opens the quoted story on jobwatch's page;
+Looks right and Undo; the one question left, answered on the page, leaves the panel's "Need you"; the person presses
+Submit, which jobwatch never does; What you sent, and an edit feeding the next draft. Pip,
 jobwatch's mascot, carries the slides between the clips, with a prop for each idea.
 
 `record` opens a real, visible Chrome window (real_chrome.py: Playwright's Chromium with the extension loaded unpacked,
@@ -72,10 +73,11 @@ NARRATION = {
     "open": "Open an application and click the jobwatch icon.",
     "start": "Its side panel has one button: Fill this application.",
     "fill": "With that one press, your sure answers go in.",
-    "suggest": "For the rest, it suggests an answer, and tags it: check.",
+    "suggest": "For the rest, it suggests answers. Green says: From you. Orange says: Check.",
     "essay": "Long answers are drafted from your resume and stories.",
     "pay": "Your pay figure waits for your click: Put in form.",
     "why": "Hover a tag to see where its answer came from.",  # the line itself is on screen
+    "source": "A green tag links to its source. One click, and there is your own story.",
     "keep": "Looks right keeps an answer. Undo empties the field.",
     "answer": "One question needs you. Answer it on the page, and it leaves the list.",
     "submit": "Then you press Submit. jobwatch never does.",
@@ -86,9 +88,19 @@ NARRATION = {
             "and uses it to draft your next application."),
     "end": "jobwatch is free, open source, and runs on your own computer.",
 }
-MIN_SECONDS = {"open": 4.5, "start": 5.5, "fill": 3.0, "suggest": 5.5, "pay": 5.5, "why": 5.0, "keep": 5.0,
-               "answer": 6.0, "submit": 4.0}
-CLIPS = ("open", "start", "fill", "suggest", "pay", "why", "keep", "answer", "submit")
+MIN_SECONDS = {"open": 4.5, "start": 5.5, "fill": 3.0, "suggest": 5.5, "pay": 5.5, "why": 5.0, "source": 7.0,
+               "keep": 5.0, "answer": 6.0, "submit": 4.0}
+CLIPS = ("open", "start", "fill", "suggest", "pay", "why", "source", "keep", "answer", "submit")
+SOURCE_LINK = "Your story ↗"  # page.js's button on a green tag that quotes a story
+# the made-up story behind that tag: its words hold the fake jobwatch's quote, so the page marks them
+CITED_STORY = """\
+- id: on-call
+  title: Ran the on-call rotation at Globex
+  did: I ran the on-call rotation for the platform team, wrote the runbooks and led the reviews after each incident.
+  hard: Most pages came from one noisy deploy check, so I rebuilt it before touching the schedule.
+  result: Night pages fell from about ten a week to two.
+  skills: [Kubernetes, on-call]
+"""
 
 
 # --- Pip's slides ---------------------------------------------------------------------------------------------------
@@ -126,8 +138,8 @@ SLIDE_CSS = """
   .shotwrap { position: relative; }
   .shot { display: block; width: 940px; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55);
           animation: rise .8s .3s cubic-bezier(.2,.8,.2,1) both; }
-  .shotwrap .pip { position: absolute; right: -120px; bottom: -150px; }
-  .shotwrap .pip .mascot { width: 300px; }
+  .shotwrap .pip { position: absolute; right: -60px; top: calc(100% + 16px); }  /* under the picture, never on it */
+  .shotwrap .pip .mascot { width: 220px; }
   body:has(.shotwrap) .copy { max-width: 680px; }
   body:has(.shotwrap) h1 { font-size: 88px; }
   @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
@@ -186,6 +198,28 @@ def slide_html(slide: Slide, size=SIZE, shot: Path | None = None) -> str:
 <script>{drawing}
 document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, {300 if shot else 520}));
 </script></body></html>"""
+
+
+def slide_stills(work: Path) -> list[Path]:
+    """Each slide once its animation is done, to check by eye (the "What you sent" one only with sent.png there)."""
+    from playwright.sync_api import sync_playwright
+
+    done = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            for key, slide in SLIDES.items():
+                if slide.shot and not (work / "sent.png").is_file():
+                    continue
+                page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1]})
+                page.set_content(slide_html(slide, shot=work / "sent.png" if slide.shot else None))
+                page.wait_for_timeout(int((slide.seconds + 1) * 1000))
+                done.append(work / f"slide-{key}.png")
+                page.screenshot(path=str(done[-1]))
+                page.close()
+        finally:
+            browser.close()
+    return done
 
 
 # --- the pointer on the real screen ---------------------------------------------------------------------------------
@@ -251,6 +285,7 @@ class Director:
     stills: Path | None = None
     zoom: float = FORM_ZOOM  # the form's tab; the panel stays at 100%
     panel: object = None
+    cover: object = None  # a tab opened over the form (the cited story): what a still shows meanwhile
     marks: list = field(default_factory=list)
     t0: float = 0.0
     pointer: Pointer = None
@@ -283,7 +318,7 @@ class Director:
         from PIL import Image
 
         shots = []
-        for page in (self.form, self.panel):
+        for page in (self.cover,) if self.cover else (self.form, self.panel):
             if page is not None:
                 target = path.with_suffix(f".{len(shots)}.png")
                 page.screenshot(path=str(target))
@@ -447,12 +482,42 @@ def story(d: Director) -> None:
     d.hold(1.0)
     d.end()
 
-    d.beat("keep")
-    form.mouse.move(5, 5)
-    d.scroll_form("#why", "start", 1.0)
     def pick(says):  # the essay's tag quotes no fact; the others say what they are based on
         return next(t for t in d.tags() if (says in t["why"] if says else
                                             "Based on" not in t["why"] and "midpoint" not in t["why"]))
+
+    def over(box):  # the real pointer and the page's, to the middle of a box
+        x, y = d.point(form, box, 0.6)
+        form.mouse.move(x, y)
+        return x, y
+
+    def words(t):
+        return {"x": t["left"], "y": t["top"], "width": t["right"] - t["left"], "height": t["bottom"] - t["top"]}
+
+    d.beat("source")  # the green tag's link to what it quotes, opened on jobwatch's page in a new tab
+    form.mouse.move(5, 5)
+    d.scroll_form("#why", "start", 1.0)
+    over(words(pick("on-call")))
+    d.hold(1.2)
+    link = (pick("on-call").get("boxes") or {}).get(SOURCE_LINK)
+    if not link:
+        raise AssertionError("the green tag shows no source link")
+    x, y = over(link)
+    with win.context.expect_page(timeout=15000) as opened:
+        form.mouse.click(x, y)
+    story_page = opened.value
+    story_page.emulate_media(color_scheme="light")
+    story_page.wait_for_selector(".story-dialog mark", timeout=15000)
+    d.park(0.5)
+    d.hold(3.0)
+    d.cover = story_page
+    d.end()
+    d.cover = None
+    story_page.close()
+    form.bring_to_front()
+
+    d.beat("keep")
+    form.mouse.move(5, 5)
 
     for label, says in (("Looks right", None), ("Undo", "on-call")):
         tag = pick(says)
@@ -728,7 +793,7 @@ SENT = [  # what the demo form carried when the person pressed Submit (the story
     {"question": "Desired salary", "answer": str(PAY)},
     {"question": "Why Initech?", "answer": ESSAY},
     {"question": "Which way of working suits you best?", "answer": "Remote"},
-    {"question": YEARS_Q, "answer": EDITED},
+    {"question": YEARS_Q, "answer": "5 years"},  # as the filmed form was sent; EDITED is the next slide's story
     {"question": "Have you worked with Initech's flux capacitors?", "answer": "No"},
 ]
 
@@ -770,6 +835,18 @@ def sent_shot(work: Path, browser) -> Path:
     return out
 
 
+def cited_demo(work: Path) -> Path:
+    """The made-up watchlist of the jobwatch page a tag's source link opens, with the story it cites."""
+    from demo import seed
+
+    folder = work / "cite-demo"
+    shutil.rmtree(folder, ignore_errors=True)
+    watchlist = seed.seed(folder, more=True)
+    with (folder / "stories.yaml").open("a", encoding="utf-8") as out:
+        out.write(CITED_STORY)
+    return watchlist
+
+
 def measure(tts, work: Path) -> dict:
     """Seconds each beat's voice takes, plus its tail: the live story holds each beat at least that long."""
     seconds = {}
@@ -782,8 +859,10 @@ def measure(tts, work: Path) -> dict:
 def run_story(work: Path, *, live: bool, voice: str) -> dict:
     """Open the window, (live: film it), play the story; writes marks.json (and stills when rehearsing)."""
     from playwright.sync_api import sync_playwright
+    from screenshots import serving
 
     work.mkdir(parents=True, exist_ok=True)
+    watchlist = cited_demo(work)
     tts = make_tts(voice)
     durations = measure(tts, work)
     stills = None if live else work / "stills"
@@ -793,6 +872,13 @@ def run_story(work: Path, *, live: bool, voice: str) -> dict:
         Pointer(True).glide(SIZE[0] + 300, SIZE[1] + 150, 0.1)
     with sync_playwright() as p, real_chrome.open_window(p, headless=not live) as win, contextlib.ExitStack() as scope:
         prepare(win, hold_pay=True)
+        page_url = scope.enter_context(serving(watchlist, band=False))
+        win.server.page_url = page_url.replace("127.0.0.1", "jobwatch.localhost")
+        # zoom that page's host before filming: Chrome keeps it, so the story's tab opens big, with no zoom bubble
+        visit = win.context.new_page()
+        visit.goto(win.server.page_url)
+        win.set_zoom(visit, FORM_ZOOM)
+        visit.close()
         win.pin_icon()
         form = win.context.pages[0]
         form.emulate_media(color_scheme="light")
@@ -958,7 +1044,8 @@ def main(argv=None) -> int:
                        ("sent", "only the \"What you sent\" picture (sent.png), from the demo's jobwatch page"),
                        ("essay", "only the essay's three close-ups (essay-*.png), from a headless window"),
                        ("edit", "only the your-edit-feeds-the-next-draft close-ups (edit-*.png), headless"),
-                       ("shots", "the three store screenshots of the suggestions, keeping the old ones; headless")):
+                       ("shots", "the three store screenshots of the suggestions, keeping the old ones; headless"),
+                       ("slides", "a still of each of Pip's slides (slide-*.png), headless")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
                        help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
@@ -987,6 +1074,11 @@ def main(argv=None) -> int:
                 print(sent_shot(work, browser))
             finally:
                 browser.close()
+        return 0
+    if args.cmd == "slides":
+        work.mkdir(parents=True, exist_ok=True)
+        for path in slide_stills(work):
+            print(path)
         return 0
     if args.cmd == "shots":
         from playwright.sync_api import sync_playwright

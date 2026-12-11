@@ -158,6 +158,7 @@ class State:
         self.draft_rules: dict[str, tuple[str, str]] = {}
         self.drafts_at = {"label": "Claude", "local": False}  # /ext/ping's drafts: where a form draft is written
         self.pay: dict | None = None  # /ext/context's pay (jobwatch/paysuggest.py); None: a jobwatch without it
+        self.page_url = ""  # a real jobwatch page "/" sends the browser on to: where a tag's source link lands
 
     def resume(self) -> dict:
         """/ext/context's resume: the general one until the job has its own (tailored, maybe an auto draft)."""
@@ -196,6 +197,9 @@ def _handler(state: State):
             state.requests.append(("GET", url.path))
             if url.path == "/demo/today":  # jobwatch's own page, standing in for its Today (no token: a browser asks)
                 self._send(200, TODAY_PAGE.encode(), "text/html; charset=utf-8")
+                return
+            if url.path == "/" and state.page_url:  # the browser keeps the address's #cite/... across the redirect
+                self._send(302, b"", "text/plain", {"Location": state.page_url})
                 return
             if not self._allowed():
                 return
