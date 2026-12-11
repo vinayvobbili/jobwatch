@@ -40,8 +40,6 @@ PROBLEM_NARRATION = ("Forty applications. Every form asks the same questions: ar
                      "At half an hour each, that's twenty hours of retyping what you've already written. "
                      f"{problem_scene.TAGLINE}")
 CLOSING_SECONDS = 4.0  # the closing card: the title card again with the tagline, silent, until the end
-STORE_URL = "https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi"
-STORE_LABEL = "Get it on the Chrome Web Store"  # under the QR code on the closing card
 # The turn, spoken at the start of the payoff flash, as the form fills.
 TURN_NARRATION = "The jobwatch Chrome extension answers them for you."
 SIZE = store_assets.SCREEN
@@ -950,8 +948,7 @@ def record(target: Path, voice: str = "kokoro", headless: bool = True, playwrigh
         reel.add(sentence_lines(END_HTML.format(w=SIZE[0], h=SIZE[1], icon=icon, url=REPO_URL)), END_NARRATION,
                  tail_pad=0.6, min_duration=4.0)
         closing = sentence_lines(CLOSING_HTML.format(w=SIZE[0], h=SIZE[1], icon=icon))
-        tile = slidecast.qr.qr_tile(STORE_URL, STORE_LABEL)  # a viewer scans the install page off the screen
-        reel.add(closing.replace("</body>", tile + "</body>", 1), min_duration=CLOSING_SECONDS)
+        reel.add(closing, min_duration=CLOSING_SECONDS)
         out = reel.render(target, ffmpeg=ffmpeg, make_poster=True)  # no fade: it ends on the closing card
         # A 2x copy for YouTube (a 1280x800 upload gets its blurry 720p tier); older slidecasts lack it.
         if hasattr(slidecast, "youtube_copy"):

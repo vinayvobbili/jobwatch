@@ -40,7 +40,7 @@ from pathlib import Path
 import real_chrome
 import store_assets
 from demo_video import make_tts, sentence_lines
-from pip_slide import Slide, end_card, end_slide, slide_html
+from pip_slide import Slide, end_slide, slide_html
 
 REPO_DIR = store_assets.REPO_DIR
 sys.path.insert(0, str(REPO_DIR / "scripts"))
@@ -935,7 +935,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
             reel.add_animated(slide_html(SLIDES["sent"], shot=sent_shot(work, browser)), NARRATION["sent"],
                               seconds=SLIDES["sent"].seconds, min_duration=5.0, tail_pad=0.4)
             reel.add_animated(usp_html(edits), NARRATION["usp"], seconds=6.0, min_duration=8.5, tail_pad=0.6)
-            reel.add_animated(end_card(SLIDES["end"]), NARRATION["end"], seconds=SLIDES["end"].seconds,
+            reel.add_animated(slide_html(SLIDES["end"]), NARRATION["end"], seconds=SLIDES["end"].seconds,
                               min_duration=SLIDES["end"].seconds, tail_pad=0.8)
             out = reel.render(target, ffmpeg=ffmpeg)
         finally:

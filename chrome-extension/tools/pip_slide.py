@@ -1,7 +1,6 @@
 """Pip's slides, and the closing card the videos share: Pip in a pose with a prop on one side, one idea in big type
 on the other. The on-form suggestions video (suggest_video.py) is built from them, and the jobwatch tour
-(scripts/videos) ends on the same closing slide: the logo, "Less typing. More applying." and the repo link. Only the
-suggestions video adds the QR code to the extension's page on the Chrome Web Store (end_card).
+(scripts/videos) ends on the same closing slide: the logo, "Less typing. More applying." and the repo link.
 """
 
 from __future__ import annotations
@@ -19,8 +18,6 @@ import store_assets
 sys.path.insert(0, str(store_assets.REPO_DIR / "scripts"))
 import pip_gallery
 
-STORE_URL = "https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi"
-STORE_LABEL = "Get it on the Chrome Web Store"  # under the QR code
 REPO_URL = "github.com/vinayvobbili/jobwatch"
 
 SLIDE_CSS = """
@@ -107,11 +104,3 @@ def slide_html(slide: Slide, size=real_chrome.WINDOW, shot: Path | None = None) 
 <script>{drawing}
 document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, {300 if shot else 520}));
 </script></body></html>"""
-
-
-def end_card(slide: Slide, size=real_chrome.WINDOW) -> str:
-    """The closing card: the closing slide with the QR code to the Web Store beside it."""
-    from slidecast.qr import qr_tile
-
-    tile = qr_tile(STORE_URL, STORE_LABEL)  # a viewer scans the install page off the screen
-    return slide_html(slide, size).replace("</body>", tile + "</body>", 1)

@@ -89,14 +89,10 @@ def test_no_opening_names_the_product_before_it_is_introduced(stories):
         assert video.turn.startswith("Meet jobwatch."), name
 
 
-def test_the_tours_last_card_links_the_repo_and_the_suggestion_videos_store_link_is_the_listings(stories):
+def test_the_tours_last_card_links_the_repo(stories):
     tour = stories["stories"].VIDEOS["jobwatch-demo"]
     page = stories["cards"].finale_card(tour.finale)
     assert "More applying." in page and tour.finale in page and "github.com/vinayvobbili/jobwatch" in page
-    import pip_slide
-
-    listing = Path(__file__).resolve().parents[1] / "chrome-extension" / "CHROMEWEBSTORE.md"
-    assert pip_slide.STORE_URL in listing.read_text(encoding="utf-8")
 
 
 def test_the_scenes_with_the_side_panel_load_the_extension(stories):
