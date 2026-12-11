@@ -144,6 +144,11 @@ jobwatch knockouts --applied --counts      # how many of your applications had o
 jobwatch knockouts --keep KEY              # apply anyway: keep it in the picks (--flag KEY takes it back)
 ```
 
+**Travel.** `filters.max_travel: 25` (Settings, "Most travel you'll accept"; off by default) is the most travel you'll
+accept, in percent. Cards show the posting's figure. A stated requirement above your limit is treated like any
+must-have above. An "up to" figure or a range above it is only flagged, to ask how much it really is. A posting with no
+figure is unknown, and is never left out.
+
 ## The same opening twice
 
 One opening can reach you more than once: from its board and a job-alert email, under a new title, or

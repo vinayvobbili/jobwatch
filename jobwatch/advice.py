@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import knockout, offices
+from . import knockout, offices, travel
 from . import quiet as quiet_
 from .ai import INSTALL_SCORE
 from .config import Config, Quiet
@@ -259,9 +259,12 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
         skip.append(("under_floor", f"Levels.fyi's median base for this level is {_k(expected['base'])}, under "
                                     "your floor"))
     if knockout.flagged(entry):  # a form's question you'd answer No: the costliest kind of rejection unseen
-        what = entry.knockouts[0].what  # "Managing people" reads "managing people" mid-sentence; "AWS" stays
-        what = what[:1].lower() + what[1:] if what[1:2].islower() else what
-        skip.append(("knockout", f"it asks a must-have you'd answer No to ({what})"))
+        if asked := next((h for h in entry.knockouts if h.kind != "travel"), None):
+            what = asked.what  # "Managing people" reads "managing people" mid-sentence; "AWS" stays
+            what = what[:1].lower() + what[1:] if what[1:2].islower() else what
+            skip.append(("knockout", f"it asks a must-have you'd answer No to ({what})"))
+        if over := travel.over(job, cfg.filters_for(job)):
+            skip.append(("travel", f"it requires {over.label}, over your {cfg.filters_for(job).max_travel}% limit"))
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
         skip.append(("must_haves", "most of its must-haves are missing"))  # (the card has the count)
     places = cfg.filters_for(job)
@@ -329,7 +332,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if closed_state(entry.record or {}) == "closed":  # confirmed by a second look: the one reason that settles it
         return {"call": "skip", "text": "The posting is closed."}
     why = dict(zip(said.codes, said.reasons, strict=False)) if said else {}  # older advice may carry no codes
-    hard = [c for c in ("applied_before", "turned_down", "under_floor", "knockout", "must_haves")
+    hard = [c for c in ("applied_before", "turned_down", "under_floor", "travel", "knockout", "must_haves")
             if c in why and said.action == "skip"]
     if hard:
         return {"call": "skip", "text": f"Skip it: {why[hard[0]]}."}
@@ -391,6 +394,8 @@ REASONS = {
     "under_floor": "the posted pay, or Levels.fyi's median base when none is posted, is under pay.floor",
     "knockout": "the posting states a must-have your own files say you'd answer No to (jobwatch knockouts), and "
                 "you haven't chosen to apply anyway",
+    "travel": "the posting states more travel than filters.max_travel (never an \"up to\" figure), and you haven't "
+              "chosen to apply anyway",
     "must_haves": "the fit score found fewer than half the must-haves",
     "place": "the job is on-site only outside your places (filters.locations), whatever its remote flag says: "
              "listed in two or more places, or asking for office time",

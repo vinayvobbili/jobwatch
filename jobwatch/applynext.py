@@ -257,7 +257,8 @@ def _excluded(entry: Entry) -> str:
     if knockout.flagged(entry):
         hit = entry.knockouts[0]
         more = f" (and {len(entry.knockouts) - 1} more)" if len(entry.knockouts) > 1 else ""
-        return f"A must-have you'd answer No to: {hit.what}{more}, \"{hit.quote}\" ({hit.you})"
+        lead = "Over your travel limit" if hit.kind == "travel" else "A must-have you'd answer No to"
+        return f"{lead}: {hit.what}{more}, \"{hit.quote}\" ({hit.you})"
     if d and not d.back and not d.reposted:
         other = d.other.title
         if d.strong and d.applied:

@@ -54,6 +54,7 @@ from . import (
     suggest,
     tailor,
     timeline,
+    travel,
     variants,
     watch,
 )
@@ -439,7 +440,9 @@ def get_job(key: Key) -> dict:
     "LinkedIn alert", "Indeed list", "Added by link", "Pasted"), at (null when no time was kept) and url}.
     link_note, when set, says the board's
     hosted job pages are offline and where to apply instead (url is then the company's careers site, when the
-    watchlist gives one). With no fit score, unscored_reason
+    watchlist gives one). travel, when the posting gives a figure, is {percent, ceiling ("up to"), label, quote, limit
+    (filters.max_travel), over (a requirement above it), ask (a ceiling above it: ask how much it really is)}; null
+    means unknown, not none. With no fit score, unscored_reason
     says why ({code, text}: no_text means it needs its posting, a link via mark_job(url=) or the text pasted;
     queued means it's in the page's background scorer's line; many_roles, a post listing several roles, is never
     scored). stale: made under an older resume, or marked to be scored again. duplicate_of is the job already
@@ -481,7 +484,7 @@ def get_job(key: Key) -> dict:
                 "duplicate_of": same.to_dict() if same else None,
                 "staffing_firm": staffing_firm(job, cfg.staffing_firms, cfg.not_staffing_firms),
                 "staffing": cfg.staffing(job),
-                "agency": job.agency or None, "fit": fit,
+                "agency": job.agency or None, "fit": fit, "travel": travel.as_dict(job, cfg.filters_for(job)),
                 "unscored_reason": None if fit else unscored_reason(cfg, store, job, record=rec),
                 "contacts": known.at(job.display_company, job.company) if known else [],
                 "find_referral": contacts.linkedin_search(job.display_company),
@@ -1115,7 +1118,8 @@ def list_queued_jobs() -> list[dict]:
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
                  "closed_state": closed_state(e.record), "warnings": e.warnings, "staffing": e.staffing,
                  "duplicate_of": e.duplicate.to_dict() if e.duplicate else None, **_pay(e.pay, e.job),
-                 **_lca(e.lca), "knockout": knockout.as_dict(e)}
+                 **_lca(e.lca), "knockout": knockout.as_dict(e),
+                 "travel": travel.as_dict(e.job, cfg.filters_for(e.job))}
                 for p in picks for e in [p.entry]]
     finally:
         store.close()

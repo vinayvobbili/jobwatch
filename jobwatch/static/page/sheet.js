@@ -58,7 +58,7 @@ function sheetTitle(j) {
       "aria-label": "Open the posting in a new tab" }, icon("external", 12)) : null,
     warns.length ? h("span", { class: "sh-warn", title: warns.join("\n"), role: "img", "aria-label": warns.join(". ") },
       icon("alert", 13)) : null),
-    h("div", { class: "sh-tags" }, dupeBadge(j.duplicate_of), knockoutBadge(j), staffingBadge(j), returnshipBadge(j),
+    h("div", { class: "sh-tags" }, dupeBadge(j.duplicate_of), knockoutBadge(j), travelBadge(j), staffingBadge(j), returnshipBadge(j),
       j.same_title ? h("span", { class: "chip", title: `${j.same_title} more posting${j.same_title > 1 ? "s" : ""} with this title` },
         `+${j.same_title}`) : null,
       stay && j.fit ? stayChip(Math.round(fitValue(j.fit)), stay) : null, postedAs(j))];

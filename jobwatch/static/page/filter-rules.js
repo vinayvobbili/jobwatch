@@ -35,6 +35,7 @@ function filterInputs(f) {
     maxAge: h("input", { type: "number", min: 1, placeholder: "e.g. 30" }),
     minFit: h("input", { type: "range", min: 0, max: 100, step: 5, "aria-label": "Minimum fit score" }),
     fitOut: h("output", {}),
+    travel: travelChips(f.max_travel),
   };
   const showFit = () => { inp.fitOut.textContent = Number(inp.minFit.value) ? `≥ ${inp.minFit.value}` : "off"; };
   inp.minFit.addEventListener("input", showFit);
@@ -66,7 +67,8 @@ function filterValues(inp) {
     home_state: inp.home.value.trim() || null, nearby_offices: placeLines(inp.nearOffices.value),
     min_salary: inp.minPay.value ? Number(inp.minPay.value) : null, require_salary: inp.requirePay.checked || null,
     max_age_days: inp.maxAge.value ? Number(inp.maxAge.value) : null,
-    min_fit: Number(inp.minFit.value) || null };
+    min_fit: Number(inp.minFit.value) || null,
+    max_travel: inp.travel.value };  // 0 is "no travel", null is off
 }
 // The saved filters with these keys replaced; others (exclude_departments, flags...) are kept as they are.
 function mergeFilters(f, values, keys = Object.keys(values)) {

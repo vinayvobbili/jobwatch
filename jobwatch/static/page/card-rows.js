@@ -157,7 +157,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
   // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
   const tags = [stage, job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-    dupeBadge(job.duplicate_of), knockoutBadge(job), staffingBadge(job), returnshipBadge(job),
+    dupeBadge(job.duplicate_of), knockoutBadge(job), travelBadge(job), staffingBadge(job), returnshipBadge(job),
     job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
       `+${job.same_title}`) : null].filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
@@ -166,7 +166,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const parts = {
     pay: late && !job.pay ? lateSkel("pay") : paySources(job),
     why: late ? earlyWhy(job) : whyRow(job),
-    check: [knockoutLine(job), linkNote(job), scoredWhileClosed(job), warnsLine(job)],
+    check: [knockoutLine(job), travelLine(job), linkNote(job),scoredWhileClosed(job), warnsLine(job)],
     gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
@@ -263,8 +263,9 @@ const koTip = k => k.hits.map(x => `${x.label}: “${x.quote}” (${x.you})`).jo
 // The tag names what you'd fail ("Missing must-have: AWS"), never a bare "No" that reads as "there is no must-have".
 function knockoutBadge(job) {
   const k = job.knockout;
-  if (!k) return null;
-  const x = k.hits[0] || {}, more = k.hits.length > 1 ? ` +${k.hits.length - 1}` : "";
+  const hits = (k?.hits || []).filter(x => x.kind !== "travel");  // travel has its own badge (travelBadge)
+  if (!k || !hits.length) return null;
+  const x = hits[0], more = hits.length > 1 ? ` +${hits.length - 1}` : "";
   const what = `Missing must-have: ${x.what || x.label || "see Check"}${more}`;
   return h("span", { class: "badge knockout" + (k.kept ? " kept" : ""), title: (k.kept ? "Kept in the picks anyway.\n" :
     "Left out of the picks: a must-have you'd answer No to.\n") + koTip(k) }, k.kept ? `${what} (kept)` : what);

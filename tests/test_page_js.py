@@ -734,7 +734,7 @@ const rules = list => ({ values: () => list, labels: () => null });
 const inp = { titles: rules(["engineer"]), exclude: rules([]), excludeText: rules([]), labels0: {},
   excludeCompanies: box(names),
   locations: box("remote"), country: box(""), home: box(""), nearOffices: box(names), minPay: box(""),
-  requirePay: { checked: false }, maxAge: box(""), minFit: box("") };
+  requirePay: { checked: false }, maxAge: box(""), minFit: box(""), travel: { value: null } };
 const f = filterValues(inp);
 console.log(JSON.stringify([f.exclude_companies, f.nearby_offices]));
 """, encoding="utf-8")

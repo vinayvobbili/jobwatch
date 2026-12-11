@@ -43,6 +43,7 @@ filters:
   max_age_days: 30                        # for jobs added by hand, from alerts, HN or a VC board: a board's are open while listed
                                           # (one with no posting date counts from the day jobwatch first saw it)
   min_fit: 70                             # hide jobs whose fit score is below this; unscored jobs still show
+  max_travel: 25                          # the most travel (%) you'll accept; leave it out for no limit
   nearby_offices: ["Initech"]             # companies with an office near you: their jobs anywhere show, with a
                                           # warning to ask about that office (`jobwatch offices` finds them)
   known_offices: ["Globex"]               # ones you know have a tech office near you: never doubted
