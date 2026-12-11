@@ -427,10 +427,11 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
             (None if "degree" in read else _degree(line, t))
         if hit:
             out.append(hit)
-    if t.clearance is False and "clearance" not in read:
-        if m := _FINAL_CLEARANCE.search(text):
+    if t.clearance is False:
+        if m := _FINAL_CLEARANCE.search(text):  # a board's own field: it speaks for itself, reading or not
+            out = [h for h in out if h.kind != "clearance"]
             out.append(Hit("clearance", "A security clearance", _quote(m.group(0)), "your answers say you hold none"))
-        else:
+        elif "clearance" not in read:
             for m in _CLEARANCE.finditer(text):
                 if not _CLEARANCE_SOFT.search(sentence := _sentence(text, m)):
                     out.append(Hit("clearance", "An active clearance", _quote(sentence),

@@ -119,6 +119,12 @@ def test_a_kind_the_model_read_as_absent_or_preferred_hides_nothing():
     assert knockout.check(job(), YOU, fit, LIMIT) == []  # every kind read: none required
 
 
+def test_a_board_s_clearance_field_counts_whatever_the_reading_says():
+    text = POSTING + "Final clearance: Secret\n"
+    hits = knockout.check(job(text), YOU, reading(text=text), LIMIT)
+    assert [(h.kind, h.quote, h.by) for h in hits] == [("clearance", "Final clearance: Secret", "")]
+
+
 def test_a_score_without_a_reading_keeps_the_pattern_knockouts():
     pattern = knockout.check(job(), YOU, None, LIMIT)
     assert [h.kind for h in pattern] == ["managing", "years", "degree", "travel"]
