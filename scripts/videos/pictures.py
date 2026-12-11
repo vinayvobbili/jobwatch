@@ -73,13 +73,14 @@ def form() -> str:
     for dx, dy, op in ((44, 34, .45), (22, 17, .7)):  # the same form, again and again
         body.append(paper(dx, dy, 470, 340, fill="#ffffff", extra=f'opacity="{op}"'))
     body.append(paper(0, 0, 470, 340, fill="#ffffff"))
+    # the typing caret is part of the text, so the renderer puts it after the last letter whatever the font measures
+    caret = f'<tspan dx="3" fill="{VIOLET}" font-weight="400">|</tspan>'
     labels = [("Name", "Maya Lee"), ("Email", "maya@example.com"), ("Notice period", "2 weeks"),
-              ("Why us?", "I love your mission and")]
+              ("Why us?", "I love your mission and" + caret)]
     for i, (label, value) in enumerate(labels):
         y = 34 + i * 76
         body += [text(30, y + 14, label, 20, "#6a6296", 600), paper(28, y + 24, 414, 38, fill=PAPER, stroke=MIST, r=10),
                  text(42, y + 51, value, 22)]
-    body.append(f'<rect x="268" y="{34 + 3 * 76 + 24 + 4}" width="3" height="30" fill="{VIOLET}"/>')
     body.append(f'<g transform="translate(470 250) rotate(10)"><circle r="50" fill="{VIOLET}"/>'
                 f'<path d="M-22 -8 A24 24 0 1 1 -6 22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
                 f'<path d="M-30 -22 L-16 -4 L-38 0 Z" fill="#fff"/></g>')

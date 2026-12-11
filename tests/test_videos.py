@@ -180,6 +180,11 @@ def test_a_title_breaks_at_a_sentence_or_a_comma_and_only_when_it_must(stories):
     assert fit("Your job hunt shouldn't be a full-time job", 25) == ["Your job hunt shouldn't", "be a full-time job"]
 
 
+def test_the_drawn_forms_typing_caret_follows_its_text(stories):
+    """A caret placed at a fixed x landed inside the last word."""
+    assert "mission and<tspan" in stories["pictures"].form()
+
+
 def test_every_video_opens_warm_with_context_then_pictures_not_pills(stories):
     """The narration's first words are context, never a question or a grind; the card has Pip small in a corner and
     one drawn picture per part of the problem with a label of at most two words; the voice carries the rest."""
