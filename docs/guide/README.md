@@ -17,6 +17,7 @@ The details behind the [README](../../README.md), one topic a page.
 - [Comparing opportunities](comps.md) - side-by-side pay, fit, and company health for live opportunities
 - [Who you know there](contacts.md) - LinkedIn connections, people added by hand, referrals, and the digest
 - [MCP server](mcp.md) - the tools, setup, and agent skill for AI assistants
+- [How the agents work](how-the-agents-work.md) - what each agent may do, its guardrails, approval gates, evals, cost control and privacy
 - [Getting more interviews](more-interviews.md) - what moves an application out of the pile
 - [Development](development.md) - tests, checks, screenshots, and releasing
 - [Prod and dev](prod-and-dev.md) - the page you use on a checkout of its own, a dev page on a copy of your data, deploys
