@@ -1188,6 +1188,24 @@
     return have.includes('import-list') && (!LIST_FEATURE[source] || have.includes(LIST_FEATURE[source]));
   }
 
+  // How many pages of a list the panel's "Pages to read" may ask for (job-lists.js clamps to the same number).
+  const LIST_PAGES_MAX = 30;
+  const LIST_PAGES_DEFAULT = 4; // lists are sorted by relevance: later pages matter less
+
+  /** The pages to read, from what was stored or typed: a whole number from 1 to LIST_PAGES_MAX, else `fallback`. */
+  function clampListPages(value, fallback = LIST_PAGES_DEFAULT) {
+    const n = Math.round(Number(value));
+    return n >= 1 ? Math.min(n, LIST_PAGES_MAX) : fallback;
+  }
+
+  /** What the panel does with a typed "Pages to read": { pages, note }, the note saying in plain words what was changed ('' if nothing). */
+  function checkListPages(value) {
+    const n = Math.round(Number(value));
+    if (!(n >= 1)) return { pages: LIST_PAGES_DEFAULT, note: `That isn't a number of pages, so it is back to ${LIST_PAGES_DEFAULT}.` };
+    if (n > LIST_PAGES_MAX) return { pages: LIST_PAGES_MAX, note: `${LIST_PAGES_MAX} is the most pages it reads at once. Run it again from the last page for more.` };
+    return { pages: n, note: '' };
+  }
+
   // List imports run one per tab, any number of tabs at once; each progress message carries its tab's id.
   const IMPORT_RUNNING = 'An import is already running on this tab. Wait for it to finish.';
   const IMPORT_HIDDEN = "Paused while this tab isn't visible: keep it in its own window to read two lists at once.";
@@ -1521,7 +1539,7 @@
 
   const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
-    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
+    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
