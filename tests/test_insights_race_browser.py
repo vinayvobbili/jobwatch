@@ -25,7 +25,8 @@ def browser():
 def test_the_race_plays_and_steps_week_by_week_under_reduced_motion(browser, server, watchlist):
     store = Store(config.load(watchlist).state)
     for company, applied in (("Initech", "2026-10-05"), ("Globex", "2026-10-13"), ("Globex", "2026-10-21"),
-                             ("Umbrella", "2026-10-28"), ("Initech", "2026-10-29")):
+                             ("Umbrella", "2026-10-28"), ("Initech", "2026-10-29"), ("Hooli", "2026-10-29"),
+                             ("Soylent", "2026-10-29"), ("Wonka", "2026-10-29")):
         store.add(company, "Platform Engineer", applied=applied, description="Python and SQL.")
     store.close()
     errors = []
@@ -38,7 +39,12 @@ def test_the_race_plays_and_steps_week_by_week_under_reduced_motion(browser, ser
         week = card.locator(".ins-race-week b")
         expect(week).to_have_text("Oct 26")  # the last week's standings first
         shown = card.locator(".ins-race-bar[aria-hidden=false] .ins-race-name")
-        expect(shown).to_have_text(["Globex", "Initech", "Umbrella"])
+        expect(shown).to_have_text(["Globex", "Initech", "Hooli", "Soylent", "Umbrella", "Wonka"])  # all six: no Others
+        card.get_by_role("group", name="How many bars to show").get_by_role("button", name="5", exact=True).click()
+        expect(shown).to_have_text(["Globex", "Initech", "Hooli", "Soylent", "Umbrella", "Others"])
+        expect(card.locator(".ins-race-bar.other .ins-race-n")).to_have_text("1")  # Wonka: the bars and Others add up
+        expect(card.locator(".ins-race-sub.run")).to_contain_text("everything so far")
+        card.get_by_role("group", name="How many bars to show").get_by_role("button", name="8", exact=True).click()
         if motion == "reduce":
             expect(card.get_by_role("button", name="Replay")).to_have_count(0)
             card.get_by_role("button", name="Week before").click()

@@ -6,6 +6,13 @@
 .ins-race-title { display: flex; align-items: center; gap: 12px; }
 .ins-race-title h4 { margin: 0; }
 .ins-race-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ins-race-sub.run b { color: var(--accent); font-weight: 700; }
+.ins-race-week em { display: block; font-style: normal; font-size: 11.5px; font-weight: 600; margin-top: 2px; opacity: .9; }
+/* Others: a muted grey-violet with a soft diagonal stripe, so it never reads as one more company */
+.ins-race-bar.other { --c: color-mix(in srgb, var(--muted) 65%, var(--accent)); }
+.ins-race-bar.other .ins-race-name { color: var(--muted); font-style: italic; }
+.ins-race-bar.other .ins-race-fill { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .22) 0 6px, transparent 6px 12px),
+    var(--gloss-sheen), linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, var(--panel-solid)), var(--c)); }
 .ins-race-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; color: #fff;
   background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
 .ins-race-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -33,7 +40,7 @@
 .ins-race-name .ico, .ins-race-name svg { flex: none; color: var(--c); }
 .ins-race-track { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 /* a glossy gradient bar in its colour, a soft glow under it, a sheen that sweeps across on hover, a small lift */
-.ins-race-fill { position: relative; overflow: hidden; height: 28px; border-radius: 9px; width: calc((100% - 96px) * var(--w, 0));
+.ins-race-fill { position: relative; overflow: hidden; min-width: 3px; height: 28px; border-radius: 9px; width: calc((100% - 96px) * var(--w, 0));
   transform-origin: left; animation: grow .7s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 60ms);
   transition: width var(--race-ms, 0ms) ease-in-out, transform .15s, box-shadow .15s, filter .15s;
   background: var(--gloss-sheen), linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, var(--panel-solid)), var(--c));

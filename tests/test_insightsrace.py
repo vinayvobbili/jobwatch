@@ -27,6 +27,23 @@ def test_running_totals_per_week_keep_empty_weeks_and_only_ever_top_groups():
     assert [s["name"] for s in got["series"]["applied"]["found"]] == ["Greenhouse"]
 
 
+def test_the_groups_never_in_the_top_add_up_with_the_named_ones_to_the_total_in_every_week():
+    rows = [app(f"k{i}", f"2026-09-{1 + i // 2:02}", f"Co{i % 5}", side="reached" if i % 3 == 0 else "open")
+            for i in range(24)]
+    got = insightsrace.race(rows, top=2)
+    for what in ("applied", "reached"):
+        named, rest = got["series"][what]["company"], got["rest"][what]["company"]
+        extra = {}
+        for name, week, n in rest["events"]:
+            extra.setdefault(name, [0] * len(got["weeks"]))[week] += n
+        for i in range(len(got["weeks"])):
+            others = sum(sum(v[:i + 1]) for v in extra.values())
+            assert sum(s["n"][i] for s in named) + others == rest["total"][i]
+    # with every group in the top there is nothing left over: the page then draws no "Others"
+    every = insightsrace.race(rows, top=20)["rest"]["applied"]["company"]
+    assert every["events"] == [] and every["total"][-1] == 24
+
+
 def test_no_applications_gives_no_weeks():
     got = insightsrace.race([])
     assert got["weeks"] == [] and got["series"]["applied"]["domain"] == []

@@ -7,9 +7,10 @@ const INS_TIP_GAP = 20;  // px between the pointer and the tooltip, so a label b
 
 // who: [[company, title]] newest first; n: how many there are in all. roles: list the role alone (the company is the
 // heading's own subject, as when the race is grouped by company). click: the thing opens the full list when clicked.
-function insTipFill(tip, head, who, n, roles = false, click = true) {
+// sub: a lighter line under the heading (the race's "2 this week").
+function insTipFill(tip, head, who, n, roles = false, click = true, sub = "") {
   const more = n - who.length;
-  fill(tip, h("div", { class: "ins-tip-head" }, head),
+  fill(tip, h("div", { class: "ins-tip-head" }, head), sub ? h("div", { class: "ins-tip-sub" }, sub) : null,
     who.length ? h("ul", { class: "ins-tip-list" }, who.map(([company, title]) => roles
       ? h("li", {}, h("span", { class: "ins-tip-title own" }, title || company))
       : h("li", {}, h("b", { class: "ins-tip-co" }, company), title ? h("span", { class: "ins-tip-title" }, title) : null))) : null,

@@ -3,7 +3,8 @@ that grow and overtake each other week by week). Worked out from insights' rows;
 
 race(rows) gives every week from the first application's Monday to the last one's, and for each thing counted
 (applications sent, reached a person) and each grouping (where the job was found, kind of work, company) the groups
-that are ever in the top TOP, each with its running total per week. Counts go by the week applied, as the rest of the
+that are ever in the top TOP, each with its running total per week, and `rest`, what the others add up to (the page
+draws it as an "Others" bar). Counts go by the week applied, as the rest of the
 tab does. A value that says a fact is missing ("unknown") is left out of the race and counted in `left_out`.
 """
 
@@ -11,7 +12,9 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-TOP = 8
+TOPS = (5, 8, 12, 20)  # how many bars the page can show; the data keeps the groups ever in the biggest
+TOP = TOPS[-1]
+SHOW = 8  # shown to begin with
 WHO = 40  # applications named per group, newest; enough for a bar's tooltip at most weeks without a big payload
 COUNTS = (("applied", "Applications sent"), ("reached", "Reached a person"))
 GROUPS = (("found", "Board / source"), ("domain", "Role kind"), ("company", "Company"))
@@ -29,8 +32,10 @@ def counted(r: dict, what: str) -> bool:
 
 
 def series(rows: list[dict], weeks: list[date], what: str, field: str, top: int = TOP) -> tuple[list[dict], int]:
-    """([{name, n: running total per week}] for the groups ever in the top `top`, biggest at the end first; ties by
-    name), and how many counted rows had no value for `field`."""
+    """([{name, n: running total per week, who}] for the groups ever in the top `top`, biggest at the end first; ties
+    by name), how many counted rows had no value for `field`, and `rest`: {total: the running total of every group
+    per week, events: [[name, week, how many]] for the groups never in the top}. The page's "Others" is the total less
+    the bars on show, and lists the rest from those events."""
     at = {w: i for i, w in enumerate(weeks)}
     per: dict[str, list[int]] = {}
     who: dict[str, list[list]] = {}
@@ -51,7 +56,9 @@ def series(rows: list[dict], weeks: list[date], what: str, field: str, top: int 
         ranked = sorted((name for name in running if running[name][i]), key=lambda name: (-running[name][i], name))
         ever.update(ranked[:top])
     order = sorted(ever, key=lambda name: (-running[name][-1], name))
-    return [{"name": name, "n": running[name], "who": _who(who[name])} for name in order], missing
+    rest = {"total": [sum(r[i] for r in running.values()) for i in range(len(weeks))],
+            "events": [[name, w, c] for name in sorted(per) if name not in ever for w, c in enumerate(per[name]) if c]}
+    return [{"name": name, "n": running[name], "who": _who(who[name])} for name in order], missing, rest
 
 
 def _who(entries: list[list]) -> list[list]:
@@ -73,9 +80,11 @@ def race(rows: list[dict], top: int = TOP) -> dict:
             at += timedelta(days=7)
     out: dict = {"weeks": [w.isoformat() for w in weeks], "top": top,
                  "counts": [{"id": k, "label": label} for k, label in COUNTS],
-                 "groups": [{"id": k, "label": label} for k, label in GROUPS], "series": {}, "left_out": {}}
+                 "groups": [{"id": k, "label": label} for k, label in GROUPS], "series": {}, "left_out": {},
+                 "rest": {}, "show": SHOW, "tops": list(TOPS)}
     for what, _ in COUNTS:
-        out["series"][what], out["left_out"][what] = {}, {}
+        out["series"][what], out["left_out"][what], out["rest"][what] = {}, {}, {}
         for field, _ in GROUPS:
-            out["series"][what][field], out["left_out"][what][field] = series(rows, weeks, what, field, top)
+            got = series(rows, weeks, what, field, top)
+            out["series"][what][field], out["left_out"][what][field], out["rest"][what][field] = got
     return out
