@@ -128,7 +128,7 @@ def test_the_queue_shows_its_steps_at_once_and_its_cards_with_the_list(opened, w
 @pytest.mark.parametrize("tab, path, head", [("applied", "/api/applications", "Applications"),
                                              ("interviews", "/api/interviews", "Interviews"),
                                              ("referrals", "/api/referrals", "Referrals"),
-                                             ("skills", "/api/skills", "Skills to build"),
+                                             ("skills", "/api/skills", "Coaching"),  # (the old address)
                                              ("comps", "/api/comps", "Comps"),
                                              ("activity", "/api/activity?", "Activity")])
 def test_every_data_tab_has_its_head_and_placeholders_while_it_waits(opened, tab, path, head):
@@ -165,8 +165,8 @@ def test_a_revisit_shows_the_last_data_at_once_and_refreshes_behind_it(opened):
     page = opened("today")
     expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
     page.wait_for_timeout(800)                                           # its calls have all landed and been kept
-    page.locator('nav [data-tab="skills"]').click()
-    expect(page.locator("main h1")).to_have_text("Skills to build", timeout=10000)
+    page.locator('nav [data-tab="coaching"]').click()
+    expect(page.locator("main .coach-intro h2")).to_have_text("Your resume check-up", timeout=10000)
     held = Held(page, "part=list")
     page.locator('nav [data-tab="today"]').click()
     held.seen(page)

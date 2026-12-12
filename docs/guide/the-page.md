@@ -117,7 +117,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
 - **Pip**, the page's mascot, sits at the top right of every tab's header, in the same spot and size, with a
   mood and a small prop for each: excited or focused when interviews are coming and relaxed over a mug when none are,
   eager on the Queue, hopeful on Applications (cheering for an offer), a detective on a company's page, counting coins
-  on Comps, waving on Referrals, studying on Skills, busy or dozing on Activity and tinkering on Settings. It looks
+  on Comps, waving on Referrals, reading, watering a sprout or studying on Coaching, busy or dozing on Activity and tinkering on Settings. It looks
   worried when something couldn't load. It also has one line to say, in a speech bubble that stays rolled up until
   you point at Pip (or Tab to it): the bubble rolls out to the left, stays while you move onto it, and rolls back a
   moment after you leave, or at once on Esc. It comes out by itself, briefly, only for news: a list just cleared,
@@ -246,7 +246,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   the file as it was.
 - **About this tab:** every tab has a small **i** just right of its title. It opens a large dialog that says,
   in plain words, what the tab is for, what you can do on it, a few tips, a link to the matching guide page, and the
-  tutorial video for it where there is one (Company, Skills and Activity have none yet). A video is never loaded just
+  tutorial video for it where there is one (Company, Coaching and Activity have none yet). A video is never loaded just
   because the dialog is open: **Watch the video** loads it (from YouTube, in a `youtube-nocookie.com` frame, or from
   the project's site where a video has no YouTube id), and **Open on YouTube** (or **Open on GitHub**) is always
   beside it. Esc or a click outside closes the dialog and puts you back on the **i**. The words are
@@ -270,7 +270,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one is about the page only
   (never a terminal command) and quotes a control by its own label. A small grey label above each tip says which kind
   it is, **Job hunt tip** or **Jobwatch usage tip**. It is the same panel on Today, Queue, Applications, Interviews, Referrals,
-  Company, Comps, Skills, Insights, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
+  Company, Comps, Coaching, Insights, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
   interview). A fast load never shows it, it stays at least a moment once it has appeared so it doesn't flicker, an
   error replaces it with the tab's own message and Retry, and a tab you have already seen opens on its last data with
   no panel. Where a tab asks for its data in parts (Today, the Queue, Activity) the bar moves as each part lands, and

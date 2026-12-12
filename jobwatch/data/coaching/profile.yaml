@@ -71,7 +71,7 @@ groups:
           the last year or two. A profile that stops two years ago looks like a search that stopped too.
       - id: skills-list
         title: A skills list that matches your jobs
-        how: Add the skills your target jobs ask for most (the suggestions on the right), if they're true of you.
+        how: Add the skills your target jobs ask for most (the suggestions beside this list), if they're true of you.
         why: |
           Recruiters filter LinkedIn by skill. Add the ones your target jobs ask for, put your top few first, and
           remove ones you no longer use.

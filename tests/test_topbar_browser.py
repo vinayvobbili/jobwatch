@@ -38,7 +38,7 @@ def test_the_check_button_is_todays_alone_but_a_running_check_stays_in_view_and_
     page.route("**/api/fetch", lambda route: held.append(route))
     button = page.locator("#fetchBtn")
     expect(button).to_be_visible()
-    page.locator('#tabs button[data-tab="skills"]').click()
+    page.locator('#tabs button[data-tab="coaching"]').click()
     expect(button).to_be_hidden()
     page.evaluate("() => { startCheck(); }")  # what every Check now does (not awaited: the answer is held)
     expect(button).to_contain_text("Checking…")

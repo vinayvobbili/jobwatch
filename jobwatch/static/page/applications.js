@@ -127,6 +127,9 @@ function settingsGroupOf(name) {
 // Where a URL hash goes: "#settings/ai" is Settings on its AI tab, and an old card anchor ("#set-pay") opens the tab holding it.
 function pageOfHash(hash, tabs) {
   const parts = String(hash || "").replace(/^#/, "").split("/"), [base, sub] = parts;
+  // "#coaching/profile" is that section of Coaching; "#skills", the old Skills tab's address, is its Skills section
+  if ((base === "coaching" || base === "skills") && tabs.includes("coaching"))
+    return { tab: "coaching", sub: base === "skills" ? "skills" : COACH_SECTIONS.some(s => s.id === sub) ? sub : null };
   if (base === "company" && tabs.includes(base)) {  // "#company/Globex%20Inc" is that company's page
     try { return { tab: base, sub: sub ? decodeURIComponent(sub) : null }; } catch { return { tab: base, sub: null }; }
   }

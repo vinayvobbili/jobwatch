@@ -23,7 +23,7 @@ async function render() {
       if (tab === "settings") renderSettings();
     } else if (!settings.exists || (!settings.companies.length && tab !== "applied")) renderWelcome();
     else await loading(document.querySelector(`#tabs button[data-tab="${tab}"]`),
-      { today: renderToday, interviews: renderInterviews, queue: renderQueue, applied: renderApplied, insights: renderInsights, company: renderCompany, comps: renderComps, referrals: renderReferrals, skills: renderSkills,
+      { today: renderToday, interviews: renderInterviews, queue: renderQueue, applied: renderApplied, insights: renderInsights, company: renderCompany, comps: renderComps, referrals: renderReferrals, coaching: renderCoaching,
         activity: renderActivity }[tab]);
   } catch (e) {
     if (isAbort(e)) return;  // this tab was left while it loaded
@@ -72,16 +72,17 @@ async function loading(button, work, delay = 150) {
 }
 
 function go(name) {
+  if (name === "skills") { coachView.section = "skills"; name = "coaching"; }  // Skills is a section of Coaching now
   tab = name;
   history.replaceState(null, "", "#" + name + (name === "company" && companyView.q ? "/" + encodeURIComponent(companyView.q)
-    : name === "applied" && pathOfView(appView) ? "/" + pathOfView(appView) : ""));
+    : name === "applied" && pathOfView(appView) ? "/" + pathOfView(appView) : name === "coaching" ? "/" + coachView.section : ""));
   return render();
 }
 // Each tab's icon and colour, before its name (decorative: icon() is aria-hidden). Queue, Interviews, Referrals and Company
 // reuse the icon their tab's actions have elsewhere (Open the Queue, the brief's interviews, people you know, the company).
 const TAB_ICONS = { today: ["sun", "--tip-orange"], queue: ["bookmark", "--tip-teal"], applied: ["note", "--tip-sky"],
   interviews: ["calendar", "--tip-violet"], referrals: ["users", "--tip-rose"], company: ["building", "--tip-indigo"],
-  comps: ["dollar", "--tip-green"], skills: ["award", "--warn"], insights: ["pie", "--accent-2"], activity: ["pulse", ""],
+  comps: ["dollar", "--tip-green"], coaching: ["bulb", "--warn"], insights: ["pie", "--accent-2"], activity: ["pulse", ""],
   settings: ["sliders", ""] };
 for (const b of document.querySelectorAll("#tabs button")) {
   const [name, color] = TAB_ICONS[b.dataset.tab] || [];
@@ -90,12 +91,13 @@ for (const b of document.querySelectorAll("#tabs button")) {
   b.onclick = () => go(b.dataset.tab);
 }
 listenForEvents();
-const TABS = ["today", "queue", "applied", "interviews", "referrals", "company", "comps", "skills", "insights", "activity", "settings"];
+const TABS = ["today", "queue", "applied", "interviews", "referrals", "company", "comps", "coaching", "insights", "activity", "settings"];
 window.addEventListener("hashchange", () => {
   openCite(location.hash);
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;
   if (to.tab === "company" && to.sub && to.sub !== companyView.q) return openCompany(to.sub);
+  if (to.tab === "coaching" && to.sub && to.sub !== coachView.section) return coachGo(to.sub);
   if (to.tab === "applied" && to.sub && to.sub !== pathOfView(appView)) {
     Object.assign(appView, viewOfPath(to.sub), { status: "" });
     tab = to.tab; render();
@@ -504,6 +506,7 @@ async function deployWait(stop, failed, done) {
   const start = pageOfHash(location.hash, TABS);
   tab = start?.tab || "today";
   if (tab === "company" && start.sub) companyView.q = start.sub;
+  if (tab === "coaching" && start.sub) coachView.section = start.sub;
   render();
   openCite(location.hash);
   watchNotices();

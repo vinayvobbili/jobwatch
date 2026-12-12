@@ -389,7 +389,7 @@ function gapChips(skills) {
   if (!skills || !skills.length) return null;
   return h("div", {},
     h("div", { class: "small muted", style: "margin-top:10px" }, "Asks for, not on your resume",
-      " · ", h("a", { href: "#skills", onclick: e => { e.preventDefault(); closeDetails(); go("skills"); } },
+      " · ", h("a", { href: "#coaching/skills", onclick: e => { e.preventDefault(); closeDetails(); coachGo("skills"); } },
         "where to learn them")),
     h("div", { class: "chips" }, ...skills.map(s => h("span", {
       class: "chip gap" + (s.must_have ? " must" : ""),

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- New: **the Skills tab is now Coaching**, with three sections. **Resume** checks your own resume: two pages at most,
+  how many bullets show impact rather than a duty (with a rewrite tip for each), whether your newest work comes first,
+  how much of what your matching jobs ask for it shows, whether an ATS can read it, and what your resume scores keep
+  finding missing. Each check passes or gives one concrete step; **Why it matters** opens the longer advice. A model
+  (your `llm.order`, else the chat's) reads the bullets, kept until the resume changes; with none, patterns do, and
+  the card says which read it. **Profile** is a checklist for GitHub and LinkedIn (a public project, a headline that
+  names the job you want, featured work, open to work...), with the skills your jobs ask for most beside it; jobwatch
+  never opens either site and keeps the ticks on this computer. **Skills** is the old Skills tab, unchanged; `#skills`
+  and the links to it open it. The advice is in editable files (`jobwatch/data/coaching/`). See
+  [Coaching](docs/guide/coaching.md).
 - New: **Insights has a race**: under Trends, a bar chart race of your applications sent (or the ones that reached a
   person) by board or source, kind of work or company, week by week. Bars grow and overtake each other, the top 8
   shown, with the week large behind them and Pip cheering the leader. Replay, pause, restart, a scrubber and a speed;

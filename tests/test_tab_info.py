@@ -55,7 +55,7 @@ def test_every_video_a_tab_names_is_in_the_videos_file():
              for tab, src in entries().items()}
     missing = {tab: [k for k in ks if k not in keys] for tab, ks in named.items()}
     assert {t: ks for t, ks in missing.items() if ks} == {}
-    assert named["company"] == named["skills"] == named["activity"] == []  # these have no tutorial
+    assert named["company"] == named["coaching"] == named["activity"] == []  # these have no tutorial
     assert all(named[t] for t in ("today", "interviews", "queue", "applied", "comps", "referrals", "settings"))
 
 

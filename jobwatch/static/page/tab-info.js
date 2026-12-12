@@ -178,21 +178,23 @@ const TAB_INFO = {
     learn: ["contacts.md#the-referrals-tab", "Who you know there: the Referrals tab"],
     videos: ["comps"],
   },
-  skills: {
-    title: "Skills",
-    about: "Skills lists what your matching jobs ask for that your resume does not show, most-asked first, with courses to close " +
-      "each gap.",
+  coaching: {
+    title: "Coaching",
+    about: "Coaching helps you get ready for the hunt: it checks your own resume, gives you a checklist for your public " +
+      "profiles, and lists the skills your matching jobs ask for, with courses to learn them.",
     can: [
-      "See the skills most of your matching jobs mention, and how many jobs ask for each.",
-      "Change the timeline (a week, a month, a quarter or any) to see courses that fit the time you have.",
-      "Open courses and certifications from the official pages, with a rough time for each.",
-      "Find gaps no course closes, such as a clearance or a degree, listed apart.",
+      "Resume: see whether your resume is two pages or less, how many bullets show a result, whether your newest work " +
+        "comes first, and how much of what your jobs ask for it shows. Each check gives one concrete step.",
+      "Press Why it matters on any check for the longer advice, and Check again after you change your resume.",
+      "Profile: tick off what to show on GitHub and LinkedIn: a public project, a clear headline, featured work and more.",
+      "Skills: see the skills most of your matching jobs mention, with courses that fit the time you have.",
     ],
     tips: [
-      "A must-have that a fit score found missing counts three times, so the top of the list matters most.",
-      "Pick a shorter timeline to hide the long courses.",
+      "The resume check says who read your bullets: your AI, or simple patterns when no AI is set up.",
+      "jobwatch never opens LinkedIn or GitHub. Your ticks stay on this computer.",
+      "A must-have that a fit score found missing counts three times in Skills, so the top of the list matters most.",
     ],
-    learn: ["skills.md", "Skills to build"],
+    learn: ["coaching.md", "Coaching"],
     videos: [],
   },
   activity: {

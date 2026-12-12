@@ -30,12 +30,13 @@ SPOT = f"{HEAD} .pip-spot"
 PIP = f"{SPOT} svg.mascot"
 SAY = f"{HEAD} .pip-line"
 THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
-TABS = ["today", "interviews", "queue", "applied", "insights", "company", "comps", "referrals", "skills", "activity",
+TABS = ["today", "interviews", "queue", "applied", "insights", "company", "comps", "referrals", "coaching", "activity",
         "settings"]
 # tab: the call that brings its data (company: with a company picked)
 CALLS = {"interviews": "/api/interviews", "queue": "/api/queue?part=list", "applied": "/api/applications",
          "insights": "/api/insights",
-         "company": "/api/company?", "comps": "/api/comps?", "referrals": "/api/referrals", "skills": "/api/skills",
+         "company": "/api/company?", "comps": "/api/comps?", "referrals": "/api/referrals",
+         "coaching": "/api/coaching/resume",
          "activity": "/api/activity?kind="}
 
 
@@ -151,7 +152,7 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         assert title["x"] + title["width"] <= info["x"] and abs(title["x"] - head["x"]) <= 1, tab  # flush left, clear
         bubbles[tab] = [round(say["x"] + say["width"]), round(say["y"] - bird["y"]), round(say["height"])]
         assert seen[tab][2] >= 76, tab                                              # clearly visible
-        two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
+        two = tab in ("comps", "referrals", "activity", "applied", "coaching", "settings")  # (a longer second line)
         assert head["height"] <= (130 if two else 112), (tab, head)                 # and the page isn't pushed far down
         snap(page, f"pip-tabs-{tab}-{name}")
     assert len({tuple(v[:5]) for v in seen.values()}) == 1, seen
@@ -187,7 +188,7 @@ def test_a_long_headline_wraps_beside_the_corner_never_under_it(opened, width):
     ("company", "detective", r"^Which company shall we look into\?$"),
     ("comps", "counting", r"^Add a job and I'll start counting\.$"),
     ("referrals", "waving", r"^Hi! Bring your connections along\.$"),
-    ("skills", "studying", r"."),
+    ("coaching", "bookish", r"^Add your resume and I'll read it\.$"),
     ("activity", "dozing", r"^All quiet\. I'll wake up for news\.$"),
     ("settings", "tinkering", r"^Watching 2 companies\. Tune away!$"),
 ])
@@ -313,8 +314,15 @@ STATES = {
     "comps": [{"rows": 0}, {"rows": 1}, {"rows": 12}, {"rows": 2, "offers": 1}, {"rows": 9, "offers": 4}],
     "referrals": [{"connections": False}, {"connections": True, "companies": 0}, {"connections": True, "companies": 1},
                   {"connections": True, "companies": 999}],
-    "skills": [{"jobs": 0}, {"jobs": 9, "resume": False}, {"jobs": 9, "resume": True, "gaps": 0},
-               {"jobs": 9, "resume": True, "gaps": 1}, {"jobs": 9, "resume": True, "gaps": 999}],
+    "coaching": [{"section": "resume", "resume": False}, {"section": "resume", "resume": True, "fix": 1, "total": 6},
+                 {"section": "resume", "resume": True, "fix": 999, "total": 999},
+                 {"section": "resume", "resume": True, "fix": 0, "total": 6}, {"section": "resume", "resume": True},
+                 {"section": "profile", "done": 0, "total": 11}, {"section": "profile", "done": 999, "total": 999},
+                 {"section": "profile", "done": 3, "total": 11},
+                 {"section": "skills", "jobs": 0}, {"section": "skills", "jobs": 9, "resume": False},
+                 {"section": "skills", "jobs": 9, "resume": True, "gaps": 0},
+                 {"section": "skills", "jobs": 9, "resume": True, "gaps": 1},
+                 {"section": "skills", "jobs": 9, "resume": True, "gaps": 999}],
     "activity": [{}, {"boards": True}, {"scoring": True}, {"scoring": True, "left": 999}, {"pay": True},
                  {"attention": 1}, {"attention": 99}, {"logsError": True}],
     "settings": [{"companies": 0}, {"companies": 1}, {"companies": 999}, {"companies": 2, "dirty": True},

@@ -349,6 +349,17 @@ def no_model_reads_ats_keywords(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_model_reads_the_resume(monkeypatch):
+    """Coaching's resume check asks a model to judge the bullets: in tests none answers, so the patterns read them,
+    unless a test fakes coaching.ask itself (tests/test_coaching.py)."""
+    from jobwatch import coaching
+
+    def unavailable(cfg, resume, items):
+        raise coaching.NoModel("no model in tests")
+    monkeypatch.setattr(coaching, "ask", unavailable)
+
+
+@pytest.fixture(autouse=True)
 def scoring_addon(monkeypatch):
     """Tests fake the scorer, so the add-on counts as installed whether or not shortlist-ai is here (CI hasn't it).
     A test of the plain install says otherwise (tests/test_score_addon.py)."""

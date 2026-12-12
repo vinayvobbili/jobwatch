@@ -60,7 +60,8 @@ SIZES = {"ultrawide": (2560, 1440), "monitor": (2400, 1300),
          "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
          "narrow": (860, 900),  # a desktop window dragged narrow
          "phone": (390, 844)}
-TABS = ("today", "interviews", "queue", "applied", "comps", "skills", "settings")
+TABS = ("today", "interviews", "queue", "applied", "comps", "coaching/resume", "coaching/profile", "coaching/skills",
+        "settings")
 ALL_TABS = (*TABS, "referrals", "company", "insights", "activity", "settings/ui")
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
 
@@ -224,11 +225,12 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     page.wait_for_load_state("networkidle")
                     page.wait_for_timeout(1200)  # let entrance animations settle
                     hide_folder(page, folder)
-                    page.screenshot(path=out / f"{tab}-{theme}-{size}.png", full_page=full_page)
+                    name = tab.replace("/", "-")  # "coaching/profile" is coaching-profile-...png
+                    page.screenshot(path=out / f"{name}-{theme}-{size}.png", full_page=full_page)
                     for width in (w for w in widths if w != "standard"):  # TAB-THEME-SIZE-WIDTH.png
                         page.evaluate(LOOK_JS, [theme, width])
                         page.wait_for_timeout(1600)  # cards drawn at their size (the Sankey) rise in again
-                        page.screenshot(path=out / f"{tab}-{theme}-{size}-{width}.png", full_page=full_page)
+                        page.screenshot(path=out / f"{name}-{theme}-{size}-{width}.png", full_page=full_page)
                         if wide := sideways(page):
                             print(f"{theme}/{size}/{width}: {tab} scrolls sideways by {wide}px")
                         page.evaluate(LOOK_JS, [theme, "standard"])
@@ -328,7 +330,7 @@ def demo(config: Path, out: Path, reply: str = CANNED):
     print(f"Wrote the demo's screenshots to {out}")
 
 
-HEAD_TABS = ("today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity",
+HEAD_TABS = ("today", "interviews", "queue", "applied", "company", "comps", "referrals", "coaching", "activity",
              "settings")
 HEAD = "main .pagehead.pip-head"
 # In the page: every one of the mascot's poses, named, in place of the page.

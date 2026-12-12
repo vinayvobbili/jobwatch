@@ -27,7 +27,7 @@ TABS = {
     "company": ("/api/company?", "Loading Acme", "this company"),
     "comps": ("/api/comps?", "Loading the comparison", "the comparison"),
     "referrals": ("/api/referrals", "Loading the people you know", "the people you know"),
-    "skills": ("/api/skills", "Loading your skills", "your skills"),
+    "coaching": ("/api/coaching/resume", "Loading your resume check", "your resume check"),  # (its first section)
     "activity": ("/api/activity?kind=", "Loading the activity", "the activity list"),
     "settings": ("/api/settings", "Loading your settings", None),  # (a Settings read that fails keeps the last copy)
 }

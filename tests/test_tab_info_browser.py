@@ -20,10 +20,10 @@ from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchl
 expect = sync_api.expect
 TITLES = {
     "today": "Today", "interviews": "Interviews", "queue": "Queue", "applied": "Applications",
-    "company": "Company", "comps": "Comps", "referrals": "Referrals", "skills": "Skills",
+    "company": "Company", "comps": "Comps", "referrals": "Referrals", "coaching": "Coaching",
     "activity": "Activity", "settings": "Settings",
 }
-NO_VIDEO = ["company", "skills", "activity"]
+NO_VIDEO = ["company", "coaching", "activity"]
 DOCS = "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/"
 BUTTON = "#tabInfoBtn"
 DIALOG = ".tabinfo-dialog"

@@ -8,6 +8,7 @@ The details behind the [README](../../README.md), one topic a page.
 - [The watchlist](watchlist.md) - every setting, per-board filters, Hacker News, and how locations match
 - [Fit scores](fit-scores.md) - scoring jobs against your resume, backends, fallbacks, and prompts
 - [Chat](chat.md) - asking questions about your jobs and applications in plain words
+- [Coaching](coaching.md) - checks on your own resume, a checklist for your GitHub and LinkedIn, and skills to build
 - [Skills to build](skills.md) - skills your matches ask for, with courses to close gaps
 - [The apply queue](applying.md) - queueing, duplicates, alerts, status emails, and companies to watch
 - [Reading postings by itself](reading-postings.md) - the extension reading LinkedIn and Indeed postings slowly, its limits and risk

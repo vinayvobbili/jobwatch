@@ -102,12 +102,20 @@ const PIP_TABS = {
     !s.connections ? "Hi! Bring your connections along."
     : !s.companies ? "No overlaps yet. Add someone you know."
     : s.companies === 1 ? "1 company with a friendly face!" : `You know people at ${s.companies} companies!`] },
-  // jobs (matching), resume (one is set), gaps (skills it doesn't show)
-  skills: { mood: "studying", loading: "Reading what the jobs ask for…", what: "your skills", says: s =>
-    !s.jobs ? ["studying", "Run a check below and I'll study up."]
-    : !s.resume ? ["studying", "Add your resume and I'll compare."]
-    : s.gaps ? ["studying", `${pipCount(s.gaps, "skill")} worth a look. Let's learn!`]
-    : ["cheering", "Your resume covers them. Nice!"] },
+  // section: resume (resume: one is set, fix: checks to fix, total), profile (done, total) or skills (jobs (matching),
+  // resume (one is set), gaps (skills it doesn't show))
+  coaching: { mood: "bookish", loading: "Opening your coaching notes…", what: "your coaching", says: s =>
+    s.section === "profile" ? (s.total && s.done >= s.total ? ["celebrating", "Profile checklist done. Bravo!", "done"]
+      : s.done ? ["watering", `${s.done} of ${s.total} done. Keep growing!`]
+      : ["watering", "Small steps grow a strong profile."])
+    : s.section === "skills" ? (!s.jobs ? ["studying", "Run a check below and I'll study up."]
+      : !s.resume ? ["studying", "Add your resume and I'll compare."]
+      : s.gaps ? ["studying", `${pipCount(s.gaps, "skill")} worth a look. Let's learn!`]
+      : ["cheering", "Your resume covers them. Nice!"])
+    : !s.resume ? ["bookish", "Add your resume and I'll read it."]
+    : s.fix ? ["bookish", s.fix === 1 ? "1 thing to polish. You've got this!" : `${s.fix} things to polish. One at a time!`]
+    : s.total ? ["trophy", "Your resume looks sharp. Nice!", "done"]
+    : ["bookish", "Your resume is in. Let's take a look."] },
   // boards, scoring (left), pay: running now; attention (boards that need it); logsError
   activity: { mood: "busy", loading: "Opening the logbook…", what: "the activity", says: s =>
     s.logsError ? ["worried", "Some logs didn't load.", "error"]
