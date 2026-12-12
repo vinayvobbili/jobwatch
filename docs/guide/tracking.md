@@ -308,6 +308,14 @@ by side (keyword coverage, fit, resume score, posting age); and one card per kin
 applications behind it. The date bar under the header counts the applications sent this week, in the last 30 or 90
 days, this year, at any time, or between two days of your own, and its **CSV** button downloads those.
 
+Reading **Who leads, week by week** (the race, under Trends): every bar is a *running total*, everything so far from
+the first week through the week shown, never that week's own count (a bar's tooltip gives both: "Google: 6 so far", "1
+this week"). Count picks applications sent or the ones that reached a person; By picks board or source, kind of work or
+company; Top picks how many bars to show (5, 8, 12 or 20). Everything outside those bars is combined in one striped
+**Others** bar, always the last row, so the bars and Others add up to the whole; hover it for the groups in it, newest
+first. The bars and Others share one strictly proportional scale; if Others outweighs every named bar, the caption
+suggests a larger Top.
+
 Reading **Where jobs went**: widths are strictly to scale, and a stage with anyone in it is never thinner than 3 px so
 a small one stays visible. Everything ingested dwarfs what you applied to, so **Zoom into scored and later** draws the
 same flow starting from the scored jobs. It uses today's filters: a job is *filtered out* if it fails them now and was

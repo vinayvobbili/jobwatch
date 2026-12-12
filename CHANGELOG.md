@@ -14,6 +14,16 @@
 - Changed: **the flow and race tooltips name the applications behind a step, branch or bar** (company, with the role
   lighter, newest first, up to 8, then "and N more") instead of repeating the count. The race's bars also stop short of
   the big week, so a tie never covers it.
+- Changed: **the race says what its bars are.** Under the title: "Running totals: each bar is everything so far, from
+  Aug 17 through the week shown" (the chart's own first week); the big week reads "Week of" with "running total through
+  this week" under it; a bar's tooltip reads "Google: 6 so far" with "N this week" under it, and the Count buttons say
+  "running total" on hover. Nothing in the data changed.
+- New: **the race has an Others bar and a Top choice** (5, 8, 12 or 20 bars, 8 to begin with). Everything outside the
+  bars shown is combined into one striped Others bar, always the last row and never ranked, so the chart accounts for the
+  whole total; hover it for how many companies (boards, kinds of work) it combines, their counts, newest first, and "and
+  N more". The caption says "Showing the top 8 of 15 companies; Others combines the other 7", and points to a larger
+  Top when Others outweighs every named bar. Bars and Others share one strictly proportional scale (a bar with anyone in
+  it is never thinner than 3 px).
 
 - New: **the Skills tab is now Coaching**, with three sections. **Resume** checks your own resume: two pages at most,
   how many bullets show impact rather than a duty (with a rewrite tip for each), whether your newest work comes first,
