@@ -210,8 +210,16 @@ def test_the_next_copy_clears_what_a_process_killed_outright_left(tmp_path, monk
     assert not mine.exists()
 
 
-def test_profile_names_where_a_call_spends_its_time(watchlist, web):
-    app = App(watchlist)
-    app.post_fetch({})
-    text = timing.profile(app, "/api/queue?part=list")
-    assert "get_queue" in text and "cumulative" in text and "internal time" in text
+def test_profile_names_where_a_call_spends_its_time(monkeypatch):
+    # a route built here, so the listing holds it however fast the machine is
+    from jobwatch import web as web_module
+
+    def spin():
+        return sum(range(1000))
+
+    def get_spinner(app, query):
+        return spin()
+
+    monkeypatch.setitem(web_module.ROUTES, ("GET", "/api/spinner"), get_spinner)
+    text = timing.profile(None, "/api/spinner?x=1")
+    assert "get_spinner" in text and "spin" in text and "cumulative" in text and "internal time" in text
