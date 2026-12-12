@@ -343,7 +343,9 @@ def board_reads(b, f: Filters) -> dict:
         reads["search"] = reads["search"] + [w for w in RETURNER_WORDS if w not in reads["search"]]
     if b.max_pages:
         reads["max_pages"] = b.max_pages
-    if b.search_words:
+    if b.words_only and b.search_words:  # only the board's own words: never the whole board
+        reads["search"] = list(b.search_words)
+    elif b.search_words:
         asked = reads["search"] or [""]
         have = {t.lower() for t in asked}
         reads["search"] = asked + [w for w in b.search_words if w.lower() not in have]

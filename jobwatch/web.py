@@ -1230,7 +1230,8 @@ class App:
                                else kept(c).search_words)
             settings["companies"] = [config._item(config.Board(
                 c["source"], c["board"], c.get("name") or "", (c.get("careers") or "").strip(),
-                c["filters"] if isinstance(c.get("filters"), dict) else kept(c).filters, kept(c).max_pages, words(c)))
+                c["filters"] if isinstance(c.get("filters"), dict) else kept(c).filters, kept(c).max_pages, words(c),
+                kept(c).words_only))
                 for c in settings["companies"]]
         talk = settings.get("chat")
         if isinstance(talk, dict) and str(talk.get("prompt") or "").strip() == chat.SYSTEM.strip():

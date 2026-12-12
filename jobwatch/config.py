@@ -109,6 +109,9 @@ class Board:
     # Words the board's own search is asked for too, besides what the filters ask for (filters.board_reads): for a
     # board with more roles than one read returns. Only for a source with a search (Source.word_search).
     search_words: tuple[str, ...] = field(default=(), compare=False)
+    # Read the board by its search_words alone, never asking for the whole board or the filters' title words: for a
+    # giant board whose roles you want only under a few words (filters.board_reads).
+    words_only: bool = field(default=False, compare=False)
 
     @property
     def label(self) -> str:
@@ -1377,7 +1380,12 @@ def _board(entry, path: Path, strict: bool = True) -> Board:
     name = str(entry.get("name") or "").strip()
     if "://" in name:  # the link pasted to find the board isn't the company's name (12/5: "https://jobs.ashbyhq.com/...")
         name = ""
-    return Board(str(entry["source"]), str(entry["board"]), name, careers, dict(own), pages, words)
+    only = entry.get("words_only", False)
+    if not isinstance(only, bool):
+        raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: words_only is true or false, got {only!r}")
+    if only and not words:
+        raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: words_only needs search_words to read by")
+    return Board(str(entry["source"]), str(entry["board"]), name, careers, dict(own), pages, words, only)
 
 
 def _search_words(raw, entry: dict, path: Path) -> tuple[str, ...]:
@@ -1478,7 +1486,8 @@ def _item(b: Board) -> str | dict:
     return {"source": b.source, "board": b.board, **({"name": b.name} if b.name else {}),
             **({"careers": b.careers} if b.careers else {}), **({"filters": b.filters} if b.filters else {}),
             **({"max_pages": b.max_pages} if b.max_pages else {}),
-            **({"search_words": list(b.search_words)} if b.search_words else {})}
+            **({"search_words": list(b.search_words)} if b.search_words else {}),
+            **({"words_only": True} if b.words_only and b.search_words else {})}
 
 
 FETCH_EVERY = timedelta(hours=6)  # fetch_every's default
@@ -1798,7 +1807,8 @@ def add_board(path: Path, entry: str, name: str = "", careers: str = "",
     elif name or new.careers or search_words is not None:
         old = _board(companies[at], path, strict=False)
         companies[at] = _item(Board(new.source, new.board, name or old.name, new.careers or old.careers, old.filters,
-                                    old.max_pages, old.search_words if search_words is None else new.search_words))
+                                    old.max_pages, old.search_words if search_words is None else new.search_words,
+                                    old.words_only))
     return save(path, {"companies": companies})
 
 

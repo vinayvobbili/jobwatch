@@ -324,6 +324,9 @@ companies:
 - Words only add. A check still asks what it asked before (a search for each plain-word title filter, or else the
   whole board's newest 1,000) and merges the words' results with it, each role once. Your filters then judge every
   role as usual.
+- `words_only: true` (beside `search_words`) reads the board by its words alone: the whole board and the filters'
+  title words are no longer asked for. For a giant board whose roles you want only under a few words; a role that
+  matches none of them is never seen, so choose the words wide.
 - A role missing from a read that was cut, or from a board read by words alone (no whole-board search), is never
   marked closed.
 - Boards of these sources take them: `workday`, `eightfold`, `oracle`, `amazon` and `smartrecruiters`. Other boards
