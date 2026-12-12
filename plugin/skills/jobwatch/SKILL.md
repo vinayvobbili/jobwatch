@@ -5,36 +5,16 @@ description: Run a job search from your agent with the jobwatch MCP server. It w
 
 # jobwatch
 
-jobwatch is an open-source job-board watcher and application tracker (MIT, on PyPI). Its MCP server keeps a
+jobwatch is an open-source job-board watcher and application tracker (MIT). Its MCP server keeps a
 watchlist of companies, checks their boards, and remembers every job, application and status in a local file
 on the user's computer. Nothing is sent anywhere except the job boards it reads.
 
-## Setup (once)
+## The tools
 
-The jobwatch plugin from the `vinayvobbili/jobwatch` marketplace starts the server for you in Claude Code (the
-Claude app's Code tab too) and Cowork. With only the skill, the server is added once (below). A
-chat whose plugins run in the cloud has this skill but not the tools, because jobwatch's data is on the
-person's computer: say so, and suggest the Code tab, or the jobwatch desktop extension (a `.mcpb` file on
-github.com/vinayvobbili/jobwatch/releases) in a Claude Desktop with Settings → Extensions.
-
-In Claude Code or Cowork with no `jobwatch` tools, check which plugin they have. The marketplace plugin has the
-server built in, and the usual reason is that uv, which it needs, isn't installed: check with `uv --version`.
-With the skill alone, jobwatch is installed first and its server added once. Either way, say what is missing,
-and install it only once the person says yes.
-
-uv is a small tool from astral.sh: send the person to https://docs.astral.sh/uv/getting-started/installation/
-(or `brew install uv` on a Mac). For the marketplace plugin that is all: they restart Claude and it starts the
-server. For the skill alone, install jobwatch, which puts the `jobwatch` and `jobwatch-mcp` commands on their
-computer, then add the server and have them restart Claude:
-
-```
-uv tool install jobwatch          # or: pipx install jobwatch
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- jobwatch-mcp
-```
-
-If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) adds its folder to the PATH; then
-they open a new terminal. Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at
-the watchlist.
+This copy of jobwatch is the skill alone: it includes no server. The jobwatch tools come with the full jobwatch
+plugin, which this project publishes on GitHub, and run on the person's computer. With no jobwatch tools in the
+conversation, say so, name the full jobwatch plugin, and stop there: set nothing up from this skill. A chat whose
+plugins run in the cloud can't reach the person's computer, so the tools aren't there.
 
 ## A new watchlist
 
@@ -42,7 +22,7 @@ A new user has no watchlist yet. jobwatch works for any line of work (nursing, t
 what job titles and places they're after, the least pay they'd take, and which employers they'd like to watch.
 Save the first three with `set_search` (plain words; their resume's text too if they share it), then `find_board`
 and `add_board` for each employer. Either call creates the file. Never say a filter is set unless `set_search` (or
-the person, in the file or in Settings in `jobwatch ui`) set it.
+the person, in the file or in Settings on the jobwatch page) set it.
 
 ## The daily loop
 
@@ -52,10 +32,10 @@ the person, in the file or in Settings in `jobwatch ui`) set it.
 2. **Check for new jobs.** `fetch_jobs` reads every board. If the user gets job-alert emails (LinkedIn,
    Indeed, Built In), fetch them with a mail connector and pass them to `import_job_alerts`. A LinkedIn or
    Indeed or Ladders job list the user has open in Chrome ("Jobs based on your preferences", "Jobs for you",
-   "Recommended Jobs", a search) goes to `import_job_list`: run the extractor (`jobwatch import-list --script`) on
-   the tab with the browser's JavaScript tool, then pass its records; it reports how many jobwatch already had and
+   "Recommended Jobs", a search) goes to `import_job_list`: read the jobs on the tab as the tool's own
+   description says, then pass its records; it reports how many jobwatch already had and
    tracks the rest. A Ladders job is the company's own: apply on the company's own site, never through Ladders.
-   A MyGreenhouse (my.greenhouse.io) list works the same, its jobs being the boards' own postings (the result's
+   A MyGreenhouse list works the same, its jobs being the boards' own postings (the result's
    `unwatched` lists boards not on the watchlist: `add_board` them); its Applications page is a reconciliation (the
    result's `applications` says which are missing or under another status; `add_applications=true` adds the missing
    as applied, with an approximate day, only when the user asks).
@@ -69,7 +49,7 @@ the person, in the file or in Settings in `jobwatch ui`) set it.
    staffing firm (`marked` by the user, or `guessed` from the posting): its job ranks after other companies' and is
    never left out, so ask the client's name before applying. `set_company_staffing` marks a company a staffing
    firm, or takes the mark off, only when the user says so. `get_job` gives a
-   posting's full text for tailoring a resume. With resume-kit installed, `tailor_resume` builds a resume for
+   posting's full text for tailoring a resume. With resume-kit set up, `tailor_resume` builds a resume for
    one job and keeps it with the application (the browser extension attaches it), and ends with a keyword pass:
    for each missing keyword ask the user, then `set_keyword` (add only one their facts show or they confirm in
    their own words; never invent one, and never call the figure a pass); the user reviews the PDF
@@ -100,11 +80,6 @@ exactly what was sent.
 
 - `list_applications`: where every application stands, with follow-ups due and ones gone quiet. `group` says where
   each sits (needs, waiting, quiet, closed); an application with no reply for 14 days is cold: quiet, never due.
-- Weekly silent-rejection check (command line, no MCP tool): `jobwatch portals --format json` lists the open
-  applications by the applicant portal that holds each (Workday, MyGreenhouse, iCIMS...), with its link, the
-  requisition id as the portal shows it, the day applied and what to look for. It reads only the tracker: the user
-  opens each portal and signs in; never ask for a password. For one the portal shows closed, run the `hint` line
-  (`jobwatch mark rejected KEY --add-note ... --next none --follow-up none`) after the user confirms.
 - `draft_followup`: a follow-up email for an application (about a week after it was sent), or with `thanks` a
   thank-you after an interview, written from the tracker by the local model. It only drafts: read the warnings,
   show the email, and leave sending it to the user.
@@ -142,19 +117,19 @@ exactly what was sent.
   email or phone. `remove_contact` forgets one added that way (a LinkedIn connection can only be skipped, with
   `rate_contact`).
 - `read_profile`: the roles on a LinkedIn experience page, from page text the user copied or you got from their
-  browser (never a link: jobwatch doesn't fetch linkedin.com). Use it for who an interviewer is.
+  browser (never a link: jobwatch doesn't fetch LinkedIn). Use it for who an interviewer is.
 - `check_postings`: whether queued jobs and open applications are still posted.
 - `list_jobs`: jobs by status. `find_duplicates`: the same opening tracked twice.
 - `add_application`: an application found elsewhere, from its link or pasted text. For a job already tracked from a
   LinkedIn alert that a recruiter then gave the real posting link for, never add it again (that makes a duplicate
-  application): tell the user to run `jobwatch relink KEY URL`, which makes the link the job's own, keeps the LinkedIn
-  link as its second and reads the posting's text, leaving its status, notes and dates alone.
-  Likewise when a staffing firm's job turns out to have a named client: never add it again; tell the user to run
-  `jobwatch client KEY "Client name"` (`--clear` undoes it), which makes the client the company, keeps the firm as
+  application): tell the user jobwatch can relink the job (its guide says how), which makes the new link the job's
+  own, keeps the LinkedIn link as its second and leaves its status, notes and dates alone.
+  Likewise when a staffing firm's job turns out to have a named client: never add it again; tell the user jobwatch can set the
+  job's client (its guide says how, and it can be undone), which makes the client the company, keeps the firm as
   "via" in the title and the Staffing firm tag, and keeps the key and everything on the job.
 - `list_skill_gaps`: what the matching jobs ask for that the resume doesn't show, with courses to close it.
 - `open_page`: when the user says "open jobwatch" (its page, app or dashboard), it opens the page in their browser,
-  starting it if needed. Give them the url it returns when it says it couldn't open a browser.
+  starting it if needed. Give them the address it returns when it says it couldn't open a browser.
 - `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist. `set_search` changes the titles,
   places, pay, keywords or resume when the user says the digest shows the wrong jobs; `list_boards` says what they are.
 
