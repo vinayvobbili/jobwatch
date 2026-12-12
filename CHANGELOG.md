@@ -12,6 +12,10 @@
   never opens either site and keeps the ticks on this computer. **Skills** is the old Skills tab, unchanged; `#skills`
   and the links to it open it. The advice is in editable files (`jobwatch/data/coaching/`). See
   [Coaching](docs/guide/coaching.md).
+- Changed: **"Check for new jobs" is a refresh icon in Today's row of buttons** (first, before Add a job, Play brief
+  and Quick triage), with the seconds beside it while it runs; its line ("Checking every company…") floats under the
+  bar. On other tabs a running check still shows in the top bar. The top menu now spreads its tabs evenly across the
+  whole bar, from the logo to the update badge.
 - New: **Insights has a race**: under Trends, a bar chart race of your applications sent (or the ones that reached a
   person) by board or source, kind of work or company, week by week. Bars grow and overtake each other, the top 8
   shown, with the week large behind them and Pip cheering the leader. Replay, pause, restart, a scrubber and a speed;

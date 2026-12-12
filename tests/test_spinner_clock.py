@@ -315,16 +315,16 @@ def test_a_slow_request_counts_in_a_real_browser_on_the_browsers_own_clock(page,
     page.clock.pause_at(start + 1000)
     btn = page.locator("#fetchBtn")
     btn.click()
-    sync_api.expect(btn).to_contain_text("Checking… 0s")
+    sync_api.expect(btn).to_contain_text("0s")
     page.clock.run_for(3000)
-    sync_api.expect(btn).to_contain_text("Checking… 3s")
+    sync_api.expect(btn).to_contain_text("3s")
     assert btn.get_attribute("aria-label") == "Checking every company, 0 seconds so far"
     sync_api.expect(page.locator("#fetchStatus")).to_contain_text("Checking every company… 3s")
     page.clock.run_for(62000)
-    sync_api.expect(btn).to_contain_text("Checking… 1m 05s")
+    sync_api.expect(btn).to_contain_text("1m 05s")
     assert btn.get_attribute("aria-label") == "Checking every company, 1 minute so far"  # every 10 seconds, not every one
     assert page.locator("#fetchBtn .spin-clock").get_attribute("aria-live") == "off"
     held[0].fulfill(json=dict(new=0, jobs=0, errors={}, warnings={}))
-    sync_api.expect(btn).to_have_text("Check for new jobs")
-    assert btn.get_attribute("aria-label") is None
+    sync_api.expect(btn).to_have_text("")  # the refresh icon alone again
+    assert btn.get_attribute("aria-label") == "Check for new jobs"
     assert page.errors == []

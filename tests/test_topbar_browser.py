@@ -4,6 +4,8 @@ it) or make the page scroll sideways, from a half-screen window to a laptop. The
 Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser and test_pip_browser by name)
 
+import re
+
 import pytest
 
 from .test_browser import browser, jobs, sync_api, watchlist  # noqa: F401
@@ -41,7 +43,7 @@ def test_the_check_button_is_todays_alone_but_a_running_check_stays_in_view_and_
     page.locator('#tabs button[data-tab="coaching"]').click()
     expect(button).to_be_hidden()
     page.evaluate("() => { startCheck(); }")  # what every Check now does (not awaited: the answer is held)
-    expect(button).to_contain_text("Checking…")
+    expect(button).to_have_class(re.compile(r"\bspin\b"))
     page.locator('#tabs button[data-tab="queue"]').click()
     expect(page.locator("main h1")).to_have_text("Apply queue")
     expect(button).to_be_visible()

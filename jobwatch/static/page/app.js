@@ -106,15 +106,19 @@ window.addEventListener("hashchange", () => {
   else if (tab === "settings" && to.sub && renderSettings.show) renderSettings.show(to.sub, { card: to.card, hash: false });
 });
 
-const fetchLabel = () => [icon("refresh", 14), "Check for new jobs"];
-fill(document.getElementById("fetchBtn"), fetchLabel());
-// The top bar's button and the line beside it belong to Today; while a check runs they stay on every tab. Hidden, the
-// button keeps its room, so nothing in the bar moves from tab to tab. Elsewhere a Check now (checkNowButton) starts one.
+const fetchLabel = () => [icon("refresh", 14)];  // an icon alone; its name is the tooltip and the aria-label
+const fetchBtn = document.getElementById("fetchBtn");
+fetchBtn.setAttribute("aria-label", "Check for new jobs");
+fetchBtn.title = "Check for new jobs";
+fill(fetchBtn, fetchLabel());
+// "Check for new jobs" is the refresh icon in Today's action row (todayActs puts it there). While a check runs it
+// stays in view on every tab: in the top bar, at fetchHome. Elsewhere a Check now (checkNowButton) starts one.
 let checkRunning = false;
 function syncCheckBar() {
-  const btn = document.getElementById("fetchBtn"), shown = tab === "today" || checkRunning;
-  btn.style.display = settings.companies.length ? "" : "none";
-  btn.style.visibility = shown ? "" : "hidden";
+  const onToday = tab === "today", shown = onToday || checkRunning;
+  if (!onToday && checkRunning && !fetchBtn.closest("header")) document.getElementById("fetchHome").after(fetchBtn);
+  const hidden = !settings.companies.length || !shown || (onToday && !!fetchBtn.closest("header"));  // (Today's row takes it in)
+  fetchBtn.style.display = hidden ? "none" : "";
   document.getElementById("fetchStatus").hidden = !shown;
 }
 function checkNowButton(label = "Check now", cls = "btn") {
@@ -123,15 +127,14 @@ function checkNowButton(label = "Check now", cls = "btn") {
 }
 async function startCheck() {
   if (checkRunning) return toast("A check is already running. The top bar shows how far along it is.");
-  const btn = document.getElementById("fetchBtn"), status = document.getElementById("fetchStatus"), from = tab;
+  const btn = fetchBtn, status = document.getElementById("fetchStatus"), from = tab;
   checkRunning = true;
   syncCheckBar();
   btn.disabled = true; btn.classList.add("spin");
   // The button's icon turns and its label counts ("Checking… 12s"); the line beside it says what's happening and
   // how long a check usually takes in this browser. The button holds its width while its words change.
-  btn.style.minWidth = btn.offsetWidth + "px";
   const tick = h("span", {});
-  fill(btn, icon("refresh", 14), "Checking… ", tick);
+  fill(btn, icon("refresh", 14), tick);
   const stopBtn = spinnerClock(tick, { usual: "check", say: "Checking every company", owner: btn });
   fill(status, busyNote("Checking every company…", { expected: usualSeconds("check"), say: "" }));  // the button speaks
   try {
@@ -142,6 +145,10 @@ async function startCheck() {
       (warned ? ` · ${warned} to look at` : "");
     status.title = [...Object.entries(r.errors), ...Object.entries(r.warnings || {}), ...Object.entries(r.cut || {})]
       .map(([b, e]) => `${b}: ${e}`).join("\n");
+    if (!failed && !warned) {  // the floating line, once read, leaves (one with boards to look at stays, its tooltip says which)
+      const said = status.textContent;
+      setTimeout(() => { if (status.textContent === said) status.textContent = ""; }, 8000);
+    }
     // Drawn again: Today, or the tab that asked for the check. Whoever has moved on is left where they are, and Settings
     // is never redrawn under what is being typed.
     const here = tab === "today" || (tab === from && tab !== "settings");
@@ -155,10 +162,10 @@ async function startCheck() {
   function done() {
     checkRunning = false;
     fill(btn, fetchLabel());
-    btn.disabled = false; btn.classList.remove("spin"); btn.style.minWidth = "";
+    btn.disabled = false; btn.classList.remove("spin");
   }
 }
-document.getElementById("fetchBtn").onclick = () => startCheck();
+fetchBtn.onclick = () => startCheck();
 
 // -- prod: whether you are here. Only your own input (mouse, keys, wheel, touch) says the page is in use, so that the
 // daily `jobwatch deploy --if-idle` waits for tomorrow. What the page asks on its own (the notices every minute, the

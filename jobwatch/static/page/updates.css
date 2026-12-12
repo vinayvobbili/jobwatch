@@ -1,19 +1,26 @@
 /* The top bar keeps its shape while a tab's ring and seconds widen it: "Check for new jobs" stays on one line, a laptop
    draws the tabs a little closer, and a window too narrow for one row gives them a row of their own. */
-.brand, #fetchBtn { flex: none; white-space: nowrap; }
-/* the check's line takes two rows at most, no taller than the button, so a check never grows the bar */
-#fetchStatus:not(:empty) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  min-width: 130px; line-height: 1.3; font-size: 12.5px; text-align: right; }
-/* while it counts, one line with room for its longest seconds ("Checking every company… 1m 40s of about 1m 30s"), so it never wraps or moves */
-#fetchStatus:has(.busy-note) { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 38ch; }
+.brand, #fetchBtn, #fetchHome { flex: none; white-space: nowrap; }
+/* the check's line floats under the bar's right end, so it never takes room from the tabs or grows the bar; one line
+   with room for its longest seconds ("Checking every company… 1m 40s of about 1m 30s"), so it never wraps or moves */
+#fetchStatus:not(:empty) { position: absolute; z-index: 5; right: 32px; top: calc(100% + 6px); display: block;
+  max-width: calc(100vw - 64px); padding: 5px 14px; border-radius: 999px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; line-height: 1.3; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text);
+  background: var(--panel-solid); border: 1px solid var(--line, rgba(120, 120, 160, .3)); box-shadow: 0 6px 18px -8px rgba(40, 20, 110, .45); }
 #fetchStatus[hidden] { display: none; }
-@media (min-width: 761px) and (max-width: 1380px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 9px; } }
-@media (min-width: 1541px) and (max-width: 1700px) { nav#tabs button { padding-inline: 7px; gap: 5px; } }
-@media (min-width: 1441px) and (max-width: 1540px) { nav#tabs button { padding-inline: 5px; gap: 4px; font-size: 13.5px; } }
-@media (min-width: 761px) and (max-width: 1440px) {
+/* The tabs fill the bar from the logo to its right end (the check's line and the updates chip keep their places after
+   them), each tab sharing the extra room evenly. A tight bar draws them closer, then scrolls them; a window too
+   narrow for one row gives them a row of their own. */
+nav#tabs { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+nav#tabs button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+.today-acts > button.btn.check-icon .ico { fill: none; }  /* a line icon: the row's glow fill would turn it into a blob */
+.check-icon .spin-clock { min-width: 4.4ch; font-variant-numeric: tabular-nums; }
+@media (min-width: 761px) and (max-width: 1440px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 5px; gap: 4px; font-size: 13.5px; } }
+@media (min-width: 1441px) and (max-width: 1700px) { nav#tabs button { padding-inline: 7px; gap: 5px; } }
+@media (min-width: 761px) and (max-width: 1279px) {
   .bar { flex-wrap: wrap; row-gap: 8px; }
-  nav#tabs { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
-  nav#tabs button { flex: 1 0 auto; justify-content: center; padding-inline: 5px; gap: 4px; }  /* (icons and names fit) */
+  nav#tabs { order: 3; flex-basis: 100%; }
+  nav#tabs button { padding-inline: 5px; gap: 4px; }  /* (icons and names fit) */
 }
 /* PROD AND DEV (docs/guide/prod-and-dev.md). Any page but the live one (dev, a test copy, a demo, a plain page beside
    prod: data-role="dev") has an amber strip across the top, always in view, so it is never taken for the real page;
@@ -34,12 +41,6 @@
   border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer;
   font-variant-numeric: tabular-nums; background: var(--gloss-fill), linear-gradient(135deg, #7c3aed, #db2777);
   box-shadow: var(--gloss-edge), var(--gloss-glow); transition: transform .15s, box-shadow .15s; }
-/* with it there, a bar too narrow for everything in one row gives the tabs their own row a little sooner */
-@media (min-width: 1441px) and (max-width: 1660px) {
-  body:has(#deployChip) .bar { flex-wrap: wrap; row-gap: 8px; }
-  body:has(#deployChip) nav#tabs { order: 3; flex-basis: 100%; }
-  body:has(#deployChip) nav#tabs button { flex: 1 0 auto; justify-content: center; }
-}
 .deploy-what:hover { transform: translateY(-1px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
 .deploy-what .ico { color: #fde047; filter: drop-shadow(0 0 4px #fde047); }
 .deploy-card p { margin: 0 0 8px; }
