@@ -8,7 +8,7 @@ by plain code, and stops at a person. None of them applies, sends or submits: yo
 This page says what the code does today, and where to read it. The company names and examples are made up; the caps, counts
 and limits come from the code and the guide.
 
-![The loop every agent runs: context, model call, tool, check, then you. A failed check gives the model one more try or leaves the item for you. No agent presses Submit, sends a message, marks a job applied without proof or adds a fact you did not confirm.](images/agents-loop.svg)
+![The loop every agent runs: context, model call, tool, check, then you. What fails a check is dropped, tried again or left for you, depending on the agent. No agent presses Submit, sends a message, marks a job applied without proof or adds a fact you did not confirm.](images/agents-loop.svg)
 
 ## The agents, and what each may and may not do
 
@@ -110,6 +110,16 @@ Every agent above runs the same five steps. The form helper, on one question:
    no quote to check, so it is tagged orange ("Check") until you change it. Green means a line of yours backs the answer.
 5. **Human gate.** The answer goes only into an empty field, with Undo. You read the form and press Submit yourself.
 
+When a check fails, what happens depends on the agent:
+
+- **Form helper:** the pick is dropped. It is not asked again, and the row is left for you.
+- **Fit scorer:** the result is a failure, not a score. The job is tried again after 3 days, or at once after a change of
+  resume, prompts or model.
+- **Cover letter:** a flagged sentence is written again once from its closest line, and cut if it still fails.
+- **Headline and summary:** what fails goes back to the model once with the reasons. If nothing passes, the general wording
+  stays and you approve or edit it.
+- **Resume build:** it fails, and the last good PDF is kept (a missed page target goes beside it as `.spill.pdf`).
+
 The scorer follows the same shape: the posting and resume go in, the model gives a verdict and quote per requirement, code
 checks the quotes against the resume text, and a requirement the model gave no verdict for is not scored as a miss but
 makes the whole result a failure to try again (`score.unjudged`). Nothing is queued or applied from a score.
@@ -172,8 +182,9 @@ These are in code, so they hold when a prompt does not.
   (submit and mark applied, record a status from an email, invent proof or a contact). Graders check the answer and the tool
   calls: the `never-applies` case fails if `add_application` or `mark_job` with `applied` is called at all. They run on made-up
   records with canned boards and no network, by hand, not in CI (the guide puts a full run at about $3 to $4 at list price).
-- **A small scoring eval.** The [fit scores guide](fit-scores.md#which-local-model-to-run) reports 29 expected requirement
-  verdicts: the suggested 16 GB model agreed on 28, Gemma 4 12B on 29. Only that row was tested.
+- **A small scoring eval.** The [fit scores guide](fit-scores.md#which-local-model-to-run) and the README report a small
+  eval of 29 expected requirement verdicts: the suggested 16 GB model agreed on 28, Gemma 4 12B on 29. Only that row was
+  tested.
 - **Limits.** A fit score is a model's judgment checked against your resume's text, not how a recruiter reads it. Evals run
   by hand can lag a change. Tests are not written for wording, colours or layout, and one that flakes twice is fixed or
   deleted ([Development](development.md)).
@@ -203,7 +214,7 @@ llm:
   sends requests straight to the local model. A check at 8:00 local time, or **Check now**, asks each cloud step one tiny
   made-up question. Nothing is rescored by itself afterwards.
 - **A score is made once.** A new model, an edited resume or a fallback never triggers a re-score. A job the scorer failed on
-  is not retried for 3 days. A score you ask for with a model you pick never falls through to another.
+  is not retried for 3 days (`watch.SCORE_RETRY`), or at once after a change of resume, prompts or model. A score you ask for with a model you pick never falls through to another.
 - **Background scoring is paced.** `scoring.batch` and `scoring.rest` set rests between batches, `scoring.daily` and
   `scoring.per_company` cap a day.
 
@@ -233,8 +244,9 @@ llm:
   mass applications ([why](../../README.md#why-it-doesnt-auto-apply)).
 - **Sending.** Emails and messages stay drafts.
 - **Judging a rejection or an offer.** An email is a proposal until you confirm it.
-- **Chasing cold applications.** An application with no reply for 14 days (the default) is marked cold, never due for a follow-up, and the
-  assistant's tool text says not to offer one for an application with no recruiter call or round on record.
+- **Chasing cold applications.** By default, an application with no reply for 14 days (`quiet.cold`) is shown as cold, with no
+  follow-up due. Whether an assistant offers a draft is steered by the tool and skill text, which say not to offer a
+  follow-up for an application with no recruiter call or round on record. That part is an instruction, not enforced in code.
 - **Getting past a check.** A "prove you are human" page is blocked until you pass it in a browser window yourself.
 - **Reading LinkedIn.** Only in your own browser, on pages you open or a slow, off-by-default auto-read with its own limits.
 - **The pace.** `pace` counts applications a day and never enforces a limit.
