@@ -1347,6 +1347,13 @@ def test_a_ladders_list_is_read_page_by_page_and_sent_with_its_pages_as_referenc
         assert panel.inner_text("#lead h2") == "Job list" and panel.inner_text("#lead .detail") == "Ladders"
         assert panel.locator("#list-pages").count() == 1 and panel.locator("#passive-on").count() == 0
         assert "dim" not in panel.get_attribute("#import-list", "class") and "dim" in panel.get_attribute("#passive-import", "class")
+        pages = panel.locator("#list-pages")
+        assert pages.get_attribute("max") == "30"
+        for typed, kept in (("99", "30"), ("25", "25")):  # past the cap is clamped; a value above the old 10 is kept
+            pages.fill(typed)
+            pages.press("Tab")
+            assert pages.input_value() == kept
+            assert panel.locator("#list-pages-note").is_visible() == (typed == "99")  # the note shows under the box, until the next edit
         panel.click("#lead-go")
         panel.wait_for_selector(".row .badge", state="attached", timeout=60000)
         records = stack.server.imports[-1]["records"]

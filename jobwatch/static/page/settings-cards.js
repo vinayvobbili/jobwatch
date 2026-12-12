@@ -381,7 +381,10 @@ function extensionCard() {
         "Paste it into the extension's options, once.", "span3"),
       // the extension starts on 8765; a page on another port (opened from Claude beside another jobwatch) says so
       field("Server", textInput(where, ""), location.port === "8765" ? "The extension's options already have this address."
-        : "Put this address in the extension's options too: it starts with port 8765.")));
+        : "Put this address in the extension's options too: it starts with port 8765.")),
+    h("p", { class: "small muted" }, "How many pages of a job list the extension reads is set in its side panel, " +
+      "under \"Pages to read\" on a list's tab (1 to 30, 4 by default). 30 is the most it reads at once: lists are " +
+      "sorted by relevance, and a long read can trigger LinkedIn's bot check."));
   el.classList.add("full");
   return el;
 }

@@ -266,6 +266,12 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (0.16.0, not yet submitted)
+
+Added 2026-12-12 while 0.15.3 is in review; the manifest is already 0.16.0. No new permission, host permission, content script or data type; no dashboard block changes (the listing text never named a page limit).
+
+• A job list can be read up to 30 pages deep (was 10): set "Pages to read" in the side panel's list options (4 by default). The progress line says "Read page 7 of 25". Reading stays paced like a person, about a minute a page, and still stops at a security check.
+
 ### What's new (0.15.3)
 
 Since 0.15.1, in plain words (for the listing or the release notes):

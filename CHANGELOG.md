@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **The extension can read up to 30 pages of a job list** (was 10). The box is **Pages to read** in the side
+  panel's list options (default 4), and Settings > Browser extension now says so. The progress line reads "Read page 7
+  of 25"; the pacing and the stop at a security check are unchanged.
 - Changed: **Today's cards and table rows no longer have an Apply button.** Today is for deciding (Queue, Snooze,
   Skip, Details, Score); to apply, Queue the job, press Prepare, then Apply from the Queue tab. Apply stays on the
   Queue tab, the Prepare dialog and company pages.

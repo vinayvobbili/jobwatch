@@ -788,8 +788,6 @@ async function readTabEnded(tabId, error, result = null, keepTab = false) {
 // --- a job site's list of jobs ----------------------------------------------------------------------
 
 const LIST_PAGES_KEY = 'listPages'; // chrome.storage.local: how many pages "Read the jobs on this list" reads (the panel sets it)
-const LIST_PAGES_DEFAULT = 4; // lists are sorted by relevance: later pages matter less
-const LIST_PAGES_MAX = 10;
 const LIST_IMPORT_TIMEOUT_MS = 10 * 60 * 1000; // an older jobwatch answers only once the whole list is in: minutes for a long one
 const LIST_RUN_KEY = 'listRun:'; // chrome.storage.session, then the run's id: a list jobwatch is taking in, until the panel has shown how it ended
 const LIST_IMPORT_SLOW = "It may still be working: open jobwatch's Today to see what it added, then read the list again (jobs it already has are skipped).";
@@ -884,7 +882,7 @@ async function readAndImport(tabId, source, settings, maxPages) {
       break;
     }
     for (const r of records || []) if (!byId.has(r.id)) byId.set(r.id, r);
-    listProgress(tabId, `Read page ${page}: ${byId.size} job${byId.size === 1 ? '' : 's'} so far.`);
+    listProgress(tabId, `Read page ${page} of ${maxPages}: ${byId.size} job${byId.size === 1 ? '' : 's'} so far.`);
     if (page === maxPages) break;
     let moved;
     try {
@@ -965,10 +963,9 @@ async function addApplications(rows) {
   return api('/ext/add-applications', { method: 'POST', body: { applications: list } });
 }
 
-/** The pages to read, as the person set them in the panel: a whole number from 1 to 10, else the default. */
+/** The pages to read, as the person set them in the panel: a whole number from 1 to JW.LIST_PAGES_MAX, else the default. */
 async function listPages() {
-  const n = Math.round(Number((await chrome.storage.local.get(LIST_PAGES_KEY))[LIST_PAGES_KEY]));
-  return n >= 1 ? Math.min(n, LIST_PAGES_MAX) : LIST_PAGES_DEFAULT;
+  return JW.clampListPages((await chrome.storage.local.get(LIST_PAGES_KEY))[LIST_PAGES_KEY]);
 }
 
 // --- passive mode: cards seen while browsing (passive.js), kept here until Import ----------------------------

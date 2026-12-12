@@ -330,7 +330,7 @@ its package:
 Sent when the person presses **Read the jobs on this list** on a LinkedIn, Indeed, Ladders or MyGreenhouse list of jobs (only
 shown when `/ext/ping`'s `features` has `import-list`, and for Ladders `list-ladders`, for MyGreenhouse `list-mygreenhouse`
 too). The extension reads the list's cards with
-`job-lists.js`, page after page (up to ten), and sends them all at once:
+`job-lists.js`, page after page (the panel's "Pages to read": 4 by default, up to 30), and sends them all at once:
 
 ```json
 {"records": [{"source": "linkedin", "id": "4100000001", "title": "Platform Engineer", "company": "Initech",

@@ -955,6 +955,19 @@ console.log(JSON.stringify(rows.map(r => [r.value, r.checked, r.tier, r.earlier 
 
 
 @needs_node
+def test_pages_to_read_keeps_25_clamps_at_30_and_the_list_reader_agrees(tmp_path):
+    """The owner reads lists beyond page 10 by hand: the box must keep 25, stop at 30, and job-lists.js (injected alone) cap alike."""
+    got = run_js(tmp_path, f"""const L = require({json.dumps(str(EXT / 'job-lists.js'))});
+console.log(JSON.stringify([[25, 99, 0, 'x', 7.6, undefined].map((v) => JW.clampListPages(v)), JW.LIST_PAGES_MAX, L.MAX_PAGES]));""")
+    assert got == [[25, 30, 4, 4, 8, 4], 30, 30]
+    notes = run_js(tmp_path, "console.log(JSON.stringify([100, 25, 0, 'abc'].map((v) => JW.checkListPages(v))));")
+    assert [n["pages"] for n in notes] == [30, 25, 4, 4]
+    assert notes[0]["note"] == "30 is the most pages it reads at once. Run it again from the last page for more."
+    assert notes[1]["note"] == ""
+    assert "back to 4" in notes[2]["note"] and notes[2]["note"] == notes[3]["note"]
+
+
+@needs_node
 def test_eligible_to_work_in_the_country_you_apply_in_is_never_yes_from_us_details_for_a_job_abroad(tmp_path):
     """Live use 12/8: a remote job in France showed Yes for "Are you eligible to work in the country you are
     applying?" (optional) to someone authorized for the US only."""

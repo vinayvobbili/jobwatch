@@ -200,22 +200,27 @@
   // Import-list settings: how many pages the button reads, and passive mode (jobs seen while browsing, imported
   // on request). Both are kept in chrome.storage.local; passive.js and background.js read them from there.
   const listOptions = (site) => {
-    const pages = h('input', { id: 'list-pages', type: 'number', min: '1', max: '10', step: '1', value: '4', title: 'Pages read from a list (1-10)' });
+    const pages = h('input', { id: 'list-pages', type: 'number', min: '1', max: String(JW.LIST_PAGES_MAX), step: '1', value: String(JW.LIST_PAGES_DEFAULT), title: `Pages read from a list: 1 to ${JW.LIST_PAGES_MAX}. Lists are sorted by relevance, and a long read can trigger the site's bot check.` });
     const on = h('input', { id: 'passive-on', type: 'checkbox', checked: false });
     const refresh = async () => {
       const s = await chrome.storage.local.get(['listPages', 'passiveOn']);
-      if (document.activeElement !== pages) pages.value = String(s.listPages || 4);
+      if (document.activeElement !== pages) pages.value = String(JW.clampListPages(s.listPages));
       on.checked = s.passiveOn === true; // off by default; the person opts in
     };
+    const note = h('div', { id: 'list-pages-note', class: 'list-pages-note', role: 'status', hidden: true });
+    pages.addEventListener('input', () => { note.hidden = true; }); // the next edit clears it
     pages.addEventListener('change', () => {
-      const n = Math.min(10, Math.max(1, Math.round(Number(pages.value)) || 4));
+      const { pages: n, note: why } = JW.checkListPages(pages.value);
       pages.value = String(n);
+      note.textContent = why;
+      note.hidden = !why;
       chrome.storage.local.set({ listPages: n });
     });
     on.addEventListener('change', () => chrome.storage.local.set({ passiveOn: on.checked }));
     refresh();
     return h('div', { class: 'list-options' },
-      h('label', {}, 'Pages to read ', pages),
+      h('label', {}, `Pages to read (1 to ${JW.LIST_PAGES_MAX}) `, pages),
+      note,
       site === 'ladders' || site === 'mygreenhouse' ? null : h('label', { title: 'Keeps the jobs shown on LinkedIn and Indeed lists while you browse, on this computer, until you press Import.' },
         on, ' Note jobs while I browse'));
   };

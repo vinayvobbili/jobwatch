@@ -58,6 +58,7 @@
     pollMs: 300, // how often to look for the new page's cards (not a human-visible pause)
   };
   const DEFAULT_MAX_PAGES = 4; // lists are sorted by relevance: later pages matter less
+  const MAX_PAGES = 30; // the same number as logic.js's LIST_PAGES_MAX (this file is injected alone, so it can't share it)
   const STEADY_ROUNDS = 3; // at the bottom with no new card this many times running: the page is all there
   const MAX_SCROLLS = 40;
   const NEXT_WAIT_MS = 15000; // for the next page's cards after Next is pressed
@@ -492,7 +493,8 @@
   /** Every page while they're swapped in place, up to maxPages, each job once. onProgress({ page, jobs }) after
    * each page. lastRun: { pages, jobs, nextUrl: the next page's link, when it has to be loaded }. */
   async function readAll(opts) {
-    const { maxPages = DEFAULT_MAX_PAGES, onProgress = null } = opts || {};
+    const { maxPages: asked = DEFAULT_MAX_PAGES, onProgress = null } = opts || {};
+    const maxPages = Math.min(Math.max(1, Math.round(Number(asked)) || DEFAULT_MAX_PAGES), MAX_PAGES);
     const byId = new Map();
     let page = 0;
     let moved = false;
@@ -514,7 +516,7 @@
     return [...byId.values()];
   }
 
-  const api = { parseLinkedIn, parseIndeed, parseLadders, ladderLink, parseMyGreenhouseJob, parseMyGreenhouseApplication, mygreenhouseJobLink, readList, readPage, next, readAll, findNext, cleanTitle, sourceOf, PACING, DEFAULT_MAX_PAGES, lastRun: null };
+  const api = { parseLinkedIn, parseIndeed, parseLadders, ladderLink, parseMyGreenhouseJob, parseMyGreenhouseApplication, mygreenhouseJobLink, readList, readPage, next, readAll, findNext, cleanTitle, sourceOf, PACING, DEFAULT_MAX_PAGES, MAX_PAGES, lastRun: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWList = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -709,7 +709,10 @@ The list is read by the extractor, a script that runs on the page you have open:
 
 - **The browser extension:** on the list's tab (LinkedIn, Indeed, Ladders or MyGreenhouse), click the extension's icon to open the side
   panel and press **Read the jobs on this list**. It scrolls each page to its end, reads the cards, goes on to the next page
-  (up to ten), and shows what jobwatch made of them. On Ladders, the extension reads only the tab you clicked its icon on
+  (4 by default; the panel's **Pages to read** box sets it, 1 to 30, and the progress line says "page N of M"; a
+  long read takes about a minute a page. 30 is the most it reads at once, because lists are sorted by relevance and a
+  long read can trigger the site's bot check; a larger number is brought back to 30 with a note under the box. For
+  more, run it again from the last page), and shows what jobwatch made of them. On Ladders, the extension reads only the tab you clicked its icon on
   (it has no script of its own there), and "Note jobs while I browse" isn't offered.
 - **An assistant driving Chrome:** `jobwatch import-list --script` prints the extractor. Run its text followed by
   `await JWList.readAll()` on the list's tab (every page of a LinkedIn list in one call; on Indeed and Ladders, where each
