@@ -35,7 +35,7 @@ is done by [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai), which j
   Read your resume and, if you turn them on, confirmed profile facts and a story digest (see below).
 - **May not:** score a job again on its own, change a queue or status, send a request when a spend cap is reached, or
   count a requirement it gave no verdict for.
-- **Example:** Initech's "Senior Platform Engineer", Boulder, CO, $180K-$220K scores 78 of 100 with 4 of 6 must-haves
+- **Example:** Initech's "Senior Platform Engineer", Boulder, CO, $140K-$180K scores 78 of 100 with 4 of 6 must-haves
   met. Each verdict carries the resume's own words, and the one not shown ("Led an on-call rotation") is listed as a gap.
 - **Code:** `jobwatch/score.py`, `scorecontext.py` (what it reads), `llmorder.py` (which model). Guide:
   [Fit scores](fit-scores.md).
