@@ -88,7 +88,7 @@ def test_returning_is_goals_returning(tmp_path):
 
 def test_a_returner_searches_big_boards_for_programs_too():
     class Board:
-        source, max_pages, search_words = "workday", None, []
+        source, max_pages, search_words, words_only = "workday", None, [], False
     f = Filters.from_dict({"titles": ["engineer"]})
     assert board_reads(Board, f)["search"] == ["engineer"]
     f.returning = True
