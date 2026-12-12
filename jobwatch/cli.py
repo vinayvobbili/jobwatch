@@ -1102,6 +1102,14 @@ def cmd_card_facts(args, cfg, store):
     print(f"{job.key}: left as it is (posted pay {job.pay() or 'unknown'}, posted date {posted})")
 
 
+def cmd_repay_smartrecruiters(args, cfg, store):
+    """`repay-smartrecruiters [KEY]`: read the posted pay of stored SmartRecruiters jobs that have none from their
+    pages again (a pay already there is never changed)."""
+    from . import srpay
+    found, tried = srpay.reread(store, args.key)
+    print(f"read {tried} SmartRecruiters job(s) without a posted pay; {found} now have one")
+
+
 def cmd_repay(args, cfg, store):
     """`repay KEY`: read the job's posted pay again from its saved posting text, when it has none (a pay that is
     there, a board's or one set by hand, is never changed). --text FILE: read it from that text instead (what the
@@ -4135,6 +4143,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "page shows outside its description: \"Pay: $150,000 - $160,000 a year\"); the saved posting text "
                    "is left as it is (- reads stdin)")
     p.set_defaults(func=cmd_repay)
+
+    p = sub.add_parser("repay-smartrecruiters", help="read the posted pay of stored SmartRecruiters jobs that have "
+                       "none from their pages again")
+    p.add_argument("key", nargs="?", help="one job's key, posting id or company (default: every such job)")
+    p.set_defaults(func=cmd_repay_smartrecruiters)
 
     p = sub.add_parser("place", help="say where a job added by hand or from an alert really is, when what the alert "
                        "said is wrong (an on-site job tagged remote by a search for \"remote\")")

@@ -49,7 +49,7 @@ from email.utils import parsedate_to_datetime
 from functools import cache
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
-from . import __version__, otherpay, searchpage, titlematch
+from . import __version__, otherpay, searchpage, srpay, titlematch
 from .countries import COUNTRY_FORMS, normalize
 from .models import Job
 from .text import (
@@ -1174,6 +1174,8 @@ def _sr_read(j: Job, get) -> Job:
         ends = [i for i in (page.find(m, start) for m in ('class="video-disclaimer"', 'class="job-apply',
                                                             "</main>")) if i >= 0]
         j.description = html_to_text(page[start:min(ends) if ends else len(page)])
+    if shown := srpay.page_pay(page):  # the details list's own pay line, outside the description
+        j.set_pay(shown[0], shown[1], shown[3], shown[2])
     _salary(j, j.description)
     return j
 
