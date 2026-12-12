@@ -49,9 +49,10 @@ def _label(node: str) -> str:
 
 def flow(rows: list[dict]) -> dict:
     """{nodes: [{id, label, col, kind, parent, n, who}], links: [{source, target, n}], total}: the spine (applied to
-    offer; who is [[company, title]] of the newest few in a node) and the first split always, the exits further on only when some application took
-    them; each column's nodes in the order drawn, the step that goes on first. A node's n is the applications whose path passes it; a link's n is
-    its target's (every node but applied has one way in)."""
+    offer; who is [[company, title]] of the newest few in a node) and the first split always, the exits further on
+    only when some application took them; each column's nodes in the order drawn, the step that goes on first. A
+    node's n is the applications whose path passes it; a link's n is its target's (every node but applied has one
+    way in)."""
     paths = [r.get("path") or path(r) for r in rows]
     count: dict[str, int] = {}
     for p in paths:
