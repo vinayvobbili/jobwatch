@@ -43,6 +43,7 @@ from . import (
     backup,
     boardfirst,
     boardmerge,
+    boardyield,
     cardfields,
     chat,
     client,
@@ -199,6 +200,7 @@ from .watch import (
     hidden,
     hold_credit,
     hold_step,
+    job_fits,
     load_contacts,
     pace,
     pause_end,
@@ -1910,6 +1912,16 @@ def cmd_hidden(args, cfg, store):
         print(f"  {j['company']}: {j['title']}  ({j['kind'] + ': ' if since else ''}{j['why']})  `{j['key']}`")
     if h["more"]:
         print(f"  ...and {h['more']} more (--limit)")
+
+
+def cmd_yield(args, cfg, store):
+    """`jobwatch yield`: per board, jobs read, passed, fit 80+ and applied, plus file size and filtered-out ages."""
+    report = boardyield.build(cfg, store, job_fits(cfg, store), args.days)
+    if args.format == "json":
+        print(json.dumps({**report.__dict__, "boards": [{**b.__dict__, "name": b.name} for b in report.boards]},
+                         indent=2, default=str))
+        return
+    print(boardyield.text(report, args.least))
 
 
 def cmd_ratings(args, cfg, store):
@@ -5477,6 +5489,13 @@ def build_parser() -> argparse.ArgumentParser:
                    "companies\" would bring back, and how many fit scores it would ask for (repeatable)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_hidden, read_only=True)
+
+    p = sub.add_parser("yield", help="what each watched board gives: jobs read, passed, fit 80+, applied; the file's "
+                       "size and the age of filtered-out jobs. Read-only")
+    p.add_argument("--days", type=int, default=boardyield.DAYS, help="what counts as recent (default 30)")
+    p.add_argument("--least", type=int, default=500, help="a board needs this many jobs to be listed as low yield")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_yield, read_only=True)
 
     p = sub.add_parser("pay-check", help="stored jobs whose posted pay is under $20K a year (a typo on the board, "
                        "shown as $0K): the next fetch corrects them. Read-only")
