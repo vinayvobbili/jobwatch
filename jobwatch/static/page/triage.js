@@ -1,11 +1,9 @@
 "use strict";
-// The calls on a Today job (its card, its table row): Queue, Apply, Snooze and Skip, each with Undo.
+// The calls on a Today job (its card, its table row): Queue, Snooze and Skip, each with Undo. Apply waits on the Queue tab, after Prepare.
 function todayDecisions(job) {
   return [
     actButton("queue", {
       onclick: () => mark(job, "queued", null, `📌 Queued: ${job.title}. ${pick(QUEUED)}`, job.status) }),
-    applyButton(job, () => mark(job, "queued", null, `📌 Queued and opened: ${job.title}. Submit it there.`,
-      job.status)),
     snoozeButton(job, (status, label) => mark(job, status, null, label, job.status)),
     actButton("skip", {
       onclick: () => mark(job, "skipped", null, `Skipped: ${job.title}. ${pick(SKIPPED)}`, job.status) }),

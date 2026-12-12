@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: **Today's cards and table rows no longer have an Apply button.** Today is for deciding (Queue, Snooze,
+  Skip, Details, Score); to apply, Queue the job, press Prepare, then Apply from the Queue tab. Apply stays on the
+  Queue tab, the Prepare dialog and company pages.
+
 - New: **the Skills tab is now Coaching**, with three sections. **Resume** checks your own resume: two pages at most,
   how many bullets show impact rather than a duty (with a rewrite tip for each), whether your newest work comes first,
   how much of what your matching jobs ask for it shows, whether an ATS can read it, and what your resume scores keep

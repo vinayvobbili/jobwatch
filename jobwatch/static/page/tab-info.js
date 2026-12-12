@@ -30,7 +30,7 @@ const TAB_INFO = {
       "decide quickly which ones deserve your time.",
     can: [
       "See each job's fit score (the ring, out of 100), its pay and how long ago it was posted.",
-      "Queue the jobs you want to apply to and Skip the rest. Every Skip has an Undo.",
+      "Queue the jobs you want to apply to and Skip the rest. Every Skip has an Undo. Prepare and Apply wait on the Queue tab.",
       "Press Quick triage to go through the list one job at a time, large: Q queues, S skips, U undoes, the arrows step, " +
         "R reads a missing posting and F scores. Nothing is applied or sent.",
       "Narrow the list with the search box, the Posted within and Fit score chips, and the Companies list.",
