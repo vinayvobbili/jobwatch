@@ -20,8 +20,8 @@ Reads the job boards you list and keeps the roles that pass your filters.
   following robots.txt; apply your title, place, pay and age rules; rank by keyword relevance.
 - **May not:** read LinkedIn or Indeed pages (the Chrome extension reads one in your own browser, when you ask), pass a
   "prove you are human" check, or use a model to decide what is kept.
-- **Example:** you watch Initech and filter on "security engineer", Boulder, CO, and a $190K floor. "Security Engineer,
-  Boulder, $200K-$230K" is kept. "Sales Engineer, Security" is left out, because it is another kind of job with the same
+- **Example:** you watch Initech and filter on "security engineer", Boulder, CO, and a $150K floor. "Security Engineer,
+  Boulder, $160K-$190K" is kept. "Sales Engineer, Security" is left out, because it is another kind of job with the same
   words. `jobwatch why <link>` says which rule decided.
 - **Code:** `jobwatch/sources.py`, `filters.py`, `alerts.py` (the robots.txt rules). Guide: [Why company boards](boards.md),
   [the watchlist](watchlist.md).
