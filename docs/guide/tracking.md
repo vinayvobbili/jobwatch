@@ -299,11 +299,22 @@ skipped, in one row for the whole batch, rather than shown as a failure.
 The Insights tab turns the same rows into a page: applications sent, heard back, reached a person, rejected unseen, still
 open and the median days to a rejection; where they went, a flow from applied to offer with a branch for each way out
 (rejected unseen, still open, rejected after a screen or interviews, withdrew, still in progress), its dots moving
-along the branches; applications per week, the share that reached
+along the branches (hover a step or branch to see which applications are in it, newest first, and click for them all);
+**where jobs went**, a second flow under it for every job on file: ingested, filtered out or passed your filters, a fit
+band (or not scored yet), and what became of it (applied, queued, skipped, closed before action, still open), with the
+same hover and a click that lists the newest jobs behind a stage; applications per week, the share that reached
 a person and the days to a rejection by month applied; the ones that reached a person and the ones rejected unseen side
 by side (keyword coverage, fit, resume score, posting age); and one card per kind. Click any number, bar or dot for the
 applications behind it. The date bar under the header counts the applications sent this week, in the last 30 or 90
 days, this year, at any time, or between two days of your own, and its **CSV** button downloads those.
+
+Reading **Where jobs went**: widths are strictly to scale, and a stage with anyone in it is never thinner than 3 px so
+a small one stays visible. Everything ingested dwarfs what you applied to, so **Zoom into scored and later** draws the
+same flow starting from the scored jobs. It uses today's filters: a job is *filtered out* if it fails them now and was
+never scored or acted on, while a job you queued, skipped, snoozed or applied to, or that has a score, counts as having
+passed. It counts the jobs still on file (`jobwatch prune` and `discard` remove old ones), and it ignores the date bar,
+which is about applications. *Closed before action* is a job whose posting was taken down while you had done nothing
+with it.
 
 ```
 jobwatch insights                          # the tab as text

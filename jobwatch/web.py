@@ -85,6 +85,7 @@ from . import (
     ics,
     importruns,
     insights,
+    insightsjobs,
     interviews,
     joblist,
     jobpass,
@@ -3127,6 +3128,27 @@ class App:
             self._insight_rows = (sig, got)
             return got
 
+    def _insights_jobs(self) -> list:
+        """Every job on file as insightsjobs reads it (judged by the filters, scored, what became of it), made again
+        only when the state file, the watchlist or the resume changed (jobpass.remembered): judging a big table takes
+        seconds, so the card asks for it apart from the rest of the tab."""
+        def make(cfg, store):
+            rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
+            fits = lambda: insightsjobs.rows(cfg, store, store.scores(rid) if rid else {})  # noqa: E731
+            return jobpass.remembered(store, "insights-jobs", (jobpass.config_stamp(cfg), rid), fits)
+        return self._with_store(make)
+
+    def get_insights_jobs(self, q) -> dict:
+        """The "Where jobs went" card (insightsjobs.view)."""
+        return insightsjobs.view(self._insights_jobs())
+
+    def get_insights_jobs_list(self, q) -> dict:
+        """The newest jobs at one node of that card (`node`, and `zoom` = 1 for the zoomed graph)."""
+        node = (q.get("node") or [""])[0]
+        if not node:
+            raise ApiError("say which node (node=...)")
+        return insightsjobs.members(self._insights_jobs(), node, (q.get("zoom") or [""])[0] == "1")
+
     @staticmethod
     def _insights_range(q) -> tuple[str, str]:
         days = tuple((q.get(name) or [""])[0] for name in ("from", "to"))
@@ -4091,6 +4113,8 @@ ROUTES = {
     ("POST", "/api/cloud/rescore"): App.post_cloud_rescore,
     ("GET", "/api/skills"): App.get_skills,
     ("GET", "/api/insights"): App.get_insights,
+    ("GET", "/api/insights/jobs"): App.get_insights_jobs,
+    ("GET", "/api/insights/jobs/list"): App.get_insights_jobs_list,
     ("POST", "/api/insights/check"): App.post_insights_check,
     ("POST", "/api/table/csv"): App.post_table_csv,
     ("GET", "/api/prep"): App.get_prep,

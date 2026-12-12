@@ -5,6 +5,15 @@
 - Changed: **Today's cards and table rows no longer have an Apply button.** Today is for deciding (Queue, Snooze,
   Skip, Details, Score); to apply, Queue the job, press Prepare, then Apply from the Queue tab. Apply stays on the
   Queue tab, the Prepare dialog and company pages.
+- New: **Insights has a second flow, "Where jobs went"**, under the first: every job on file, through your filters and
+  the fit scorer, to what became of it: filtered out or passed, a fit band (80+, 65 to 79, 50 to 64, under 50, or not
+  scored yet), then applied, queued, skipped, closed before action or still open. Widths are strictly to scale (a stage
+  with anyone in it is never thinner than 3 px); **Zoom into scored and later** starts the scale at the scored jobs so
+  the small stages are readable. Hover a stage or branch for the newest jobs in it, click for the list. It judges by
+  today's filters; the card says so. See [Tracking](docs/guide/tracking.md#insights).
+- Changed: **the flow and race tooltips name the applications behind a step, branch or bar** (company, with the role
+  lighter, newest first, up to 8, then "and N more") instead of repeating the count. The race's bars also stop short of
+  the big week, so a tie never covers it.
 
 - New: **the Skills tab is now Coaching**, with three sections. **Resume** checks your own resume: two pages at most,
   how many bullets show impact rather than a duty (with a rewrite tip for each), whether your newest work comes first,

@@ -538,6 +538,44 @@ def usage_demo(store: Store):
         store.add_score_cost("claude", "claude-sonnet-5-5", False, claude, claude * 3200, claude * 450)
 
 
+def ingested_demo(store: Store, rid: str, n: int = 320):
+    """n more jobs the boards listed, for Insights' "Where jobs went": most fail the filters (a place far away, a
+    manager's title, pay under the minimum, too old), the rest are scored into bands, queued, skipped, closed, or still
+    open and a few not scored yet."""
+    rng = random.Random(11)
+    today = datetime.now(UTC)
+    made: list[tuple[Job, bool]] = []
+    for i in range(n):
+        company = rng.choice(INSIGHT_COMPANIES)
+        slug = company.lower().replace(" ", "")
+        fail = rng.random() < .62
+        ago = rng.randint(0, 70) if fail else rng.randint(0, 25)  # the filters' age limit is 30 days
+        place = ["Singapore"] if fail and rng.random() < .4 else ["Remote, United States"]
+        title = "Engineering Manager" if fail and rng.random() < .3 else rng.choice(INSIGHT_TITLES)
+        low = 120_000 if fail and rng.random() < .3 else rng.choice((160_000, 180_000, 200_000))
+        link = f"https://boards.greenhouse.io/{slug}/jobs/{7000 + i}"
+        made.append((Job("greenhouse", slug, str(7000 + i), title, link,
+                         company_name=company, locations=place, salary_min=low, salary_max=low + 40_000,
+                         posted=today - timedelta(days=ago), description=INSIGHT_POSTING), fail))
+    for slug in {job.company for job, _ in made}:  # a board is synced whole: the jobs it leaves out read as closed
+        store.sync("greenhouse", slug, [job for job, _ in made if job.company == slug])
+    for job, fail in made:
+        with store.db:
+            store.db.execute("UPDATE jobs SET first_seen=? WHERE key=?", (job.posted.isoformat(), job.key))
+        if fail:
+            continue
+        roll = rng.random()
+        if roll < .55:  # scored, in a band that follows how well it fits
+            store.save_score(job.key, rid, {"score": round(rng.triangular(30, 96, 78)), "must_haves_met": 3,
+                                            "must_haves_total": 4, "gaps": [], "summary": "", "flags": []})
+        if roll < .2:
+            store.set_status([job.key], "queued")
+        elif roll < .38:
+            store.set_status([job.key], "skipped")
+        elif roll < .46:
+            store.set_closed(job.key, True)
+
+
 def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = False, insights: bool = False) -> Path:
     """Write the demo into `out`, replacing an earlier demo there; returns its watchlist. more: the tutorials'
     extra records on top (see extras). rejected: applications rejected with no interview (see rejections).
@@ -575,6 +613,7 @@ def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = Fa
         with (out / "jobwatch.yaml").open("a") as f:
             f.write(INSIGHT_PAY)
         insights_demo(config.load(out / "jobwatch.yaml"), store)
+        ingested_demo(store, rid)
     settle_dates(store)
     store.close()
     return out / "jobwatch.yaml"

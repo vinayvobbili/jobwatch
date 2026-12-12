@@ -257,7 +257,7 @@ function drawInsights(d) {
     t.decided < 2 * min ? h("p", { class: "ins-note" }, `Comparisons start at ${2 * min} decided; you have ${t.decided}. ` +
       "The counts are here already.") : null);
 
-  put(head, bar, tiles, top, section("Trends", ""), trends, insRace(d.race), sideBy, kindsHead, kinds, insCoverage(d, rows));
+  put(head, bar, tiles, top, insJobs(), section("Trends", ""), trends, insRace(d.race), sideBy, kindsHead, kinds, insCoverage(d, rows));
 }
 
 // One number's dot strips: reached a person, rejected unseen and still open on one scale, each with its median.
