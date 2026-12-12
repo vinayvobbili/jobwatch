@@ -35,14 +35,10 @@ function insJobs() {
   };
   zoom.onclick = () => { insJobsView.zoom = !insJobsView.zoom; remember("insights.jobs.zoom", insJobsView.zoom ? "1" : "0"); if (data) draw(); };
   const load = async () => {
-    const began = Date.now(), seen = insJobsView.last;
+    const seen = insJobsView.last;
     if (seen) { data = seen; draw(); }
-    else {
-      const secs = h("span", {}, "0");
-      fill(host, h("div", { class: "ins-jobs-wait", role: "status" }, icon("filter", 18),
-        h("span", {}, "Sorting every job on file, "), secs, h("span", {}, "s")));
-      const tick = setInterval(() => { if (!host.isConnected) return clearInterval(tick); secs.textContent = String(Math.round((Date.now() - began) / 1000)); }, 1000);
-    }
+    else fill(host, h("div", { class: "ins-jobs-wait", role: "status" }, icon("filter", 18),
+      busyNote("Sorting every job on file…", { key: "insights-jobs" })));
     try { data = insJobsView.last = await api("/api/insights/jobs"); if (host.isConnected) draw(); }
     catch (e) {
       if (isAbort(e) || seen) return;
@@ -89,7 +85,7 @@ async function openInsJobList(title, node, zoom) {
     if (e.key === "Escape") { e.stopImmediatePropagation(); close(); }
     else if (e.key === "Tab") trapTab(box, e);
   };
-  const sub = h("div", { class: "small muted" }, "Loading…"), body = h("div", { class: "ins-dialog-body" }, skelRows(6));
+  const sub = h("div", { class: "small muted" }, busyNote("Loading…")), body = h("div", { class: "ins-dialog-body" }, skelRows(6));
   box.append(h("div", { class: "rk-head" }, icon("filter", 20), h("div", { class: "rk-title" }, h("h2", {}, title), sub), closeButton(close)), body);
   document.addEventListener("keydown", keys, true);
   shade.append(box);
@@ -98,7 +94,7 @@ async function openInsJobList(title, node, zoom) {
   try {
     const got = await api(`/api/insights/jobs/list?node=${encodeURIComponent(node)}${zoom ? "&zoom=1" : ""}`);
     const today = localDay(new Date().toISOString());
-    sub.textContent = got.n > got.jobs.length ? `the newest ${got.jobs.length} of ${got.n} jobs` : insPlural(got.n, "job");
+    fill(sub, got.n > got.jobs.length ? `the newest ${got.jobs.length} of ${got.n} jobs` : insPlural(got.n, "job"));
     fill(body, got.jobs.length ? h("div", { class: "table-wrap" }, h("table", { class: "ins-table" },
       h("thead", {}, h("tr", {}, ["Job", "Day", "Status", "Fit"].map(c => h("th", {}, c)))),
       h("tbody", {}, got.jobs.map(j => h("tr", {},
