@@ -4,12 +4,12 @@
 # and, with --from-checkout, swaps the PyPI release for a wheel inside the bundle.
 [project]
 name = "jobwatch-desktop"
-version = "0.15.1"
+version = "0.16.0"
 description = "jobwatch's MCP server, packaged as a Claude Desktop extension"
 requires-python = ">=3.11"
 # [score] brings shortlist-ai, which reads a PDF or Word resume: the page's first-run setup takes one with no terminal
 # (fit scores still need an AI the person sets up on the page; nothing calls one before that)
-dependencies = ["jobwatch[score]==0.15.1"]
+dependencies = ["jobwatch[score]==0.16.0"]
 
 # A computer Claude Desktop runs on has no compiler, so every dependency needs a ready-built wheel there. Where a
 # newer version ships none, hold that computer to one that does (scripts/build-mcpb fails on any such gap).

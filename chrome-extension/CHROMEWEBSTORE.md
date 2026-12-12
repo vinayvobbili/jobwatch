@@ -5,7 +5,7 @@
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.15.1**, approved and live 2026-12-06)
 
-**Preparing: 0.15.3** (`dist/jobwatch-extension-0.15.3.zip`, built with `tools/package.py`): 0.15.1 plus "What's new
+**Preparing: 0.15.3** (`dist/jobwatch-extension-0.16.0.zip`, built with `tools/package.py`): 0.15.1 plus "What's new
 (0.15.3)" below, with no new permission, host permission, content script or data type. 0.15.2 was a build on branch
 `ext-0.15.2` (0.15.1 plus two security fixes, which 0.15.3 carries) and was never submitted, so the number is not used
 again.
@@ -150,7 +150,7 @@ lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation 
 card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
 up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.15.3
+## Paste blocks for 0.16.0
 
 0.15.3 changes no dashboard text block or image: it is 0.15.1 plus one fix ("What's new (0.15.3)"), with no new
 permission, host permission, content script or data type.
@@ -678,7 +678,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 0.15.3 | 2026-12-10 (prepared) | Upload: `dist/jobwatch-extension-0.15.3.zip`. See "What's new (0.15.3)". Carries 0.15.2's security fixes (hidden fields and frames, a Submit counts only from the user's own press). **No new permission, host permission, content script or data type.** | Ready to submit |
+| 0.15.3 | 2026-12-10 (prepared) | Upload: `dist/jobwatch-extension-0.16.0.zip`. See "What's new (0.15.3)". Carries 0.15.2's security fixes (hidden fields and frames, a Submit counts only from the user's own press). **No new permission, host permission, content script or data type.** | Ready to submit |
 | 0.15.1 | 2026-12-06 | 0.14.4 plus Read posting reading only a tab jobwatch opened (0.15.0) and the cover letter as a PDF (0.15.1). | Published (approved and live 2026-12-06) |
 | 0.14.4 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.4.zip`, replacing 0.14.3. Pip, jobwatch's mascot: new toolbar and store icons (`tools/make_icons.py`), the page's own drawing copied into `pip.js` and `pip.css` (`tools/make_pip.py`) for the panel and options page, new store images. `/ext/ping`'s `mascot` (from the user's own jobwatch) hides it, kept in `chrome.storage.local`. Importing the jobs seen while browsing now shows a spinner with the seconds. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.3 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.3.zip`, replacing 0.14.2. `read-posting.js` reads the pay chip and posted age a LinkedIn job page shows above its description (`topCard`) and sends them as `pay` and `posted` on `/ext/posting` (`background.js`, `auto-reader.js`); an older jobwatch ignores them. **No new permission, host permission or content script.** | Ready to submit (not submitted) |

@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "jobwatch",
   "display_name": "jobwatch",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and prep for interviews. Your search and applications are saved in files on your computer.",
   "long_description": "For any line of work, nursing and teaching as much as software, and nothing else to install. To start, tell Claude what job you want, where, and which employers you'd like to work for, for example: \"I'm a registered nurse looking around Portland or remote; watch these hospitals.\" jobwatch then checks those employers' own careers pages (Workday, iCIMS, Greenhouse, Oracle and many others). Ask \"what's new today?\" for the best few matches, save the ones to apply to, and keep track of every application from the day you apply to the offer, including recruiter emails you ask Claude to read. Before an interview, Claude puts the posting, your resume and what you sent on one sheet. Say \"open jobwatch\" for its page in your browser, with buttons instead of chat. jobwatch never applies for you or sends anything. Your search, applications and notes are kept in files on your computer.",
   "author": {
