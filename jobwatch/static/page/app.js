@@ -16,7 +16,7 @@ async function render() {
     if (tab === "settings") {
       // read again, so a board that failed since (its health) is shown as it is now
       const ctx = loadCtx(), wait = ctx.wait("Loading your settings", { kind: "settings" });  // the loading panel, if it is slow
-      ctx.shell(pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, settings.path || "your watchlist file")))), wait?.node);
+      ctx.shell(pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, settings.path || "your watchlist file"), ...watchFileTools()))), wait?.node);
       try { settings = await api("/api/settings"); } catch { /* the last copy will do */ }
       await wait?.settle();
       wait?.finish(true);

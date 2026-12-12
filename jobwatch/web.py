@@ -78,6 +78,7 @@ from . import (
     deploy,
     discover,
     dupes,
+    editor,
     estimate,
     failures,
     followup,
@@ -139,6 +140,7 @@ from . import (
     travel,
     uilog,
     videos,
+    watchfile,
     writers,
 )
 from .config import ConfigError
@@ -1320,6 +1322,28 @@ class App:
             localmodel.configured_model(scoring, st["local"]["default_model"]))
         st["local"]["recommend"]["running"] = localmodel.running_model(chat.local_url())  # what the server serves now
         return {**st, **self.pauses()}
+
+    def get_watchlist_file(self, q) -> dict:
+        """The watchlist file's own text for Settings' reader, read-only. Only the file this page was started with:
+        nothing in the request picks a path. The value of a secret-looking key is hidden (watchfile.masked_text)."""
+        if not self.path.is_file():
+            raise ApiError("No watchlist file yet.", HTTPStatus.NOT_FOUND)
+        text, hidden = watchfile.masked_text(self.path.read_text())
+        return {"path": str(self.path), "text": text, "hidden": hidden}
+
+    def open_watchlist(self, origin: str, host: str) -> dict:
+        """Open the watchlist file in this computer's default text editor (Settings' pencil). Takes no path: it is the
+        file this page was started with. Only the page's own origin may ask: a missing or foreign Origin is refused
+        (the token and Host checks have already passed)."""
+        if not host or origin != f"http://{host}":
+            raise ApiError("Only this page can open the file.", HTTPStatus.FORBIDDEN)
+        if not self.path.is_file():
+            raise ApiError("No watchlist file yet.", HTTPStatus.NOT_FOUND)
+        try:
+            editor.open_file(self.path)
+        except editor.EditorError as e:
+            raise ApiError(str(e), HTTPStatus.CONFLICT) from e
+        return {"opened": True}
 
     def get_writers(self, q) -> dict:
         """Settings' view of which model writes what (writers.overview): from the watchlist, the chain's pauses and
@@ -4012,6 +4036,7 @@ ROUTES = {
     ("POST", "/api/used"): App.post_used,
     ("GET", "/api/ai"): App.get_ai,
     ("GET", "/api/writers"): App.get_writers,
+    ("GET", "/api/watchlist/file"): App.get_watchlist_file,
     ("POST", "/api/ai/test"): App.post_ai_test,
     ("POST", "/api/ai/key"): App.post_ai_key,
     ("GET", "/api/ai/providers"): App.get_providers,
@@ -4644,6 +4669,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                     return self._stream(*app.mock_report(body))
                 elif method == "POST" and url.path == "/api/mock/transcribe":
                     data = app.mock_transcribe(raw, self.headers.get("Content-Type", ""), arg("name"))
+                elif method == "POST" and url.path == "/api/watchlist/open":
+                    data = app.open_watchlist(self.headers.get("Origin", ""), self.headers.get("Host", ""))
                 elif method == "POST" and url.path == "/api/storyfind":
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):

@@ -201,7 +201,7 @@ function renderSettings() {
   const exampleJobs = numInput(learning.jobs, D.learning.jobs);
 
   const saveMsg = h("span", { class: "small muted", role: "status" });
-  const head = pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, s.path))),
+  const head = pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, s.path), ...watchFileTools())),
     { companies: companies.length });
   const pipNote = now => head.pipSay({ companies: companies.length, ...now });
   const save = async () => {

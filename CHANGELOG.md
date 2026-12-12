@@ -5,6 +5,11 @@
 - Changed: **The extension can read up to 30 pages of a job list** (was 10). The box is **Pages to read** in the side
   panel's list options (default 4), and Settings > Browser extension now says so. The progress line reads "Read page 7
   of 25"; the pacing and the stop at a security check are unchanged.
+- New: **Settings shows your watchlist file's text.** Beside the file's path under the title, **Open in reader** opens
+  it read-only in the large reading window (line numbers, tinted keys, Copy, Esc closes). A pencil beside it opens the
+  file in your default text editor (`open -t`, `xdg-open`, or Windows' own association, then Notepad); it appears only
+  when the page runs on this computer, and a failure shows next to it. Both serve only the watchlist itself, never a
+  path from the request, and the value of a key named like a password, token or secret is shown as `••••`.
 - Changed: **Today's cards and table rows no longer have an Apply button.** Today is for deciding (Queue, Snooze,
   Skip, Details, Score); to apply, Queue the job, press Prepare, then Apply from the Queue tab. Apply stays on the
   Queue tab, the Prepare dialog and company pages.

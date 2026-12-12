@@ -223,7 +223,10 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   `jobwatch prune` shrinks a big database: it lists old closed jobs nobody acted on (those it would delete) and
   old open ones (whose posting text it would drop), and `--apply` does it after copying the database first (`--days`
   sets how old, 30 by default). A job you queued, applied to, scored, noted or kept anything for is never touched.
-- **Settings:** the whole watchlist, one card per part, with a bar that jumps to each card and keeps Save in
+- **Settings:** under the title, beside the path of your watchlist file, **Open in reader** shows the file's own text
+  read-only in a large window (Esc closes it, **Copy** copies it), and the pencil opens it in your computer's text
+  editor (only when the page runs on this computer). A value under a key named like a password, token or secret is
+  shown as `••••`. The whole watchlist, one card per part, with a bar that jumps to each card and keeps Save in
   reach: the companies you watch (with each one's name and careers link) and how often to check them; filters
   (titles, places, departments, pay, age, minimum fit score, and warnings to flag in a posting); keywords;
   how many picks Today shows and your daily pace; **Which model writes what** (read only: for each kind of writing,
