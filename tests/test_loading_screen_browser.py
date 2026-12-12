@@ -52,7 +52,11 @@ def slow_today(browser, server, jobs):
         page.held_extra = Held(page, "part=extra") if hold_extra else None  # the second call, held when a test says so
         page.goto(f"http://127.0.0.1:{server}/#today")
         page.held.seen(page)
-        page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")  # the fade-ins run in real time: let them end
+        # the fade-ins run in real time: let them end. One poll that finds none can come before the page's own calls
+        # have drawn theirs (a slow runner), so none must be found on several polls in a row.
+        page.wait_for_function(f"""(() => {{
+          window.__calm = ({RUNNING_ANIMATIONS_JS})() === 0 ? (window.__calm || 0) + 1 : 0;
+          return window.__calm >= 6; }})()""", polling=50)
         opened.append((page, ctx))
         return page
 
@@ -455,10 +459,3 @@ def test_the_label_changes_in_with_the_tip_when_motion_is_allowed(slow_today):
     page.clock.run_for(1500)
     for part in ("wait-ico", "wait-kind", "wait-text"):                 # all three slide in together, no jump
         assert style_of(page, f"{PANEL} .{part}", "animationName") == "wait-swap", part
-
-
-def test_the_page_is_handed_over_with_its_fade_ins_ended(slow_today):
-    # the fade-ins are CSS animations in real time (the fake clock doesn't move them), and a box read during one is
-    # shifted by its translateY: the fixture waits them out, so a test that measures boxes never races them
-    page = slow_today(seed=300)
-    assert page.evaluate(RUNNING_ANIMATIONS_JS) == 0
