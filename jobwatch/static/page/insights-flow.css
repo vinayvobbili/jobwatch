@@ -42,10 +42,6 @@
 .sk-label text { paint-order: stroke; stroke: var(--panel-solid); stroke-width: 4px; stroke-linejoin: round; }
 .sk-name { font-size: 12.5px; font-weight: 700; fill: var(--text); }
 .sk-n { font-size: 12px; font-weight: 600; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.ins-flow-tip { position: absolute; z-index: 3; pointer-events: none; max-width: 320px; padding: 7px 11px; border-radius: 10px;
-  font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--text); background: var(--panel-solid);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
-  box-shadow: var(--gloss-edge-panel), 0 10px 24px -12px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .4)); }
 .ins-flow.still .sk-link, .ins-flow.still .sk-node, .ins-flow.still .sk-label { animation: none; }
 @keyframes sk-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

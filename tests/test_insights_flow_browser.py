@@ -44,6 +44,14 @@ def test_the_flow_draws_each_branch_says_its_share_and_opens_the_ones_behind_it(
     node.hover()
     expect(page.locator(".ins-flow-tip")).to_contain_text(f"Reached a person: {screen['n']} · ")
     expect(page.locator(".ins-flow-tip")).to_contain_text("% of Applied")
+    # it names the applications behind the step (the newest few, company and role), and stays inside the card
+    tip = page.locator(".ins-flow-tip")
+    expect(tip.locator(".ins-tip-list li")).to_have_count(min(screen["n"], insightsflow.NAMES))
+    expect(tip.locator(".ins-tip-co").first).not_to_be_empty()
+    inside = tip.evaluate("t => { const a = t.getBoundingClientRect(), b = t.parentElement.getBoundingClientRect();"
+                          " return a.left >= b.left && a.right <= b.right && a.top >= b.top - 1 &&"
+                          " a.bottom <= b.bottom + 1; }")
+    assert inside
     # reduced motion: the dots are there, and stay where they are
     dots = page.locator(".ins-flow .sk-dot")
     assert dots.count() > 0

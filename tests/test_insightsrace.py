@@ -19,8 +19,10 @@ def test_running_totals_per_week_keep_empty_weeks_and_only_ever_top_groups():
     # the last): left out
     assert [s["name"] for s in companies] == ["Globex", "Umbrella", "Initech"]
     assert companies[0]["n"] == [1, 1, 2] and companies[1]["n"] == [0, 0, 2] and companies[2]["n"] == [1, 1, 1]
-    assert got["series"]["reached"]["company"] == [{"name": "Initech", "n": [1, 1, 1]},
-                                                   {"name": "Umbrella", "n": [0, 0, 1]}]
+    assert [(s["name"], s["n"]) for s in got["series"]["reached"]["company"]] == [("Initech", [1, 1, 1]),
+                                                                                 ("Umbrella", [0, 0, 1])]
+    # each group names the applications behind its count, with the week each came in (oldest first)
+    assert companies[0]["who"] == [[0, "Globex", ""], [2, "Globex", ""]] and companies[2]["who"] == [[0, "Initech", ""]]
     assert got["left_out"]["applied"]["found"] == 1 and got["left_out"]["reached"]["found"] == 0
     assert [s["name"] for s in got["series"]["applied"]["found"]] == ["Greenhouse"]
 

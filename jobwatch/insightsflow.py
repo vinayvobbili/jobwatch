@@ -18,6 +18,7 @@ EXITS = ("rejected", "withdrawn", "waiting")
 REJECTED = {"screen": "Rejected after a screen", "interview": "Rejected after interviews",
             "final": "Rejected after the final"}
 EXIT_LABEL = {"withdrawn": "Withdrew or closed", "waiting": "Still in progress"}
+NAMES = 8  # applications named in a node's tooltip (the newest); its n says how many there are in all
 
 
 def exit_of(r: dict) -> str:
@@ -35,15 +36,21 @@ def path(r: dict) -> list[str]:
     return spine if r["step"] == len(SPINE) - 1 else [*spine, f"{spine[-1]}-{exit_of(r)}"]
 
 
+def who(rows: list[dict], cap: int = NAMES) -> list[list[str]]:
+    """[[company, title]] of the `cap` most recently applied rows, newest first, for a tooltip that says which ones."""
+    newest = sorted(rows, key=lambda r: (r.get("applied") or "", r.get("company") or ""), reverse=True)
+    return [[r.get("company") or "", r.get("title") or ""] for r in newest[:cap]]
+
+
 def _label(node: str) -> str:
     step, _, how = node.partition("-")
     return REJECTED[step] if how == "rejected" else EXIT_LABEL[how]
 
 
 def flow(rows: list[dict]) -> dict:
-    """{nodes: [{id, label, col, kind, parent, n}], links: [{source, target, n}], total}: the spine (applied to offer)
-    and the first split always, the exits further on only when some application took them; each column's nodes in
-    the order drawn, the step that goes on first. A node's n is the applications whose path passes it; a link's n is
+    """{nodes: [{id, label, col, kind, parent, n, who}], links: [{source, target, n}], total}: the spine (applied to
+    offer; who is [[company, title]] of the newest few in a node) and the first split always, the exits further on only when some application took
+    them; each column's nodes in the order drawn, the step that goes on first. A node's n is the applications whose path passes it; a link's n is
     its target's (every node but applied has one way in)."""
     paths = [r.get("path") or path(r) for r in rows]
     count: dict[str, int] = {}
@@ -61,5 +68,7 @@ def flow(rows: list[dict]) -> dict:
             outs = [(f"{before}-{how}", how) for how in EXITS if count.get(f"{before}-{how}")]
             nodes += [{"id": node, "label": _label(node), "col": col, "kind": how, "parent": before, "n": count[node]}
                       for node, how in outs]
+    for n in nodes:
+        n["who"] = who([r for r, p in zip(rows, paths, strict=True) if n["id"] in p])
     links = [{"source": n["parent"], "target": n["id"], "n": n["n"]} for n in nodes if n["parent"]]
     return {"nodes": nodes, "links": links, "total": len(rows)}

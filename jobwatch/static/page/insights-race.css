@@ -1,7 +1,7 @@
 /* Insights' race card (insights-race.js): glossy gradient bars in lanes that slide to their rank and grow, the week
    large behind them, Pip cheering the leader, and the controls under the stage. Bars move by transform and width over
    --race-ms; .still (reduced motion) never moves, and the gloss stays static. */
-.ins-race { margin: 0 0 14px; border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+.ins-race { position: relative; margin: 0 0 14px; border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
 .ins-race-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
 .ins-race-title { display: flex; align-items: center; gap: 12px; }
 .ins-race-title h4 { margin: 0; }
@@ -10,7 +10,8 @@
   background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
 .ins-race-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .ins-race-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
-.ins-race-stage { position: relative; overflow: hidden; border-radius: 14px; margin: 0 0 12px;
+/* --week-room: the right edge the bars stop short of, so the big week (and Pip on a tied lead) is never covered */
+.ins-race-stage { --week-font: clamp(44px, 5.4vw, 80px); --week-room: calc(var(--week-font) * 3.3 + 24px); position: relative; overflow: hidden; border-radius: 14px; margin: 0 0 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); box-shadow: var(--gloss-edge-panel);
   background: radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 45%),
     linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, var(--panel-solid)), var(--panel-solid) 60%); }
@@ -19,12 +20,12 @@
 .ins-race-week { position: absolute; right: 18px; bottom: 10px; text-align: right; pointer-events: none; line-height: 1;
   font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .ins-race-week span { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
-.ins-race-week b { display: block; font-size: clamp(44px, 5.4vw, 80px); font-weight: 850; letter-spacing: -.03em; min-width: 4.2ch;
+.ins-race-week b { display: block; font-size: var(--week-font); font-weight: 850; letter-spacing: -.03em; min-width: 4.2ch;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: .55; }
 .ins-race-week small { display: block; font-size: 13px; font-weight: 650; margin-top: 4px; }
 .ins-race-week.tick b { animation: race-tick .5s cubic-bezier(.2, .7, .2, 1); }
 @keyframes race-tick { 30% { transform: translateY(-3px) scale(1.06); opacity: .8; } }
-.ins-race-bar { position: absolute; left: 0; right: 0; top: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+.ins-race-bar { position: absolute; left: 0; right: 0; top: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 var(--week-room) 0 12px;
   transition: transform var(--race-ms, 0ms) ease-in-out, opacity var(--race-ms, 0ms) ease; will-change: transform; }
 .ins-race-name { flex: 0 0 190px; display: flex; justify-content: flex-end; align-items: center; gap: 7px; min-width: 0;
   font-size: 13.5px; font-weight: 650; }

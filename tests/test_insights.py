@@ -76,6 +76,11 @@ def test_the_flow_splits_applied_by_outcome_and_each_step_by_how_the_ones_that_s
     for n in f["nodes"]:
         out = [x["n"] for x in f["links"] if x["source"] == n["id"]]
         assert not out or sum(out) == n["n"], n["id"]
+    # each node names the newest applications in it (capped), newest first
+    many = insights.mark([row(f"k{i}", company=f"Co{i:02}", applied=f"2026-10-{i + 1:02}") for i in range(12)])
+    big = {n["id"]: n for n in insightsflow.flow(many)["nodes"]}["unseen"]
+    assert big["n"] == 12 and len(big["who"]) == insightsflow.NAMES
+    assert big["who"][0] == ["Co11", "Platform Engineer"] and big["who"][-1] == ["Co04", "Platform Engineer"]
     # nobody yet: the spine and the first split are still there, at zero
     empty = insightsflow.flow([])
     assert [(n["id"], n["n"]) for n in empty["nodes"]] == [

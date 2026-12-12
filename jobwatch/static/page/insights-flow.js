@@ -91,8 +91,8 @@ function insFlowPanel(flow, colors, open, rows) {
       h("div", {}, h("h4", {}, "Where they went"), h("div", { class: "sk-sub" }, "From applied to offer, and where each one stopped")),
       pip),
     insFlow(flow, colors, open, rows),
-    h("p", { class: "ins-note" }, "Widths are to scale; the percent is of the step before. Hover a step or branch for its figures, " +
-      "click it to see the applications."));
+    h("p", { class: "ins-note" }, "Widths are to scale; the percent is of the step before. Hover a step or branch to see which applications " +
+      "are in it, click it to open them all."));
 }
 
 function insFlow(flow, colors, open, rows) {
@@ -134,13 +134,12 @@ function insFlowDraw(flow, colors, open, rows, width, height, tip) {
     "aria-label": `Where your ${total} applications went` }, defs);
   const linkG = insFlowSvg("g", { class: "sk-links" }), dotG = insFlowSvg("g", { class: "sk-dots", "aria-hidden": "true" });
   const nodeG = insFlowSvg("g", { class: "sk-nodes" }), textG = insFlowSvg("g", { class: "sk-text", "aria-hidden": "true" });
-  const place = (e, text) => {
-    tip.textContent = text;
-    tip.hidden = false;
+  // the tooltip: a heading with the count, then the newest applications behind the step or branch (insights-tip.js)
+  let said = "";
+  const place = (e, head, n) => {
+    if (said !== head) { insTipFill(tip, head, n.who || [], n.n); said = head; }
     const box = tip.parentElement.getBoundingClientRect();
-    const x = (e.clientX ?? box.left) - box.left, y = (e.clientY ?? box.top) - box.top;
-    tip.style.left = `${Math.min(Math.max(8, x + 14), box.width - tip.offsetWidth - 8)}px`;
-    tip.style.top = `${Math.max(4, y - tip.offsetHeight - 12)}px`;
+    insTipPlace(tip, box, e.clientX ?? box.left, e.clientY ?? box.top);
   };
   const parts = new Map();  // node id: [its node, its ribbon in, its label]
   // light a node's whole path from Applied, and the branches out of it; dim everything else
@@ -159,9 +158,9 @@ function insFlowDraw(flow, colors, open, rows, width, height, tip) {
       insFlowSvg("stop", { offset: 0, style: `stop-color:${c0}` }), insFlowSvg("stop", { offset: 1, style: `stop-color:${c1}` })));
     const text = `${l.source.label} → ${l.target.label}: ${l.n} (${pct(l.n, l.source.n)}% of ${l.source.label})`;
     const g = insFlowSvg("g", { class: "sk-link" + (l.n ? "" : " zero"), style: `--c:${l.target.col};--fc:${c1}` },
-      insFlowSvg("path", { class: "sk-ribbon", d, fill: `url(#fl${id}-${i})` }, insFlowSvg("title", {}, text)),
+      insFlowSvg("path", { class: "sk-ribbon", d, fill: `url(#fl${id}-${i})` }),
       l.w > 6 ? insFlowSvg("path", { class: "sk-sheen", d, fill: `url(#fls${id})` }) : null);
-    g.addEventListener("pointermove", e => { if (!svg.classList.contains("focus")) focus(l.target); place(e, text); });
+    g.addEventListener("pointermove", e => { if (!svg.classList.contains("focus")) focus(l.target); place(e, text, l.target); });
     g.addEventListener("pointerleave", calm);
     g.addEventListener("click", () => show(l.target));
     parts.get(l.target.id).push(g);
@@ -175,9 +174,9 @@ function insFlowDraw(flow, colors, open, rows, width, height, tip) {
       n.h > 8 ? insFlowSvg("rect", { x: n.x, y: n.y, width: NODE, height: Math.min(n.h, 40), rx: 4, fill: `url(#flg${id})`, class: "sk-gloss" }) : null,
       // a thin node keeps a hit area its label's height, so it is as easy to point at as a big one
       insFlowSvg("rect", { x: n.x - 4, y: n.y + n.h / 2 - Math.max(n.h, 24) / 2, width: NODE + 8, height: Math.max(n.h, 24), class: "sk-hit" }));
-    g.addEventListener("pointermove", e => { if (!svg.classList.contains("focus")) focus(n); place(e, text); });
+    g.addEventListener("pointermove", e => { if (!svg.classList.contains("focus")) focus(n); place(e, text, n); });
     g.addEventListener("pointerleave", calm);
-    g.addEventListener("focus", () => { focus(n); const r = g.getBoundingClientRect(); place({ clientX: r.right, clientY: r.top }, text); });
+    g.addEventListener("focus", () => { focus(n); const r = g.getBoundingClientRect(); place({ clientX: r.right, clientY: r.top }, text, n); });
     g.addEventListener("blur", calm);
     g.addEventListener("click", () => show(n));
     g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n); } });

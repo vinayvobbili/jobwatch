@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 TOP = 8
+WHO = 40  # applications named per group, newest; enough for a bar's tooltip at most weeks without a big payload
 COUNTS = (("applied", "Applications sent"), ("reached", "Reached a person"))
 GROUPS = (("found", "Board / source"), ("domain", "Role kind"), ("company", "Company"))
 MISSING = {"", "unknown", "not recorded", "not known"}
@@ -32,6 +33,7 @@ def series(rows: list[dict], weeks: list[date], what: str, field: str, top: int 
     name), and how many counted rows had no value for `field`."""
     at = {w: i for i, w in enumerate(weeks)}
     per: dict[str, list[int]] = {}
+    who: dict[str, list[list]] = {}
     missing = 0
     for r in rows:
         if not r.get("applied") or not counted(r, what):
@@ -40,14 +42,23 @@ def series(rows: list[dict], weeks: list[date], what: str, field: str, top: int 
         if name.lower() in MISSING:
             missing += 1
             continue
-        per.setdefault(name, [0] * len(weeks))[at[_monday(r["applied"])]] += 1
+        week = at[_monday(r["applied"])]
+        per.setdefault(name, [0] * len(weeks))[week] += 1
+        who.setdefault(name, []).append([week, r.get("company") or "", r.get("title") or "", r["applied"]])
     running = {name: [sum(n[:i + 1]) for i in range(len(n))] for name, n in per.items()}
     ever = set()
     for i in range(len(weeks)):
         ranked = sorted((name for name in running if running[name][i]), key=lambda name: (-running[name][i], name))
         ever.update(ranked[:top])
     order = sorted(ever, key=lambda name: (-running[name][-1], name))
-    return [{"name": name, "n": running[name]} for name in order], missing
+    return [{"name": name, "n": running[name], "who": _who(who[name])} for name in order], missing
+
+
+def _who(entries: list[list]) -> list[list]:
+    """[[week, company, title]] of a group's WHO newest applications, oldest first (the page lists, for the week it
+    shows, the newest of those up to then; `n` says how many there are in all)."""
+    newest = sorted(entries, key=lambda e: (e[3], e[1]), reverse=True)[:WHO]
+    return [e[:3] for e in reversed(newest)]
 
 
 def race(rows: list[dict], top: int = TOP) -> dict:

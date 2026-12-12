@@ -7,6 +7,7 @@
 const INS_RACE_STEP_MS = 1000;  // one week at 1×
 const INS_RACE_ROW = 40;  // px per bar's lane
 const INS_RACE_SPEEDS = [0.5, 1, 2, 4];
+const INS_RACE_NAMES = 8;  // applications named in a bar's tooltip
 const INS_RACE_MIN_WEEKS = 3, INS_RACE_MIN_GROUPS = 2;
 // a colour per group, kept by its place in the final standings, so a bar keeps its colour as it moves
 const INS_RACE_COLORS = ["var(--accent)", "var(--ins-reached)", "var(--s-interviewing)", "var(--ins-open)", "var(--accent-2)",
@@ -77,6 +78,24 @@ function insRaceStage(race, series, card, { what, by, groupLabel }) {
   const scrub = h("input", { type: "range", min: "0", max: String(last), step: "1", "aria-label": "Week" });
   let at = last, timer = 0, playing = false, tween = 0;
   const stepMs = () => INS_RACE_STEP_MS / insRaceView.speed;
+
+  // a bar's tooltip: its count for the week on show, and the newest applications behind it (the company's roles when
+  // grouped by company); insights-tip.js
+  const tip = h("div", { class: "ins-race-tip", role: "tooltip", hidden: true });
+  let said = "";
+  for (const b of bars) {
+    b.el.addEventListener("pointermove", e => {
+      if (b.el.getAttribute("aria-hidden") === "true") return void (tip.hidden = true);
+      const n = b.s.n[at], key = `${b.s.name}|${at}`;
+      if (said !== key) {
+        const who = b.s.who.filter(([w]) => w <= at).reverse().slice(0, INS_RACE_NAMES).map(([, company, title]) => [company, title]);
+        insTipFill(tip, `${b.s.name}: ${n}`, who, n, by === "company", false);
+        said = key;
+      }
+      insTipPlace(tip, card.getBoundingClientRect(), e.clientX, e.clientY);
+    });
+    b.el.addEventListener("pointerleave", () => { tip.hidden = true; });
+  }
 
   const show = (i, animate) => {
     at = i;
@@ -159,5 +178,5 @@ function insRaceStage(race, series, card, { what, by, groupLabel }) {
     (still ? " Motion is reduced, so the scrubber steps week by week." : ""));
   show(last, false);
   setPlay();
-  return [stage, controls, note];
+  return [stage, controls, note, tip];
 }

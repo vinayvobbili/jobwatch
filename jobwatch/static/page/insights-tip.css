@@ -1,0 +1,15 @@
+/* The tooltip the Insights cards share (insights-tip.js): a heading line, then the applications behind a step, branch or
+   bar: company in bold, its role lighter, each on one line that truncates cleanly. It sits inside its card, never wider
+   than the card less a margin, and never takes the pointer. */
+.ins-flow-tip, .ins-race-tip { position: absolute; z-index: 3; pointer-events: none; width: max-content;
+  max-width: min(340px, calc(100% - 16px)); padding: 8px 12px 9px; border-radius: 10px; font-size: 12.5px; line-height: 1.35;
+  color: var(--text); background: var(--panel-solid); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: var(--gloss-edge-panel), 0 10px 24px -12px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .4)); }
+.ins-flow-tip[hidden], .ins-race-tip[hidden] { display: none; }
+.ins-tip-head { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ins-tip-list { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.ins-tip-list li { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ins-tip-co { flex: 0 1 auto; max-width: 62%; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-tip-title { flex: 1 1 0; min-width: 0; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-tip-title.own { color: var(--text); font-weight: 500; }
+.ins-tip-more { margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--accent); }
