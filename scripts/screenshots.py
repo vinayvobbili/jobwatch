@@ -224,6 +224,9 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     page.goto(f"{url}#{tab}")
                     page.wait_for_load_state("networkidle")
                     page.wait_for_timeout(1200)  # let entrance animations settle
+                    # the demo watchlist says `theme: light`, which beats the browser's colour scheme: set the theme
+                    # asked for, or every "dark" shot is a light page
+                    page.evaluate(LOOK_JS, [theme, "standard"])
                     hide_folder(page, folder)
                     name = tab.replace("/", "-")  # "coaching/profile" is coaching-profile-...png
                     page.screenshot(path=out / f"{name}-{theme}-{size}.png", full_page=full_page)
