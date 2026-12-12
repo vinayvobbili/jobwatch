@@ -1,0 +1,45 @@
+"""The Fill Short's timing (scripts/videos/short_fill.py): beats follow one another on the Short's clock, each as long
+as its narration needs, and its burned-in captions cover the spoken line. Nothing here opens a browser or speaks."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+VIDEOS = Path(__file__).resolve().parents[1] / "scripts" / "videos"
+
+
+@pytest.fixture
+def short():
+    pytest.importorskip("playwright")
+    sys.path.insert(0, str(VIDEOS))
+    try:
+        import short_fill
+        import short_layout
+        yield short_fill, short_layout
+    finally:
+        sys.path.remove(str(VIDEOS))
+
+
+def test_beats_run_back_to_back_and_their_captions_cover_the_spoken_line(short):
+    fill, layout = short
+    marks = {"beats": [{"key": "press", "focus": "panel", "start": 1.0, "end": 4.0},
+                       {"key": "fill", "focus": "form", "start": 4.5, "end": 9.0},
+                       {"key": "why", "focus": "form", "start": 9.2, "end": 11.0},
+                       {"key": "edit", "focus": "form", "start": 12.0, "end": 20.0},
+                       {"key": "next", "focus": "form", "start": 24.0, "end": 29.0}],
+             "boxes": [{"name": "press", "at": 1.5, "box": {"x": 30, "y": 160, "width": 470, "height": 50}},
+                       {"name": "tag", "at": 9.5, "box": {"x": 400, "y": 40, "width": 70, "height": 20}}]}
+    spoken = {"press": 2.0, "fill": 4.5, "why": 3.8, "edit": 5.0, "next": 2.0, "end": 4.0}
+    beats, total = fill.plan(marks, spoken)
+
+    assert [b.start for b in beats[1:]] == [sum(b.seconds for b in beats[:i]) for i in range(1, 5)]
+    assert total == pytest.approx(sum(b.seconds for b in beats))
+    assert all(b.seconds * layout.FPS == pytest.approx(round(b.seconds * layout.FPS)) for b in beats)
+    assert all(b.seconds >= spoken[b.key] for b in beats)  # a beat never ends before its voice does
+    for beat in beats:
+        assert beat.cues[0][0] == 0 and beat.cues[-1][1] == pytest.approx(spoken[beat.key])
+        assert all(len(text) <= fill.CUE_CHARS for _, _, text in beat.cues)
+    ring = beats[0].rings[0].box  # the panel's button, in the frame's pixels
+    assert ring["x"] == pytest.approx(layout.PAGE_AT[0] + 30 * layout.SCALE)
+    assert 20 <= total <= 35 - fill.END_FLOOR

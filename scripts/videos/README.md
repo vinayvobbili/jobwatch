@@ -52,6 +52,10 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `frame.py` | The browser window the recordings sit in, and the crossfade from the turn into the app |
 | `narration_check.py` | Does each video say what its script says (lengths, and with `media-text` the words): `python scripts/videos/narration_check.py --out DIR` |
 | `prepare_demo.py` | Made-up answers for the Prepare dialog (no resume-kit, no model) |
+| `short_fill.py` | YouTube Short 1, "One-press Fill on a form" (1080 x 1920, about 33 s): story, narration, captions and the build (`python scripts/videos/short_fill.py build`, then `--reuse-recording` to redo the look without filming again) |
+| `short_record.py` | The Short's pictures: the real extension on the demo form in headless Chromium, the form's tab and the side panel recorded one page each, zoomed in Chrome so the text is drawn at its final size |
+| `short_art.py`, `short_art.css` | The Short's background, overlay (headline, address bar, rings, Pip, stickers, captions) and end card, as HTML on the Short's clock |
+| `short_layers.py`, `short_layout.py` | Stepping an HTML animation into frames (with alpha) and layering background, recording and overlay with ffmpeg; where everything sits in the 9:16 frame |
 | `captions.py` | `NAME.vtt` from the narration and the rendered segments' lengths; run alone it captions videos already rendered, with no re-render (`python scripts/videos/captions.py`, then `publish.py --captions-only`) |
 
 The story follows slidecast's shape, warmed: a silent title card, a warm opening (a bright emoji and a smiling Pip while
