@@ -12,6 +12,7 @@ VIDEOS = Path(__file__).resolve().parents[1] / "scripts" / "videos"
 @pytest.fixture
 def short():
     pytest.importorskip("playwright")
+    pytest.importorskip("slidecast")  # the video extra: not in CI's environment
     sys.path.insert(0, str(VIDEOS))
     try:
         import short_fill
