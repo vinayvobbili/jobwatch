@@ -53,6 +53,9 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `narration_check.py` | Does each video say what its script says (lengths, and with `media-text` the words): `python scripts/videos/narration_check.py --out DIR` |
 | `prepare_demo.py` | Made-up answers for the Prepare dialog (no resume-kit, no model) |
 | `short_fill.py` | YouTube Short 1, "One-press Fill on a form" (1080 x 1920, about 33 s): story, narration, captions and the build (`python scripts/videos/short_fill.py build`, then `--reuse-recording` to redo the look without filming again) |
+| `short_build.py` | What every Short shares: the beats on the clock, the layers, voice and music, the poster and the `.vtt` (the caption track to upload; burned-in captions are off unless `--burn-captions`). Each Short opens with a hook line about the pain, then the feature. `dry` records a still after each beat |
+| `short_page.py` | The pictures of a Short about jobwatch's own page: the seeded demo on a port of its own, recorded at the card's size with the page zoomed |
+| `short_score.py`, `short_resume.py`, `short_prep.py` | Shorts 2 to 4 (fit score and why, tailored resume and the ATS check, interview prep and a mock interview): each one's story, narration and build (`python scripts/videos/short_score.py build`) |
 | `short_record.py` | The Short's pictures: the real extension on the demo form in headless Chromium, the form's tab and the side panel recorded one page each, zoomed in Chrome so the text is drawn at its final size |
 | `short_art.py`, `short_art.css` | The Short's background, overlay (headline, address bar, rings, Pip, stickers, captions) and end card, as HTML on the Short's clock |
 | `short_layers.py`, `short_layout.py` | Stepping an HTML animation into frames (with alpha) and layering background, recording and overlay with ffmpeg; where everything sits in the 9:16 frame |

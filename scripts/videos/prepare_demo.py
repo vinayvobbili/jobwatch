@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import time
 
-from jobwatch import ats, cover, prepare, tailor
+from jobwatch import ats, cover, mock, prepare, tailor
 
 PDF = b"%PDF-1.4\n% a made-up resume, tailored for the demo job\n%%EOF\n"
 LETTER = ("Hello {company} team,\n\nAt Globex I built the evaluation harness and the Python services other teams ship "
@@ -49,6 +49,18 @@ def fake_check(cfg, store, key, resume=None, plans=True) -> dict:
     return result
 
 
+def fake_act(cfg, store, key, action, term, said="") -> dict:
+    """Adding a missing keyword (the Short's step): the resume is "rebuilt" and the check comes back with every term
+    found; taking it off again (the toast's Undo) brings the miss back."""
+    time.sleep(1.0)
+    result = fake_check(cfg, store, key)
+    if action in ("add", "confirm"):
+        added = {"term": term, "kind": "nice", "count": 1}
+        result.update(found=[*result["found"], added], missing=[], found_n=8, score=100,
+                      first={"found": 7, "total": 8, "at": ""})
+    return {**result, "did": {"action": action, "term": term, "line": f"Skills: {term}"}}
+
+
 def fake_draft(cfg, store, key, tone=cover.DEFAULT_TONE, emphasis="", prefer=None) -> dict:
     time.sleep(1.2)
     job, _ = store.find(key)
@@ -56,9 +68,28 @@ def fake_draft(cfg, store, key, tone=cover.DEFAULT_TONE, emphasis="", prefer=Non
     return {**saved, "drafted": True, "warnings": []}
 
 
+FEEDBACK = ("**What landed.** You named the serving layer, the language and how long you ran it. That is a clear, "
+            "believable start.\n\n**What's missing.** The posting asks about GPU serving. Add a real example of it, "
+            "and what changed because of your work.\n\n")
+IMPROVED = ("I built and ran the serving layer for our models, in Python, for five years. I'd like to bring that "
+            "platform work to Initech.")
+
+
+def fake_feedback(session, question, answer):
+    """Mock-interview feedback as the page streams it: a few words at a time, then the tightened answer (made up, and
+    only from what the demo's answer says)."""
+    words = FEEDBACK.split(" ")
+    for i in range(0, len(words), 3):
+        time.sleep(0.12)
+        yield " ".join(words[i:i + 3]) + " "
+    yield {"improved": IMPROVED, "note": ""}
+
+
 def stub() -> None:
     """Answer the Prepare dialog's steps with the made-up results, for this process (the served demo)."""
     tailor.ready = lambda setting: True
     tailor.tailor = fake_tailor
     ats.check = fake_check
+    ats.act = fake_act
+    mock.feedback = fake_feedback
     cover.draft = fake_draft

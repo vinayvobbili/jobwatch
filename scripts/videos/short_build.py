@@ -1,0 +1,164 @@
+"""The build every Short shares: the beats on the Short's clock from what was recorded and how long each line of
+narration takes, the layers (background, overlay, recording) put together, the narration and music laid under them, the
+poster and the .vtt written. A Short is a `Spec` (what it says and shows) and a function that records its pictures.
+
+Every Short opens with a "hook" beat (one short sentence about the pain, over the page before anything happens), then
+the feature's own beats. Burned-in captions are off by default (viewers switch on the .vtt as the caption track);
+`Spec.burn_captions`, or `--burn-captions` on a Short's command, puts them back.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import captions  # noqa: E402
+import short_art as art  # noqa: E402
+import short_layers as layers  # noqa: E402
+import short_layout as layout  # noqa: E402
+from common import EXTENSION_TOOLS  # noqa: E402
+
+sys.path.insert(0, str(EXTENSION_TOOLS))
+from demo_video import make_tts  # noqa: E402
+
+SHORTS = Path.home() / "work" / "shorts"
+BACKGROUND_FPS = 10
+CUE_CHARS = 44  # a caption is at most this many letters: one or two short lines on a phone
+END_FLOOR = 4.0
+
+
+@dataclass
+class Spec:
+    """What a Short says and shows. Keys are the beats' names, in the order the recording marks them."""
+
+    slug: str  # file stem under ~/work/shorts, and the work folder
+    narration: dict  # beat key (and "end") -> the spoken line
+    headlines: dict  # beat key -> HTML, <b> marks the gradient phrase
+    poses: dict  # beat key -> Pip's pose
+    stickers: Callable[[str], list]  # beat key -> the pills under the card
+    rings: dict = field(default_factory=dict)  # beat key -> [(box name, seconds into the beat)]
+    seconds: dict = field(default_factory=dict)  # beat key -> least seconds to record
+    end_headline: str = "Less typing.<br><b>More applying.</b>"
+    end_chips: tuple = ("Free", "Open source", "On your computer")
+    poster: tuple = ("", 3.0)  # beat key, seconds into it (negative: before its end)
+    address: str = ""  # the card's address bar for beats whose page is not the side panel
+    burn_captions: bool = False
+
+
+def frames_of(seconds: float) -> float:
+    return round(seconds * layout.FPS) / layout.FPS
+
+
+def cues_for(text: str, spoken: float) -> list:
+    """Caption cues (start, end, text) for a line spoken from the start of its beat, the time shared by letters."""
+    parts = captions.split_text(text, CUE_CHARS)
+    total = sum(len(p) for p in parts)
+    cues, at = [], 0.0
+    for part in parts:
+        end = at + spoken * len(part) / total
+        cues.append((at, end, part))
+        at = end
+    return cues
+
+
+def plan(spec: Spec, marks: dict, spoken: dict) -> tuple[list, float]:
+    """The beats on the Short's clock, and the seconds they add up to (the end card comes after)."""
+    beats, clock = [], 0.0
+    notes = {b["name"]: b for b in marks["boxes"]}
+    for mark in marks["beats"]:
+        key = mark["key"]
+        seconds = frames_of(max(mark["end"] - mark["start"], spoken[key] + 0.4))
+        beat = art.Beat(key, mark["focus"], clock, seconds, spec.headlines[key], spec.poses[key],
+                        cues_for(spec.narration[key], spoken[key]), spec.stickers(key), address=spec.address)
+        for name, at, *until in spec.rings.get(key, []):  # (box name, seconds in[, seconds until])
+            beat.rings.append(art.Ring(layout.to_frame(notes[name]["box"]), at=at, until=until[0] if until else None))
+        beats.append(beat)
+        clock += seconds
+    return beats, clock
+
+
+def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Path, voice: str, reuse: bool) -> Path:
+    import slidecast
+    from playwright.sync_api import sync_playwright
+
+    work.mkdir(parents=True, exist_ok=True)
+    tts = make_tts(voice)
+    narration = spec.narration
+    spoken = {key: tts.synthesize(text, work / f"measure-{key}.wav") or 0.0 for key, text in narration.items()}
+    if not (reuse and (work / "marks.json").exists()):
+        seconds = {k: spec.seconds[k] if spoken[k] + 0.5 < spec.seconds[k] else spoken[k] + 0.5 for k in spec.seconds}
+        record(work, seconds)
+    marks = json.loads((work / "marks.json").read_text())
+    beats, total = plan(spec, marks, spoken)
+    end_seconds = frames_of(max(spoken["end"] + 0.9, END_FLOOR))
+    ffmpeg = slidecast.find_ffmpeg()
+    clips = work / "clips"
+    shutil.rmtree(clips, ignore_errors=True)
+    clips.mkdir()
+    mask = layers.corner_mask(work / "mask.png", layout.PAGE_PX, layout.RADIUS)
+    end_cues = cues_for(narration["end"], spoken["end"])
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            bg, fg = work / "bg", work / "fg"
+            for folder in (bg, fg):
+                shutil.rmtree(folder, ignore_errors=True)
+            print(f"rendering {total:.1f} s of background and overlay", flush=True)
+            layers.animate(browser, art.background(), bg, seconds=total + 0.5, fps=BACKGROUND_FPS, transparent=False)
+            layers.animate(browser, art.overlay(beats, total, spec.burn_captions), fg, seconds=total,
+                           fps=layout.FPS, transparent=True)
+            files = []
+            for beat, mark in zip(beats, marks["beats"], strict=True):
+                files.append(layers.compose(clips / f"{beat.key}.mp4", seconds=beat.seconds, fps=layout.FPS,
+                                            background=bg, background_fps=BACKGROUND_FPS, overlay=fg, start=beat.start,
+                                            recording=work / f"{beat.focus}.mp4", recording_start=mark["start"],
+                                            mask=mask))
+            reel = slidecast.Reel(width=layout.W, height=layout.H, fps=layout.FPS, tts=tts,
+                                  renderer=slidecast.PlaywrightRenderer(browser=browser),
+                                  music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=2.5, duck=True,
+                                                        style="upbeat"),
+                                  lead_in=0, loudness=-16, close_on_title=False)
+            for beat, clip in zip(beats, files, strict=True):
+                reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
+            reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else []),
+                              narration["end"], seconds=end_seconds, tail_pad=0.6, min_duration=end_seconds)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
+        finally:
+            browser.close()
+    cues = [(beat.start + a, beat.start + b, text) for beat in beats for a, b, text in beat.cues]
+    cues += [(total + a, total + b, text) for a, b, text in end_cues]
+    out.with_suffix(".vtt").write_text(captions.vtt(cues), encoding="utf-8")
+    shot = next(b for b in beats if b.key == spec.poster[0])
+    slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"), at=(shot.start + spec.poster[1]) if spec.poster[1] >= 0 else shot.end + spec.poster[1],
+                           ffmpeg=ffmpeg)
+    return out
+
+
+def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | None = None, doc: str = "") -> None:
+    """The command every Short has: `build [--work DIR] [--out MP4] [--voice V] [--reuse-recording]
+    [--burn-captions]`."""
+    ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["build", "dry"], help="dry: record a still after each beat, no video")
+    ap.add_argument("--work", type=Path, default=SHORTS / "work" / spec.slug)
+    ap.add_argument("--out", type=Path, default=SHORTS / f"{spec.slug}.mp4")
+    ap.add_argument("--voice", default="kokoro", help="'kokoro' (the house voice), a macOS voice, or 'silent'")
+    ap.add_argument("--reuse-recording", action="store_true", help="cut the recording already in --work")
+    ap.add_argument("--burn-captions", action="store_true", help="draw the captions into the picture (default: off)")
+    args = ap.parse_args(argv)
+    spec.burn_captions = args.burn_captions
+    work, out = args.work.expanduser().resolve(), args.out.expanduser().resolve()
+    if args.command == "dry":
+        seconds = {k: max(v, 3.0) for k, v in spec.seconds.items()}
+        marks = record(work, seconds, True)
+        print(f"{len(marks['beats'])} beats; stills in {work / 'stills'}")
+        return
+    print(f"Wrote {build(spec, record, work, out, args.voice, args.reuse_recording)}")

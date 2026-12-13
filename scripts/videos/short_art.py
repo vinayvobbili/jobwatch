@@ -56,6 +56,7 @@ class Beat:
     cues: list = field(default_factory=list)  # (start, end, text), seconds into the beat
     stickers: list = field(default_factory=list)
     rings: list = field(default_factory=list)
+    address: str = ""  # the bar's address for a page that is not the side panel (default: the demo form's)
 
     @property
     def end(self) -> float:
@@ -95,7 +96,7 @@ def bar(beat: Beat) -> str:
     if beat.focus == "panel":
         inside = (f'<div class="panel-title"><img src="{ICON}" alt="">jobwatch <small>side panel</small></div>')
     else:
-        inside = (f'<div class="url"><i>&#128274;</i>{FORM_ADDRESS}</div>'
+        inside = (f'<div class="url"><i>&#128274;</i>{beat.address or FORM_ADDRESS}</div>'
                   f'<div class="puzzle"><img src="{ICON}" alt=""></div>')
     return f'<div class="at bar-fg" {when(beat.start, beat.end)}>{dots}{inside}</div>'
 
@@ -119,9 +120,9 @@ def captions(cues: list, offset: float) -> str:
                    f'{html.escape(text)}</span></div>' for a, b, text in cues)
 
 
-def overlay(beats: list[Beat], total: float) -> str:
+def overlay(beats: list[Beat], total: float, burn_captions: bool = False) -> str:
     """Everything above the recordings, for the whole Short: brand, headlines, the card's bar, rings, Pip, stickers,
-    the sweep between beats, and the captions."""
+    the sweep between beats, and (burn_captions) the captions."""
     parts = [f'<div class="at brand" style="--t:0s;--e:{total + 5:.2f}s"><img src="{ICON}" alt="">'
              f'{store_assets.wordmark()}</div>']
     for i, beat in enumerate(beats):
@@ -134,7 +135,8 @@ def overlay(beats: list[Beat], total: float) -> str:
         parts.append(sticker_row(beat))
         if i:
             parts.append(f'<div class="wipe" style="--t:{beat.start - .05:.3f}s"></div>')
-        parts.append(captions(beat.cues, beat.start))
+        if burn_captions:
+            parts.append(captions(beat.cues, beat.start))
     return chrome("".join(parts), "fg")
 
 

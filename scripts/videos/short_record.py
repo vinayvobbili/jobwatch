@@ -42,7 +42,7 @@ EDITED = film.EDITED
 NEXT_DRAFT = film.NEXT_DRAFT
 CALM = "#auto-read { display: none !important; }"  # the panel's card about reading postings: not this story's
 SETTLE = 1.2
-SECONDS = {"press": 3.6, "fill": 6.5, "why": 4.5, "edit": 8.0, "next": 5.0}  # at least this long; see short_fill
+SECONDS = {"hook": 3.0, "press": 3.6, "fill": 6.5, "why": 4.5, "edit": 8.0, "next": 5.0}  # at least this long; see short_fill
 
 
 @dataclass
@@ -107,6 +107,10 @@ def scroll_above(rec: Recorder, element: str, room: float, seconds: float) -> No
 def story(t: Take, seconds: dict) -> None:
     """The beats, in order. `seconds` is how long each lasts (its narration and a breath)."""
     f, p = t.form, t.panel
+    t.beat("hook", "form")  # the empty form, while the pain is named
+    t.hold_to(seconds["hook"])
+    t.end()
+
     t.beat("press", "panel")  # the one button, then the press
     button = p._locator("#lead-go").bounding_box()
     t.note("press", button)
