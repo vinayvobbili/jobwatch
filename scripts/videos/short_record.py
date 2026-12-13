@@ -42,7 +42,7 @@ EDITED = film.EDITED
 NEXT_DRAFT = film.NEXT_DRAFT
 CALM = "#auto-read { display: none !important; }"  # the panel's card about reading postings: not this story's
 SETTLE = 1.2
-SECONDS = {"hook": 3.0, "press": 3.6, "fill": 6.5, "why": 4.5, "edit": 8.0, "next": 5.0}  # at least this long; see short_fill
+SECONDS = {"hook": 3.0, "press": 3.6, "fill": 6.5, "why": 4.5, "edit": 8.0, "next": 5.0}  # at least this long
 
 
 @dataclass

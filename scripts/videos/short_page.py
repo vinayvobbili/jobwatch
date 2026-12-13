@@ -28,7 +28,8 @@ from common import demo_running  # noqa: E402
 from slidecast.recorder import Recorder  # noqa: E402
 
 ZOOM = 1.4  # the page lays out at the card's width over this: 720 CSS px, a narrow desktop window
-ZOOM_SCRIPT = f"document.addEventListener('DOMContentLoaded', () => {{ document.documentElement.style.zoom = {ZOOM}; }});"
+ZOOM_SCRIPT = ("document.addEventListener('DOMContentLoaded', () => "
+               f"{{ document.documentElement.style.zoom = {ZOOM}; }});")
 SETTLE = 1.2
 # the page's toast would sit over the buttons the story presses (and say "Prepared ..." beside the headline)
 NO_TOAST = ("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
@@ -86,7 +87,8 @@ def crop(src: Path, out: Path, start: float) -> None:
 def record_page(work: Path, seconds: dict, story: Callable, *, kind: str, start: str, prepare: Callable | None = None,
                 dry: bool = False) -> dict:
     """Seed the demo (`kind`: "plain", "more" or "apply", as common.demo_running), open `start` (a tab) and run the
-    story on it; returns what marks.json holds. `prepare(page)` runs off camera once the page has loaded. dry: stills."""
+    story on it; returns what marks.json holds. `prepare(page)` runs off camera once the page has loaded.
+    dry: stills."""
     work.mkdir(parents=True, exist_ok=True)
     raw = work / "raw"
     shutil.rmtree(raw, ignore_errors=True)

@@ -1,4 +1,5 @@
-"""YouTube Short 4: "Interview prep, and a mock interview". About 38 seconds, 1080 x 1920, narrated; captions are the .vtt.
+"""YouTube Short 4: "Interview prep, and a mock interview". About 40 seconds, 1080 x 1920, narrated;
+captions are the .vtt.
 
     python scripts/videos/short_prep.py build [--work DIR] [--out MP4] [--voice kokoro|silent] [--reuse-recording]
                                                 [--burn-captions]
@@ -109,7 +110,8 @@ def story(t: page.Take, seconds: dict) -> None:
     go = rec.page.get_by_role("button", name="Get feedback")
     rec.click(go, after=0.4)
     rec.page.get_by_text("Tightened answer").first.wait_for(timeout=20000)
-    rec.page.get_by_text("Tightened answer").first.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'smooth' })")
+    rec.page.get_by_text("Tightened answer").first.evaluate(
+        "el => el.scrollIntoView({ block: 'center', behavior: 'smooth' })")
     t.look("fb")
     t.hold_to(seconds["feedback"])
     t.end()

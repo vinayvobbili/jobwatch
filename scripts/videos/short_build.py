@@ -138,8 +138,9 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     cues += [(total + a, total + b, text) for a, b, text in end_cues]
     out.with_suffix(".vtt").write_text(captions.vtt(cues), encoding="utf-8")
     shot = next(b for b in beats if b.key == spec.poster[0])
-    slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"), at=(shot.start + spec.poster[1]) if spec.poster[1] >= 0 else shot.end + spec.poster[1],
-                           ffmpeg=ffmpeg)
+    offset = spec.poster[1]
+    slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"),
+                           at=shot.start + offset if offset >= 0 else shot.end + offset, ffmpeg=ffmpeg)
     return out
 
 

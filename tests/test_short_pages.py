@@ -1,5 +1,5 @@
-"""Shorts 2 to 4 (scripts/videos/short_score.py, short_resume.py, short_prep.py): each opens with its hook, the beats keep
-the order of the story, every beat has the words and pictures the build asks for, and each stays under 40 seconds.
+"""Shorts 2 to 4 (scripts/videos/short_score.py, short_resume.py, short_prep.py): each opens with its hook, the beats
+keep the order of the story, every beat has the words and pictures the build asks for, and each stays under 40 seconds.
 Nothing here opens a browser or speaks."""
 
 import sys

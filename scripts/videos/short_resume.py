@@ -1,4 +1,5 @@
-"""YouTube Short 3: "A tailored resume, and the ATS check". About 38 seconds, 1080 x 1920, narrated; captions are the .vtt.
+"""YouTube Short 3: "A tailored resume, and the ATS check". About 34 seconds, 1080 x 1920, narrated;
+captions are the .vtt.
 
     python scripts/videos/short_resume.py build [--work DIR] [--out MP4] [--voice kokoro|silent] [--reuse-recording]
                                                   [--burn-captions]
@@ -6,8 +7,8 @@
 
 The story: tweaking a resume for every posting (the hook), Prepare on a queued job, the tailored resume built from
 confirmed facts, the keyword check with one term missing, and adding it. The pictures are the real jobwatch page and its
-Prepare dialog on the made-up demo; what resume-kit and the checker would answer is canned (prepare_demo.py), so no one's
-real resume is touched. Made-up data only (Initech, round figures).
+Prepare dialog on the made-up demo; what resume-kit and the checker would answer is canned (prepare_demo.py), so no
+one's real resume is touched. Made-up data only (Initech, round figures).
 """
 
 from __future__ import annotations
