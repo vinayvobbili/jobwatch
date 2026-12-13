@@ -3301,6 +3301,7 @@ class App:
             return {"key": job.key, "company": job.display_company, "title": job.title, "can_tailor": can,
                     "tailor_setup": None if can else tailor.SETUP, "resume": name,
                     "resume_review": {k: saved["resume"][k] for k in ("auto_draft", "wording")} if name else None,
+                    "resume_made": saved["resume"]["made"] if name else None,
                     "ats": saved.get("ats"),
                     "cover": saved.get("cover"), "tones": list(cover.TONES),
                     "score": resumescore.state(store.package(job.key)),

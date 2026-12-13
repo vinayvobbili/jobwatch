@@ -8,6 +8,8 @@
   marked closed and nothing is built (**Prepare anyway**, or `--anyway`, if the check is wrong). When it can't be
   confirmed, you get the link and choose: **I checked, prepare it**, **Skip** or **Mark closed**. A look that found
   the job open in the last 4 hours is enough.
+- New: **the Prepare dialog says when each thing was made.** The resume, keyword check, resume score and cover letter
+  show their date and time (and their age once a day old), and one that is older than what it was made from says so.
 - Changed: **Settings explains and checks "Hide postings older than (days)"** (`filters.max_age_days`). Its help says
   what it hides (job-alert and hand-added jobs older than that many days; nothing is deleted, and raising it brings
   them back; company-board jobs are never affected; a job with no posting date counts from the day jobwatch first saw

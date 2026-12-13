@@ -3,6 +3,7 @@
 so none of these tests fakes a model."""
 
 import json
+import os
 
 import pytest
 
@@ -74,15 +75,31 @@ def test_a_failed_check_keeps_nothing(ctx):
     assert card(path, job.key)["prepare"] == {}
 
 
+def test_a_letter_from_before_the_resume_was_built_reads_older(ctx):
+    cfg, store, job, _ = ctx
+    cover.save(store, job.key, LETTER, "direct", "", "m")
+    name = store.package(job.key).attach("Jordan_Rivera_Resume_Initech.pdf", b"%PDF-1 fake", "resume")
+    built = store.package(job.key).file(name)["added"]
+    assert prepare.older_than("2026-01-05T09:00:00+00:00", built)
+    assert not prepare.older_than(built, built) and not prepare.older_than("", built)
+    got = prepare.state(cfg, store, job, name)
+    assert got["resume"]["made"] == built and got["cover"]["made"]
+    path = cover.folder(store, job.key) / "v1.md"
+    os.utime(path, (0, 0))  # as if written long before the build
+    assert prepare.state(cfg, store, job, name)["cover"]["behind_resume"] is True
+
+
 def test_the_newest_letter_version_and_the_kept_resume_come_with_the_queue(ctx):
     _, store, job, path = ctx
     store.package(job.key).attach("Jordan_Rivera_Resume_Initech.pdf", b"%PDF-1 fake", "resume")
     cover.save(store, job.key, LETTER, "direct", "", "m")
     cover.save(store, job.key, LETTER + "Plain words fill it out.\n", "warm", "", "m")
     saved = card(path, job.key)["prepare"]
+    assert saved["resume"].pop("made")
     assert saved["resume"] == {"state": "ok", "label": "Resume", "name": "Jordan_Rivera_Resume_Initech.pdf",
                                "auto_draft": False, "wording": None}
     day = saved["cover"].pop("at")
+    assert saved["cover"].pop("made") and saved["cover"].pop("behind_resume") is False
     assert saved["cover"] == {"version": 2, "tone": "warm", "words": len(LETTER.split()) + 5, "edited": False,
                               "flags": 0}
     assert day[:2] == "20"  # the day it was drafted

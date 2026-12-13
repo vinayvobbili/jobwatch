@@ -1,7 +1,7 @@
 """Screenshot the Prepare dialog's still-open look on made-up jobs: a posting found closed, and one that can't be
-confirmed. Light and dark.
+confirmed; then the rows' "made on" lines, on a letter written before its resume was built. Light and dark.
 
-    python scripts/prepare_open_shots.py -o shots/    # open-STATE-THEME.png
+    python scripts/prepare_open_shots.py -o shots/    # open-STATE-THEME.png, made-THEME.png
 
 It writes its own watchlist and state in a temporary folder; the look's answer is made up, so no board is checked and
 no model is called.
@@ -10,13 +10,16 @@ no model is called.
 from __future__ import annotations
 
 import argparse
+import os
 import tempfile
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from screenshots import serving
 
-from jobwatch import stillopen
+from jobwatch import config, cover, stillopen
+from jobwatch.store import Store
 from jobwatch.web import App
 
 WATCHLIST = "companies:\n  - greenhouse:globex\nstate: state.db\ncache: cache\nfetch_every: off\n"
@@ -34,6 +37,15 @@ def seed(folder: Path) -> tuple[Path, dict[str, str]]:
     for company, title, _ in JOBS:
         link = f"https://careers.{company.lower()}.example/jobs/1"
         keys[company] = app.post_add({"company": company, "title": title, "status": "queued", "url": link})["key"]
+    store = Store(config.load(path).state)
+    try:  # a letter from four days ago, then a resume built since
+        key = keys["Initech"]
+        cover.save(store, key, "Hello Initech team,\n\nThank you for your time.\n", "direct", "", "m")
+        then = time.time() - 4 * 86400
+        os.utime(cover.folder(store, key) / "v1.md", (then, then))
+        store.package(key).attach("Jordan_Rivera_Resume_Initech.pdf", b"%PDF-1 made up", "resume")
+    finally:
+        store.close()
     return path, keys
 
 
@@ -73,6 +85,13 @@ def main() -> None:
                     page.locator(f'.prep-gate[data-state="{state}"]').wait_for()
                     page.wait_for_timeout(900)  # let entrance animations settle
                     page.screenshot(path=args.out / f"open-{state}-{theme}.png")
+                page.goto("about:blank")
+                page.goto(f"{url}#queue")
+                page.locator(f'[id="job-{keys["Initech"]}"] .prepare-go').click()
+                page.locator('.prep-act[data-act="cover"] .pa-stale').wait_for()
+                page.locator('.prep-act[data-act="cover"]').scroll_into_view_if_needed()
+                page.wait_for_timeout(900)
+                page.screenshot(path=args.out / f"made-{theme}.png")
                 for e in errors:
                     print(f"{theme}: page error: {e}")
                 page.close()

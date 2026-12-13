@@ -74,20 +74,34 @@ def saved_ats(cfg: Config, store: Store, job: Job, raw: bool = False) -> dict | 
     return {**{k: v for k, v in saved.items() if k not in ("posting", "resume")}, "older": older}
 
 
+def older_than(made: str, built: str) -> bool:
+    """Whether something made at `made` is from before the resume built at `built` (ISO times; the rule
+    resumescore.state goes by for a score). False when either time isn't known."""
+    if not made or not built:
+        return False
+    # to the second: a letter's time is kept no finer than that
+    return datetime.fromisoformat(made) < datetime.fromisoformat(built).replace(microsecond=0)
+
+
 def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
     """The saved Prepare results of a job, one key per step that has one (none when nothing is saved):
-    resume {state, label, name, auto_draft, wording}, ats (see saved_ats), cover {version, tone, words, at, edited,
-    flags (claim sentences that don't trace to the resume, see claims.py)}. The resume's state is "review" while it is
-    an auto draft: its headline and summary weren't written for this job and nobody approved them (tailor.py)."""
+    resume {state, label, name, auto_draft, wording, made (when the kept PDF was built)}, ats (see saved_ats), cover
+    {version, tone, words, at (the day), made (the time), edited, flags (claim sentences that don't trace to the
+    resume, see claims.py), behind_resume (written before the kept resume was built)}. The resume's state is "review"
+    while it is an auto draft: its headline and summary weren't written for this job and nobody approved them
+    (tailor.py)."""
     out: dict = {}
+    built = ""
     if resume_name:
         kept = store.package(job.key).file(resume_name)
         auto = bool(kept.get("auto_draft"))
+        built = kept.get("added", "")
         out["resume"] = {"state": "review" if auto else "ok", "label": "Resume", "name": resume_name,
-                         "auto_draft": auto, "wording": kept.get("wording")}
+                         "auto_draft": auto, "wording": kept.get("wording"), "made": built}
     if ats := saved_ats(cfg, store, job):
         out["ats"] = ats
     if letter := cover.latest(store, job.key):
         out["cover"] = {"version": letter["version"], "tone": letter["tone"], "words": letter["words"],
-                        "at": letter["drafted"], "edited": letter["edited"], "flags": letter["flags"]}
+                        "at": letter["drafted"], "edited": letter["edited"], "flags": letter["flags"],
+                        "made": letter["made"], "behind_resume": older_than(letter["made"], built)}
     return out

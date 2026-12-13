@@ -28,7 +28,7 @@ import hashlib
 import json
 import re
 import textwrap
-from datetime import date
+from datetime import date, datetime
 from itertools import zip_longest
 from pathlib import Path
 
@@ -136,7 +136,9 @@ def latest(store: Store, job_key: str) -> dict | None:
     changed = bool(meta.get("digest")) and meta["digest"] != _digest(letter)
     return {"version": n, "tone": meta.get("tone", ""), "drafted": meta.get("drafted", ""),
             "words": len(letter.split()), "edited": changed or meta.get("model") == EDITED,
-            "flags": sum(map(claims.flagged, meta.get("claims", [])))}
+            "flags": sum(map(claims.flagged, meta.get("claims", []))),
+            # when its file was last written: "drafted" above is only the day
+            "made": datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds")}
 
 
 def versions(store: Store, key: str) -> list[dict]:

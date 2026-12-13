@@ -179,7 +179,6 @@ function openPrepare(ctl) {
   const tone = h("select", { "aria-label": "Tone of the new letter" });
   const emphasis = h("input", { type: "text", "aria-label": "What the new letter leans on", maxlength: 300,
     placeholder: "Lean on… (optional)" });
-  const day = stamp => stamp ? fmtDay(String(stamp).slice(0, 10)) : "";
   // The score's state, the page's own start counted until the background run has said it is running.
   const scoring = () => state.score.running
     || (Date.now() - (ctl.scoreStarted || 0) < 15000 && !state.score.score && !state.score.error);
@@ -207,13 +206,17 @@ function openPrepare(ctl) {
     const working = busyOn(id), why = !working && (PREP_FAILED.get(key) || {})[id], panel = ctl.panels[id]?.el;
     // a failure is said once, by the row; a panel with nothing but that same failure stays out
     const result = panel && (!why || panel.querySelector("textarea")) ? panel : null;
-    return h("section", { class: "prep-act", "data-act": id, "data-tone": working ? "run" : why ? "bad" : tone_, "aria-label": name },
+    const when = working ? { made: "", stale: "" } : preparedWhen(id, state);
+    const shade = working ? "run" : why ? "bad" : when.stale && tone_ !== "review" ? "old" : tone_;
+    return h("section", { class: "prep-act", "data-act": id, "data-tone": shade, "aria-label": name },
       h("div", { class: "pa-ico", "aria-hidden": "true" }, icon(ico, 20)),
       h("div", { class: "pa-main" },
         h("h3", {}, name),
         h("p", { class: "pa-what" }, what),
         h("p", { class: "pa-now" }, working ? clock(id, ctl.busy?.step === id ? ctl.busy.since
           : Date.parse(state.score.since || "") || ctl.scoreStarted) : h("span", { class: "pa-pill" }, now)),
+        when.made ? h("p", { class: "pa-made muted small" }, icon("clock", 12), ` ${when.made}`) : null,
+        when.stale ? h("p", { class: "pa-stale small" }, `⚠️ ${when.stale}`) : null,
         why ? h("p", { class: "pa-why" }, `Failed: ${why}`) : null,
         h("p", { class: "pa-notes muted small" }, notes.filter(Boolean).join(" "), " ", prepTakes(id)),
         h("div", { class: "row pa-controls" }, controls),
@@ -238,18 +241,17 @@ function openPrepare(ctl) {
         !a ? ["none", "Not checked"] : a.score == null ? ["ok", "The posting names no keywords"]
           : [a.older ? "old" : fitClass(a.score) === "lo" ? "low" : "ok",
             `${af.found} of ${af.total} real keywords` + (af.todo ? ` · ${af.todo} to decide on` : "") +
-            ` · ${a.older ? "older: the posting or resume changed" : `checked ${day(a.at)}`}`],
+            (a.older ? " · older" : "")],
         [a ? "A new check replaces this result." : "Replaces nothing.", r ? "" : "With no tailored resume it reads your general one."],
         [runButton("ats", a ? "Check again" : "Check keywords", "Read the resume and check it; nothing is changed"),
           af ? openButton("ats", "Keyword pass", "The missing keywords, and what to do about each: add one your facts show, " +
             "confirm one in your words, or mark it a gap or no requirement", () => openAts(key, a)) : null]),
       row("score", "gauge", "Resume score",
         "A screener's judgement of the built resume against the posting: a score and the must-haves it doesn't see.",
-        sc ? ["ok", `Resume ${sc.score}/100 · ${sc.met} of ${sc.total} must-haves${sc.date ? ` · scored ${fmtDay(sc.date)}` : ""}`]
+        sc ? ["ok", `Resume ${sc.score}/100 · ${sc.met} of ${sc.total} must-haves`]
           // with no resume kept here, a score is of a resume-kit version: nothing newer makes it an earlier build
           : old ? r ? ["old", `Resume ${old.score}/100 of an earlier build`]
-            : ["ok", `Resume ${old.score}/100${old.date ? ` · scored ${fmtDay(old.date)}` : ""}` +
-              `${old.version ? ` · resume-kit version ${old.version}` : ""}`]
+            : ["ok", `Resume ${old.score}/100${old.version ? ` · resume-kit version ${old.version}` : ""}`]
           : s.score.error ? ["bad", s.score.error] : ["none", r ? "Not scored" : "Build the resume first"],
         [sc || old ? "A new score replaces the kept one." : "Replaces nothing.", "You can close this: it records itself."],
         [h("button", { class: "btn primary", type: "button", "data-run": "score",

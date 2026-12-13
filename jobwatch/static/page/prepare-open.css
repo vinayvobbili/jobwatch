@@ -13,3 +13,6 @@
 .prep-gate a:hover { text-decoration: underline; }
 .prep-gate .pg-choices { flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .prep-gate { animation: none; } }
+/* when each row's thing was made (prepare-when.js), and why it reads older */
+.prep-act .pa-made { display: flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.prep-act .pa-stale { color: var(--warn); font-weight: 650; }

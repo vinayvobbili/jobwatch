@@ -305,7 +305,8 @@ def state(pkg: Package) -> dict:
     record = pkg.resume_score()
     made = _when(str((record or {}).get("scored_at") or ""))
     if made:
-        out["score" if kept and (not added or made >= added) else "older_score"] = compact(record)
+        out["score" if kept and (not added or made >= added) else "older_score"] = \
+            {**compact(record), "at": record["scored_at"]} if compact(record) else None
     pid_file, log = pkg.dir / PID_FILE, pkg.dir / LOG_FILE
     if running(pkg):
         since = datetime.fromtimestamp(pid_file.stat().st_mtime).astimezone() if pid_file.is_file() else None
