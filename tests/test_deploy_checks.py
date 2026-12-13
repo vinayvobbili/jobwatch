@@ -78,6 +78,20 @@ def test_the_newest_commit_that_passed_is_taken_and_the_newer_ones_are_named(thr
     (None, "no test run"),
 ])
 def test_with_nothing_passed_prod_stays_until_untested_is_asked_for(three, gh, tmp_path, newest, said):
+    _nothing_passed(three, gh, tmp_path, newest, said)
+
+
+def test_a_failed_publish_of_the_docs_site_holds_nothing_back(three, gh, tmp_path):
+    main, prod, _, _, _, _ = three
+    pages = "name: Pages\non:\n  push:\n    branches: [main]\njobs:\n  d:\n    steps:\n" \
+            "      - uses: actions/deploy-pages@v5\n"
+    tip = land(main, "New screenshots on the site", {".github/workflows/pages.yml": pages})
+    gh(a_run(tip, conclusion="failure", workflow="Pages"), a_run(tip))
+    r = go(prod, tmp_path)
+    assert r.deployed and not r.untested and head(prod) == tip
+
+
+def _nothing_passed(three, gh, tmp_path, newest, said):
     _, prod, first, _, b, c = three
     gh(*([a_run(c, *newest)] if newest else []), a_run(b, conclusion="cancelled"))
     r = go(prod, tmp_path)

@@ -4,7 +4,9 @@ failed one only when the person asks for it (`--untested`, "Update anyway" in th
 
 A commit **passed** when the test workflow (`.github/workflows/ci.yml`, by its `name:`) succeeded on it and no other
 workflow run on it failed or is still going; with no such file, when at least one run succeeded and none failed, is
-going or was cancelled. A commit pushed together with others gets no run of its own (GitHub runs the head of a push),
+going or was cancelled. A workflow that only publishes the docs site (it uses actions/deploy-pages) is no test: its
+runs decide nothing, and a failed one is only mentioned.
+A commit pushed together with others gets no run of its own (GitHub runs the head of a push),
 and counts as untested; a newer commit that passed covers it.
 
 Three kinds of checkout (Checks.mode):
@@ -36,6 +38,8 @@ PASSED, FAILED, TESTING, CANCELLED, UNTESTED, UNKNOWN = ("passed", "failed", "te
 TEST_WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/ci.yaml")
 IGNORED_EVENTS = ("pull_request_target", "schedule", "workflow_run", "issues", "issue_comment")  # not about the commit
 RED = ("failure", "timed_out", "startup_failure", "action_required")
+PUBLISHES = "actions/deploy-pages@"             # a workflow with this step publishes a site: not a test
+PAGES_RUN = "pages build and deployment"        # GitHub's own, for a site published from a branch
 RUNS_READ = 200   # the newest runs asked for in one go: far more than a prod page is ever behind by
 USUAL_FROM = 10   # "usually about N min": the median of this many newest passing test runs
 # launchd jobs and desktop apps start with a short PATH: where gh is installed when PATH doesn't say
@@ -55,6 +59,7 @@ class Change:
     since: str = ""                # when its tests started (ISO), while testing
     seconds: float | None = None   # how long they took, once done
     workflows: str = ""            # the workflows that failed or are running
+    unpublished: str = ""          # publishing workflows that failed: mentioned, never held against it
 
     def elapsed(self, now: datetime | None = None) -> float | None:
         """Seconds its tests have been going (testing), or took (done)."""
@@ -65,6 +70,10 @@ class Change:
 
     def words(self, now: datetime | None = None, usual: float | None = None) -> str:
         """Its test state in plain words, with the time."""
+        published = f"; publishing failed ({self.unpublished}), which holds nothing back" if self.unpublished else ""
+        return self._test_words(now, usual) + published
+
+    def _test_words(self, now: datetime | None, usual: float | None) -> str:
         took = self.elapsed(now)
         named = f" ({self.workflows})" if self.workflows else ""
         if self.state == PASSED:
@@ -176,6 +185,26 @@ def workflows(tree: Path, commit: str) -> tuple[bool, str]:
     return pushed, test
 
 
+def publishing_workflows(tree: Path, commit: str) -> frozenset[str]:
+    """The names of `commit`'s workflows that publish a site (PUBLISHES), as their runs give them."""
+    from .deploy import _run
+
+    listed = _run(["git", "-C", str(tree), "ls-tree", "--name-only", commit, ".github/workflows/"])
+    found = {PAGES_RUN}
+    for name in listed.stdout.split("\n") if listed.returncode == 0 else []:
+        if name in TEST_WORKFLOWS or not name.endswith((".yml", ".yaml")):
+            continue
+        r = _run(["git", "-C", str(tree), "show", f"{commit}:{name}"])
+        if r.returncode or PUBLISHES not in r.stdout:
+            continue
+        try:
+            data = yaml.safe_load(r.stdout)
+        except yaml.YAMLError:
+            continue
+        found.add(str(data.get("name") or name) if isinstance(data, dict) else name)
+    return frozenset(found)
+
+
 def read_runs(tree: Path, gh: str, commit: str = "") -> list[dict]:
     """GitHub's newest runs (of `commit` alone when given), newest first. Raises Unreadable."""
     from .deploy import _run
@@ -197,11 +226,14 @@ def read_runs(tree: Path, gh: str, commit: str = "") -> list[dict]:
     return [x for x in runs if isinstance(x, dict) and x.get("event") not in IGNORED_EVENTS]
 
 
-def judge(change: Change, runs: Sequence[dict], test: str) -> Change:
-    """Set the change's state from its own runs (newest first); `test` is the test workflow's name, "" when none."""
+def judge(change: Change, runs: Sequence[dict], test: str, publishing: frozenset[str] = frozenset()) -> Change:
+    """Set the change's state from its own runs (newest first); `test` is the test workflow's name, "" when none;
+    the runs of `publishing` workflows decide nothing."""
     latest: dict[str, dict] = {}
     for run in runs:  # a workflow's newest run is the one that counts: a green re-run after a red one
         latest.setdefault(run.get("workflowName") or "workflow", run)
+    change.unpublished = ", ".join(n for n, r in latest.items() if n in publishing and r.get("conclusion") in RED)
+    latest = {n: r for n, r in latest.items() if n not in publishing}
     red = {n: r for n, r in latest.items() if r.get("status") == "completed" and r.get("conclusion") in RED}
     going = {n: r for n, r in latest.items() if r.get("status") != "completed"}
     green = {n: r for n, r in latest.items() if r.get("status") == "completed" and r.get("conclusion") == "success"}
@@ -266,8 +298,9 @@ def checks(tree: Path, base: str, target: str, only_target: bool = False, gh: st
     except (DeployError, OSError) as e:
         return Checks("unknown", [], reason=str(e))
     carried = None  # the run of a newer non-update, pushed on top of an update that got no run of its own
+    publishing = publishing_workflows(tree, every[0].commit)
     for change in every:
-        judge(change, [r for r in runs if r.get("headSha") == change.commit], test)
+        judge(change, [r for r in runs if r.get("headSha") == change.commit], test, publishing)
         if change.commit not in updates:
             if change.state != UNTESTED:
                 carried = carried or change
