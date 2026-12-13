@@ -102,6 +102,7 @@ def entries() -> dict[str, Entry]:
 def _own() -> tuple[Entry, ...]:
     from . import (
         atsai,
+        atsjudge,
         autofill,
         chat,
         claims,
@@ -183,6 +184,10 @@ def _own() -> tuple[Entry, ...]:
         Entry("ats_terms", "Writing", "ATS keywords", "The keywords a recruiter would search for, read from a "
               "posting for the ATS check.", atsai.SYSTEM, (), ((GUARD, atsai.GUARD), (FORMAT, atsai.FORMAT)),
               optional=("most",), request="The posting, in <posting>."),
+        Entry("ats_facts", "Writing", "ATS keywords your facts show", "Which missing keywords one of your facts "
+              "shows in other words, quoting it, for the ATS check's keyword pass.", atsjudge.SYSTEM, (),
+              ((GUARD, atsjudge.GUARD), (FORMAT, atsjudge.FORMAT)),
+              request="The missing keywords, in <keywords>, and your facts by id, in <facts>."),
         Entry("resume_coach", "Writing", "Resume coach", "The Coaching tab's reading of your resume: which bullets "
               "show impact, one rewrite tip for each that doesn't, and whether your newest role comes first.",
               coaching.SYSTEM, (), ((GUARD, coaching.GUARD), (FORMAT, coaching.FORMAT)),

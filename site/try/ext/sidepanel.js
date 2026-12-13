@@ -423,7 +423,7 @@
     $('where').textContent = `${r.title} at ${r.company}`;
     const total = r.total ?? r.found.length + r.missing.length;
     const good = r.score != null && r.score >= 70 && !r.checks.length;
-    const decide = (r.missing || []).filter((m) => m.sort === 'supported' || m.sort === 'ask').length;
+    const decide = (r.missing || []).filter((m) => ['supported', 'judged', 'ask'].includes(m.sort)).length;
     const kws = (list) => h('div', { class: 'kws' }, list.map((m) => h('span', { class: `kw${m.kind === 'must' ? ' must' : ''}`, title: `${m.count}x in the posting`, textContent: m.term + (m.kind === 'must' ? ' *' : '') })));
     view(
       h('div', { class: 'scroll' },

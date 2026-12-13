@@ -68,24 +68,29 @@ def pattern(term: str) -> re.Pattern:
     return re.compile(rf"(?<![\w+#.]){body}(?![\w+#])", re.I)
 
 
-def ask(cfg: Config, posting: str) -> tuple[str, str]:
-    """(the model's reply, who wrote it), through llm.order when it's set, else chat.backend. NoModel when none can
-    answer. Tests replace this."""
-    system = promptbook.render(cfg, "ats_terms", most=MOST)
-    messages = [{"role": "user", "content": f"<posting>\n{posting[:POSTING_CHARS]}\n</posting>"}]
+def complete(cfg: Config, system: str, content: str, tokens: int, say: str) -> tuple[str, str]:
+    """(the model's reply to one user message, who wrote it), through llm.order when it's set, else chat.backend: the
+    way the ATS check asks a model anything (atsjudge.py too). NoModel when none can answer."""
+    messages = [{"role": "user", "content": content}]
     try:
         if cfg.llm.order:
             from . import llmorder  # it reaches back to the scoring modules
-            text, got = llmorder.complete(cfg, llmorder.Prompt(system, messages, REPLY_TOKENS,
-                                                               say="Reading the posting's keywords"))
+            text, got = llmorder.complete(cfg, llmorder.Prompt(system, messages, tokens, say=say))
             return text, llmorder.who(got)
         c = cfg.chat
         chat.check(c.backend, c.keychain, c.key_command)
-        text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=REPLY_TOKENS)
+        text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=tokens)
                        if isinstance(p, str))
         return text, chat.where(c.backend, c.model).get("label", c.backend)
     except Exception as e:  # no model, out of credit, a failed call: the patterns read it
         raise NoModel(f"{type(e).__name__}: {e}") from None
+
+
+def ask(cfg: Config, posting: str) -> tuple[str, str]:
+    """(the model's reply, who wrote it), through llm.order when it's set, else chat.backend. NoModel when none can
+    answer. Tests replace this."""
+    return complete(cfg, promptbook.render(cfg, "ats_terms", most=MOST),
+                    f"<posting>\n{posting[:POSTING_CHARS]}\n</posting>", REPLY_TOKENS, "Reading the posting's keywords")
 
 
 def parse(reply: str, posting: str) -> list[dict]:

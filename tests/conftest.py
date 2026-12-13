@@ -346,6 +346,12 @@ def no_model_reads_ats_keywords(monkeypatch):
     def unavailable(cfg, posting):
         raise atsai.NoModel("no model in tests")
     monkeypatch.setattr(atsai, "ask", unavailable)
+    # Nor one judging the facts for missing keywords in other words (tests/test_atsjudge.py fakes it).
+    from jobwatch import atsjudge
+
+    def no_judge(cfg, terms, facts):
+        raise atsai.NoModel("no model in tests")
+    monkeypatch.setattr(atsjudge, "ask", no_judge)
 
 
 @pytest.fixture(autouse=True)

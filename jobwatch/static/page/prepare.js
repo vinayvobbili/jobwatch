@@ -115,7 +115,7 @@ function atsFigures(r) {
   const real = [...(r.found || []), ...(r.missing || [])], musts = real.filter(m => m.kind === "must");
   return { found: r.found_n ?? (r.found || []).length, total: r.total ?? real.length,
     must: [musts.filter(m => (r.found || []).includes(m)).length, musts.length],
-    todo: (r.missing || []).filter(m => m.sort === "supported" || m.sort === "ask" || !m.sort).length,
+    todo: (r.missing || []).filter(m => ["supported", "judged", "ask"].includes(m.sort) || !m.sort).length,
     short: (r.hard || []).filter(x => x.status === "short").length };
 }
 function atsPanel(job, full = false) {
@@ -126,19 +126,20 @@ function atsPanel(job, full = false) {
     showAts(job.key, job.prepare.ats);
   };
   // one choice about one keyword, then the check again; an error stays on the keyword's row until the next try
-  const choose = async (btn, row, action, term, said = "", word = "Saving…") => {
+  const choose = async (btn, row, action, term, said = "", word = "Saving…", terms = null) => {
     const label = [...btn.childNodes], err = row.querySelector(".ats-err");
     out.querySelectorAll("button, input").forEach(b => { b.disabled = true; });
     const stop = buttonBusy(btn, word, action === "add" || action === "confirm" ? { usual: "ats-add" } : {});
     try {
-      const r = await api("/api/ats/term", { key: job.key, action, term, said });
+      const r = await api("/api/ats/term", terms ? { key: job.key, action, terms } : { key: job.key, action, term, said });
       stop(true); keep(r); draw(r);
       const back = { add: "remove", confirm: "remove", ignore: "undo", gap: "undo" }[action];
-      const said_ = { add: `Added ${r.did.term}: the resume was rebuilt`, confirm: `Added ${term} in your words: the resume was rebuilt`,
+      const done = (r.done || [r.did]).map(d => d.term || term);
+      const said_ = { add: `Added ${done.join(", ")}: the resume was rebuilt`, confirm: `Added ${term} in your words: the resume was rebuilt`,
         ignore: `${term} no longer counts at this job`, gap: `${term} is marked a real gap`,
         remove: `Took ${term} off the resume`, undo: `${term} counts again` }[action];
       toast(said_, back ? async () => {
-        try { const again = await api("/api/ats/term", { key: job.key, action: back, term: r.did.term || term }); keep(again); draw(again); }
+        try { const again = await api("/api/ats/term", { key: job.key, action: back, terms: done }); keep(again); draw(again); }
         catch (e) { toast(e.message, null, "bad"); }
       } : null, "", "Undo", 8000);
     } catch (e) {
@@ -147,14 +148,19 @@ function atsPanel(job, full = false) {
       if (err) err.textContent = e.message;
     }
   };
+  // the whole group's choice at once ("Add all"): an error shows on the group's first row
+  const chooseAll = (btn, action, terms, word) => choose(btn, btn.closest(".ats-group"), action, terms[0], "", word, terms);
   const figure = r => {
     const f = atsFigures(r), was = r.before || (r.first && (r.first.found !== f.found || r.first.total !== f.total) ? r.first : null);
+    const shown = r.covered_n || 0, miss = (r.missing || []).length;
     return h("div", { class: "ats-fig" },
       h("span", { class: "ats-num" }, h("b", {}, f.found), ` of ${f.total}`),
       h("span", {}, "real keywords in the resume's text",
         was ? h("span", { class: "muted" }, ` · ${r.before ? "before" : "first check"}: ${was.found} of ${was.total}`) : null),
       f.must[1] ? h("span", { class: "ats-must" + (f.must[0] < f.must[1] ? " short" : ""),
-        title: "Keywords the posting's requirement lines ask for" }, `must-haves ${f.must[0]} of ${f.must[1]}`) : null);
+        title: "Keywords the posting's requirement lines ask for" }, `must-haves ${f.must[0]} of ${f.must[1]}`) : null,
+      shown ? h("span", { class: "ats-must", title: "The count is the words in the resume's text; these are missing from it, " +
+        "but one of your facts shows them: add them below" }, `your facts show ${shown} of the ${miss} missing`) : null);
   };
   const hard = r => (r.hard || []).length ? h("div", { class: "ats-group ats-hard" },
     h("h5", {}, "Hard requirements a form can screen on", h("span", { class: "muted small" }, " · answer these truthfully on the form")),
@@ -218,16 +224,23 @@ function atsPanel(job, full = false) {
     const parser = r.checks.length ? h("div", { class: "problems" }, r.checks.join("\n")) : null;
     if (r.score == null) return fill(out, stale, h("span", { class: "badge" }, "no keywords"), file, parser);
     if (!full) {
-      const counts = [[by("supported").length, "your facts show"], [by("ask").length, "to ask you"],
+      const counts = [[by("supported").length + by("judged").length, "your facts show"], [by("ask").length, "to ask you"],
         [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
       return fill(out, stale, file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null, parser);
     }
-    const sup = by("supported"), asks = by("ask");
+    const sup = by("supported"), judged = by("judged"), asks = by("ask");
+    // a check kept from before facts were judged: judge them now (the dialog runs the check again), shown as it comes
+    const judging = full && asks.length && !("facts_by" in r) && !r.older;
+    const askHead = judging ? "Missing, and no fact uses its words: is it true of you?"
+      : r.facts_by ? `Missing, and no fact shows it, in its words or others (as ${r.facts_by} read them): is it true of you?`
+      : "Missing, and no fact uses its words: is it true of you?";
     fill(out, stale, h("div", { class: "ats-groups" }, figure(r), file, hard(r),
       sup.length ? h("div", { class: "ats-group" }, h("h5", {}, "Missing, but your facts show it"), sup.map(supported)) : null,
-      asks.length ? h("div", { class: "ats-group" }, h("h5", {}, "Missing, and nothing in your facts shows it: is it true of you?"),
+      judged.length ? atsJudgedGroup(judged, r.facts_by, { choose, chooseAll, ignoreBtn, ATS_KIND }) : null,
+      asks.length ? h("div", { class: "ats-group" }, h("h5", {}, askHead,
+        judging ? h("span", { class: "small" }, " ", busyNote("Checking your facts for these in other words…")) : null),
         asks.map(ask)) : null,
-      !sup.length && !asks.length && (r.missing || []).length === by("gap").length ?
+      !sup.length && !judged.length && !asks.length && (r.missing || []).length === by("gap").length ?
         h("p", { class: "small" }, "Nothing left to decide: every keyword is in the resume, a real gap or ignored.") : null,
       undoList("Real gaps (not true of you)", by("gap")), undoList("Not counted (no real requirement)", r.ignored || []),
       r.found.length ? h("div", { class: "ats-group ats-quiet" }, h("h5", {}, "In the resume"),
@@ -245,7 +258,13 @@ function atsPanel(job, full = false) {
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
   };
   // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run.
-  const restore = () => { const r = job.prepare && job.prepare.ats; if (r) draw(r); };
+  // In the keyword pass, one kept from before facts were judged is checked again at once (cached after that).
+  const restore = () => {
+    const r = job.prepare && job.prepare.ats;
+    if (!r) return;
+    draw(r);
+    if (full && !r.error && !r.older && !("facts_by" in r) && (r.missing || []).some(m => (m.sort || "ask") === "ask")) run();
+  };
   return { el: out, run, restore };
 }
 

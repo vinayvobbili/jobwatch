@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import atsai, atsterms, boilerplate, hardreqs, prep, prepare, tailor
+from . import atsai, atsjudge, atsterms, boilerplate, hardreqs, prep, prepare, tailor
 from .autofill import resume_for
 from .config import Config
 from .learn import catalog
@@ -354,7 +354,7 @@ def _plans(cfg: Config, store: Store, job, missing: list[dict]) -> None:
     """Each supported keyword's proposed line (`plan`: {line, before, after}), as resume-kit would print it on the
     job's version; left out when there is no version yet or resume-kit can't say."""
     asks = [{"term": m["add"], "near": next((e["id"] for e in m["evidence"] if e["id"]), "")}
-            for m in missing if m["sort"] == atsterms.SUPPORTED]
+            for m in missing if m["sort"] in (atsterms.SUPPORTED, atsterms.JUDGED)]
     if not asks or not tailor.ready(cfg.resume_kit):
         return
     try:
@@ -364,6 +364,9 @@ def _plans(cfg: Config, store: Store, job, missing: list[dict]) -> None:
     for m in missing:
         if (p := plans.get(m["add"])) and not p.get("error"):
             m["plan"] = {k: p[k] for k in ("line", "before", "after")}
+
+
+_SHOWN = (atsterms.SUPPORTED, atsterms.JUDGED)  # missing from the resume's text, but your facts show it
 
 
 def _figure(r: dict | None) -> dict | None:
@@ -378,9 +381,11 @@ def _figure(r: dict | None) -> dict | None:
 def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans: bool = True,
           ai: bool = True) -> dict:
     """The ATS check of a job's resume: {key, company, title, file, tailored, given, read_with, chars, terms_by, score
-    (0-100, must-haves count double), found_n and total (x of y real keywords), found, missing (each {term, kind,
-    count, sort, evidence, add, plan}: see atsterms.py), ignored, hard (hardreqs.py), before and first ({found, total,
-    at}: the check before this one and the first one of this posting, when the resume changed since), checks}.
+    (0-100, must-haves count double), found_n and total (x of y real keywords), covered_n (how many of the missing
+    your facts show), facts_by (who judged the facts for keywords in other words, atsjudge.py; "" for no model),
+    found, missing (each {term, kind, count, sort, evidence, add, plan}: see atsterms.py), ignored, hard
+    (hardreqs.py), before and first ({found, total, at}: the check before this one and the first one of this
+    posting, when the resume changed since), checks}.
     `resume`: a file to check instead of the one kept with the job (given: true); plans: False leaves out the
     proposed lines (resume-kit takes seconds); ai: False reads the keywords with the patterns only (a report over
     many jobs). terms_by: who read the keywords, "" for the patterns. ValueError when there's no posting text, no
@@ -397,8 +402,10 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     read, by = (atsai.terms(cfg, store, job, posting) if ai else None) or (None, "")
     rows = [{**k, "found": bool(k["pattern"].search(text))}
             for k in keywords(posting.title, posting.display_company, posting.description, read)]
-    atsterms.sort(rows, job.key, store, atsterms.profile_of(cfg))
-    real = [r for r in rows if r.get("sort") != atsterms.IGNORED]
+    profile = atsterms.profile_of(cfg)
+    atsterms.sort(rows, job.key, store, profile)
+    facts_by = atsjudge.apply(cfg, store, job, rows, profile) if ai else ""
+    real =[r for r in rows if r.get("sort") != atsterms.IGNORED]
     weight = {"must": MUST_WEIGHT, "nice": 1, "mentioned": 1}
     total = sum(weight[r["kind"]] for r in real)
     got = sum(weight[r["kind"]] for r in real if r["found"])
@@ -412,6 +419,7 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
               "terms_by": by,
               "score": round(100 * got / total) if total else None,
               "found_n": sum(r["found"] for r in real), "total": len(real),
+              "covered_n": sum(m["sort"] in _SHOWN for m in missing), "facts_by": facts_by,
               "found": [{k: r[k] for k in plain} for r in real if r["found"]], "missing": missing,
               "ignored": [{k: r[k] for k in plain} for r in rows if r.get("sort") == atsterms.IGNORED],
               "hard": hardreqs.for_job(cfg, posting), "checks": format_checks(text, posting.title)}
@@ -448,8 +456,8 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
     """Do what the person chose for a missing keyword (`term`: as the check names it, or the name it adds), then check
     again (what check returns, with `did`):
 
-    add      the check found it supported by your facts: confirm it from the facts it showed and put it on the
-             version's skills line, rebuilding the resume (tailor.add_term);
+    add      the check found it supported by your facts (by their words, or as a model judged them): confirm it from
+             the facts it showed and put it on the version's skills line, rebuilding the resume (tailor.add_term);
     confirm  nothing in your files shows it and you say it is true: `said` is your own words for where and how, kept
              as the fact that backs it, then as add;
     remove   take it off the version again (it stays confirmed);
@@ -464,11 +472,13 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
     if action == "add":
         row = next((m for m in check(cfg, store, job.key, plans=False)["missing"]
                     if term.lower() in (m["term"].lower(), m["add"].lower())), None)
-        if not row or row["sort"] != atsterms.SUPPORTED:
+        if not row or row["sort"] not in _SHOWN:
             raise ValueError(f"{term} isn't one your facts show: if it is true of you, confirm it in your own words")
         ids = tuple(dict.fromkeys(e["id"] for e in row["evidence"] if e["id"] and e["how"] != "confirmed"))
+        # one a model judged: your click confirms it with the fact's own words it quoted
+        said = row["evidence"][0]["text"] if row["sort"] == atsterms.JUDGED else ""
         did.update(term=row["add"], line=tailor.add_term(cfg, store, job.key, row["add"], near=ids[0] if ids else "",
-                                                          backed_by=ids)["line"])
+                                                          said=said, backed_by=ids)["line"])
     elif action == "confirm":
         if len(said.split()) < 3:
             raise ValueError(f"say where and how {term} is true of you, in a few words of your own: only your words "
@@ -494,7 +504,7 @@ def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], 
             raise ValueError("name the keyword")
         if action == "add":
             rows = check(cfg, store, key, plans=False)["missing"]
-            shown = {n.lower(): m["add"] for m in rows if m["sort"] == atsterms.SUPPORTED
+            shown = {n.lower(): m["add"] for m in rows if m["sort"] in _SHOWN
                      for n in (m["term"], m["add"])}
             if unshown := [t for t in terms if t.lower() not in shown]:
                 raise ValueError(f"nothing was added: your facts don't show {', '.join(unshown)}. What is true of "
@@ -532,7 +542,10 @@ def render(r: dict) -> str:
         elif (f := r.get("first")) and (f["found"], f["total"]) != (r.get("found_n"), total):
             line += f" (first check: {f['found']} of {f['total']})"
         out.append(line)
-    mark = {"meets": "ok   ", "short": "NO   ", "check": "check"}
+        if (shown := r.get("covered_n")) and r["missing"]:
+            out.append(f"Your facts already show {shown} of the {len(r['missing'])} missing: the count is the "
+                       "resume's text, not what you can do")
+    mark ={"meets": "ok   ", "short": "NO   ", "check": "check"}
     if r.get("hard"):
         out += ["", "Hard requirements a form can screen on (answer these truthfully on the form):"]
         out += [f"  {mark[h['status']]} {h['what']}: asks {h['asks']}; you: {h['you']}" for h in r["hard"]]
@@ -545,8 +558,16 @@ def render(r: dict) -> str:
             out += [f"      {e['how']}: {e['where'] + ': ' if e['where'] else ''}{e['text']}" for e in m["evidence"]]
             if p := m.get("plan"):
                 out.append(f"      would print: {p['after']}")
+    if sorts[atsterms.JUDGED]:
+        out += ["", f"Missing, but your facts show it in other words (as {r.get('facts_by') or 'a model'} read them; "
+                "add it with that fact as your confirmation: `--add TERM`; `--gap TERM` if it isn't true of you):"]
+        for m in sorts[atsterms.JUDGED]:
+            out.append(f"  {m['term']}  ({label[m['kind']]}): adds {m['add']!r}")
+            out += [f"      {e['where'] + ': ' if e['where'] else ''}\"{e['text']}\"" for e in m["evidence"]]
     if sorts[atsterms.ASK]:
-        out += ["", "Missing, and nothing in your facts shows it. Is it true of you? (`--confirm TERM --said "
+        none = (f"no fact shows it, in its words or others (as {r['facts_by']} read them)" if r.get("facts_by")
+                else "no fact uses its words (no model checked for other wording)")
+        out += ["", f"Missing, and {none}. Is it true of you? (`--confirm TERM --said "
                 "\"where and how, in your words\"`; `--gap TERM` if not; `--ignore TERM` if it's no real requirement):"]
         out += [f"  {m['term']}  ({label[m['kind']]}, {m['count']}x in the posting)" for m in sorts[atsterms.ASK]]
     if sorts[atsterms.GAP]:

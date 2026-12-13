@@ -3351,11 +3351,14 @@ class App:
 
     def post_ats_term(self, body) -> dict:
         """What the person chose for one missing keyword (add, confirm with their own words, remove, ignore, gap,
-        undo; see ats.act), then the check again. Adding rebuilds the resume: seconds."""
+        undo; see ats.act), then the check again. Adding rebuilds the resume: seconds. `terms` (a list) instead of
+        `term`: the same choice for each (ats.act_all; "Add all" of the keywords your facts show)."""
         def run(cfg, store):
+            key, action, said = str(body.get("key") or ""), str(body.get("action") or ""), str(body.get("said") or "")
             try:
-                return ats.act(cfg, store, str(body.get("key") or ""), str(body.get("action") or ""),
-                               str(body.get("term") or ""), said=str(body.get("said") or ""))
+                if isinstance(terms := body.get("terms"), list):
+                    return ats.act_all(cfg, store, key, action, [str(t) for t in terms], said=said)
+                return ats.act(cfg, store, key, action, str(body.get("term") or ""), said=said)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except ValueError as e:

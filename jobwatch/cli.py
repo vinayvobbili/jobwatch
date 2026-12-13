@@ -5012,10 +5012,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("key", nargs="?")
     p.add_argument("--resume", type=Path, metavar="FILE", help="check this file instead of the resume kept with the "
                    "job (else your general resume)")
-    p.add_argument("--add", action="append", metavar="TERM", help="a missing keyword your facts show: add it to the "
+    p.add_argument("--add", action="append", metavar="TERM", help="a missing keyword your facts show (in its words, "
+                   "or in others as a model judged them, the quoted fact confirming it): add it to the "
                    "job's resume version (a skills line) and rebuild, within the page target; repeatable, as are "
                    "--remove, --ignore, --gap and --undo")
-    p.add_argument("--confirm", action="append", metavar="TERM", help="a missing keyword nothing in your facts shows, "
+    p.add_argument("--confirm", action="append", metavar="TERM", help="a missing keyword no fact was found to show, "
                    "which is true of you: give --said, your own words for where and how, then it is added as --add "
                    "does")
     p.add_argument("--said", metavar="TEXT", help="with --confirm: where and how the keyword is true of you")

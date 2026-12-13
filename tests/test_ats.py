@@ -353,7 +353,7 @@ def test_the_command_prints_the_check_and_json(ctx, capsys):
     cli.main(["-c", str(path), "ats", key])
     out = capsys.readouterr().out
     assert out.startswith("Initech: Senior Platform Engineer\nResume: resume.txt (your general resume, not tailored")
-    assert "nothing in your facts shows it" in out and "  Kafka and streaming  (nice to have, " in out
+    assert "no fact uses its words" in out and "  Kafka and streaming  (nice to have, " in out
     assert "How a parser reads it: nothing to fix." in out and "Add a keyword only where it's true of you" in out
     cli.main(["-c", str(path), "ats", key, "--format", "json"])
     got = json.loads(capsys.readouterr().out)

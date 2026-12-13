@@ -175,6 +175,9 @@
 .ats-ev { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--good) 45%, var(--line)); line-height: 1.45; }
 .ats-how { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 750;
   color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); cursor: help; }
+.ats-ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.ats-ghead h5 { margin: 0; }
+.ats-judged .ats-ev q { font-style: italic; }
 .ats-plan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
 .ats-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ats-acts input { flex: 1 1 320px; min-width: 220px; margin: 0; }
