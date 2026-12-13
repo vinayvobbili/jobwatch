@@ -25,7 +25,9 @@ def skipped(port):
 
 def test_today_as_a_table(jobs, page, server, watchlist):
     page.set_viewport_size({"width": 1600, "height": 1000})
-    page.locator(".list-switch button", has_text="Table").click()
+    # the table is drawn before the choice is saved: a reload must wait for the save
+    with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+        page.locator(".list-switch button", has_text="Table").click()
     rows = page.locator("table.jobs-sheet tbody tr")
     expect(rows.first).to_be_visible()
     expect(page.locator(".card.job")).to_have_count(0)
