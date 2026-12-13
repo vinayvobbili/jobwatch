@@ -247,11 +247,18 @@ def install(bundle: Path, work: Path, uv: str, walk: bool = False, hold=None) ->
     run([command, *sync_args(ext)], env)
     synced = time.monotonic() - began
     began = time.monotonic()
+
+    def while_serving(replies: list[dict]):
+        # the page is asked for while its server runs: once the server has ended, the page is already stopping
+        page_opened(replies[5])
+        if hold:
+            hold(replies)
+
     replies = session([command, "run", "--directory", str(ext), "server.py"], env,
                       [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {}), ("open_page", {}),
-                       *(WALK if walk else [])], hold=hold)
+                       *(WALK if walk else [])], hold=while_serving)
     answered = time.monotonic() - began
-    found = page_opened(replies[5], live=hold is None)  # held: hold_page checked it while the server ran
+    found = page_opened(replies[5], live=False)
     until = time.monotonic() + 15
     while found and answers(found["port"]) and time.monotonic() < until:
         time.sleep(0.2)

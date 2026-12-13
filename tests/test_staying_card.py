@@ -83,13 +83,21 @@ def test_a_card_scored_under_the_fit_filter_stays_with_a_chip_and_its_place(toda
     page = today
     below = card(page, SCORED)
     ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
-    def boxes():  # where each card stands, once the cards have finished rising into place
-        page.wait_for_function("""() => [...document.querySelectorAll(".card.job")]
-            .every(c => c.getAnimations().every(a => a.playState === "finished"))""")
+    def boxes():  # where each card stands, once the cards have risen into place and stopped changing size
+        page.evaluate("window.__layout = null")
+        page.wait_for_function("""() => {
+            const cards = [...document.querySelectorAll(".card.job")];
+            if (cards.some(c => c.getAnimations().some(a => a.playState !== "finished"))) return false;
+            const box = c => c.getBoundingClientRect();
+            const now = JSON.stringify(cards.map(c => [box(c).x, box(c).y, box(c).height]));
+            if (window.__layout !== now) { window.__layout = now; window.__since = performance.now(); return false; }
+            return performance.now() - window.__since > 500; }""", polling=50)
         return {i: page.locator(f'[id="{i}"]').bounding_box() for i in ids}
 
     first = boxes()
-    keep_a_card(page, watchlist)
+    # a score is followed by the card's advice, fetched: it can add a line, and on a busy machine it comes late
+    with page.expect_response("**/api/advice"):
+        keep_a_card(page, watchlist)
     expect(below).to_have_attribute("data-stay", "1")
     expect(below.locator(".fitchip.stay")).to_have_text("Below your fit filter (75): leaves Today on refresh")
     expect(below.locator(".fitchip.stay")).to_have_attribute(
@@ -101,7 +109,8 @@ def test_a_card_scored_under_the_fit_filter_stays_with_a_chip_and_its_place(toda
     assert (scored[mine]["x"], scored[mine]["y"]) == (first[mine]["x"], first[mine]["y"])  # it stays where it was
     # the other card is scored too (90, over the filter): the page is drawn again as it always was for a card with
     # no score, and the server's list no longer has the job that stays
-    send_score(page, OTHER, 90)
+    with page.expect_response("**/api/advice"):
+        send_score(page, OTHER, 90)
     expect(card(page, OTHER).locator("[data-fit] .ring span").first).to_have_text("90")
     page.wait_for_timeout(1000)  # more than the redraw's own delay and its fetch
     expect(below).to_have_count(1)
