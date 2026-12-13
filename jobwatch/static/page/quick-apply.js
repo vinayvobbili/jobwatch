@@ -152,7 +152,7 @@ function openQuickApply(opener) {
       done ? h("div", { class: `tri-stamp ${done}` }, icon(ic, 15), h("b", {}, word),
         entry ? h("button", { class: "btn small", type: "button", onclick: () => undo(entry) }, "Put back") : null) : null,
       st.error && !done ? h("div", { class: "error tri-error", role: "alert" }, st.error) : null,
-      job.extraPending ? null : verdictLine(job),
+      job.extraPending && !jobHold(job.note) ? null : verdictLine(job),  // a hold shows at once
       readiness(job),
       h("div", { class: "tri-grid" },
         tile("pay", "dollar", "Pay", job.extraPending && !job.pay ? lateSkel("pay") : paySources(job)),
@@ -162,7 +162,7 @@ function openQuickApply(opener) {
         tile("why", "star", "Why it fits", job.extraPending ? earlyWhy(job) : whyRow(job)),
         tile("fit", "target", "Gaps", gapsLine(job.fit, true, job.key) || (job.fit ? null
           : h("span", { class: "muted" }, job.unscored?.text || "No fit score yet"))),
-        job.note ? tile("note", "note", "Your note", h("div", { class: "note qa-note" }, job.note)) : null),
+        job.note ? tile("note", "note", "Your note", noteBlock(job.note, { most: 6, open: job.key })) : null),
       knockoutLine(job), travelLine(job), warnsLine(job), linkNote(job), dupeNote(job.duplicate_of));
   };
   const finish = () => {

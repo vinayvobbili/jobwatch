@@ -21,6 +21,8 @@ def test_apply_asks_first_skip_is_undoable_and_closed_jobs_are_left_out(browser,
     assert len(keys) == 3
     assert request(server, "POST", "/api/mark", {"keys": keys, "status": "queued"}, headers=AUTH)[0] == 200
     shut = keys[2]
+    held = {"keys": [keys[1]], "status": "queued", "note": "2026-11-02: HOLD: waiting on a referral"}
+    assert request(server, "POST", "/api/mark", held, headers=AUTH)[0] == 200  # a held job goes last
     assert request(server, "POST", "/api/prepare/open", {"key": shut, "did": "closed"}, headers=AUTH)[0] == 200
 
     context = browser.new_context(viewport={"width": 1600, "height": 1000})
@@ -59,8 +61,14 @@ def test_apply_asks_first_skip_is_undoable_and_closed_jobs_are_left_out(browser,
     expect(dialog.locator(".tri-tally .s")).to_have_text("0")
     assert status_of(server, second) == "queued"
 
+    assert second == keys[1]
+    page.keyboard.press("a")  # on hold: it asks before anything opens
+    hold = page.locator(".hold-dialog")
+    expect(hold).to_contain_text("waiting on a referral")
+    page.keyboard.press("y")  # the keys are the hold's while it is up
+    assert status_of(server, second) == "queued"
     with context.expect_page() as form:
-        dialog.locator(".tri-foot a.act-apply").click()
+        hold.locator(".hold-go").click()
     form.value.close()
     expect(ask).to_be_visible()
     page.keyboard.press("y")

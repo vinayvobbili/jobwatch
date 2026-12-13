@@ -15,7 +15,6 @@
 .qa-card .tri-grid { margin-top: 14px; }
 .qa-card .tri-tile.t-why { --tc: #f59e0b; grid-column: span 2; }
 .qa-card .tri-tile.t-note { --tc: #0ea5e9; grid-column: 1 / -1; }
-.qa-note { white-space: pre-line; overflow-wrap: anywhere; }
 .qa-card .verdict { margin-top: 14px; }
 .tri-stamp.applied { --tc: var(--good); }
 .qa-slot, .qa-prep { display: inline-flex; align-items: center; gap: 6px; }
