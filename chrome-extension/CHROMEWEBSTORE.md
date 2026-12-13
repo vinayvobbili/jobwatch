@@ -106,7 +106,7 @@ English
 | Small Promo Tile | 440×280 | ✅ Ready | `dist/store/promo-small.png` |
 | Marquee Promo Tile (optional, shown only if the store features the item) | 1400×560 | ✅ Ready | `dist/store/promo-marquee.png` |
 
-YouTube promo: https://youtu.be/cILjM1IF4ZQ
+YouTube promo (1:42, "Your job hunt shouldn't be a full-time job | jobwatch Chrome extension"): https://youtu.be/BdyNR44Nl8k
 
 On-form suggestions video (new, 2026-12-07, refilmed 12-08 night for the one-press flow; not uploaded): `dist/store/jobwatch-on-form-suggestions.mp4`,
 about 90 s, 1920×1200, filmed from a real Chrome window with the unpacked extension and its real side panel on the
