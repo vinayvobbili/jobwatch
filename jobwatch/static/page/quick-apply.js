@@ -31,7 +31,7 @@ function quickReadiness(s) {
       : [fitClass(a.score) === "lo" ? "warn" : "ok", `${f.found} of ${f.total}`]),
     item("cover", "note", "Cover letter", ...!c ? ["none", "None yet"]
       : c.flags ? ["warn", `v${c.version}: ${c.flags} claim${c.flags === 1 ? "" : "s"} to check`] : ["ok", `Drafted, v${c.version}`]),
-    item("score", "gauge", "Resume score", ...sc ? ["ok", `${sc.score}/100`] : s.score.running ? ["none", "Scoring…"]
+    item("score", "gauge", "Resume score", ...sc ? ["ok", `${sc.score}/100`] : s.score.running ? ["none", "Score on its way"]
       : old ? ["warn", `${old.score}/100, earlier build`] : ["none", "Not scored"]),
   ];
 }
