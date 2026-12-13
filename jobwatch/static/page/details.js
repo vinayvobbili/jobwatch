@@ -134,16 +134,15 @@ function detailsScore(j) {
   };
   return [b, unscoredNote(j)];
 }
-// A note's dated lines, newest first, as [day, text]: notes grow a dated line at a time (prep.note_entries does
-// the same for the standalone page). Text before the first dated line has no day.
-function noteEntries(note) {
-  return String(note || "").trim().split(/\s+/).join(" ").split(/\s(?=\d{4}-\d{2}-\d{2}: )/)
-    .map(p => { const m = p.match(/^(\d{4}-\d{2}-\d{2}): (.*)$/); return m ? [m[1], m[2]] : ["", p]; })
-    .filter(e => e[1]).reverse();
-}
+// A note's dated lines (noteLines), latest date first (noteOrder); the entry holding the job is marked.
+function noteEntries(note) { const lines = noteLines(note); return noteOrder(note).map(i => lines[i]); }
 function noteTimeline(note) {
-  return h("ul", { class: "timeline" }, ...noteEntries(note).map(([day, text]) =>
-    h("li", {}, h("span", { class: "day" }, day), h("span", {}, text))));
+  const hold = jobHold(note), order = noteOrder(note);
+  return h("ul", { class: "timeline" }, ...noteEntries(note).map(([day, text], n) => {
+    const held = order[n] === hold?.index;
+    return h("li", { class: held ? "tl-hold" : null }, h("span", { class: "day" }, day),
+      h("span", {}, held ? [holdBadge(), hold.text] : text));
+  }));
 }
 // The prep sheet at a glance: fit, must-haves and the days that matter, as the stat tiles Today uses.
 function prepTiles(p) {

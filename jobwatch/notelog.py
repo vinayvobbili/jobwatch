@@ -5,7 +5,8 @@ events once split at the dates. An entry starts at the start of the note, at a n
 with an ISO day ("2026-11-20: ") or a month and day ("11/20: ", "11/20/26: "), and runs to the next one. An ISO day
 may follow any whitespace; a month and day mid-sentence ("moved from 11/20 to 11/21: fine") is not a prefix. Text
 before the first date is one undated entry. Nothing is dropped or rewritten: an entry's text keeps its own line
-breaks, and the entries come back newest first, which is the order they were written in, reversed."""
+breaks, and the entries come back latest date first (on one date, the later-written first; the undated lead last).
+A note with month-and-day prefixes has no years to sort by: it comes back in the order written, reversed."""
 
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ _START = re.compile(
 
 
 def entries(note: str | None) -> list[dict]:
-    """[{day, label, text}], newest first: `label` is the prefix as written ("2026-11-20", "11/20", "" for the
+    """[{day, label, text}], latest first: `label` is the prefix as written ("2026-11-20", "11/20", "" for the
     undated lead), `day` its ISO form when the prefix is one ("" otherwise), `text` the entry without the prefix."""
     text = (note or "").strip()
     if not text:
@@ -31,7 +32,10 @@ def entries(note: str | None) -> list[dict]:
         end = found[i + 1].start() if i + 1 < len(found) else len(text)
         label = m.group("iso") or m.group("md")
         out.append({"day": m.group("iso") or "", "label": label, "text": text[m.end():end].strip()})
-    return out[::-1]
+    out.reverse()
+    if all(e["day"] for e in out if e["label"]):
+        out.sort(key=lambda e: e["day"], reverse=True)  # stable: on one date, the later-written stays first
+    return out
 
 
 def count(note: str | None) -> int:

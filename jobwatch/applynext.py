@@ -66,7 +66,12 @@ STAFFING_FLAG = STAFFING_WARNING.split(",")[0]  # "staffing firm: ask the client
 
 HOLD = re.compile(r"out of the queue|on hold|hold off", re.I)       # a note line that takes a job out for now
 RELEASE = re.compile(r"back in the queue|back in queue|in the queue again|off hold|resume applying", re.I)
-DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}:\s)")                   # where a note's lines start (Store.add_note)
+# A line that starts with HOLD, UNHOLD or HOLD LIFTED says it outright, whatever else it says (the page reads the same
+# words: static/page/note-hold.js).
+LIFTED = re.compile(r"(?:un-?hold|hold\s+lifted)\b", re.I)
+STARTS_HOLD = re.compile(r"hold\b", re.I)
+# where a note's lines start (Store.add_note), and a dated HOLD or UNHOLD written without the colon
+DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}(?::\s|\s+(?:un-?)?hold\b))", re.I)
 
 
 @dataclass
@@ -169,8 +174,10 @@ def held(note: str | None) -> str:
     ... Next slot ~12/27."), or "" when the latest such line was lifted or there is none."""
     why = ""
     for line in DATED.split(note or ""):
-        text = re.sub(r"^\d{4}-\d{2}-\d{2}:\s*", "", line).strip()
-        if HOLD.search(text):
+        text = re.sub(r"^\d{4}-\d{2}-\d{2}(?!\d)\s*[:–—-]?\s*", "", line.strip()).strip()
+        if LIFTED.match(text):
+            why = ""
+        elif STARTS_HOLD.match(text) or HOLD.search(text):
             why = text
         elif RELEASE.search(text):
             why = ""

@@ -382,13 +382,13 @@ def _pay_lines(pay: dict) -> list[tuple[str, str]]:
 
 
 def note_entries(note: str) -> list[tuple[str, str]]:
-    """A note's dated lines, newest first, as (day, text): notes grow a dated line at a time (Store.add_note). Text
-    before the first dated line has no day."""
+    """A note's dated lines, latest date first and on one date the later-added first, as (day, text): notes grow a
+    dated line at a time (Store.add_note). Text before the first dated line has no day, and comes last."""
     out = []
     for part in re.split(r"\s(?=\d{4}-\d{2}-\d{2}: )", " ".join((note or "").split())):
         m = re.match(r"(\d{4}-\d{2}-\d{2}): (.*)", part)
         out.append((m[1], m[2]) if m else ("", part))
-    return [e for e in reversed(out) if e[1]]
+    return sorted((e for e in reversed(out) if e[1]), key=lambda e: e[0], reverse=True)
 
 
 def _brief_shown(b: dict) -> bool:

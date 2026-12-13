@@ -515,8 +515,9 @@ def test_a_note_reads_as_its_dated_lines_newest_first(tmp_path):
     """The same split as prep.note_entries, for Details and the prep dialog."""
     note = "Spotted on a board (2031-03-02): hybrid. 2031-03-09: Recruiter is Priya Sol.\n2031-03-20:  Booked the call."
     js = tmp_path / "note.js"
-    js.write_text(page_function("noteEntries") + f"\nconsole.log(JSON.stringify([noteEntries({json.dumps(note)}),"
-                  " noteEntries(''), noteEntries(null)]));", encoding="utf-8")
+    show = f"[noteEntries({json.dumps(note)}), noteEntries(''), noteEntries(null)]"
+    source = "".join(page_function(name) for name in ("noteLines", "noteOrder", "noteEntries"))
+    js.write_text(source + f"\nconsole.log(JSON.stringify({show}));", encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [[["2031-03-20", "Booked the call."], ["2031-03-09", "Recruiter is Priya Sol."],
@@ -1241,6 +1242,7 @@ const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const icon = name => ({ svg: name });
 const closedState = () => "open", openDetails = () => {}, api = async () => ({}), toast = () => {};
+const jobHold = () => null;  // no note, no hold (test_note_hold.py)
 const words = kids => kids.map(k => typeof k === "string" ? k : k.kids ? words(k.kids) : "").join("");
 const say = el => ({ tag: el.tag, cls: el.attrs.class, name: el.attrs["aria-label"],
   svg: el.kids.find(k => k.svg)?.svg, text: words(el.kids) });
@@ -1323,6 +1325,7 @@ def test_the_city_in_an_ask_first_line_links_to_the_companys_jobs_there(tmp_path
                   + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(Boolean) });
 const icon = name => ({ svg: name });
+const heldVerdict = () => null;
 const text = "Queue it, ask first: Initech has an office near Denver; role is on-site Austin, TX: " +
   "ask if the Denver office is an option.";
 const link = { city: "Denver", url: "https://www.linkedin.com/jobs/search/?keywords=Initech&location=Denver" };
@@ -1359,6 +1362,7 @@ def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
                   + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, title: attrs?.title, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
+const heldVerdict = () => null;
 const verdict = { call: "score", text: "Score it first (press Score on the card): the posted pay goes up to $195K." };
 const why = whyBullets([{ sign: "score", text: "The posted pay goes up to $195K" }]).kids[0];
 const line = verdictLine({ key: "k1", verdict });

@@ -111,7 +111,7 @@ const JOB_COLUMNS = [
   { k: "skills", label: "Skills", off: true, tip: "Your keywords the posting names", down: true, sort: j => j.keywords?.length || null,
     text: j => (j.keywords || []).join("; "), cell: j => j.keywords?.length ? j.keywords.join(", ") : sheetDash("None of your keywords") },
   { k: "note", label: "Note", cls: "sh-note", off: true, sort: j => j.note?.toLowerCase() || null, text: j => j.note || "",
-    cell: j => j.note ? h("div", { class: "clamp", title: j.note }, j.note) : sheetDash("No note") },
+    cell: j => noteBlock(j.note, { most: 1 }) || sheetDash("No note") },
   { k: "acts", label: "Actions", cls: "sh-acts", fixed: true, cell: (j, ctx) => sheetActions(j, ctx.lists) },
 ];
 // offOn: hidden until picked on these lists only (every queued job's status says the same, and its actions need the room).

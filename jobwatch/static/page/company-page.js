@@ -26,7 +26,6 @@ function companyFacts(j, today) {
     waiting ? `Waiting on ${j.waiting_on.map(a => a.title).join(", ")}` + (j.follow_up ? `; back by ${fmtDay(j.follow_up, today)}` : "") : null,
     j.status !== "snoozed" && (j.next_step || (j.follow_up && followOf(j) !== "hidden")) ? (j.due ? "Due: " : "Next: ") +
       [j.next_step, j.follow_up && followOf(j) !== "hidden" && followWords(j, today)].filter(Boolean).join(" · ") : null,
-    j.status === "queued" && j.note ? `Note: ${j.note}` : null,  // other statuses have the card's Note row
     roundsLine(j),
   ].filter(Boolean);
   return lines.length ? h("div", { class: "facts" }, lines.map(l => h("div", {}, l))) : null;

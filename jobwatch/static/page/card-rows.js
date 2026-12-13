@@ -16,7 +16,8 @@ const noAdvice = job => h("span", { class: "kv-none", "data-advice": job.key }, 
 // first (a job never scored, with only its pay to go on), or applied (your application already has this opening).
 const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge", applied: "check" };
 function verdictLine(job) {
-  const v = job.verdict;
+  const v = job.verdict, held = heldVerdict(job);
+  if (held) return held;
   if (!v || NO_BOTTOM_LINE.includes(job.status)) return h("span", { "data-verdict": job.key, hidden: true });  // already decided
   return h("div", { class: `verdict ${v.call}`, "data-verdict": job.key, title: v.text },
     h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, cityLinked(v.text, v.link)));
@@ -163,6 +164,8 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
   const scorer = job.fit ? null : actions.flat(Infinity).find(a => a && a.corner), corner = scorer?.corner;
   const late = !!job.extraPending;  // the tab's second call (pay, advice) hasn't landed: those places are held (lateSkel)
+  CARD_NOTES.set(job.key, job.note);  // note-hold.js: the bottom line, when the advice is asked again
+  const held = !!jobHold(job.note);
   const parts = {
     pay: late && !job.pay ? lateSkel("pay") : paySources(job),
     why: late ? earlyWhy(job) : whyRow(job),
@@ -172,7 +175,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
     people: opts.people === false ? null : peopleRow(job),
     note: [dupeNote(job.duplicate_of),
-      job.note ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
+      noteBlock(job.note, { open: job.key })],
   };
   const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
   const docs = jobDocs(job);
@@ -186,7 +189,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       applyNextLine(job)),
     h("div", { class: "jc-rows" }, cardRows(parts, opts.people === false ? ["people"] : []), opts.after),
     // (a job with no score has a bottom line only for a special reason, so no place is held for it)
-    late && job.fit ? lateSkel("verdict") : late ? null : verdictLine(job),
+    held ? verdictLine(job) : late && job.fit ? lateSkel("verdict") : late ? null : verdictLine(job),
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
     fitBox(job.fit, job.key, stay, job.worth, docs) || noFitBox(job, corner, docs));

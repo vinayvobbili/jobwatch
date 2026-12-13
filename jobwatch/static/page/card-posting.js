@@ -289,9 +289,12 @@ function appliedAlready(job) {
 // queueing the job. The jobwatch browser extension fills the form there and records it when it's submitted.
 function applyButton(job, then) {
   if (closedState(job) === "closed" || !(job.apply_url || job.url)) return null;
-  return actButton("apply", { href: job.apply_url || job.url, target: "_blank", rel: "noopener",
+  const href = job.apply_url || job.url, hold = jobHold(job.note);
+  return actButton("apply", { href, target: "_blank", rel: "noopener", class: hold ? "later held" : null,
     "aria-label": "Apply (opens the application form in a new tab)",
-    title: "Open the application form. With the jobwatch browser extension, click its icon there to fill " +
-      "the form; it marks the job applied when you submit.", onclick: () => then && then() });
+    title: hold ? `This job is on hold: ${hold.text}` : "Open the application form. With the jobwatch browser extension, " +
+      "click its icon there to fill the form; it marks the job applied when you submit.",
+    onclick: e => { if (!hold) return then && then(); e.preventDefault(); askHold(hold, href, then); },
+    onauxclick: e => { if (hold) e.preventDefault(); } });
 }
 

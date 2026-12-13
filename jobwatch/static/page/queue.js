@@ -41,7 +41,7 @@ function countLink(job, keys, text) {
 // The card's line: its place in the order (a small neutral number) and why. Nothing for a job the server did not rank,
 // or for one with nothing left to say.
 function applyNextLine(job) {
-  if (!job.apply_next) return null;
+  if (!job.apply_next || jobHold(job.note)) return null;  // on hold: the card's bottom line says why it is left out
   const why = applyWhy(job, true);
   if (!why) return null;
   const place = queuePlace.get(job.key);

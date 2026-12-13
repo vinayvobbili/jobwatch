@@ -278,8 +278,8 @@ function openPrepare(ctl) {
     const done = APPLIED.includes(now.status) ? "Marked applied: nothing left to open."
       : now.status === "skipped" ? "You skipped this job. Queue it again to apply." : "";
     const shut = ctl.gate?.state === "closed";  // just found closed: nothing to apply to, whatever the card said
-    const b = done || shut ? null : applyButton(now);
-    const waits = ctl.busy?.step === "open" ? "Checking the job is still open first."
+    const b = done || shut ? null : applyButton(now), hold = jobHold(now.note);
+    const waits = hold ? `This job is on hold: ${hold.text}` : ctl.busy?.step === "open" ? "Checking the job is still open first."
       : ctl.gate ? "jobwatch couldn't confirm it's still open: see above."
       : ctl.busy ? `Still preparing the ${PREP_WORDS[ctl.busy.step]}. Wait for it, or apply with what's saved so far.`
       : s.resume && s.resume_review?.auto_draft ? "The resume isn't ready: its headline and summary weren't written for this " +
@@ -298,7 +298,7 @@ function openPrepare(ctl) {
       }
     }
     return { ready, el: h("div", { class: "prep-next", "data-ready": ready ? "yes" : "no", role: "group", "aria-label": "Next step" },
-      h("div", { class: "pn-say" }, h("b", {}, ready ? "Next: apply" : b ? "Not ready to apply yet" : "Apply"),
+      h("div", { class: "pn-say" }, h("b", {}, ready ? "Next: apply" : b ? (hold ? "On hold" : "Not ready to apply yet") : "Apply"),
         h("span", { class: "small" }, why)), b) };
   };
   const draw = () => {
