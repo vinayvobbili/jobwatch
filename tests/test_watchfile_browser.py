@@ -21,7 +21,7 @@ def test_the_reader_and_the_pencil(browser, server, watchlist, tmp_path, monkeyp
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server}/#settings/ai")
-    button = page.get_by_role("button", name="Open in reader")
+    button = page.get_by_role("button", name="View", exact=True)
     button.click()
     dialog = page.locator(".wf-dialog")
     expect(dialog).to_contain_text("1 value hidden")
@@ -32,7 +32,7 @@ def test_the_reader_and_the_pencil(browser, server, watchlist, tmp_path, monkeyp
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     expect(button).to_be_focused()
-    page.get_by_role("button", name="Open in your text editor").click()
+    page.get_by_role("button", name="Open in editor").click()
     expect(page.locator(".wf-note")).to_have_text("Opened in your editor")
     assert marker.exists()
     foreign = request(server, "POST", "/api/watchlist/open", {}, headers={"X-Jobwatch-Token": TOKEN, "Origin": "http://evil.example"})

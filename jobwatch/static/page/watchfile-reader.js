@@ -3,20 +3,22 @@
 // same shell as the prompt editor: Esc and the backdrop close it, focus goes back to the button). The text comes from
 // GET /api/watchlist/file, which serves only the watchlist itself and hides the value of a secret-looking key.
 function watchFileButton() {
-  const b = h("button", { class: "btn ghost wf-open", type: "button", title: "Read the watchlist file itself, as text" },
-    icon("file", 14), "Open in reader");
+  const b = h("button", { class: "btn ghost wf-view", type: "button", title: "Read the watchlist file as text. Read-only: you can't change it here." },
+    icon("file", 12), "View");
   b.onclick = () => openWatchFile(b);
   return b;
 }
 
-// The pencil beside it opens the file in this computer's own text editor (POST /api/watchlist/open, which takes no path).
-// Only when the page is served from this computer; the answer, or the reason it failed, stays beside the pencil.
+// "Open in editor" opens the file in this computer's own text editor (POST /api/watchlist/open, which takes no path),
+// only when the page is served from this computer. The answer, or the reason it failed, stays beside the buttons until
+// the next try. "View" is the in-page read-only reader.
 const onThisComputer = () => /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname);
 function watchFileTools() {
   const note = h("span", { class: "wf-note small", role: "status", "aria-live": "polite" });
   const say = (words, bad) => { note.textContent = words; note.classList.toggle("error", !!bad); };
-  const edit = onThisComputer() ? h("button", { class: "btn ghost icon-only wf-edit", type: "button", title: "Open in your text editor",
-    "aria-label": "Open in your text editor" }, icon("pencil", 14)) : null;
+  const edit = onThisComputer() ? h("button", { class: "btn ghost wf-open", type: "button",
+    title: "Open the watchlist file in your computer's text editor. Changes you save there are used the next time jobwatch checks for jobs; reload Settings to see them here." },
+    icon("pencil", 14), "Open in editor") : null;
   if (edit) edit.onclick = async () => {
     say("Opening…");
     try { await api("/api/watchlist/open", {}); say("Opened in your editor"); setTimeout(() => note.isConnected && !note.classList.contains("error") && say(""), 5000); }
@@ -47,7 +49,7 @@ function openWatchFile(opener) {
     else if (e.key === "Tab") trapTab(box, e);
   };
   const body = h("div", { class: "wf-body" }, h("div", { class: "muted small" }, busyNote("Loading…")));
-  const sub = h("div", { class: "small muted" }, "Read-only: change it in Settings.");
+  const sub = h("div", { class: "small muted" }, "Read-only: use Open in editor to change it.");
   const copy = h("button", { class: "btn ghost", type: "button", disabled: true, title: "Copy the text shown" }, icon("copy", 14), "Copy");
   box.append(h("div", { class: "rk-head" }, h("span", { class: "rtw-mark wf-mark" }, icon("file", 20)),
       h("div", { class: "rk-title" }, h("h2", {}, "Your watchlist file"), sub), copy, closeButton(close)),
@@ -59,8 +61,8 @@ function openWatchFile(opener) {
   api("/api/watchlist/file").then(r => {
     const rows = r.text.replace(/\n$/, "").split("\n");
     sub.replaceChildren(h("code", {}, r.path), " · read-only",
-      r.hidden ? h("span", { class: "wf-hidden", title: "A value under a key named like a password, token or secret" },
-        icon("lock", 12), `${plural(r.hidden, "value")} hidden (••••)`) : null);
+      ...(r.hidden ? [h("span", { class: "wf-hidden", title: "A value under a key named like a password, token or secret" },
+        icon("lock", 12), `${plural(r.hidden, "value")} hidden (••••)`)] : []));
     fill(body, h("ol", { class: "wf-code" }, rows.map(line => h("li", {}, h("code", {}, watchFileLine(line))))));
     copy.disabled = false;
     copy.onclick = async () => {
