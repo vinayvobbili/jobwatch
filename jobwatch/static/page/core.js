@@ -235,6 +235,12 @@ function titleLinkTip(job) {
 }
 // The job's title as a link, its tooltip the full title and where the link goes.
 function jobTitleLink(job, cls, text) {
+  // No posting of its own (a job a list or alert only referenced): the page it was listed on, so the title always opens something
+  if (!job.url && job.alert_url) {
+    const b = link(job.alert_url, text || job.title, cls);
+    b.title = `${text || job.title}\nOpens the ${jobSite(job.alert_url) || "list"} page it was listed on (no company posting found yet)`;
+    return b;
+  }
   const a = link(job.url, text || job.title, cls);
   if (job.url) a.title = `${text || job.title}\n${titleLinkTip(job)}`;
   return a;

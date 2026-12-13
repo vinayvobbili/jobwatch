@@ -89,14 +89,22 @@ def company_posting(job: Job, rec: dict) -> str:
 _NOTED_LINK = re.compile(r"(?:the alert's link was|Found on LinkedIn:|From an? [^:\n]*:) (https?://[^\s\"'<>]+)")
 
 
+_LISTED_LINK = re.compile(r"Listed on an? [^:\n]*: (https?://[^\s\"'<>]+)")
+
+
 def alert_link(rec: dict) -> str:
     """The LinkedIn or Indeed link a job came in by, when its own link is now the company's posting, else "": the one
     kept with the job (store.set_alert_url), or for a job matched before that was kept, the link in the note saying so.
     The card shows it as a second link; the title opens the company's posting."""
     if kept := str(rec.get("alert_url") or "").strip():
         return kept
-    found = _NOTED_LINK.search(str(rec.get("note") or ""))
-    return found.group(1) if found and filltext.browser_site(found.group(1)) else ""
+    note = str(rec.get("note") or "")
+    found = _NOTED_LINK.search(note)
+    if found and filltext.browser_site(found.group(1)):
+        return found.group(1)
+    # A job a list page (Ladders) only references: its page is in the note, never the job's link (alerts.reference_note)
+    listed = _LISTED_LINK.search(note)
+    return listed.group(1).rstrip(".,;)") if listed else ""
 
 
 def relink(store: Store, boards: list, dry_run: bool = False) -> list[tuple[Job, Job]]:

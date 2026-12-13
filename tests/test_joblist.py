@@ -224,6 +224,9 @@ def test_a_ladders_job_not_found_on_a_board_has_no_ladders_link_and_says_to_appl
     assert "Its pay estimate (not the employer's): $130K — $180K." in record["note"]
     assert LADDERS.format("detection-engineer-vandel", "90000003") in record["note"]
     assert s.key in {j.key for j, _ in store.textless_alert_jobs()}  # the backfill keeps looking on its board
+    # The card's title still has an address to open: the list page, read back from the note
+    from jobwatch import boardfirst
+    assert boardfirst.alert_link(record) == LADDERS.format("detection-engineer-vandel", "90000003")
     # Read again: the same job by its company and title, not a second one
     again = joblist.take(cfg, store, got)
     assert [s.outcome for s in again.seen] == ["earlier"] and again.seen[0].key == s.key
