@@ -356,7 +356,8 @@ def test_a_check_out_of_time_on_postings_says_some_were_left_unread(clock, check
     got = watch.fetch_all(cfg, store, get=slow(board(clerks(5) + DEEP), clock))
     # the list is 2 requests (the whole board, then 'robotics'); one posting of the two that pass is read in time
     assert "some new postings were left unread, for a later check" in got.warnings[ENTRY]
-    assert sorted(bool(j.description) for j, _ in store.jobs() if "Engineer" in j.title) == [False, True]
+    # (the one left unread is read at once by the check's own fetch of postings with no text: textfetch.py)
+    assert sorted(bool(j.description) for j, _ in store.jobs() if "Engineer" in j.title) == [True, True]
 
 
 def test_a_check_does_not_limit_a_board_without_words(clock, checked, monkeypatch):

@@ -240,7 +240,7 @@ def test_a_cut_read_names_the_terms_that_were_cut():
 
 
 def test_a_posting_check_does_not_call_a_role_gone_from_a_cut_search(monkeypatch):
-    job = Job(source="eightfold", company="initech", id="1", title="Engineer", url="u")
+    job = Job(source="jibe", company="initech", id="1", title="Engineer", url="u")  # read by its board's listing
     monkeypatch.setattr(sources, "fetch", lambda *a, **k: sources.Listed([], cut=True))
     assert watch.still_open(job, get=lambda *a, **k: {}) is None
     monkeypatch.setattr(sources, "fetch", lambda *a, **k: sources.Listed([]))

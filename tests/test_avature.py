@@ -197,9 +197,9 @@ def test_reread_reads_a_boards_stored_postings_again(tmp_path, monkeypatch):
     reads = lambda: sum(u == FDE for u in web.calls)  # noqa: E731
     fetch_all(cfg, store)
     fetch_all(cfg, store)
-    assert reads() == 1  # stored: not read again
+    assert reads() == 2  # the board's read, once, and the day's check of the posting; stored: not read again
     fetch_all(cfg, store, reread=("initech",))
-    assert reads() == 2
+    assert reads() == 3
     with pytest.raises(ValueError, match="no watched board named globex"):
         fetch_all(cfg, store, reread=("Globex",))
 

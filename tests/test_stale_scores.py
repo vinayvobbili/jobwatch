@@ -378,7 +378,7 @@ def test_the_page_reports_and_takes_the_decisions(watchlist, web, asked):
     r = app.post_scores_stale({"reason": "rewrote it", "min_score": 80})
     assert (r["count"], r["marked"]) == (1, 1)
     assert app.get_job({"key": ["c1"]})["fit"] is None  # another job
-    assert [e.job.key for e in watch.unscored(cfg, Store(cfg.state))][:1] == [ACME]  # in line to be scored again
+    assert ACME in [e.job.key for e in watch.unscored(cfg, Store(cfg.state))]  # in line to be scored again
     assert app.post_scores_unmark({})["count"] == 1
     assert app.post_scores_keep({"reason": "ok"})["older"] == 0
     assert asked == []

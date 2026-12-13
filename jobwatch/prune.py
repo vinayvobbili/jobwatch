@@ -13,7 +13,9 @@ records its whole backlog at once, so first_seen alone says little.
 
 Never touched: a job with any status but "new", from an alert or added by hand (source manual), with a note, a
 next step, a follow-up, a round or a duplicate link, with a fit score, a drafted answer, pay notes, files kept in its
-package, or one that a suggestion for an unwatched board points to.
+package, or one that a suggestion for an unwatched board points to. Also left alone: a job Today lists (open, passing
+every filter: candidate_keys), whose text the scorer still needs; a pruned one that is such a job again gets its text
+read back at the next check (textfetch.py).
 """
 
 from __future__ import annotations
@@ -67,8 +69,18 @@ def _in_packages(store: Store, keys: list[str]) -> set[str]:
     return {k for k in keys if _safe(k) in have}
 
 
-def plan(store: Store, days: int = DAYS, now: datetime | None = None) -> Plan:
-    """What `prune` would do, changing nothing."""
+def candidate_keys(cfg, store: Store) -> set[str]:
+    """The keys of the jobs Today lists (open, passing every filter): prune leaves each one's text alone, since a job
+    whose text is dropped can't be scored and shows as "no posting text" until it is read again. A board's job posted
+    long ago can be one (a board's job never ages out of Today while it is listed)."""
+    from .watch import _matching  # watch imports a great deal: only when a prune is planned
+    if cfg is None:  # no watchlist to judge by
+        return set()
+    return {e.job.key for e in _matching(cfg, store, ("new", "shown"))[0]}
+
+
+def plan(store: Store, days: int = DAYS, now: datetime | None = None, keep: frozenset[str] | set[str] = ()) -> Plan:
+    """What `prune` would do, changing nothing. `keep`: jobs left alone (see candidate_keys)."""
     cutoff = _iso(days, now)
     # Old: posted before the cutoff, or (no posting date) first seen before it.
     old = ("(json_extract(data, '$.posted') < :c OR (json_extract(data, '$.posted') IS NULL AND first_seen < :c))")
@@ -81,7 +93,9 @@ def plan(store: Store, days: int = DAYS, now: datetime | None = None) -> Plan:
     packaged = _in_packages(store, [r["key"] for r in rows])
     out = Plan([], [])
     for r in rows:
-        if r["key"] in packaged:
+        if r["key"] in keep:
+            kept["still on Today"] = kept.get("still on Today", 0) + 1
+        elif r["key"] in packaged:
             kept["with a package"] = kept.get("with a package", 0) + 1
         elif r["closed"] and r["closed"] < cutoff:  # gone for a while: a board's blip would have healed by now
             out.delete.append(r["key"])

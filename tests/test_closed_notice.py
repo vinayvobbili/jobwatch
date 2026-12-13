@@ -153,7 +153,7 @@ def test_the_popup_checks_the_postings_first_but_not_ones_checked_in_the_last_12
     monkeypatch.setattr(watch, "check_daily", fake)
     store.add("Initech", "Principal Architect", status="applied")
     closed_notice.run(cfg, store, show=shown)
-    assert seen == {"every": timedelta(hours=12)}
+    assert seen == {"every": timedelta(hours=12), "cfg": cfg}
     assert shown.calls == [("jobwatch: 1 posting closed", "Initech: Principal Architect")]
 
 

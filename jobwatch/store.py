@@ -1858,7 +1858,8 @@ class Store:
         if (job.salary_min is None or (posting and job.pay_from_card)) and (pay := parse_pay(job.description)):
             job.set_pay(*pay[:2], "USD", pay[2])
         with self.db:
-            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+            # slim=NULL: text dropped by prune that is read again stays (sync keeps a slim job's text dropped)
+            self.db.execute("UPDATE jobs SET data=?, slim=NULL WHERE key=?", (json.dumps(job.to_dict()), job.key))
         kept = self.package(job.key)
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():  # applied before, queued again for a reposting
             kept.keep_posting(job, again=True)

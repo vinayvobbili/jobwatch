@@ -133,6 +133,8 @@ from . import (
     storyfind,
     storyfit,
     suggest,
+    textcover,
+    textfetch,
     textgaps,
     timeline,
     titleorder,
@@ -1138,6 +1140,21 @@ def cmd_text_gaps(args, cfg, store):
     statuses = tuple(args.status) if args.status else textgaps.STATUSES
     g = textgaps.scan(cfg, store, statuses, every=args.all, apply=args.apply)
     print(json.dumps(g.to_dict(), indent=2) if args.format == "json" else textgaps.text(g, args.apply))
+
+
+def cmd_text_cover(args, cfg, store):
+    """`text-cover`: Today's candidate jobs counted by source: how many have posting text, a score, a recent look
+    (textcover.py). Counts only; read-only."""
+    c = textcover.survey(cfg, store)
+    print(json.dumps(c.to_dict(), indent=2) if args.format == "json" else textcover.text(c))
+
+
+def cmd_text_fetch(args, cfg, store):
+    """`text-fetch`: read the posting text of the candidates that have none, from their own links (textfetch.py).
+    A dry run unless --apply, and then it prints counts only."""
+    r = textfetch.fetch(cfg, store, limit=args.limit, dry_run=not args.apply, every=timedelta(0) if args.again
+                        else textfetch.TRIED_EVERY)
+    print(json.dumps(r.to_dict(), indent=2) if args.format == "json" else textfetch.text(r, args.apply))
 
 
 def cmd_title_order(args, cfg, store):
@@ -2744,7 +2761,7 @@ def cmd_notify_closed(args, cfg, store):
 def cmd_prune(args, cfg, store):
     """Shrink the state file: old closed jobs nobody acted on go, old open ones lose their posting's text."""
     size = store.path.stat().st_size
-    p = prune.plan(store, args.days)
+    p = prune.plan(store, args.days, keep=prune.candidate_keys(cfg, store))
     print(f"Jobs posted over {args.days} days ago that nobody acted on:")
     print(f"  delete (off their board for over {args.days} days): {len(p.delete):,}  ({p.bytes_delete / 1e6:,.0f} MB)")
     print(f"  drop the posting text (still posted or lately closed, stay known): {len(p.slim):,}  "
@@ -4187,6 +4204,24 @@ def build_parser() -> argparse.ArgumentParser:
                    "place gaps are never changed")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_text_gaps)
+
+    p = sub.add_parser("text-cover", help="Today's candidate jobs (open, passing every filter) counted by where they "
+                       "came from: how many have no posting text (and how many of those prune dropped), no fit "
+                       "score, are older than 30 days, were never checked to still be posted. Counts only; "
+                       "read-only")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_text_cover, read_only=True)
+
+    p = sub.add_parser("text-fetch", help="read the posting text of Today's and queued jobs that have none and "
+                       "link to a company's board or careers page (never LinkedIn or Indeed), newest first, then "
+                       "the background scorer takes them. Every check does this by itself, a few at a time; this "
+                       "is the one-time catch-up. A dry run (counts only) unless --apply")
+    p.add_argument("--apply", action="store_true", help="read the postings and keep their text")
+    p.add_argument("--limit", type=int, default=textfetch.CAP, metavar="N",
+                   help="the most postings to read (default %(default)s)")
+    p.add_argument("--again", action="store_true", help="read postings tried in the past day too")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_text_fetch, read_only=True)  # read-only unless --apply (main's rule)
 
     p = sub.add_parser("rules", help="the title and text filters in plain words, as Settings shows them: words, "
                        "sentences, and the advanced rules it can't put in words. Read-only")

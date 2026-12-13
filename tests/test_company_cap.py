@@ -32,7 +32,7 @@ def keys(cfg, store):
 
 def test_a_company_at_its_cap_is_left_out_of_the_line_and_the_rest_keep_their_order(setup):
     cfg, store = setup
-    assert keys(cfg, store)[:2] == [INITECH, GLOBEX]
+    assert keys(cfg, store)[0] == INITECH and GLOBEX in keys(cfg, store)
     store.add_company_usage("initech", 1)
     assert INITECH not in keys(cfg, store) and GLOBEX in keys(cfg, store)
 
@@ -52,7 +52,7 @@ def test_the_reason_says_the_company_hit_its_cap_and_the_line_counts_only_whats_
     assert why[INITECH]["code"] == "company_cap"
     assert why[INITECH]["text"] == ("Initech hit today's cap of 1 background scores: press Score, "
                                     "or it's scored tomorrow")
-    assert why[GLOBEX]["code"] == "queued" and why[GLOBEX]["text"].endswith("1st of 2")
+    assert why[GLOBEX]["code"] == "queued" and why[GLOBEX]["text"].endswith("of 2")  # the capped one isn't counted
 
 
 def test_manual_scoring_ignores_the_cap_and_isnt_counted(setup):

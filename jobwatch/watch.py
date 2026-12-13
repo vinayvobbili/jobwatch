@@ -34,6 +34,7 @@ from . import (
     softtraits,
     sources,
     suggest,
+    textfetch,
 )
 from .ai import INSTALL_SCORE
 from .config import AGE_DECAY, UNKNOWN_SOURCE, AgeDecay, Board, Config, fallback_entry
@@ -443,10 +444,21 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
     checked = len(report.new)  # the boards' new jobs; the mailbox's come next
     if not partly:
         _read_mailbox(cfg, store, report, mail, page, by)
+        # The candidates that have no posting text (a read a board refused, text prune dropped, a title the watchlist
+        # didn't want when it was listed) get it from their own links, newest first, so the scorer can take them.
+        try:
+            read = textfetch.fetch(cfg, store, get)
+        except Exception as e:  # a missing text is read again at the next check: it never fails this one
+            report.warnings["textfetch"] = str(e)
+        else:
+            if read.filled or read.gone:
+                store.log("boards", textfetch.line(read), detail=[f"{j.display_company}: {j.title}"
+                                                                 for j in read.filled][:ACTIVITY_LINES], by=by,
+                          jobs=[j.key for j in [*read.filled, *read.gone]][:ACTIVITY_LINES])
         # Queued jobs, open applications and Today's alert and hand-added jobs are checked to still be posted (a few a
         # run, none more than once a day): a posting taken down leaves Today, as a watched board's jobs do.
         try:
-            closed = [c for c in check_daily(store, get, page, cfg.boards)
+            closed = [c for c in check_daily(store, get, page, cfg.boards, cfg=cfg)
                       if c.result == "closed" and not c.detail.startswith("since ")]
         except Exception as e:  # a closed posting noticed a day later is fine: it never fails a check
             report.warnings["check_postings"] = str(e)
@@ -902,8 +914,8 @@ def _guarded(read):
 
 
 # The boards whose postings still_open reads one by one, by their link; the rest of the watched boards are read whole.
-BY_PAGE = ("workday", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims", "jobvite", "taleo",
-           "sitemap")
+BY_PAGE = ("workday", "eightfold", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims", "jobvite",
+           "taleo", "sitemap")
 
 
 def still_open(job: Job, get=None, page=None, boards: dict | None = None,
@@ -922,9 +934,11 @@ def still_open(job: Job, get=None, page=None, boards: dict | None = None,
     # is the company's careers site: see mark_hosted)
     if job.source in BY_PAGE:
         try:
-            return sources.posting(job.posting_url or job.url, get, hosts=(job.company,)) is not None
+            found = sources.posting(job.posting_url or job.url, get, hosts=(job.company,))
         except sources.NotFound:
             return False
+        # an Eightfold link that names no posting id says nothing about the posting (the board is a big one)
+        return None if found is None and job.source == "eightfold" else found is not None
     if job.source == "vc":  # a portfolio board lists only its newest roles: the company's own posting says
         if not sources.detect(job.url):
             return None
@@ -955,12 +969,23 @@ CHECK_CAP = 40  # postings checked per scheduled run: each costs a request or tw
 CHECK_EVERY = timedelta(days=1)  # a posting isn't checked again sooner
 
 
+def _unclosed_today(cfg: Config, store: Store, watched: list[Board]) -> set[str]:
+    """The keys of Today's jobs on a watched, searched board (Workday, Eightfold, Amazon, a careers site's sitemap...),
+    which that board's own fetch can't close: it lists only the roles matching the watchlist's words (or a capped
+    part of them), so a role missing from the list may only not match, and Store.sync closes none of them."""
+    searched = {(b.source, b.board) for b in watched if (s := sources.SOURCES.get(b.source)) and s.search}
+    return {e.job.key for e in _matching(cfg, store, ("new", "shown"))[0]
+            if (e.job.source, e.job.company) in searched and not sources.SOURCES[e.job.source].many_companies}
+
+
 def check_daily(store: Store, get=None, page=None, watched: list[Board] = (), limit: int = CHECK_CAP,
-                every: timedelta = CHECK_EVERY) -> list[Check]:
+                every: timedelta = CHECK_EVERY, cfg: Config | None = None) -> list[Check]:
     """check_postings for the scheduled check: the queued jobs and open applications, and the open jobs on Today
     that came from an alert or were added by hand (source MANUAL) with a link jobwatch can read, or are on a
     board that isn't watched (one alerts matched them to, or one taken off the watchlist when the company moved
-    to another ATS: no fetch closes those). Also Today's jobs found closed once more than a day ago that no later
+    to another ATS: no fetch closes those). With `cfg`, also Today's jobs on a watched board that is searched by
+    words (_unclosed_today): its listing doesn't close them either, so each one's own posting is read, once a day.
+    Also Today's jobs found closed once more than a day ago that no later
     look has settled (a board that fails every read, or one no longer read): their page is looked at, and one that
     can't be read settles after SETTLE_AFTER (see check_postings). Up to `limit` jobs a run, none checked within
     `every`, the longest unchecked first. Returns the ones checked."""
@@ -972,9 +997,10 @@ def check_daily(store: Store, get=None, page=None, watched: list[Board] = (), li
     # only as many as a run checks are read: a store can hold many thousands of such marks
     stuck = store.rows([k for k in store.checking_keys(("new", "shown"), (now - CHECK_EVERY).isoformat(
         timespec="microseconds")) if fresh(k)][:limit])
+    searched = _unclosed_today(cfg, store, watched) if cfg else set()
     rows = store.jobs(CHECKED, include_closed=True) + [
         (j, r) for j, r in store.iter_jobs(("new", "shown"))
-        if (j.source == MANUAL and readable(j))
+        if (j.source == MANUAL and readable(j)) or j.key in searched
         or (j.source in sources.SOURCES and not sources.SOURCES[j.source].many_companies
             and (j.source, j.company) not in on)] + [(j, r) for j, r in stuck.values() if readable(j)]
     due = [(j, r) for j, r in rows if fresh(j.key)]
@@ -1610,7 +1636,18 @@ def scoring_line(cfg: Config, store: Store) -> list[Entry]:
         rel, hits = relevance(job, cfg.keywords)
         queued.append(Entry(job, rec, rel, hits, fit=brief(fits.get(job.key))))
     entries, _ = _matching(cfg, store, ("new", "shown"), redo_passes=True)
-    return [*queued, *_group(sorted(entries, key=_ranker(cfg)))]
+    return [*queued, *_group(_newest_first(cfg, sorted(entries, key=_ranker(cfg))))]
+
+
+def _newest_first(cfg: Config, entries: list[Entry]) -> list[Entry]:
+    """The scorer's order for Today's jobs: the focus work first, then the newest posting (a job with no posting
+    date counts from when it was first seen), whatever its keyword relevance, since a posting that waits for its score
+    may be gone when it lands (the daily limit scores only some of them a day). Postings past the age cutoff stay
+    last. Stable: jobs equally new keep their rank order."""
+    def key(e: Entry):
+        age = e.job.least_age_days(e.record.get("first_seen"))
+        return cfg.age_decay.aged_out(e.job.age_days()), -e.focus, age if age is not None else 10_000
+    return sorted(entries, key=key)
 
 
 def _scorable(e: Entry) -> bool:

@@ -37,16 +37,16 @@ def scored(monkeypatch):
     return asked, fail
 
 
-def test_unscored_is_most_relevant_first_and_skips_scored_jobs(resume_watchlist, scored):
+def test_unscored_is_newest_first_and_skips_scored_jobs(resume_watchlist, scored):
     cfg = config.load(resume_watchlist)
     store = Store(cfg.state)
     watch.fetch_all(cfg, store)
     todo = watch.unscored(cfg, store)
-    assert [e.job.key for e in todo] == ["ashby:initech:c1", "lever:globex:aaaa-1111", "greenhouse:acme:101"]
+    assert [e.job.key for e in todo] == ["ashby:initech:c1", "greenhouse:acme:101", "lever:globex:aaaa-1111"]
     assert watch.score_entries(cfg, store, todo[:1], progress=lambda m: None) == (1, {})
-    assert [e.job.key for e in watch.unscored(cfg, store)] == ["lever:globex:aaaa-1111", "greenhouse:acme:101"]
-    assert [e.job.key for e in watch.unscored(cfg, store, skip={"lever:globex:aaaa-1111"})] == \
-        ["greenhouse:acme:101"]
+    assert [e.job.key for e in watch.unscored(cfg, store)] == ["greenhouse:acme:101", "lever:globex:aaaa-1111"]
+    assert [e.job.key for e in watch.unscored(cfg, store, skip={"greenhouse:acme:101"})] == \
+        ["lever:globex:aaaa-1111"]
     store.close()
 
 
@@ -76,7 +76,7 @@ def test_the_page_scores_new_jobs_in_the_background_after_a_fetch(resume_watchli
     app = App(resume_watchlist, background=True)
     app.post_fetch({})
     app.scorer.wait(10)
-    assert asked == ["ashby:initech:c1", "lever:globex:aaaa-1111", "greenhouse:acme:101"]
+    assert asked == ["ashby:initech:c1", "greenhouse:acme:101", "lever:globex:aaaa-1111"]
     status = app.get_scoring({})
     assert (status["running"], status["done"], status["left"]) == (False, 2, 0)
     assert "model said no" in status["error"]
@@ -106,8 +106,8 @@ def test_batch_api_scores_todays_room_as_one_half_price_batch(resume_watchlist, 
     app.scorer.wait(10)
     # Claude's two for today go out together through the Batches API; the third is past the daily limit, so the
     # fallback scores it on its own, as without batch_api.
-    assert calls == [(["ashby:initech:c1", "lever:globex:aaaa-1111"], "claude", True),
-                     (["greenhouse:acme:101"], "local", False)]
+    assert calls == [(["ashby:initech:c1", "greenhouse:acme:101"], "claude", True),
+                     (["lever:globex:aaaa-1111"], "local", False)]
     assert app.get_scoring({})["done"] == 3
 
 
@@ -164,10 +164,10 @@ def test_score_command(resume_watchlist, scored, capsys):
     asked, _ = scored
     cli.main(["-c", str(resume_watchlist), "fetch"])
     cli.main(["-c", str(resume_watchlist), "score", "--limit", "2"])
-    assert asked == ["ashby:initech:c1", "lever:globex:aaaa-1111"]
+    assert asked == ["ashby:initech:c1", "greenhouse:acme:101"]
     assert "Scored 2 of 2 jobs." in capsys.readouterr().out
     cli.main(["-c", str(resume_watchlist), "score"])
-    assert asked[-1] == "greenhouse:acme:101"
+    assert asked[-1] == "lever:globex:aaaa-1111"
     cli.main(["-c", str(resume_watchlist), "score"])
     assert "Every job on Today has a fit score." in capsys.readouterr().out
 

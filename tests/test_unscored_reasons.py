@@ -51,8 +51,8 @@ def test_jobs_in_line_say_where_they_stand(resume_watchlist, scored):
     why = watch.unscored_reasons(cfg, store)
     assert {k: w["text"] for k, w in why.items()} == {
         "ashby:initech:c1": "In line to score · 1st of 3",
-        "lever:globex:aaaa-1111": "In line to score · 2nd of 3",
-        "greenhouse:acme:101": "In line to score · 3rd of 3"}
+        "greenhouse:acme:101": "In line to score · 2nd of 3",  # posted more recently than Globex's
+        "lever:globex:aaaa-1111": "In line to score · 3rd of 3"}
     # what the page's scorer knows: one is being scored, one failed
     why = watch.unscored_reasons(cfg, store, failed={"lever:globex:aaaa-1111": "model said no"},
                                  current="ashby:initech:c1")

@@ -451,7 +451,8 @@ def test_fetch_all_reads_a_posting_once(tmp_path):
     store = Store(cfg.state)
     report = fetch_all(cfg, store, get=web)
     assert (report.boards, report.jobs, len(report.new)) == (1, 1, 1) and not report.errors
-    assert sum("/job/" in c for c in web.calls) == 1
+    # the board's own read of the posting, and the daily check of it (a searched board's listing can't close it)
+    assert sum("/job/" in c for c in web.calls) == 2
     web.calls.clear()
     fetch_all(cfg, store, get=web)
     assert web.calls == [f"{WD}/jobs"]  # the search only: the posting is in the store

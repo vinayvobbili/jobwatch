@@ -72,6 +72,14 @@ this posting came in, or a failure. A job from an alert email may have only its 
 takes a link to the company's posting (read when it's on a board jobwatch reads) or the pasted text, and so
 does `jobwatch mark <key> --url <link>`. `jobwatch unscored` lists them all.
 
+Nobody has to press anything for a job whose link jobwatch can read: every check reads the posting text of Today's and
+queued jobs that have none (a board that refused a read, text `jobwatch prune` dropped, a title the watchlist didn't
+want when it was listed), queued ones first and then the newest, and the scorer takes them newest first. The one-time
+catch-up for a backlog is `jobwatch text-fetch` (a dry run that prints counts) and then `jobwatch text-fetch --apply`;
+`jobwatch text-cover` counts Today's candidates by source: how many lack text, a score or a recent look. LinkedIn and
+Indeed pages are never read here. For an alert job at a company whose board is watched, a model picks the company's
+posting from the ones kept there when the title rules can't (see Reading postings by itself).
+
 A job from a watched board can have no text too: a VC fund's portfolio board lists a job with its link alone. Such a
 job's link is the board's and never changes, so its card offers only what can work. When the board's link is the
 company's own posting, **Read posting** reads it in one press (and **Paste the text instead** is beside it). When

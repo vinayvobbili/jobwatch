@@ -202,7 +202,7 @@ def run(cfg, store: Store, dry_run: bool = False, test: bool = False, get=None, 
     if not dry_run:
         from .watch import check_daily  # watch imports this module for its own notes
         try:
-            check_daily(store, get, page, cfg.boards, every=FRESH)
+            check_daily(store, get, page, cfg.boards, every=FRESH, cfg=cfg)
         except Exception as e:  # a stale look is better than no popup
             warning = f"The postings could not be checked ({e}); going on what is known.\n"
     collect(store)

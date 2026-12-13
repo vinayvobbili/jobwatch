@@ -93,7 +93,7 @@ def test_the_background_scorer_batches_through_the_dated_claude_step(resume_watc
     app = App(resume_watchlist, background=True)
     app.post_fetch({})
     app.scorer.wait(10)
-    assert calls == [(["ashby:initech:c1", "lever:globex:aaaa-1111", "greenhouse:acme:101"], "claude", True)]
+    assert calls == [(["ashby:initech:c1", "greenhouse:acme:101", "lever:globex:aaaa-1111"], "claude", True)]
     assert app.get_scoring({})["done"] == 3
 
 

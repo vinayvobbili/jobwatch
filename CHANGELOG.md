@@ -10,6 +10,15 @@
   file in your default text editor (`open -t`, `xdg-open`, or Windows' own association, then Notepad); it appears only
   when the page runs on this computer, and a failure shows next to it. Both serve only the watchlist itself, never a
   path from the request, and the value of a key named like a password, token or secret is shown as `••••`.
+- Fixed: **jobs on Today with "no posting text" now get their text and a fit score by themselves.** Every check reads
+  the posting of a candidate (open, passing every filter, queued first, then newest first) that has none, from its
+  own board or careers link (never LinkedIn or Indeed); `jobwatch text-fetch` does it once for the backlog (a dry run
+  unless `--apply`), and `jobwatch text-cover` counts candidates by source, how many lack text, a score or a recent
+  look. `jobwatch prune` leaves the jobs Today lists alone (it had dropped the text of ones still on Today). The
+  scorer takes the newest posting first. For an alert job the title rules can't place on a watched board, a model
+  picks the company's posting from the postings kept there (the rules still decide first; with no model nothing
+  changes). The daily posting check now also covers Today's jobs on watched boards searched by words, whose listing
+  can't close them, and Eightfold postings.
 - Changed: **Today's cards and table rows no longer have an Apply button.** Today is for deciding (Queue, Snooze,
   Skip, Details, Score); to apply, Queue the job, press Prepare, then Apply from the Queue tab. Apply stays on the
   Queue tab, the Prepare dialog and company pages.

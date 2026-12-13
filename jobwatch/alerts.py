@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
-from . import dupes, linkedin, pagecard, sources, suggest
+from . import boardmatch, dupes, linkedin, pagecard, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
 from .localday import local_day
 from .models import Job
@@ -1366,6 +1366,7 @@ def backfill(cfg, store: Store, page=None, limit: int = BACKFILL_CAP, dry_run: b
             if not watched and (filled := store.job(job.key)):
                 suggest.record(store, cfg.boards, filled)  # its board, with a job of theirs on it: a suggestion
 
+    asked = 0
     for job, rec in store.textless_alert_jobs():
         if unresolvable(job):
             result.agency += 1
@@ -1390,6 +1391,11 @@ def backfill(cfg, store: Store, page=None, limit: int = BACKFILL_CAP, dry_run: b
         result.tried += 1
         if found and not linkedin.places_agree(job.locations, found.locations):
             found = None  # the same title somewhere else: another opening, or nobody can tell
+        if not found and watched and asked < boardmatch.ASKS and not dry_run:
+            # the rules found none or two on a watched board (titles are worded differently on each site): a model
+            # picks the same opening from the postings kept from that board, when it is sure (boardmatch.py)
+            asked += 1
+            found = boardmatch.match(cfg, store, watched, job)
         if not dry_run:
             store.set_backfill_tried(job.key)
         if found:
