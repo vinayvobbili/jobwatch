@@ -90,7 +90,7 @@ def company_words(name: str) -> list[str]:
 
 def company_key(name: str) -> str:
     """A company's name with case, punctuation and suffixes set aside: "Globex Investments" and "globex",
-    "Initech, Inc." and "initech". Names that are really different ("Hewlett Packard Enterprise", "hpe") stay
+    "Initech, Inc." and "initech". Names that are really different ("Initech Data Systems", "ids") stay
     different."""
     return "".join(company_words(name))
 

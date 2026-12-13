@@ -19,7 +19,7 @@ KEPT = 100  # jobs one row keeps
 LOOKED = 25  # lines of one row read for names (a row names at most this many jobs: watch.ACTIVITY_LINES)
 NAMED = ("score", "pay", "boards", "mail")  # the kinds whose lines name jobs
 _LEAD = re.compile(r"^(?:Scored\s+)?(?:\d+/100\s+)?(?:(?:New|Failed|Look at):\s+)?")
-_PAREN = re.compile(r"\s+\(")  # where "Optum: Senior Engineer (claude-sonnet-5-5)" may drop its "(model)"
+_PAREN = re.compile(r"\s+\(")  # where "Hooli: Senior Engineer (claude-sonnet-5-5)" may drop its "(model)"
 _SHEET = re.compile(r"[\w.-]+\.html?\b", re.I)
 APPLIED = ("queued", "applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed")
 Name = tuple[str, str]
@@ -37,7 +37,7 @@ def _norm(text: str) -> str:
 
 
 def name_candidates(line: str) -> Iterator[Name]:
-    """The (company, title) a line may name, as read: "88/100 Optum: Senior AI/ML Engineer (model)" is Optum and the
+    """The (company, title) a line may name, as read: "88/100 Hooli: Senior AI/ML Engineer (model)" is Hooli and the
     title; a company or title with ": " in it is tried at each split, and a trailing ": reason" or "(model)" dropped."""
     s = _LEAD.sub("", line.strip(), count=1)
     # a trailing "(model)", which may hold a "(fallback)", dropped from the last "(" that makes a name

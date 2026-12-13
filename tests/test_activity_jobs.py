@@ -38,8 +38,8 @@ def test_a_row_about_many_jobs_lists_each(store):
 
 
 def test_the_names_a_line_may_hold():
-    got = list(actjobs.name_candidates("88/100 Optum: Senior AI/ML Engineer (claude-sonnet-5-5)"))
-    assert ("optum", "senior ai/ml engineer") in got
+    got = list(actjobs.name_candidates("88/100 Hooli: Senior AI/ML Engineer (claude-sonnet-5-5)"))
+    assert ("hooli", "senior ai/ml engineer") in got
     failed = list(actjobs.name_candidates("Failed: Initech: Staff Engineer: model said no"))
     assert ("initech", "staff engineer") in failed
     assert ("globex", "lead: platform") in list(actjobs.name_candidates("New: Globex: Lead: Platform"))
