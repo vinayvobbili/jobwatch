@@ -49,7 +49,7 @@ from email.utils import parsedate_to_datetime
 from functools import cache
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
-from . import __version__, otherpay, searchpage, srpay, titlematch
+from . import __version__, otherpay, searchpage, srpay, talentbrew, titlematch
 from .countries import COUNTRY_FORMS, normalize
 from .models import Job
 from .text import (
@@ -2431,7 +2431,10 @@ def _slug_title(slug: str) -> str:
 def _sitemap_job(url: str) -> tuple[str, str] | None:
     """(id, title) from a link to one job: a path with a `job` or `jobs` segment, then an id (r-1234, 1234, JR0012)
     and, after it, the title as a slug ("senior-engineer"); or the slug first and a long numeric id last, as SAP
-    SuccessFactors writes it (/job/Boulder-Senior-Engineer-CO-80301/123456789/). None for a link to anything else."""
+    SuccessFactors writes it (/job/Boulder-Senior-Engineer-CO-80301/123456789/). TalentBrew's links, city first,
+    are read by talentbrew.job_link. None for a link to anything else."""
+    if found := talentbrew.job_link(url):
+        return found[0], _slug_title(found[1])
     parts = [p for p in urlparse(url if "//" in url else f"https://{url}").path.split("/") if p]
     for i, part in enumerate(parts[:-1]):
         if part.lower() not in ("job", "jobs"):
@@ -2495,8 +2498,9 @@ def _sitemap_listed(host: str, get, allows: Callable[[str], bool], named: list[s
 def fetch_sitemap(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     """The roles on a careers site whose titles have one of the `search` terms' words (all of them, with no
     terms), listed from its sitemap; only the ones whose titles pass `wanted` and that aren't in `known` are
-    read in full, from their pages. The first `cap` are returned; a sitemap that lists more returns a Listed whose
-    `also` has the keys of the rest: the sitemap is the whole board, so they are still open. A site whose sitemap
+    read in full, from their pages. `cap` of them are returned, the wanted ones first; a sitemap that lists more
+    returns a Listed whose `also` has the keys of the rest: the sitemap is the whole board, so they are still open.
+    A site whose sitemap
     links no job pages is read from its job search page (searchpage.py)."""
     get = get or get_text
     host = _sitemap_board(board)
@@ -2508,6 +2512,8 @@ def fetch_sitemap(board: str, get=None, search=(), wanted=None, known=None, cap=
         raise SourceError(f"{host}: no job pages in its sitemap (robots.txt names none or /sitemap.xml has none) "
                           "or on a job search page")
     listed = [item for item in every if not search or _title_has(item[1], search)]
+    if wanted and len(listed) > cap:  # a sitemap isn't newest first: the cap must not leave a wanted role out
+        listed.sort(key=lambda item: not wanted(item[1]))
 
     def job(item) -> Job:
         pid, title, link = item
@@ -2628,12 +2634,14 @@ def _sitemap_read(j: Job, get) -> Job:
             raise NotFound(f"that posting ({j.id}) has closed")
         raise SourceError(f"{j.url}: couldn't read that posting's page (no JobPosting markup found on it)")
     j.title = _ld_text(data.get("title")) or j.title
-    j.company_name = _ld_text((data.get("hiringOrganization") or {}).get("name")) or j.company_name
+    organization = _ld_text((data.get("hiringOrganization") or {}).get("name"))
+    employer = talentbrew.employer(page)  # there the organization is a department
+    j.company_name = employer or organization or j.company_name
     j.department = next(iter(_as_list(data.get("industry"))), None) or _ld_text(data.get("occupationalCategory")) \
-        or j.department
+        or (employer and organization) or j.department
     j.posted = _time(data.get("datePosted")) or (numbered and searchpage.posted(data.get("datePosted"))) or j.posted
     j.locations = (numbered and searchpage.page_places(page)) or _sitemap_places(data) or j.locations
-    j.remote = True if any(is_remote(p) for p in j.locations) \
+    j.remote = True if any(is_remote(p) for p in j.locations) or talentbrew.remote(page) \
         or str(data.get("jobLocationType")).upper() == "TELECOMMUTE" else None
     j.description = _ld_text(data.get("description"))
     if not j.description:
