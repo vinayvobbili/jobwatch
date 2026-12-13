@@ -302,6 +302,10 @@ def test_two_versions_compare_the_last_two_or_the_ones_named(cfg, store, job, mo
 
 def test_the_command_drafts_lists_and_compares(cfg, store, job, model, capsys):
     base = ["-c", str(cfg.path), "cover", job.key]
+    with pytest.raises(SystemExit, match="couldn't confirm"):  # no link to check: nothing drafted until you say so
+        cli.main(base)
+    assert cover.versions(store, job.key) == []
+    base.append("--anyway")
     cli.main([*base, "--tone", "formal", "--emphasis", "deploys", "--story", "deploy-speed"])
     out = capsys.readouterr().out
     assert out.startswith("Initech: Platform Engineer  (v1, formal, leaning on: deploys)\n\nHello Initech team,")

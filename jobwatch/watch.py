@@ -1053,6 +1053,8 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
             else:
                 out.append(Check(job, "unknown", str(e)))
             continue
+        if up:
+            store.set_posting_open(job.key)
         if up and sources.hosted_url(job.source, job.company):
             if (job.source, job.company) not in pages:
                 pages[job.source, job.company] = hosted.check(job.source, job.company)

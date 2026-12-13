@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **Prepare checks that the job is still open before it builds anything.** Starting a step in the Prepare
+  dialog, `jobwatch tailor`, `jobwatch cover` and the MCP tool `tailor_resume` first look at the company's board or
+  posting (never LinkedIn or Indeed; an alert job is first looked for on the company's own board). A closed job is
+  marked closed and nothing is built (**Prepare anyway**, or `--anyway`, if the check is wrong). When it can't be
+  confirmed, you get the link and choose: **I checked, prepare it**, **Skip** or **Mark closed**. A look that found
+  the job open in the last 4 hours is enough.
 - Changed: **Settings explains and checks "Hide postings older than (days)"** (`filters.max_age_days`). Its help says
   what it hides (job-alert and hand-added jobs older than that many days; nothing is deleted, and raising it brings
   them back; company-board jobs are never affected; a job with no posting date counts from the day jobwatch first saw

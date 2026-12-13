@@ -32,6 +32,7 @@ BASE = {
     "read_tried": "key tried_at outcome",
     "list_unplaced": "key why at",
     "posting_checked": "key checked_at",
+    "posting_open": "key seen_at",
     "closed_notices": "key closed found_at notified_at dismissed_at",
     "closed_confirmed": "key closed confirmed_at",
     "drafts": "key inputs reply made_at",

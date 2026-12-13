@@ -14,7 +14,7 @@ import pytest
 from jobwatch import ats, chat, config, cover, resumescore, tailor
 from jobwatch.store import Store
 
-from .conftest import TOKEN, request
+from .conftest import ASHBY, TOKEN, request
 from .test_tailor import FakeKit
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -184,6 +184,31 @@ def test_the_card_has_one_prepare_button_and_no_documents_of_its_own(page):
         assert card.get_by_role("button", name=kept, exact=True).count() == 1, kept
     assert card.get_by_role("link", name="Apply").count() == 1
     assert dot(card) == ""  # nothing to report until something has run
+    assert page.errors == []
+
+
+def test_prepare_on_a_job_that_has_closed_builds_nothing(page, steps, web, watchlist):
+    """The bug this look exists for: a packet built for a job that no longer took applications."""
+    store = Store(config.load(watchlist).state)
+    with store.db:  # nothing has seen it for days
+        store.db.execute("UPDATE jobs SET last_seen='2026-01-01T00:00:00+00:00' WHERE key=?", (KEY,))
+    store.close()
+    board = "https://api.ashbyhq.com/posting-api/job-board/initech?includeCompensation=true"
+    web.responses[board] = {"jobs": [{**ASHBY["jobs"][0], "id": "c9", "title": "Office Manager",
+                                      "jobUrl": "https://jobs.ashbyhq.com/initech/c9"}]}
+    requests = []
+    page.on("request", lambda r: requests.append(r.url.split("/", 3)[3]))
+    card = page.locator(CARD)
+    dialog = prepare_dialog(page)
+    dialog.get_by_role("button", name="Do what's missing").click()
+    notice = dialog.locator('.prep-gate[data-state="closed"]')
+    sync_api.expect(notice).to_contain_text("no longer accepting applications")
+    assert notice.get_by_role("link", name="Open the posting").count() == 1
+    assert steps == [] and not {"api/tailor", "api/cover", "api/resume-score"} & set(requests)
+    assert dot(card) == "bad"
+    notice.get_by_role("button", name="Prepare anyway").click()  # in case the look is wrong
+    finished(card)
+    assert "resume draft" in steps and "cover draft" in steps
     assert page.errors == []
 
 

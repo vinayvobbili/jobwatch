@@ -1,0 +1,15 @@
+/* The Prepare dialog's still-open look (prepare-open.js): under way, or why nothing was built and what to do. */
+.prep-gate { --gc: var(--warn); display: flex; gap: 16px; align-items: flex-start; margin: 0 0 14px; padding: 14px 18px;
+  border-radius: 16px; border: 2px solid color-mix(in srgb, var(--gc) 60%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gc) 12%, var(--panel-solid)), var(--panel-solid) 70%);
+  box-shadow: 0 12px 28px -18px color-mix(in srgb, var(--gc) 80%, transparent); animation: rise .35s both; }
+.prep-gate[data-state="closed"] { --gc: var(--bad); }
+.prep-gate[data-state="checking"] { --gc: var(--accent); align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.prep-gate .pg-art { flex: none; }
+.prep-gate .pg-say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.prep-gate h3 { margin: 0; font-size: 17px; }
+.prep-gate p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.prep-gate a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.prep-gate a:hover { text-decoration: underline; }
+.prep-gate .pg-choices { flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .prep-gate { animation: none; } }

@@ -115,6 +115,7 @@ def apply(store: Store, p: Plan) -> None:
         with db:
             db.executemany("DELETE FROM jobs WHERE key=? AND status='new'", chunk)
             db.executemany("DELETE FROM posting_checked WHERE key=?", chunk)
+            db.executemany("DELETE FROM posting_open WHERE key=?", chunk)
             db.executemany("DELETE FROM backfill_tried WHERE key=?", chunk)
             db.executemany("DELETE FROM read_tried WHERE key=?", chunk)
             db.executemany("DELETE FROM list_unplaced WHERE key=?", chunk)

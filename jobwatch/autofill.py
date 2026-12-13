@@ -813,10 +813,12 @@ def posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
         filltext.mark_closed(store, got["key"], site)
         got["closed"] = True
         got["said"] += f"; {site} says this posting is closed" + (f" ({notice})" if notice else "")
-    elif body.get("closed") is False and _by_its_id(store, body, got["key"]) and store.set_closed(got["key"], False):
-        store.add_note(got["key"], f"{site} shows it taking applications again: reopened")
-        got["reopened"] = True
-        got["said"] += f"; {site} shows this posting open, so it is no longer marked closed"
+    elif body.get("closed") is False and _by_its_id(store, body, got["key"]):
+        store.set_posting_open(got["key"])
+        if store.set_closed(got["key"], False):
+            store.add_note(got["key"], f"{site} shows it taking applications again: reopened")
+            got["reopened"] = True
+            got["said"] += f"; {site} shows this posting open, so it is no longer marked closed"
     elif gone and body.get("closed") is not False:  # a first look, like a fetch's: marked, not yet confirmed
         if store.set_closed(got["key"], True):
             store.add_note(got["key"], f"Posting read: {gone}, so it looks closed")

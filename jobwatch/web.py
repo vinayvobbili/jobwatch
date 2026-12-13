@@ -131,6 +131,7 @@ from . import (
     scorestats,
     sources,
     speech,
+    stillopen,
     stories,
     storyfind,
     suggest,
@@ -3262,6 +3263,26 @@ class App:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
 
+    def post_prepare_open(self, body) -> dict:
+        """Before Prepare builds anything: is the job still open (stillopen.check's answer)? `did` records what the
+        person found when they looked themselves: "open" or "closed"."""
+        key, did = str(body.get("key") or ""), body.get("did")
+        if did not in (None, "open", "closed"):
+            raise ApiError('did is "open" or "closed"')
+
+        def run(cfg, store):
+            try:
+                if did == "open":
+                    stillopen.confirm(store, key)
+                elif did == "closed":
+                    stillopen.mark_closed(store, key)
+                else:
+                    return stillopen.check(cfg, store, key)
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            return {"ok": True}
+        return self._with_store(run)
+
     def get_prepare(self, q) -> dict:
         """What is prepared for a job now, for the Prepare dialog: {key, company, title, can_tailor, tailor_setup,
         resume (its file, or None), resume_review (auto_draft and the wording of that file, see prepare.state), ats
@@ -4157,6 +4178,7 @@ ROUTES = {
     ("GET", "/api/ats"): App.get_ats,
     ("POST", "/api/ats/term"): App.post_ats_term,
     ("GET", "/api/prepare"): App.get_prepare,
+    ("POST", "/api/prepare/open"): App.post_prepare_open,
     ("POST", "/api/resume-score"): App.post_resume_score,
     ("POST", "/api/cover/keep"): App.post_cover_keep,
     ("GET", "/api/cover"): App.get_cover,

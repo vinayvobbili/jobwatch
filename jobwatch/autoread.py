@@ -191,8 +191,10 @@ def _checked(store: Store, job: Job, closed: bool | None) -> None:
     if closed:
         filltext.mark_closed(store, job.key, name)
         closed_notice.collect(store)
-    elif store.set_closed(job.key, False):
-        store.add_note(job.key, f"{name} shows it taking applications again: reopened")
+    else:
+        store.set_posting_open(job.key)
+        if store.set_closed(job.key, False):
+            store.add_note(job.key, f"{name} shows it taking applications again: reopened")
 
 
 def _log_recheck(store: Store, job: Job, closed: bool, said: str) -> None:

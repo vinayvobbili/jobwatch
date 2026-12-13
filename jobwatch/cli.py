@@ -129,6 +129,7 @@ from . import (
     sources,
     speech,
     staffingwhy,
+    stillopen,
     stories,
     storyfind,
     storyfit,
@@ -3228,7 +3229,18 @@ def cmd_queue(args, cfg, store):
     _write(report.queue_markdown(entries, applynext.order(cfg, store, entries)), args.out)
 
 
+def _still_open(args, cfg, store):
+    """Look that the job is still open before anything is built for it (stillopen.py); stop when it isn't, or when
+    that can't be told, unless --anyway."""
+    if not (got := stillopen.stop(cfg, store, args.key, args.anyway)):
+        return
+    link = f"\nOpen the posting:\n  {got['url']}" if got["url"] else ""
+    raise SystemExit(f"{got['say']}\nNothing was built.{link}\nTo build it anyway (you looked, or the check is "
+                     "wrong), run the command again with --anyway.")
+
+
 def cmd_tailor(args, cfg, store):
+    _still_open(args, cfg, store)
     r = ats.tailor_and_check(cfg, store, args.key)
     print(f"{'Drafted' if r['new'] else 'Rebuilt'} {r['version']}: {r['pages']} page(s), "
           f"{'ok' if r['ok'] else 'NOT ok'}; kept {r['pdf']} with {r['key']}")
@@ -3395,6 +3407,7 @@ def cmd_cover(args, cfg, store):
             raise SystemExit(str(e)) from None
         print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else cover.render_check(got))
         return
+    _still_open(args, cfg, store)
     got = cover.draft(cfg, store, args.key, tone=args.tone, emphasis=args.emphasis or "", prefer=args.story,
                       keep=not args.no_save, verify=not args.no_verify)
     print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else cover.render(got))
@@ -4956,6 +4969,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("tailor", help="tailor a resume to one job with resume-kit and keep the PDF with the job "
                                       "(drafts a version the first time, rebuilds it after); review it before applying")
     p.add_argument("key")
+    p.add_argument("--anyway", action="store_true", help="build it without first checking the job is still open (you "
+                   "looked, or the check is wrong)")
     p.set_defaults(func=cmd_tailor)
 
     p = sub.add_parser("resume-score", help="score a job's built resume against its posting the way a screener would "
@@ -5075,6 +5090,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-verify", action="store_true", help="skip the local model's claim pass (the code's checks "
                    "still run)")
     p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--anyway", action="store_true", help="draft it without first checking the job is still open")
     p.set_defaults(func=cmd_cover)
 
     p = sub.add_parser("referrals", help="the people you know at companies you're tracking, and whom to ask for "

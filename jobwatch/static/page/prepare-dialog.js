@@ -77,7 +77,9 @@ function prepareButton(job) {
     word: () => job.resume || job.prepare?.resume ? "Review" : "Prepare",
     mark: () => {
       if (ctl.busy) return;
-      const word = ctl.word(), { tone, asks, lines } = prepState(job, ctl.ran);
+      const word = ctl.word();
+      let { tone, asks, lines } = prepState(job, ctl.ran);
+      if (ctl.gate) { tone = "bad"; lines = [`Nothing built: ${ctl.gate.say}`, ...lines]; }
       b.replaceChildren(...actLabel("prepare", word), ...(tone
         ? [h("span", { class: "prep-dot", "data-state": tone, "aria-hidden": "true" }, tone === "ok" ? "✓" : tone === "bad" ? "!" : asks)]
         : []));
@@ -98,7 +100,7 @@ function prepareButton(job) {
   // Runs the steps asked for, in the order given; each says how it ended in the dialog and on the button's dot. The
   // resume score (`score`) is only started here: it runs by itself and records its result.
   ctl.run = async (ids, opts = {}) => {
-    if (ctl.busy || !ids.length) return;
+    if (ctl.busy || !ids.length || !(await openGate(ctl, ids, opts))) return;
     ctl.busy = { ids, step: ids[0], since: Date.now() };
     PREP_RUNNING.set(job.key, prepared.get(job));
     b.classList.add("spin"); b.setAttribute("aria-busy", "true");  // while it runs, it says which step and how long
@@ -273,12 +275,15 @@ function openPrepare(ctl) {
     const s = state, now = { ...job, ...s.job };
     const done = APPLIED.includes(now.status) ? "Marked applied: nothing left to open."
       : now.status === "skipped" ? "You skipped this job. Queue it again to apply." : "";
-    const b = done ? null : applyButton(now);
-    const waits = ctl.busy ? `Still preparing the ${PREP_WORDS[ctl.busy.step]}. Wait for it, or apply with what's saved so far.`
+    const shut = ctl.gate?.state === "closed";  // just found closed: nothing to apply to, whatever the card said
+    const b = done || shut ? null : applyButton(now);
+    const waits = ctl.busy?.step === "open" ? "Checking the job is still open first."
+      : ctl.gate ? "jobwatch couldn't confirm it's still open: see above."
+      : ctl.busy ? `Still preparing the ${PREP_WORDS[ctl.busy.step]}. Wait for it, or apply with what's saved so far.`
       : s.resume && s.resume_review?.auto_draft ? "The resume isn't ready: its headline and summary weren't written for this " +
         "job. Approve or edit them above. Apply anyway, and the extension won't attach it unless you tell it to."
       : !s.resume && s.can_tailor ? "No tailored resume yet. Build it above first." : "";
-    const why = done || (!b ? (closedState(now) === "closed" ? "The posting is closed: there's nothing to apply to."
+    const why = done || (!b ? (shut || closedState(now) === "closed" ? "The posting is closed: there's nothing to apply to."
       : "This job has no link to apply at.") : waits || `Ready: ${s.resume || "your general resume"}. ` +
       "The form opens in a new tab; you review it and submit it there." + (scoring() ? " No need to wait for the score." : ""));
     const ready = !!b && !waits;
@@ -305,6 +310,7 @@ function openPrepare(ctl) {
       fill(body,
         h("p", { class: "muted small" }, "Nothing starts until you press a button here, and nothing is sent or submitted."),
         error ? h("p", { class: "error" }, error) : null,
+        openNotice(ctl, close),
         h("div", { class: "prep-all" },
           h("button", { class: next.ready ? "btn" : "btn primary", type: "button", "data-run": "all", disabled: !!ctl.busy || !ids.length,
             onclick: () => ctl.run(missing(), { tone: tone.value, emphasis: emphasis.value }) },

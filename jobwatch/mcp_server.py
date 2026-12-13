@@ -49,6 +49,7 @@ from . import (
     report,
     searchsettings,
     sources,
+    stillopen,
     stories,
     storyfind,
     suggest,
@@ -1422,12 +1423,17 @@ def set_round(
         store.close()
 
 
-@server.tool(annotations=_hints(idempotent=True))
-def tailor_resume(key: Key) -> dict:
-    """Tailor a resume to one job with resume-kit and keep the PDF as that job's resume, which the browser
-    extension attaches. The first call drafts a version from the posting; later calls rebuild it without
-    overwriting edits. Takes seconds. Returns version, pdf, pages, ok, problems and new, and `keywords`: the keyword
-    pass of the built PDF, on this computer. keywords.found_n of keywords.total real keywords are in its text
+@server.tool(annotations=_hints(idempotent=True, web=True))
+def tailor_resume(key: Key, anyway: Annotated[bool, Field(description=(
+        "Build without the still-open check. Set only after the person says they looked and it is open, or that they "
+        "want it built whatever the check says."))] = False) -> dict:
+    """First checks that the job is still open; when it is closed, or that can't be told, nothing is built and the
+    answer is {built: false, state: "closed" or "unknown", say, url}: tell the person what `say` says, give them the
+    url, and call again with anyway=true only if they ask. Otherwise: tailor a resume to one job with resume-kit and
+    keep the PDF as that job's resume, which the browser extension attaches. The first call drafts a version from the
+    posting; later calls rebuild it without overwriting edits. Takes seconds. Returns version, pdf, pages, ok,
+    problems and new, and `keywords`: the keyword pass of the built PDF, on this computer. keywords.found_n of
+    keywords.total real keywords are in its text
     (before/first: earlier figures); keywords.hard lists what an application form screens on (degree level, years,
     clearance, work authorization, location), each meets, short or check; each keywords.missing has a sort:
     supported (a fact shows it: show the person the evidence and plan.after, and add it with set_keyword only if
@@ -1438,6 +1444,8 @@ def tailor_resume(key: Key) -> dict:
     reviews the PDF before applying."""
     cfg, store = _open()
     try:
+        if got := stillopen.stop(cfg, store, key, anyway):
+            return {"built": False, **{k: got[k] for k in ("key", "state", "say", "url")}}
         return ats.tailor_and_check(cfg, store, key)
     except tailor.TailorError as e:
         raise ToolError(str(e)) from None

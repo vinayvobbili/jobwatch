@@ -228,6 +228,10 @@ CREATE TABLE IF NOT EXISTS posting_checked (
     key TEXT PRIMARY KEY,
     checked_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS posting_open (
+    key TEXT PRIMARY KEY,
+    seen_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS closed_notices (
     key TEXT PRIMARY KEY,
     closed TEXT NOT NULL,
@@ -1188,6 +1192,17 @@ class Store:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO posting_checked (key, checked_at) VALUES (?, ?)", (key, _now()))
 
+    def posting_open(self, key: str) -> str | None:
+        """When this job's posting was last seen open (a check, the extension, or the person said so), or None. Unlike
+        posting_checked, a look that couldn't tell is not recorded here."""
+        row = self.db.execute("SELECT seen_at FROM posting_open WHERE key=?", (key,)).fetchone()
+        return row["seen_at"] if row else None
+
+    def set_posting_open(self, key: str):
+        """Note that this job's posting was seen open now."""
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO posting_open (key, seen_at) VALUES (?, ?)", (key, _now()))
+
     # Closed-posting notices (closed_notice.py): a job you care about whose posting came down, kept until you
     # dismiss it, and told once in the daily popup. `closed` is the job's own closed stamp, so a posting that
     # reopens and closes again is a new notice.
@@ -1393,7 +1408,7 @@ class Store:
         for table in moved:  # OR IGNORE: where `new` has its own, that one stands
             db.execute(f"UPDATE OR IGNORE {table} SET key=? WHERE key=?", (new, old))
         for table in ("scores", "score_stale", *moved, "backfill_tried", "read_tried", "list_unplaced",
-                      "posting_checked", "closed_notices", "closed_confirmed", "unwatched_jobs"):
+                      "posting_checked", "posting_open", "closed_notices", "closed_confirmed", "unwatched_jobs"):
             db.execute(f"DELETE FROM {table} WHERE key=?", (old,))
         db.execute("UPDATE activity SET job_keys=replace(job_keys, ?, ?) WHERE instr(job_keys, ?)>0",
                    (json.dumps(old), json.dumps(new), json.dumps(old)))
