@@ -29,7 +29,7 @@ NARRATION = {
     "score": "With jobwatch, every job gets a fit score, measured against your resume.",
     "why": "Open the card and it says why. Here is what matches.",
     "gap": "And here is what's missing, hard gaps and soft ones, before you apply.",
-    "end": "jobwatch is free, open source, and runs on your computer.",
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
 }
 HEADLINES = {
     "hook": "Scored 82.<br><b>But why?</b>",

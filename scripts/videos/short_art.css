@@ -77,9 +77,9 @@ h1 { margin: 0; left: 40px; top: 190px; width: 1000px; font-size: 70px; line-hei
 @keyframes pulse { 50% { box-shadow: 0 0 0 16px rgb(240 171 252 / .08), 0 0 70px rgb(240 171 252 / 1); } }
 
 .wipe { left: var(--cx); top: var(--cy); width: var(--cw); height: var(--ch); border-radius: 30px; overflow: hidden; animation: none; opacity: 1; }
-.wipe::before { content: ""; position: absolute; top: -10%; bottom: -10%; width: 60%; left: 0; transform: translateX(-130%) skewX(-18deg);
-                background: linear-gradient(90deg, transparent, rgb(185 168 255 / .95), rgb(240 140 255 / .95), transparent);
-                animation: sweep .5s ease-in var(--t) both; }
+.wipe::before { content: ""; position: absolute; top: -10%; bottom: -10%; width: 32%; left: 0; transform: translateX(-130%) skewX(-18deg);
+                background: linear-gradient(90deg, transparent, rgb(200 190 255 / .12) 35%, rgb(225 190 255 / .16) 50%, rgb(200 190 255 / .12) 65%, transparent);
+                filter: blur(10px); animation: sweep .8s ease-in-out var(--t) both; }
 @keyframes sweep { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
 
 .cap { left: 110px; top: var(--cap); width: 860px; text-align: center; text-wrap: balance; animation: capin .16s ease-out var(--t) both, capout .08s var(--e) forwards;

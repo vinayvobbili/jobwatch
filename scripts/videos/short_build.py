@@ -92,7 +92,8 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     work.mkdir(parents=True, exist_ok=True)
     tts = make_tts(voice)
     narration = spec.narration
-    spoken = {key: tts.synthesize(text, work / f"measure-{key}.wav") or 0.0 for key, text in narration.items()}
+    spoken = {key: (tts.synthesize(text, work / f"measure-{key}.wav") or 0.0) if text else 0.0
+              for key, text in narration.items()}  # an empty line is silent: the end card speaks only on screen
     if not (reuse and (work / "marks.json").exists()):
         seconds = {k: spec.seconds[k] if spoken[k] + 0.5 < spec.seconds[k] else spoken[k] + 0.5 for k in spec.seconds}
         record(work, seconds)
@@ -104,7 +105,7 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     shutil.rmtree(clips, ignore_errors=True)
     clips.mkdir()
     mask = layers.corner_mask(work / "mask.png", layout.PAGE_PX, layout.RADIUS)
-    end_cues = cues_for(narration["end"], spoken["end"])
+    end_cues = cues_for(narration["end"], spoken["end"]) if narration["end"] else []
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:
@@ -129,7 +130,8 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
             for beat, clip in zip(beats, files, strict=True):
                 reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
             reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else []),
-                              narration["end"], seconds=end_seconds, tail_pad=0.6, min_duration=end_seconds)
+                              narration["end"], seconds=end_seconds, tail_pad=0.6 if narration["end"] else 0.0,
+                              min_duration=end_seconds)
             out.parent.mkdir(parents=True, exist_ok=True)
             reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
         finally:

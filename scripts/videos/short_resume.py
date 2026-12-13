@@ -32,7 +32,7 @@ NARRATION = {
     "tailor": "It builds a resume tailored to that posting, from facts you've confirmed.",
     "check": "Then it checks the keywords a recruiter's search looks for. One is missing.",
     "add": "Add it, only if it's true, and the resume is rebuilt.",
-    "end": "jobwatch is free, open source, and runs on your computer.",
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
 }
 HEADLINES = {
     "hook": "One resume.<br><b>Every posting.</b>",

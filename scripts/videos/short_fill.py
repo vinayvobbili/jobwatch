@@ -33,7 +33,7 @@ NARRATION = {
     "why": "Tap a tag to see where its answer came from.",
     "edit": "Change anything, then press Submit yourself. jobwatch never does.",
     "next": "Your edits teach the next draft.",
-    "end": "jobwatch is free, open source, and runs on your computer.",
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
 }
 HEADLINES = {
     "hook": "Applications<br><b>by hand are slow.</b>",

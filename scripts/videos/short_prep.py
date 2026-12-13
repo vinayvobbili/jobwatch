@@ -32,7 +32,7 @@ NARRATION = {
     "asks": "It lines up what the job asks for with the closest lines of your resume.",
     "mock": "Then practise. A mock interview asks you one question at a time.",
     "feedback": "Answer the way you'd say it, and get feedback on what landed and what's missing.",
-    "end": "jobwatch is free, open source, and runs on your computer.",
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
 }
 HEADLINES = {
     "hook": "Interview<br><b>tomorrow?</b>",
