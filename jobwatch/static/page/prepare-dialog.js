@@ -169,6 +169,7 @@ function openPrepare(ctl) {
   const close = (refocus = true) => {
     gone = true; clearTimeout(timer); ctl.watch = null;
     document.removeEventListener("visibilitychange", onReturn);
+    document.removeEventListener("jw-posting-closed", onReturn);
     if (ctl.panels.cover.dirty()) PREP_EDITS.set(key, ctl.panels.cover); else PREP_EDITS.delete(key);
     shade.remove(); document.removeEventListener("keydown", keys, true);
     if (refocus) (back?.isConnected ? back : document.querySelector(`[data-prep="${CSS.escape(key)}"]`))?.focus();
@@ -377,6 +378,7 @@ function openPrepare(ctl) {
   shade.append(box);
   document.addEventListener("keydown", keys, true);
   document.addEventListener("visibilitychange", onReturn);
+  document.addEventListener("jw-posting-closed", onReturn);  // its Apply's look found it closed (apply-check.js)
   document.body.append(shade);
   box.focus();
   draw();

@@ -66,26 +66,33 @@ function heldVerdict(job) {
     h("span", { class: "vic" }, icon("pause", 14)), h("span", { class: "vtext" }, text));
 }
 
-// Asked before Apply opens the form of a job on hold. "Apply anyway" is the link itself (so the browser lets the new
-// tab open); `then` runs with it. Its keys are read at the window, ahead of the dialog it may be opened over.
-function askHold(hold, href, then) {
-  const why = hold.text.replace(/[.\s]+$/, "");
-  const say = `This job is on hold${why ? `: ${why}` : ""}. Apply anyway?`;
+// A small question over whatever is open: Esc and the backdrop close it, focus goes back after. Its keys are read at
+// the window, ahead of the dialog it may be opened over. Returns close().
+function askOver(box, first) {
   const back = document.activeElement;
   const close = () => { shade.remove(); window.removeEventListener("keydown", keys, true); back?.focus?.(); };
   const keys = e => {
     if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); }
     else if (e.key === "Tab") { e.stopImmediatePropagation(); trapTab(box, e); }
   };
-  const keep = h("button", { class: "btn primary", type: "button", onclick: close }, "Keep it on hold");
-  const go = h("a", { class: "btn hold-go", href, target: "_blank", rel: "noopener",
-    onclick: () => { close(); then?.(); } }, "Apply anyway");
-  const box = h("div", { class: "dialog hold-dialog", role: "alertdialog", "aria-modal": "true", "aria-label": say },
-    h("div", { class: "hd-head" }, holdBadge(), h("h2", {}, "Held")), h("p", {}, say),
-    h("div", { class: "row hd-acts" }, go, keep));
   const shade = h("div", { class: "overlay hold-shade", style: "display:flex",
     onclick: e => { if (e.target === shade) close(); } }, box);
   window.addEventListener("keydown", keys, true);
   document.body.append(shade);
-  keep.focus();
+  first.focus();
+  return close;
+}
+
+// Asked before Apply opens the form of a job on hold. "Apply anyway" is a link (it opens even where no script could);
+// `then` gets its click.
+function askHold(hold, href, then) {
+  const why = hold.text.replace(/[.\s]+$/, "");
+  const say = `This job is on hold${why ? `: ${why}` : ""}. Apply anyway?`;
+  const keep = h("button", { class: "btn primary", type: "button", onclick: () => close() }, "Keep it on hold");
+  const go = h("a", { class: "btn hold-go", href, target: "_blank", rel: "noopener",
+    onclick: e => { close(); then?.(e); } }, "Apply anyway");
+  const box = h("div", { class: "dialog hold-dialog", role: "alertdialog", "aria-modal": "true", "aria-label": say },
+    h("div", { class: "hd-head" }, holdBadge(), h("h2", {}, "Held")), h("p", {}, say),
+    h("div", { class: "row hd-acts" }, go, keep));
+  const close = askOver(box, keep);
 }

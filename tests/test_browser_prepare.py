@@ -574,9 +574,9 @@ def test_apply_is_the_dialogs_next_step_only_once_the_package_is_ready(page, que
     page.on("request", lambda r: r.method == "POST" and posts.append(r.url))
     with page.context.expect_page() as opened:
         step.get_by_role("link", name="Apply (opens").click()
-    assert opened.value.url == href
+    opened.value.wait_for_url(href)  # after the look that it's still open
     opened.value.close()
-    assert dialog.is_visible() and posts == []  # nothing submitted, nothing marked
+    assert dialog.is_visible() and [u.split("/api/")[1] for u in posts] == ["prepare/open"]  # the look only
     assert request(queued, "POST", "/api/mark", {"keys": [KEY], "status": "applied"},
                    headers={"X-Jobwatch-Token": TOKEN})[0] == 200
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # back from the form's tab

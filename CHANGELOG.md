@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **Apply looks that the posting is still open** before you spend time on the form. An open one (or one that can't
+  be checked, such as a LinkedIn or Indeed link) opens as before, with no extra click; one found closed is marked
+  closed and says so, with "Open anyway".
 - Fixed: **a degree you hold is no longer listed as a gap.** "Master's or Ph.D. in ..." and "Bachelor's degree in ..."
   lines (nice to have or must-have, also on scores already stored) are met by a master's in the field; a PhD that is
   required stays a gap. "Computer Science or a related field" now takes math and electrical or computer engineering

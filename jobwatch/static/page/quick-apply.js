@@ -67,6 +67,7 @@ function openQuickApply(opener) {
     closed: () => {
       quickLive = preparedHeard = null;
       document.removeEventListener("visibilitychange", onReturn);
+      document.removeEventListener("jw-posting-closed", onShut);
       if (st.marked || st.touched) render(); else drawQueue();  // (drawQueue: a running Prepare's button goes back to its card)
     } });
   const current = () => jobs[st.at];
@@ -263,6 +264,15 @@ function openQuickApply(opener) {
   }
   const onReturn = () => { if (!document.hidden && current()) learn(current(), true); };  // back from the form's tab
   document.addEventListener("visibilitychange", onReturn);
+  // Apply's look found a posting closed (apply-check.js): this run's copy of the job says so too
+  const onShut = e => {
+    const job = jobs.find(j => j.key === e.detail.key);
+    if (!job) return;
+    Object.assign(job, { closed_state: "closed", closed: job.closed || new Date().toISOString() });
+    st.touched = true;
+    draw(false);
+  };
+  document.addEventListener("jw-posting-closed", onShut);
   preparedHeard = key => { const job = jobs.find(j => j.key === key); if (job && deck.open) learn(job, true); };
   // the Queue's second call (pay, advice) landed, or the list was read again
   quickLive = () => {

@@ -285,8 +285,9 @@ function appliedAlready(job) {
   return !!d && d.strong && !d.reposted && !d.back && APPLIED.includes(d.status) && !APPLIED.includes(job.status);
 }
 
-// Opens the application form in a new tab (a link, so the browser lets it open); `then` runs alongside, e.g.
-// queueing the job. The jobwatch browser extension fills the form there and records it when it's submitted.
+// Opens the application form in a new tab, after a look that the posting is still open (apply-check.js); `then` runs
+// once it opens, e.g. queueing the job. The jobwatch browser extension fills the form there and records it when it's
+// submitted.
 function applyButton(job, then) {
   if (closedState(job) === "closed" || !(job.apply_url || job.url)) return null;
   const href = job.apply_url || job.url, hold = jobHold(job.note);
@@ -294,7 +295,12 @@ function applyButton(job, then) {
     "aria-label": "Apply (opens the application form in a new tab)",
     title: hold ? `This job is on hold: ${hold.text}` : "Open the application form. With the jobwatch browser extension, " +
       "click its icon there to fill the form; it marks the job applied when you submit.",
-    onclick: e => { if (!hold) return then && then(); e.preventDefault(); askHold(hold, href, then); },
+    onclick: e => {
+      const link = e.currentTarget;
+      if (!hold) return applyChecked(job, e, link, then);
+      e.preventDefault();
+      askHold(hold, href, go => applyChecked(job, go, link, then));
+    },
     onauxclick: e => { if (hold) e.preventDefault(); } });
 }
 

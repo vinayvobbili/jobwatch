@@ -41,9 +41,13 @@ def test_apply_asks_first_skip_is_undoable_and_closed_jobs_are_left_out(browser,
     first = card.get_attribute("data-key")
     assert first != shut
 
+    def close_form(tab):  # the tab waits for the still-open look, then goes on to the form
+        tab.wait_for_url(lambda url: url != "about:blank")
+        tab.close()
+
     with context.expect_page() as form:
         page.keyboard.press("a")
-    form.value.close()
+    close_form(form.value)
     ask = dialog.locator(".qa-ask")
     expect(ask).to_be_visible()
     assert status_of(server, first) == "queued"  # opening the form records nothing
@@ -69,7 +73,7 @@ def test_apply_asks_first_skip_is_undoable_and_closed_jobs_are_left_out(browser,
     assert status_of(server, second) == "queued"
     with context.expect_page() as form:
         hold.locator(".hold-go").click()
-    form.value.close()
+    close_form(form.value)
     expect(ask).to_be_visible()
     page.keyboard.press("y")
     expect(dialog.locator(".tri-tally .q")).to_have_text("1")
