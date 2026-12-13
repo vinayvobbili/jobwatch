@@ -4,10 +4,11 @@
 const AGE_LIMIT_MAX = 365;
 const AGE_LIMIT_LABEL = "Hide postings older than (days)";
 const AGE_LIMIT_HINT = "blank: no limit";
-const AGE_LIMIT_HELP = "Hides job-alert and hand-added jobs (LinkedIn, Indeed, Ladders, Built In emails and the like) " +
-  "whose posting is more than this many days old, counted from today. Nothing is deleted: raise it or clear it and they " +
-  "come back. Jobs on a company's own job board aren't affected. A job with no posting date counts from the day " +
-  `jobwatch first saw it. Whole days from 1 to ${AGE_LIMIT_MAX}; blank means no limit.`;
+const AGE_LIMIT_HELP = "Only hides jobs jobwatch can't confirm are still open (from job alerts like LinkedIn, Indeed, " +
+  "Ladders or Built In emails, added by hand, from Hacker News or from VC portfolio boards) once the posting is more " +
+  "than this many days old, counted from today. Never roles read from a company's own job board. Nothing is deleted: " +
+  "raise it or clear it and they come back. A job with no posting date counts from the day jobwatch first saw it. " +
+  `Whole days from 1 to ${AGE_LIMIT_MAX}; blank means no limit.`;
 
 // The typed days as {value, error}: value is a whole number, or null for blank (no limit).
 function ageLimitCheck(text) {
