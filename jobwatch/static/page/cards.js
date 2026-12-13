@@ -216,7 +216,8 @@ function cloudPanel({ quiet = false, offer = false, run = false } = {}) {
     const when = [c.next_check ? `Next daily check ${backAt(c.next_check)}` : null,
       c.checked ? `Last checked ${backAt(c.checked)}` : null].filter(Boolean).join(" · ");
     const rescore = c.local_scored ? h("button", { type: "button", class: "btn small primary cloud-rescore" },
-      icon("refresh", 12), `Rescore ${plural(c.local_scored, "job")} scored on this computer`) : null;
+      icon("refresh", 12), c.local_scored === 1 ? "Rescore the job the local model scored"
+        : `Rescore the ${c.local_scored} jobs the local model scored`) : null;
     if (rescore) rescore.onclick = async () => {
       rescore.disabled = true;
       try {
