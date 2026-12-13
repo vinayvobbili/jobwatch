@@ -266,7 +266,7 @@ def test_read_more_pills_are_in_reading_order_with_plain_names():
     links = PAGE.split("<h2>Read more</h2>")[1].split("</section>")[0]
     names = re.findall(r"<a [^>]*>(.*?)</a>", links)
     assert names == ["The guide", "Applying", "Tracking", "Interview prep", "The jobwatch page (dashboard)",
-                     "Use it from Claude (MCP)", "GitHub", "PyPI", "MCP Registry entry"]
+                     "Use it from Claude (MCP)", "How the agents work", "GitHub", "PyPI", "MCP Registry entry"]
     # jobwatch's own entry, not the registry's home page
     assert "registry.modelcontextprotocol.io/v0.1/servers/io.github.vinayvobbili%2Fjobwatch/versions/latest" in links
     server = (ROOT / "server.json").read_text(encoding="utf-8")
