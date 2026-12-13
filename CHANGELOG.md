@@ -8,6 +8,9 @@
   **U** undoes. A job on HOLD asks first, closed postings are left out, and you submit every form yourself.
 - New: **a radar for every wait.** The logo's sweep turns while the boards are being checked for new jobs, and the
   page's spinners are drawn as the same radar. With reduced motion they pulse gently instead.
+- New: **a contact's name opens your LinkedIn conversation with them** (else their profile), wherever people you know
+  are listed: cards, Details, Referrals, Company, triage, Comps and the prep sheet. Import your LinkedIn archive
+  again to get the conversation links.
 - Fixed: **Prepare checks that the job is still open before it builds anything.** Starting a step in the Prepare
   dialog, `jobwatch tailor`, `jobwatch cover` and the MCP tool `tailor_resume` first look at the company's board or
   posting (never LinkedIn or Indeed; an alert job is first looked for on the company's own board). A closed job is

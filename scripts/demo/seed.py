@@ -295,7 +295,8 @@ def extras(out: Path, store: Store):
             first, _, last = name.partition(" ")
             w.writerow([first, last, f"https://www.linkedin.com/in/{first.lower()}-{last.lower()}-demo", "",
                         company, position, ""])
-    ties = {f"{n.split()[0].lower()}-{n.split()[1].lower()}-demo": {"messages": m, "last_message": last}
+    ties = {f"{n.split()[0].lower()}-{n.split()[1].lower()}-demo": {"messages": m, "last_message": last,
+            **({"thread": f"2-demo-{n.split()[0].lower()}"} if m > 2 else {})}  # the others link to the profile
             for n, _, _, (m, last) in CONNECTIONS if m}
     (out / "connections" / TIES_FILE).write_text(json.dumps(ties, indent=1))
 

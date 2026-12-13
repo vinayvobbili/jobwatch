@@ -108,7 +108,8 @@ def parse_person(text: str | None) -> dict:
 
 
 def who_list(who: str | None, companies, known, links=()) -> list[dict]:
-    """The people at an event, one dict each: parse_person's, plus `kind` ("profile" when their LinkedIn profile is
+    """The people at an event, one dict each: parse_person's, plus `kind` ("message" when `known` has your LinkedIn
+    conversation with them; "profile" when their LinkedIn profile is
     known: a link saved on its own (`links`, Store.profile_links), else from `known` (Contacts: a connection, or
     someone added by hand), either at one of `companies`; "search" for a LinkedIn people search of the name and
     company, None for text that is no name) and `url`. A lowercase word alone ("coordinating") tags the person
@@ -124,8 +125,10 @@ def who_list(who: str | None, companies, known, links=()) -> list[dict]:
         if got["name"]:
             profile = link_of(links, got["name"], companies) or (
                 known.profile_of(got["name"], companies) if known else None)
-            got.update(kind="profile" if profile else "search",
-                       url=profile or person_search(got["name"], next((c for c in companies if c), "")))
+            thread = known.thread_of(got["name"], companies, link_of(links, got["name"], companies) or "") \
+                if known else None
+            got.update(kind="message" if thread else "profile" if profile else "search",
+                       url=thread or profile or person_search(got["name"], next((c for c in companies if c), "")))
         out.append(got)
     return out
 

@@ -186,7 +186,8 @@ def _from_connections(cfg: Config, job: Job) -> list[dict]:
     if not known:
         return []
     return [{"name": p["name"], "role": _role_of(p.get("position", "")), "title": p.get("position", ""),
-             "email": p.get("email", ""), "url": p.get("url", ""), "evidence": "", "key": p["key"],
+             "email": p.get("email", ""), "url": p.get("url", ""), "thread": p.get("thread", ""), "evidence": "",
+             "key": p["key"],
              "verdict": p.get("verdict", ""),
              "source": "connection",
              "why": "you know them" + (f" ({p['why']})" if p.get("why") else "")
@@ -247,7 +248,7 @@ def who(cfg: Config, store: Store, key: str) -> dict:
     for p in people:  # one person once, from the first place that names them, with what the others add
         if old := seen.get(p["name"].lower()):
             old["why"] += "; " + p["why"]
-            for k in ("url", "key", "verdict", "email", "title"):
+            for k in ("url", "thread", "key", "verdict", "email", "title"):
                 old[k] = old.get(k) or p.get(k, "")
         else:
             seen[p["name"].lower()] = dict(p)

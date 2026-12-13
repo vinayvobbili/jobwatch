@@ -65,7 +65,7 @@ function whoToContact(job) {
       try { await navigator.clipboard.writeText(text()); toast(`Copied the ${what}`); } catch { /* the text is on the page to select */ }
     };
     return h("div", { class: "who-note" },
-      h("div", { class: "small muted" }, r.person ? `To ${r.person.name}` + (r.written_by ? ` · written by ${r.written_by}` : "") : "No one chosen"),
+      h("div", { class: "small muted" }, r.person ? ["To ", contactName(r.person), r.written_by ? ` · written by ${r.written_by}` : null] : "No one chosen"),
       li, count, h("div", { class: "row" }, h("button", { class: "btn", onclick: copy(() => li.value, "LinkedIn note") }, "Copy note")),
       subject, body,
       h("div", { class: "row" },
@@ -78,7 +78,7 @@ function whoToContact(job) {
     fill(out,
       found.existing ? h("div", { class: "who-existing" }, found.existing) : null,
       found.people.length ? found.people.map((p, n) => h("div", { class: "who-person" },
-        h("b", { class: "who-name" }, p.url ? link(p.url, p.name) : p.name),
+        h("b", { class: "who-name" }, contactName(p)),
         h("span", { class: `who-role ${p.source === "connection" ? "connection" : ""}` }, WHO_LABEL[p.role] || "Contact"),
         p.title ? h("span", { class: "small" }, p.title) : null,
         h("span", { class: "who-why" }, p.why),

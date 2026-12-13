@@ -93,17 +93,18 @@ function eventBlock(a, d) {
           title: ev.day ? `${weekdayOf(ev.day)} ${fmtDay(ev.day, d.today)}` : "" }, text) : null),
       c.step ? h("div", { class: "ev-sub clamp2", title: c.step }, h("b", {}, "Next step "), c.step) : null));
 }
-// One person at the next event, on a line of their own (cardfields.who_list): the name linked to their LinkedIn profile when
-// jobwatch knows it, else to a LinkedIn people search for the name and company (the tooltip says which), the role muted after the
+// One person at the next event, on a line of their own (cardfields.who_list): the name linked to your LinkedIn conversation
+// with them or their profile when jobwatch knows it, else to a LinkedIn people search for the name and company (the tooltip says which), the role muted after the
 // name and a trailing tag ("coordinating") as a small muted chip. Text that is no name is shown as it was written, unlinked.
 function personLine(p) {
   const rest = [p.role ? h("span", { class: "cpl-role" }, p.role) : null, p.tag ? h("span", { class: "cpl-tag" }, p.tag) : null];
   if (!p.name) return h("div", { class: "cpl", "data-person": "" }, h("span", { class: "cpl-name" }, p.text));
-  const profile = p.kind === "profile";
+  const profile = p.kind === "profile", message = p.kind === "message";
   return h("div", { class: "cpl", "data-person": p.name }, h("a", { class: "cpl-name fl-link", href: p.url, target: "_blank", rel: "noopener noreferrer",
     "data-link": p.kind, onclick: e => e.stopPropagation(),
-    title: profile ? `Open ${p.name}'s LinkedIn profile in a new tab` : `Search LinkedIn for ${p.name} in a new tab: no profile link is saved for them` },
-    p.name, h("span", { class: "cpl-li" }, icon("linkedin", 12))), ...rest);
+    title: message ? `Open your LinkedIn conversation with ${p.name} in a new tab`
+      : profile ? `Open ${p.name}'s LinkedIn profile in a new tab` : `Search LinkedIn for ${p.name} in a new tab: no profile link is saved for them` },
+    p.name, h("span", { class: "cpl-li" }, icon(message ? "chat" : "linkedin", 12))), ...rest);
 }
 // The pay on a card, one fact a line (cardfields.pay_lines): a small icon and label chip, then the figure. Only the lines that have
 // a figure come from the server; the by-the-year lines end in the bold total a year. What was typed stays in Comps.

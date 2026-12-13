@@ -4,7 +4,8 @@ LinkedIn: Settings > Data privacy > Get a copy of your data. Either file works:
 
 - Connections.csv: who you're connected to, with their current company and position.
 - The full archive (.zip): the same, plus how well you know each person, counted from messages you exchanged,
-  recommendations, and endorsements. Only counts and dates are used. Message text is never read or kept.
+  recommendations, and endorsements. Only counts, dates and each person's conversation id (to link to it: see
+  threads.py) are kept. Message text is never read or kept.
 
 Someone who isn't on LinkedIn (or isn't a connection) is added by hand and kept in jobwatch's own store, so a fresh
 LinkedIn export never drops them (see Store.add_person and referrals.add).
@@ -25,6 +26,8 @@ import zipfile
 from collections import Counter
 from datetime import date
 from pathlib import Path
+
+from .threads import best_threads, thread_url
 
 # Legal and filler words that differ between how a board and a profile name one company.
 _SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "com", "company", "pbc", "plc", "gmbh", "the",
@@ -103,8 +106,9 @@ def parse_connections(text: str, source: str = "Connections.csv") -> list[dict]:
 
 
 def ties_from_archive(files: dict[str, str]) -> dict[str, dict]:
-    """{profile slug or "name:<full name>": {"messages": n, "last_message": date, "recommendation": bool,
-    "endorsements": n}} from an archive's messages, recommendations and endorsements (keys are lowercase names)."""
+    """{profile slug or "name:<full name>": {"messages": n, "last_message": date, "thread": conversation
+    id, "recommendation": bool, "endorsements": n}} from an archive's messages, recommendations and endorsements
+    (keys are lowercase names)."""
     ties: dict[str, dict] = {}
 
     def tie(key: str) -> dict:
@@ -115,11 +119,15 @@ def ties_from_archive(files: dict[str, str]) -> dict[str, dict]:
         # The archive owner sends most of the messages in their own export.
         me = Counter(profile_key(r.get("SENDER PROFILE URL", "")) for r in rows).most_common(1)
         me = me[0][0] if me else ""
+        said = []  # (conversation id, day, the others in it), for the conversation to link to
         for r in rows:
             sender = profile_key(r.get("SENDER PROFILE URL", ""))
             others = [sender] if sender != me else [profile_key(u) for u in
                                                    (r.get("RECIPIENT PROFILE URLS") or "").split(",")]
             sent = (r.get("DATE") or "")[:10]
+            everyone = [sender, *(profile_key(u) for u in (r.get("RECIPIENT PROFILE URLS") or "").split(","))]
+            said.append(((r.get("CONVERSATION ID") or "").strip(), r.get("DATE") or "",
+                         {k for k in everyone if k and k != me}))
             for o in filter(None, others):
                 if o == me:
                     continue
@@ -127,6 +135,8 @@ def ties_from_archive(files: dict[str, str]) -> dict[str, dict]:
                 t["messages"] = t.get("messages", 0) + 1
                 if sent > t.get("last_message", ""):
                     t["last_message"] = sent
+        for person, conversation in best_threads(said).items():
+            tie(person)["thread"] = conversation
     for name in ("recommendations_received.csv", "recommendations_given.csv"):
         for r in _rows(files.get(name, ""), "First Name"):
             if key := _name_key(r.get("First Name", ""), r.get("Last Name", "")):
@@ -282,7 +292,7 @@ class Contacts:
             p = {"email": "", "phone": "", "reach": "", "about": "", "added_at": "", **p, "by_hand": by_hand,
                  "key": person_key(p), "verdict": fb.get("verdict", ""), "from_file": in_file,
                  "strength": max(strength(t), ADDED_STRENGTH) if by_hand else strength(t),
-                 "last_message": t.get("last_message", ""),
+                 "last_message": t.get("last_message", ""), "thread": thread_url(t.get("thread", "")),
                  "why": "; ".join(filter(None, (why(t), BY_HAND if by_hand else ""))),
                  "note": fb.get("note") or (hand_note(p) if by_hand else "")}
             self.everyone.append(p)
@@ -344,6 +354,15 @@ class Contacts:
         slugs = {profile_key(p["url"]) for p in self.everyone if _name_key(p["name"]) == _name_key(name)
                  and company_key(p.get("company", "")) in keys and profile_key(p.get("url", ""))}
         return "https://www.linkedin.com/in/" + slugs.pop() if len(slugs) == 1 else None
+
+    def thread_of(self, name: str, companies, profile: str = "") -> str | None:
+        """The LinkedIn conversation with the person of this name at one of these companies, or None: none known, two
+        different ones, or `profile` (a link saved for that name) says it is someone else."""
+        keys = {c for n in companies if (c := company_key(n))}
+        found = {p["thread"] for p in self.everyone if p["thread"] and _name_key(p["name"]) == _name_key(name)
+                 and company_key(p.get("company", "")) in keys
+                 and (not profile or profile_key(p.get("url", "")) == profile_key(profile))}
+        return found.pop() if len(found) == 1 else None
 
     def left_out(self, *names: str) -> list[dict]:
         """The connections at a company that are never suggested: marked Don't use, or in connections_skip

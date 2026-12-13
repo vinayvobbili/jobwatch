@@ -23,7 +23,15 @@ In the page the same list is under "You know 2 people here" in a job's Details, 
 
 With the full archive, people you actually talk to come first. jobwatch counts the messages you exchanged,
 recommendations and endorsements, so a close colleague ranks above someone who only accepted a connection
-request. Only those counts are kept, never your messages. When you know nobody at a company, the page links
+request. Only those counts and each person's conversation id are kept, never your messages.
+
+Each name on the page is a link, opened in a new tab: to your LinkedIn conversation with them (a message icon; the
+most recent one-to-one one, else a group one) when your archive has it, else to their profile (the LinkedIn icon).
+Conversation links need the archive imported again if you imported it before this was added: the archive itself is
+not kept, so jobwatch can't read it again (unless `connections:` in your watchlist points at the .zip). The links
+are for you to click: jobwatch never reads linkedin.com.
+
+When you know nobody at a company, the page links
 to a LinkedIn search of your 2nd-degree network there, to find someone who can introduce you.
 
 Companies are matched by name, ignoring suffixes like "Inc." and "Corporation". Your LinkedIn data is only

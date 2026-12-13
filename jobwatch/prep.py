@@ -291,7 +291,7 @@ def company_brief(cfg: Config, job: Job, posting: Job, rec: dict) -> dict:
     facts = [{"label": label, "value": value} for label, value in
              (("Locations", "; ".join(posting.places)), ("Team", posting.department)) if value]
     known = load_contacts(cfg)
-    people = [{"name": p["name"], "position": p.get("position", ""), "why": p.get("why", "")}
+    people = [{k: p.get(k, "") for k in ("name", "position", "why", "url", "thread")}
               for p in (known.at(job.display_company, job.company, company) if known else [])]
     brief = {"about": _about(posting.description, company), "facts": facts, "notes": rec.get("note") or "",
              "contacts": people[:5]}
@@ -568,6 +568,15 @@ def _link(url: str, label: str) -> str:
     return f'<a href="{_e(url)}" target="_blank" rel="noopener noreferrer">{_e(label)}</a>'
 
 
+def _person_link(p: dict) -> str:
+    """A contact's name, linked to your LinkedIn conversation with them (💬), else their profile (👤), else as text."""
+    url, icon, what = (p["thread"], "💬", "your LinkedIn conversation") if p.get("thread") \
+        else (p.get("url") or "", "👤", "their LinkedIn profile")
+    if not re.match(r"https?://", url, re.I):
+        return _e(p["name"])
+    return f'<span title="Opens {what}">{_link(url, p["name"])} {icon}</span>'
+
+
 def _ul(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 
@@ -589,7 +598,7 @@ def _brief_part(s: Sheet):
         items = [_e(a) for a in b["about"]] + [f"{_e(f['label'])}: {_e(f['value'])}" for f in b["facts"]]
         body = f'<p class="small muted">{_e(b["source"])}</p>' + (_ul(items) if items else "")
         if b["contacts"]:
-            known = [_e(p["name"]) + (f" ({_e(p['position'])})" if p["position"] else "")
+            known = [_person_link(p) + (f" ({_e(p['position'])})" if p["position"] else "")
                      + (f' <span class="muted">[{_e(p["why"])}]</span>' if p["why"] else "") for p in b["contacts"]]
             body += ("<p><b>You know:</b> " + known[0] + "</p>" if len(known) == 1
                      else "<p><b>You know:</b></p>" + _ul(known))

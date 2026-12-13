@@ -109,7 +109,7 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
   ["Fit", o => o.fit ? `${Math.round(o.fit.score)}/100 · ${o.fit.total === 0 ? "no must-haves found" : `must-haves ${o.fit.met}/${o.fit.total}`}` + (o.fit.stale ? " (stale)" : "") : null, "fit"],
   ["Gaps", o => fitGaps(o.fit).length ? h("div", { class: "gapline" }, gapBullets(gapRows(o.fit, fitGaps(o.fit)), true)) : null],
   ["You know", o => o.contacts.length ? h("div", { class: "kn-cell" },
-    o.contacts.map(p => h("div", {}, p.name + (p.position ? ` (${p.position})` : "")))) : null],
+    o.contacts.map(p => h("div", {}, contactName(p), p.position ? ` (${p.position})` : ""))) : null],
   ["Note", o => o.comp.note],
   ["Role", o => ({ product: "Builds the product", customer: "Customer-facing", internal: "Internal tools" })[o.comp.role] || null],
   ["Career note", o => o.comp.career_note],

@@ -146,6 +146,7 @@ def test_the_keyboard_goes_from_one_dont_use_to_the_next_then_the_search_and_a_r
     first = know.locator(".person").first.locator("button.dont")
     first.focus()
     for who in ORDER[1:]:
+        page.keyboard.press("Tab")  # their name, a link to LinkedIn
         page.keyboard.press("Tab")
         assert page.evaluate("document.activeElement.closest('.person')?.querySelector('.pname').textContent") == who
     page.keyboard.press("Tab")

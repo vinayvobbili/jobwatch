@@ -61,8 +61,7 @@ def test_it_stacks_above_a_company_dialog_and_esc_closes_only_the_top_one(referr
     sync_api.expect(dialog(page)).to_have_count(0)
     card(page, "Initech").locator(".ref-know").click()
     sync_api.expect(page.locator(".ref-dialog")).to_have_count(1)
-    row_name = page.locator(".ref-dialog .ref-p .pp-namebtn").first
-    row_name.click()
+    page.locator(".ref-dialog .ref-p .pp-notebtn").first.click()  # their details
     sync_api.expect(page.locator(".ref-dialog")).to_have_count(2)
     page.keyboard.press("Escape")
     sync_api.expect(page.locator(".ref-dialog")).to_have_count(1)
@@ -166,7 +165,7 @@ def test_their_dialog_edits_and_deletes_them_and_a_connection_cannot_be_deleted(
     dialog(page).get_by_role("button", name="Add person").click()
     sync_api.expect(row(page, "Rae Quinn")).to_have_count(1)
     # a connection's dialog has the choice and a note, and no Delete
-    row(page, "Dee Park").locator(".pp-namebtn").click()
+    row(page, "Dee Park").locator(".pp-notebtn").click()  # their name is a link to LinkedIn
     sync_api.expect(page.locator(".ref-dialog").get_by_role("heading", name="Dee Park")).to_be_visible()
     sync_api.expect(page.get_by_role("button", name="Delete")).to_have_count(0)
     sync_api.expect(page.get_by_text("Added by hand", exact=True)).to_have_count(0)

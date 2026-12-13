@@ -44,7 +44,7 @@ function peopleList(owner, { most = Infinity, full = false, head = false, inPlac
     const text = (p.position ? `${p.name} (${p.position})` : p.name) + (p.why ? ` — ${p.why}` : "");
     const row = h("div", { class: "person", role: "listitem", "data-who": p.key || null },
       h("span", { class: "ptext", title: text + (p.note ? ` “${p.note}”` : "") },
-        h("span", { class: "pname" }, p.name),
+        contactName(p, "pname"),
         p.position ? h("span", { class: "prole" }, ` (${p.position})`) : null,
         p.why ? h("span", { class: "pwhy" }, ` — ${p.why}`) : null,
         p.note && !full ? h("span", { class: "pnote" }, ` “${p.note}”`) : null));

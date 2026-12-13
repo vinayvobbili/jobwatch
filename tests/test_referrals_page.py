@@ -528,14 +528,17 @@ def test_use_stays_on_the_persons_row_and_the_note_is_in_their_dialog(referrals_
 def test_a_name_an_avatar_or_the_note_button_opens_the_person_in_a_big_dialog_with_the_jobs_and_a_referral_draft(referrals_page):
     page = referrals_page
     dialog = page.locator(".ref-dialog")
-    for target in (row(page, "Ana Li").get_by_role("button", name="Ana Li: details and a note"),
+    name = row(page, "Ana Li").locator("a.pp-namebtn")  # the name is the way to them on LinkedIn
+    sync_api.expect(name).to_have_attribute("data-link", "profile")
+    sync_api.expect(name).to_have_attribute("rel", "noopener noreferrer")
+    for target in (row(page, "Ana Li").locator(".pp-notebtn"),
                    row(page, "Ana Li").locator(".ref-avbtn"), row(page, "Ana Li").locator(".pp-sub2")):
         target.dispatch_event("click")
         sync_api.expect(dialog).to_be_visible()
         sync_api.expect(dialog.locator("h2")).to_have_text("Ana Li")
         page.keyboard.press("Escape")
         sync_api.expect(dialog).to_have_count(0)
-    row(page, "Ana Li").get_by_role("button", name="Ana Li: details and a note").click()
+    row(page, "Ana Li").locator(".pp-notebtn").click()
     box, view = dialog.bounding_box(), page.viewport_size
     assert box["width"] >= view["width"] * 0.8 and box["height"] >= view["height"] * 0.8
     sync_api.expect(dialog.locator(".rk-count")).to_have_text("1 of 5")
@@ -549,7 +552,7 @@ def test_a_name_an_avatar_or_the_note_button_opens_the_person_in_a_big_dialog_wi
     sync_api.expect(dialog.locator(".rk-count")).to_have_text("2 of 5")
     page.keyboard.press("Escape")
     sync_api.expect(dialog).to_have_count(0)
-    assert page.evaluate("document.activeElement.textContent") == "Ana Li"  # focus is back on the name
+    assert page.evaluate("document.activeElement.classList.contains('pp-notebtn')")  # focus is back where it was
     assert page.errors == []
 
 
@@ -581,7 +584,8 @@ def test_the_name_and_logo_go_to_the_company_tab_as_a_company_on_today_does_and_
 
 def test_the_careers_link_is_on_the_company_tab_and_not_on_the_referrals_cards(referrals_page):
     page = referrals_page
-    sync_api.expect(page.locator(".card.ref a[target=_blank]")).to_have_count(0)  # a card's header is the logo, the name and the pill
+    # a card's header is the logo, the name and the pill: the only new-tab links on a card are the people's names
+    sync_api.expect(page.locator(".card.ref a[target=_blank]:not(.plink)")).to_have_count(0)
     assert page.locator(".card.ref").first.get_by_text("Careers").count() == 0
     sync_api.expect(page.locator(".co-careers, .ref-careers")).to_have_count(0)
     assert "careers" not in page.evaluate("api('/api/referrals').then(d => Object.keys(d))")
@@ -806,7 +810,7 @@ def test_a_job_opened_from_a_card_the_overview_or_another_tab_is_in_front(referr
         dialog.get_by_role("tab", name="Overview").click()
     else:
         dialog.get_by_role("tab", name="People").click()
-        dialog.locator(".ref-p").first.get_by_role("button", name=re.compile("details and a note")).first.click()  # a person over the company
+        dialog.locator(".ref-p").first.locator(".pp-notebtn").click()  # a person over the company
         person = page.locator(".ref-dialog").nth(1)
         sync_api.expect(person).to_be_visible()
         assert page.evaluate("document.querySelectorAll('.ref-shade').length") == 2
@@ -856,7 +860,7 @@ def test_more_people_opens_the_dialog_on_everyone_you_know_there_with_the_same_c
     ed = dialog.locator(".ref-p", has_text="Ed Fox")
     ed.get_by_role("button", name="Ed Fox: no preference. Change").press("u")
     sync_api.expect(dialog.locator(".ref-p", has_text="Ed Fox").locator(".ref-pill")).to_have_text("★ Ask first")
-    dialog.locator(".ref-p", has_text="Ed Fox").get_by_role("button", name="Ed Fox: details and a note").click()
+    dialog.locator(".ref-p", has_text="Ed Fox").locator(".pp-notebtn").click()
     person = page.locator(".ref-dialog >> nth=1")
     sync_api.expect(person.locator("h2")).to_have_text("Ed Fox")
     person.get_by_label("Note about Ed Fox").fill("former teammate")

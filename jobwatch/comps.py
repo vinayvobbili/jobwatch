@@ -624,7 +624,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
             "places": job.places, "lca_pay": lca.as_dict(filed),
             "fit": {"score": fit["score"], "met": fit["must_haves_met"], "total": fit["must_haves_total"],
                     "gaps": (fit.get("gaps") or [])[:MOST_GAPS], "stale": bool(fit.get("stale"))} if fit else None,
-            "contacts": [{k: p.get(k) for k in ("name", "position", "why")}
+            "contacts": [{k: p.get(k) for k in ("name", "position", "why", "url", "thread")}
                          for p in (known.at(job.display_company, job.company) if known else [])[:MOST_CONTACTS]],
             "comp": {k: comp.get(k) for k in COMP_FIELDS},
             "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max, job.pay()),

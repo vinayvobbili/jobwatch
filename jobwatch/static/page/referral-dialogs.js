@@ -272,7 +272,7 @@ function openRefPerson(people, at, ctx) {
     const best = live[0] || (c && (c.sum.top[0] || c.jobs[0]));
     const [who, whoPanel] = best ? whoToContact({ key: best.key }) : [null, null];
     put(`${p.name}, ${i + 1} of ${people.length}`,
-      head(refAvatar(p.name), p.name, [p.position, p.company].filter(Boolean).join(" · ")),
+      head(refAvatar(p.name), contactName(p), [p.position, p.company].filter(Boolean).join(" · ")),
       h("div", { class: "ref-list over" }, h("div", { class: "ref-over" },
         sec("Your choice", p.from_file ? h("div", { class: "small muted" }, "In your watchlist file (connections_skip): edit it there to bring them back.")
           : [refSegments(p, choose),
@@ -288,7 +288,7 @@ function openRefPerson(people, at, ctx) {
             h("button", { class: "btn ghost ref-delete", type: "button", title: "Remove them from jobwatch (Undo right after)", onclick: () => removeAdded(p) }, icon("trash", 13), " Delete"))) : null,
         sec("About", h("div", { class: "ref-facts" }, fact("Name", p.name), fact("Title", p.position || "not listed"), fact("Company", c ? c.name : p.company),
           fact("How close", refWhy(p.why)), fact("Last messaged", refLast(p) ? refWhy(refLast(p)) : "never in your data"))),
-        sec("Links", p.url ? link(p.url, "LinkedIn profile ↗", "btn")
+        sec("Links", p.thread ? link(p.thread, "LinkedIn conversation ↗", "btn") : null, p.url ? link(p.url, "LinkedIn profile ↗", "btn")
           : link(`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(p.name + " " + p.company)}`, "Search LinkedIn for them ↗", "btn")),
         c ? sec(live.length ? `Jobs at ${c.name} you are working` : `The best fits at ${c.name}`,
           shown.length ? shown.map(j => refRow(j, [])) : h("div", { class: "muted small" }, "No good fit yet: the company's other jobs are in its dialog.")) : null,

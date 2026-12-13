@@ -16,7 +16,8 @@ function refPerson(p, ctx) {
   const why = p.by_hand ? (ties ? refWhy(ties) : refAdded(p.added_at) ? "added " + refAdded(p.added_at) : "") : p.why ? refWhy(p.why) : "no messages or endorsements";
   return h("div", { class: "ref-p" + (p.verdict === "use" ? " use" : ""), style: `--h:${nameHue(p.name)}` },
     h("button", { class: "ref-avbtn", type: "button", tabindex: "-1", "aria-hidden": "true", onclick: open }, refAvatar(p.name)),
-    h("div", { class: "pp-name" }, h("button", { class: "pp-namebtn", type: "button", title: p.name + ": details and a note", "aria-label": p.name + ": details and a note", onclick: open }, marked(p.name, tokens)),
+    h("div", { class: "pp-name" }, p.thread || p.url ? contactName(p, "pp-namebtn pp-namelink", h("span", { class: "plink-text" }, marked(p.name, tokens)))
+      : h("button", { class: "pp-namebtn", type: "button", title: p.name + ": details and a note", "aria-label": p.name + ": details and a note", onclick: open }, marked(p.name, tokens)),
       p.by_hand ? h("span", { class: "chip ref-hand", title: "Added by hand: not one of your LinkedIn connections" }, "added by hand") : null),
     act,
     h("div", { class: "pp-sub", title: p.position || "" }, p.position ? marked(p.position, tokens) : h("span", { class: "muted" }, "no title listed")),
