@@ -34,8 +34,10 @@ names (for example "model serving", "fine-tuning", "A/B testing", "data pipeline
 four words, copied exactly as the posting writes it.
 
 Leave out: soft skills and traits (communication, ownership, curiosity), degrees and fields of study, years of \
-experience, the job's title and level, the company's own name and products it sells, places, benefits, pay, and \
-words in the equal opportunity or privacy notices.
+experience, the job's title and level, descriptions of the team, the role or the kind of company (for example \
+"founding engineering teams", "early-stage startups", "Solutions Engineering"), the company's own name and products \
+it sells, places, benefits, pay, and words in the equal opportunity or privacy notices. One keyword per entry: never \
+join several with a slash or a comma.
 
 "must" are the keywords the posting requires (responsibilities and required qualifications); "nice" are the ones it \
 calls preferred, a plus or a bonus. At most {most} in all, the most important first.
@@ -94,16 +96,44 @@ def parse(reply: str, posting: str) -> list[dict]:
         raw = json.loads(m.group(0)) if m else {}
     except ValueError:
         return []
-    out, seen = [], set()
+    items = []
     for kind in ("must", "nice"):
-        items = raw.get(kind) if isinstance(raw, dict) else None
-        for item in items if isinstance(items, list) else []:
-            term = " ".join(str(item).split()).strip(" .,;:\"'")
+        got = raw.get(kind) if isinstance(raw, dict) else None
+        items += [{"term": str(i), "kind": kind} for i in got] if isinstance(got, list) else []
+    return clean(items, posting)
+
+
+# A name that describes a team, a role or a kind of company, not a skill a resume shows. This is the pattern fallback
+# for the model's own judgement (SYSTEM asks it to leave these out).
+_NOT_A_SKILL = re.compile(
+    r"(?:\b(?:teams?|groups?|organi[sz]ations?|start-?ups?|companies|engineers?|managers?|architects?|scientists?|"
+    r"developers?|leads?|directors?)|^(?:forward[ -]deployed|solutions?|sales|customer|field|founding|support|"
+    r"professional services) engineering)$", re.I)
+
+
+def split_names(term: str) -> list[str]:
+    """The names a slash list holds: "Solutions Engineering / early-stage startups" is two. A slash inside a name stays
+    ("CI/CD", "A/B testing"): it splits only with spaces around it, or between two names of several words."""
+    out = []
+    for part in re.split(r"\s+/\s+", term):
+        sides = part.split("/")
+        out += sides if len(sides) > 1 and all(len(s.split()) >= 2 for s in sides) else [part]
+    return [n for n in (" ".join(p.split()).strip(" .,;:\"'") for p in out) if n]
+
+
+def clean(items: list[dict], posting: str | None = None) -> list[dict]:
+    """[{term, kind}] with each slash list split into its names, the team, role and company-type descriptions
+    dropped, none twice, and (when `posting` is given) only names the posting has."""
+    out, seen = [], set()
+    for item in items:
+        for term in split_names(str(item.get("term", ""))):
             low = term.lower()
-            if not term or low in seen or len(term.split()) > MAX_WORDS or not pattern(term).search(posting):
+            if low in seen or len(term.split()) > MAX_WORDS or _NOT_A_SKILL.search(term):
+                continue
+            if posting is not None and not pattern(term).search(posting):
                 continue
             seen.add(low)
-            out.append({"term": term, "kind": kind})
+            out.append({"term": term, "kind": item.get("kind", "nice")})
     return out[:MOST]
 
 
@@ -126,7 +156,7 @@ def terms(cfg: Config, store: Store, job: Job, posting: Job) -> tuple[list[dict]
     """([{term, kind}], who read them) for the posting of `job`, kept from an earlier ask while its text is the same;
     None when no model could read it (the patterns do then; nothing is kept, so the next check asks again)."""
     if kept := _kept(store, job, posting):
-        return kept["terms"], kept.get("by", "")
+        return clean(kept["terms"]), kept.get("by", "")  # an older answer may hold a slash list or a team's name
     text = boilerplate.strip(posting.description)
     try:
         reply, by = ask(cfg, text)

@@ -40,8 +40,28 @@ EVIDENCE = 2         # facts shown per keyword
 TERMS_FILE = "terms.yaml"  # resume-kit's confirmed keywords, beside profile.yaml
 
 
+def _word(w: str) -> str:
+    """One word, singular: "systems" and "system" are one keyword ("class", "bias", "status" keep their s)."""
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith(("xes", "ches", "shes", "sses")):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "is", "us")):
+        return w[:-1]
+    return w
+
+
 def _key(term: str) -> str:
-    return " ".join(term.split()).lower()
+    """The term as one answer is kept under: case, a hyphen or space between words and a plural don't matter
+    ("Production-Grade AI Systems" and "production grade AI system" are one)."""
+    return " ".join(_word(w) for w in re.sub(r"[-–—_]+", " ", term.lower()).split())
+
+
+def _parts(term: str) -> list[str]:
+    """The term, and each name of an any-of row ("JAX / Quillon"): an answer to the row is an answer to its names, so
+    the next job that lists only one of them has it answered."""
+    names = [" ".join(n.split()) for n in term.split(" / ")]
+    return [term, *names] if len(names) > 1 else [term]
 
 
 # ---- what you chose, remembered
@@ -57,7 +77,15 @@ def memory(store: Store) -> dict:
     except (OSError, ValueError):
         data = {}
     data = data if isinstance(data, dict) else {}
-    return {"ignored": dict(data.get("ignored") or {}), "gaps": dict(data.get("gaps") or {})}
+    out: dict = {"ignored": {}, "gaps": {}}
+    for sort_, rows in (("ignored", data.get("ignored")), ("gaps", data.get("gaps"))):
+        for k, row in (rows if isinstance(rows, dict) else {}).items():  # answers kept under an older, plainer key
+            if not isinstance(row, dict):
+                continue
+            into = out[sort_].setdefault(_key(str(row.get("term") or k)), row)
+            if into is not row and sort_ == "ignored":
+                into["jobs"] = sorted({*into.get("jobs", []), *row.get("jobs", [])})
+    return out
 
 
 def _save(store: Store, data: dict) -> None:
@@ -71,25 +99,28 @@ def remember(store: Store, key: str, term: str, sort: str) -> None:
     """Keep that `term` is no real requirement of job `key` (IGNORED), or not true of you (GAP)."""
     if sort not in (IGNORED, GAP):
         raise ValueError(f"can only remember {IGNORED} or {GAP}, not {sort!r}")
-    data, k, now = memory(store), _key(term), datetime.now().astimezone().isoformat(timespec="seconds")
-    if sort == IGNORED:
-        row = data["ignored"].setdefault(k, {"term": term, "jobs": [], "at": now})
-        row["jobs"] = sorted({*row["jobs"], key})
-    else:
-        data["gaps"][k] = {"term": term, "at": now}
+    data, now = memory(store), datetime.now().astimezone().isoformat(timespec="seconds")
+    for name in _parts(term):
+        k = _key(name)
+        if sort == IGNORED:
+            row = data["ignored"].setdefault(k, {"term": name, "jobs": [], "at": now})
+            row["jobs"] = sorted({*row["jobs"], key})
+        else:
+            data["gaps"][k] = {"term": name, "at": now}
     _save(store, data)
 
 
 def forget(store: Store, key: str, term: str) -> bool:
     """Undo `remember` for this job's term (a gap is forgotten everywhere). Whether anything was kept."""
-    data, k = memory(store), _key(term)
-    changed = bool(data["gaps"].pop(k, None))
-    if row := data["ignored"].get(k):
-        if key in row["jobs"]:
-            row["jobs"].remove(key)
-            changed = True
-        if not row["jobs"]:
-            del data["ignored"][k]
+    data, changed = memory(store), False
+    for k in dict.fromkeys(_key(n) for n in _parts(term)):
+        changed = bool(data["gaps"].pop(k, None)) or changed
+        if row := data["ignored"].get(k):
+            if key in row["jobs"]:
+                row["jobs"].remove(key)
+                changed = True
+            if not row["jobs"]:
+                del data["ignored"][k]
     if changed:
         _save(store, data)
     return changed
