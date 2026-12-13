@@ -19,6 +19,14 @@
 .tri-stamp.applied { --tc: var(--good); }
 .qa-slot, .qa-prep { display: inline-flex; align-items: center; gap: 6px; }
 .qa-slot[hidden] { display: none; }
+/* Prepare's P sits inside the button, as S and A do. It is drawn over it: the button redraws its own contents. */
+.qa-prep { position: relative; }
+.qa-prep .prep-go-box { display: inline-flex; }
+.tri-calls .qa-prep .prepare-go { padding-right: 46px; }
+.qa-prep > .tri-kbd { position: absolute; right: 14px; top: 50%; translate: 0 -50%; pointer-events: none; height: 19px; min-width: 19px;
+  font-size: 11px; box-shadow: none; color: var(--apply); background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.qa-prep:has([data-prepared="no"]) > .tri-kbd { color: var(--apply-ink); }
 .qa-slot .act-apply { min-width: 8em; justify-content: center; font-size: 16px; }
 .qa-ask { gap: 14px; animation: rise .25s both; }
 .qa-ask-say { display: grid; margin-right: auto; }

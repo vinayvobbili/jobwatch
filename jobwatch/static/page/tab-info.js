@@ -70,8 +70,8 @@ const TAB_INFO = {
     can: [
       "Press Apply and submit on the company's site: the jobwatch extension moves the job to Applications. " +
         "Applied without it? Open the job and mark it as applied.",
-      "Press Quick apply to work down the queue one job at a time, large: A applies (it asks whether you submitted " +
-        "before marking it), P prepares, S skips, N steps on and U undoes.",
+      "Press Quick apply to work down the queue one job at a time, large: P prepares, A applies (it asks whether you " +
+        "submitted before marking it), S skips, N steps on and U undoes.",
       "Add a job you found somewhere else with the Add a job button on Today, or bring back a snoozed one with Queue now.",
       "Read each card's number and its one line saying why: the cards are in the order to apply to them, first one first. Jobs left out of the order wait under Not now, with the reason.",
       "Switch the order between Apply next, oldest first and most worth it.",

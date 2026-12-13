@@ -1,13 +1,13 @@
 "use strict";
 // Quick apply: the Queue's jobs one at a time, large, in the Queue's order (closed ones left out), in Quick triage's
-// shell (deck.js). A is the card's own Apply (applyButton: the form in a new tab, submitted there by the person), then
-// "Did you submit it?": only Yes marks it applied. P opens the card's Prepare dialog, S skips it off the queue, N and
-// the arrows step without changing anything, U undoes. Nothing is built, scored or sent unless one of those is pressed;
-// what is ready for a job comes from /api/prepare, which reads files only.
+// shell (deck.js). P opens the card's Prepare dialog, then A is the card's own Apply (applyButton: the form in a new
+// tab, submitted there by the person) and "Did you submit it?": only Yes marks it applied. S skips it off the queue, N
+// and the arrows step without changing anything, U undoes. Nothing is built, scored or sent unless one of those is
+// pressed; what is ready for a job comes from /api/prepare, which reads files only.
 let queueOrder = null, quickLive = null;  // queueOrder: the Queue's jobs as drawn (queue.js); quickLive: the open run's redraw
 function quickApplyButton() {
   return h("button", { class: "btn tri-open qa-open", type: "button", onclick: e => openQuickApply(e.currentTarget),
-    title: "Apply to your queued jobs one at a time, large: A opens the form, P prepares, S skips, N steps and U " +
+    title: "Apply to your queued jobs one at a time, large: P prepares, A opens the form, S skips, N steps and U " +
       "undoes. You submit each form yourself." }, icon("zap", 13), "Quick apply");
 }
 // The jobs a run goes through, and how many queued ones it leaves out as closed.
@@ -59,7 +59,7 @@ function openQuickApply(opener) {
   const st = { ...deckState(), info: new Map(), ask: null, version: 0, touched: false };
   const controls = new Map();  // key -> { prep, apply, state }: the card's own Prepare and Apply, made once a job
   const deck = openDeck({ name: "Quick apply", cls: "qa-dialog", opener, undo: () => undo(),
-    legend: [["A", "Apply"], ["P", "Prepare"], ["S", "Skip"], ["Y", "Submitted"], ["N →", "Next"], ["←", "Back"],
+    legend: [["P", "Prepare"], ["A", "Apply"], ["S", "Skip"], ["Y", "Submitted"], ["N →", "Next"], ["←", "Back"],
       ["U", "Undo"], ["Esc", "Close"]],
     tallies: [{ cls: "q", icon: "check", title: "Applied in this run" }, { cls: "s", icon: "x", title: "Skipped in this run" }],
     keymap: k => ({ a: applyNow, p: prepareNow, s: skipIt, y: confirmApplied, n: () => st.ask ? notYet() : step(1),
@@ -79,7 +79,8 @@ function openQuickApply(opener) {
   const applySlot = h("span", { class: "qa-slot" }), prepSlot = h("span", { class: "qa-slot" });
   const undoBtn = deckKeyed(h("button", { class: "btn tri-undo", type: "button", onclick: () => undo(), title: "Take the last change back" },
     icon("refresh", 13), "Undo"), "U");
-  deck.foot.append(back, h("div", { class: "tri-calls" }, skip, applySlot), h("div", { class: "tri-more" }, prepSlot, undoBtn), next);
+  // Prepare then Apply, side by side as on the cards (.tri-calls is also what tints Apply until a resume is ready)
+  deck.foot.append(back, h("div", { class: "tri-calls" }, skip, prepSlot, applySlot), h("div", { class: "tri-more" }, undoBtn), next);
   deck.mount();
 
   // What is ready for a job (and whether it was applied to or closed meanwhile), for the job in view and the next one.

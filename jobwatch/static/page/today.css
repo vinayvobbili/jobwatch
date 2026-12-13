@@ -240,10 +240,10 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
   box-shadow: var(--gloss-edge, 0 0 transparent), 0 6px 16px -8px color-mix(in srgb, var(--apply) 80%, transparent); }
 .btn.act.act-apply:hover:not(:disabled), .btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) {
   border-color: transparent; filter: brightness(1.08); background: var(--gloss-fill, none), var(--apply-fill); }
-:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply, .btn.act.act-apply.later {
+:is(.f-main, .sh-btns, .tri-calls):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply, .btn.act.act-apply.later {
   color: var(--t); background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--t) 10%, var(--panel-solid));
   border-color: color-mix(in srgb, var(--t) 38%, var(--line)); box-shadow: var(--gloss-edge-panel, 0 0 transparent); }
-:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled),
+:is(.f-main, .sh-btns, .tri-calls):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled),
 .btn.act.act-apply.later:hover:not(:disabled) { border-color: var(--t); filter: none;
   background: color-mix(in srgb, var(--t) 18%, var(--panel-solid)); }
 .btn.act-score:disabled { animation: score-pulse 1.3s ease-in-out infinite; opacity: .8; transform: none; }

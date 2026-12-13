@@ -15,8 +15,8 @@
   required stays a gap. "Computer Science or a related field" now takes math and electrical or computer engineering
   degrees, not every kind of engineering. Nothing is scored again.
 - New: **Quick apply on the Queue**, the Queue's counterpart of Quick triage: one queued job at a time, large, with
-  what is ready for it (tailored resume, ATS keywords, cover letter, resume score). **A** opens the application form
-  and then asks **Did you submit it?** (only Yes marks it applied), **P** opens Prepare, **S** skips, **N** steps on,
+  what is ready for it (tailored resume, ATS keywords, cover letter, resume score). **P** opens Prepare, **A** opens
+  the application form and then asks **Did you submit it?** (only Yes marks it applied), **S** skips, **N** steps on,
   **U** undoes. A job on HOLD asks first, closed postings are left out, and you submit every form yourself.
 - New: **a radar for every wait.** The logo's sweep turns while the boards are being checked for new jobs, and the
   page's spinners are drawn as the same radar. With reduced motion they pulse gently instead. The loading panel has a
