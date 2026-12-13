@@ -42,6 +42,7 @@ filters:
   require_salary: false                   # true: drop postings without pay
   max_age_days: 30                        # for jobs added by hand, from alerts, HN or a VC board: a board's are open while listed
                                           # (one with no posting date counts from the day jobwatch first saw it)
+                                          # whole days, 1 to 365; leave it out for no limit. Settings: "Hide postings older than"
   min_fit: 70                             # hide jobs whose fit score is below this; unscored jobs still show
   max_travel: 25                          # the most travel (%) you'll accept; leave it out for no limit
   nearby_offices: ["Initech"]             # companies with an office near you: their jobs anywhere show, with a

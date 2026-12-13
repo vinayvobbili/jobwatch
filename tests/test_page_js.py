@@ -727,8 +727,9 @@ def test_saving_settings_keeps_a_company_name_with_a_comma_whole(tmp_path):
     "Initech, Inc." into "Initech" and "Inc." (and the stray "Inc." matched nothing, or every Inc.)."""
     js = tmp_path / "companies.js"
     js.write_text("\n".join([page_function("unlines"), page_function("placeLines"), page_function("ruleLabels"),
-                             page_function("filterValues")])
+                             page_function("ageLimitCheck"), page_function("filterValues")])
                   + r"""
+const AGE_LIMIT_MAX = 365, AGE_LIMIT_LABEL = "Hide postings older than (days)";
 const box = value => ({ value }), names = "Initech, Inc.\nGlobex\nUmbrella, LLC", settings = {};
 const rules = list => ({ values: () => list, labels: () => null });
 const inp = { titles: rules(["engineer"]), exclude: rules([]), excludeText: rules([]), labels0: {},

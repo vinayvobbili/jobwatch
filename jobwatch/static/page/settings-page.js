@@ -100,7 +100,7 @@ function renderSettings() {
     async name => { sug.watch_always = (await api("/api/companies/keep", { company: name })).kept; });
 
   const inp = filterInputs(f);
-  const { locations, country, minPay, requirePay, maxAge } = inp;
+  const { locations, country, minPay, requirePay } = inp;
   const departments = areaInput(f.exclude_departments, "sales\nrecruiting");
 
   // filters.flags: not filters, warnings on queued jobs whose posting says this (words, and why it matters)
@@ -210,6 +210,10 @@ function renderSettings() {
       const word = row.querySelector("input");
       if (word.value.trim()) keywords[word.value.trim()] = Number(row.querySelector(".kww").dataset.value);
     }
+    if (!inp.maxAgeCheck()) {  // the error shows under the box
+      saveMsg.textContent = `Not saved: ${AGE_LIMIT_LABEL.toLowerCase()} needs a whole number from 1 to ${AGE_LIMIT_MAX}, or blank.`;
+      saveMsg.className = "small error"; inp.maxAge.focus(); return;
+    }
     await Promise.all([flushRules(inp), flags.flush()]);
     const filters = mergeFilters(f, { ...filterValues(inp), exclude_departments: unlines(departments.value),
       flags: flags.warnings() });
@@ -269,7 +273,7 @@ function renderSettings() {
       field("Minimum pay per year" + payIn(), h("div", { class: "stack" }, minPay,
         h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay"))),
         "Jobs that don't list pay still show, unless ticked."),
-      field("Posted within (days)", maxAge, "Older postings are left out."),
+      field(AGE_LIMIT_LABEL, inp.maxAgeEl, AGE_LIMIT_HELP, "wide"),
       field("Minimum fit score", h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
         "Hides jobs scored below it; jobs not scored yet still show."),
       field("Most travel you'll accept", inp.travel.el, "A job that requires more is left out of your picks, with " +

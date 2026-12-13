@@ -32,17 +32,17 @@ function filterInputs(f) {
     home: h("input", { type: "text", placeholder: "e.g. NC", maxlength: 30 }),
     minPay: h("input", { type: "number", min: 0, step: 5000, placeholder: "e.g. 150000" }),
     requirePay: h("input", { type: "checkbox" }),
-    maxAge: h("input", { type: "number", min: 1, placeholder: "e.g. 30" }),
     minFit: h("input", { type: "range", min: 0, max: 100, step: 5, "aria-label": "Minimum fit score" }),
     fitOut: h("output", {}),
     travel: travelChips(f.max_travel),
   };
-  const showFit = () => { inp.fitOut.textContent = Number(inp.minFit.value) ? `≥ ${inp.minFit.value}` : "off"; };
+  const age = ageLimitField(f.max_age_days);
+  inp.maxAge = age.input; inp.maxAgeEl = age.el; inp.maxAgeCheck = age.check;
+  const showFit =() => { inp.fitOut.textContent = Number(inp.minFit.value) ? `≥ ${inp.minFit.value}` : "off"; };
   inp.minFit.addEventListener("input", showFit);
   inp.home.value = f.home_state || "";
   inp.minPay.value = f.min_salary ?? "";
   inp.requirePay.checked = !!f.require_salary;
-  inp.maxAge.value = f.max_age_days ?? "";
   inp.minFit.value = f.min_fit || 0;
   showFit();
   inp.tryBox = ruleTry(() => ({ titles: inp.titles.values(), exclude_titles: inp.exclude.values(),
@@ -60,13 +60,16 @@ function ruleLabels(inp) {
   for (const l of lists) Object.assign(out, l.labels() || {});
   return Object.keys(out).length ? out : null;
 }
+// Throws (the message shows beside Save) when a filter holds something a save would refuse.
 function filterValues(inp) {
+  const age = ageLimitCheck(inp.maxAge.value);
+  if (age.error) throw new Error(`${AGE_LIMIT_LABEL}: ${age.error}`);
   return { titles: inp.titles.values(), exclude_titles: inp.exclude.values(), labels: ruleLabels(inp),
     exclude_text: inp.excludeText.values(), exclude_companies: placeLines(inp.excludeCompanies.value),
     locations: placeLines(inp.locations.value), remote_country: inp.country.value,
     home_state: inp.home.value.trim() || null, nearby_offices: placeLines(inp.nearOffices.value),
     min_salary: inp.minPay.value ? Number(inp.minPay.value) : null, require_salary: inp.requirePay.checked || null,
-    max_age_days: inp.maxAge.value ? Number(inp.maxAge.value) : null,
+    max_age_days: age.value,
     min_fit: Number(inp.minFit.value) || null,
     max_travel: inp.travel.value };  // 0 is "no travel", null is off
 }
@@ -113,7 +116,8 @@ const FILTER_GROUPS = {
   pay: { keys: ["min_salary", "require_salary"], fields: inp => [
     filterLabel("Minimum pay per year" + payIn(), "jobs that don't list pay still show"), inp.minPay,
     h("label", { class: "row" }, inp.requirePay, h("span", { class: "hint" }, "Only show jobs that list pay"))] },
-  age: { keys: ["max_age_days"], fields: inp => [filterLabel("Posted within (days)", "blank: any time"), inp.maxAge] },
+  age: { keys: ["max_age_days"], fields: inp => [filterLabel(AGE_LIMIT_LABEL, AGE_LIMIT_HINT), inp.maxAgeEl,
+    h("div", { class: "help" }, AGE_LIMIT_HELP)] },
   fit: { keys: ["min_fit"], fields: inp => [fitField(inp)] },
 };
 

@@ -176,6 +176,7 @@ class Filters:
             raise ValueError(f"filters.min_fit: {self.min_fit!r} isn't a fit score from 0 to 100")
         self.min_fit = fit
         self.max_travel = travel.limit(self.max_travel)
+        self.max_age_days = age_limit(self.max_age_days)
 
     @property
     def country(self) -> str:
@@ -186,6 +187,23 @@ class Filters:
     def pay_currency(self) -> str:
         """The currency min_salary is in: `currency`, else the country's own, else USD."""
         return self.currency or money.country_currency(self.country)
+
+
+MAX_AGE_LIMIT = 365
+
+
+def age_limit(value) -> int | None:
+    """filters.max_age_days as written: a whole number of days from 1 to 365, or None (blank or off: no limit)."""
+    if value is None or value is False or str(value).strip().lower() in ("", "off"):
+        return None
+    try:
+        n = int(str(value).strip())
+    except ValueError:
+        n = 0
+    if isinstance(value, bool) or not 1 <= n <= MAX_AGE_LIMIT:
+        raise ValueError(f"filters.max_age_days: {value!r} isn't a whole number of days from 1 to {MAX_AGE_LIMIT}; "
+                         "leave it out for no limit")
+    return n
 
 
 @functools.cache

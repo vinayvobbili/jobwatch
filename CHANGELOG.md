@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **Settings explains and checks "Hide postings older than (days)"** (`filters.max_age_days`). Its help says
+  what it hides (job-alert and hand-added jobs older than that many days; nothing is deleted, and raising it brings
+  them back; company-board jobs are never affected; a job with no posting date counts from the day jobwatch first saw
+  it). It takes whole days from 1 to 365, blank for no limit; anything else shows an error under the box, and a
+  watchlist written by hand with another value is refused when loaded (a `0` used to hide nearly everything).
 - Changed: **The extension can read up to 30 pages of a job list** (was 10). The box is **Pages to read** in the side
   panel's list options (default 4), and Settings > Browser extension now says so. The progress line reads "Read page 7
   of 25"; the pacing and the stop at a security check are unchanged.
