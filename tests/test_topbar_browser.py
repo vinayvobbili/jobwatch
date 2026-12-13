@@ -44,11 +44,14 @@ def test_the_check_button_is_todays_alone_but_a_running_check_stays_in_view_and_
     expect(button).to_be_hidden()
     page.evaluate("() => { startCheck(); }")  # what every Check now does (not awaited: the answer is held)
     expect(button).to_have_class(re.compile(r"\bspin\b"))
+    logo = page.locator(".radar-logo")
+    expect(logo).to_have_attribute("aria-label", "Checking for new jobs")  # the logo's sweep turns meanwhile
     page.locator('#tabs button[data-tab="queue"]').click()
     expect(page.locator("main h1")).to_have_text("Apply queue")
     expect(button).to_be_visible()
     expect(page.locator("#fetchStatus")).to_contain_text("Checking every company…")
     held[0].fulfill(json={"new": 0, "jobs": 0, "errors": {}, "warnings": {}})
     expect(button).to_be_hidden()
+    expect(logo).to_have_attribute("aria-hidden", "true")  # and rests again
     expect(page.locator("main h1")).to_have_text("Apply queue")
     assert page.errors == []

@@ -1,0 +1,55 @@
+/* The radar mark of the logo, everywhere jobwatch waits: the header logo's sweep turns while boards are checked
+   (radar-logo.js), and every spinner is drawn as a small radar. Linked after the sheets that size the spinners. */
+@property --radar-a { syntax: "<angle>"; inherits: false; initial-value: -47deg; }  /* at rest: the logo's sweep */
+@keyframes radar-sweep { to { --radar-a: 313deg; } }
+@keyframes radar-turn { to { transform: rotate(360deg); } }
+@keyframes radar-pulse { 50% { opacity: .5; } }
+
+/* Small: one ring, the sweep with its trail, the dot. All in currentColor, so it reads on a coloured button. */
+.busy-spin, nav button.loading::after, #updating i, .btn.spin .ico, button.spin .ico, .scoring.spin .ico, .cd-wait-dot {
+  --radar-shape:
+    radial-gradient(circle closest-side, #000 0 17%, transparent 25%),
+    radial-gradient(circle closest-side, transparent 0 76%, rgba(0, 0, 0, .5) 82% 97%, transparent 100%),
+    conic-gradient(from var(--radar-a), transparent 0deg, rgba(0, 0, 0, .65) 110deg, #000 112deg 136deg, transparent 138deg);
+  border: 0; border-radius: 50%; background-color: currentColor;
+  -webkit-mask: var(--radar-shape); mask: var(--radar-shape); clip-path: circle(50%);
+  animation: radar-sweep 1.3s linear infinite; }
+.busy-spin { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
+nav button.loading::after { width: 12px; height: 12px; }
+#updating i { width: 12px; height: 12px; color: var(--accent); }
+.btn.spin .ico > *, button.spin .ico > *, .scoring.spin .ico > * { visibility: hidden; }  /* the icon gives way */
+
+/* A score being worked out: two rings and the sweep, round a clear middle for the seconds */
+.score-spin {
+  background:
+    radial-gradient(circle closest-side, transparent 0 68%, color-mix(in srgb, var(--accent) 55%, transparent) 70% 73%,
+      transparent 75% 93%, color-mix(in srgb, var(--accent) 45%, transparent) 95%),
+    conic-gradient(from var(--radar-a), transparent 0deg, color-mix(in srgb, var(--accent-2) 55%, transparent) 90deg,
+      var(--accent) 93deg 99deg, transparent 101deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 67%, #000 69%);
+  mask: radial-gradient(circle closest-side, transparent 0 67%, #000 69%);
+  animation: radar-sweep 1.4s linear infinite; }
+/* A ring being scored again: the sweep runs round its rim */
+.fitbox.rescoring .ring::after { border: 0;
+  background: conic-gradient(from var(--radar-a), transparent 0deg,
+    color-mix(in srgb, var(--accent-2) 60%, transparent) 90deg, var(--accent) 93deg 104deg, transparent 106deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: radar-sweep 1.3s linear infinite; }
+.fitbox.rescoring .rescore-btn .ico { animation: none; }  /* one radar, the rim's */
+/* the chat's waiting bubble: its dot is the same small radar */
+.cd-wait-dot { width: 12px; height: 12px; margin-top: .2em; color: var(--cd-accent); }
+
+/* the header logo: only the sweep turns, with a soft trail behind it */
+.radar-logo .radar-sweep { transform-origin: 16px 16px; transform-box: view-box; }
+.radar-logo .radar-trail { opacity: 0; transition: opacity .3s; }
+.radar-logo.checking .radar-sweep { animation: radar-turn 2.4s linear infinite; }
+.radar-logo.checking .radar-trail { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-spin, nav button.loading::after, #updating i, .btn.spin .ico, button.spin .ico, .scoring.spin .ico,
+  .fitbox.rescoring .ring::after, .cd-wait-dot { animation: radar-pulse 2s ease-in-out infinite; }
+  .radar-logo.checking .radar-sweep { animation: radar-pulse 2s ease-in-out infinite; }
+  .radar-logo .radar-trail, .radar-logo.checking .radar-trail { opacity: 0; transition: none; }
+}
+:root[data-animations="off"] .radar-logo .radar-trail { opacity: 0; }

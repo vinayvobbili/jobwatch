@@ -169,6 +169,7 @@ function drawActivity(logs, d, logsError = null) {
         h("span", { class: "src-badge" }, log.name)));
     }
   }
+  radarChecking("background", d.now.boards, RADAR_STALE_MS);
   put(activityHead({ boards: d.now.boards, scoring: s.running, left: s.left, pay: d.now.pay, attention: (d.attention || []).length,
       logsError: !!logsError }),
     layout(side, h("div", {}, activityView.kind === ACT_KINDS[0][0] ? boardsNeedingAttention(d.attention) : null,

@@ -338,6 +338,7 @@ function watchChecked(first, el, told) {  // told(status): each time it is read
     const fresh = found ? h("button", { class: "btn ghost", onclick: () => renderToday() },
       `Show ${found} new job${found === 1 ? "" : "s"}`) : null;
     el.classList.toggle("spin", c.running);
+    radarChecking("background", c.running, RADAR_STALE_MS);
     fill(el, c.running ? icon("refresh", 14) : null,
       c.at ? `Boards checked ${ago(c.at)}` : "Boards not checked yet", c.running ? " · checking now…" : null,
       c.every_hours ? h("span", { class: "hint" }, ` · every ${hours(c.every_hours)}`) : null,

@@ -331,9 +331,17 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
 .fbnote code { font: 13px ui-monospace, monospace; background: rgba(127, 127, 127, .18); padding: 1px 5px;
   border-radius: 5px; }
 .working { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); margin-top: 12px; }
-.spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--chip); border-top-color: var(--accent-2);
-  animation: turn .8s linear infinite; }
-@keyframes turn { to { transform: rotate(360deg); } }
+/* a small radar, as on the main page (page/radar-spin.css; this page stands alone, with no other files) */
+@property --radar-a { syntax: "<angle>"; inherits: false; initial-value: -47deg; }
+.spin { width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--accent-2);
+  --radar-shape:
+    radial-gradient(circle closest-side, #000 0 17%, transparent 25%),
+    radial-gradient(circle closest-side, transparent 0 76%, rgba(0, 0, 0, .5) 82% 97%, transparent 100%),
+    conic-gradient(from var(--radar-a), transparent 0deg, rgba(0, 0, 0, .65) 110deg, #000 112deg 136deg, transparent 138deg);
+  -webkit-mask: var(--radar-shape); mask: var(--radar-shape); clip-path: circle(50%);
+  animation: turn 1.3s linear infinite; }
+@keyframes turn { to { --radar-a: 313deg; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-2) 0%, transparent); }

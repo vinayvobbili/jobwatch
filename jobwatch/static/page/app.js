@@ -129,6 +129,7 @@ async function startCheck() {
   if (checkRunning) return toast("A check is already running. The top bar shows how far along it is.");
   const btn = fetchBtn, status = document.getElementById("fetchStatus"), from = tab;
   checkRunning = true;
+  radarChecking("page", true);
   syncCheckBar();
   btn.disabled = true; btn.classList.add("spin");
   // The button's icon turns and its label counts ("Checking… 12s"); the line beside it says what's happening and
@@ -161,6 +162,8 @@ async function startCheck() {
   } catch (e) { stopBtn(); status.textContent = e.message; done(); }  // (the error stays in the bar until the next tab)
   function done() {
     checkRunning = false;
+    radarChecking("page", false);
+    radarChecking("background", false);  // the check just waited for is over, whoever started it
     fill(btn, fetchLabel());
     btn.disabled = false; btn.classList.remove("spin");
   }
