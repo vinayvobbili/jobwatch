@@ -6,7 +6,7 @@
   `jobwatch offices --add`) and jobwatch looks for its board, checks that it is theirs (a model, or a text match with
   none), watches it, and says what it found or why not. `jobwatch offices --find-boards` does it for every counted
   company with none; `--boards` lists the ones still without, grouped by careers system; `--fetch` reads the new
-  boards and says how many roles need a fit score.
+  boards and says how many roles need a fit score. `--find-boards NAME --link URL` tries a careers page you know.
 - New: **TalentBrew (Radancy) careers sites** can be watched (`sitemap:careers.example.com`), with their remote flag
   and employer name. A sitemap board too big for one read now reads the roles your title filters want first.
 - Fixed: `jobwatch deploy` no longer holds a commit back because publishing the docs site failed; only test workflows

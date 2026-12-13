@@ -2398,7 +2398,8 @@ def cmd_offices(args, cfg, store):
             officeboards.report(cfg, store, args.known)
         return
     if args.find_boards is not None:
-        officeboards.report(cfg, store, args.find_boards or None, add=not args.dry_run, again=args.again)
+        officeboards.report(cfg, store, args.find_boards or None, add=not args.dry_run, again=args.again,
+                            link=args.link or "")
         return
     if args.fetch:
         officeboards.fetch_new(cfg, store)
@@ -4601,6 +4602,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--find-boards", nargs="*", metavar="COMPANY", help="look for the board of each counted company "
                    "with none watched (or of those named), check that it's theirs, and watch it; say what was found "
                    "or why not")
+    p.add_argument("--link", metavar="URL", help="with --find-boards COMPANY: a careers page of theirs you know, "
+                   "tried first and checked like any other")
     p.add_argument("--dry-run", action="store_true", help="with --find-boards: report only, watch nothing")
     p.add_argument("--again", action="store_true", help="with --find-boards: look again for companies looked for "
                    "before")

@@ -89,6 +89,18 @@ def test_a_verified_board_is_watched_and_a_doubtful_one_reported(tmp_path, monke
     assert "Without a board, by careers system" in capsys.readouterr().out
 
 
+def test_a_careers_link_you_give_is_tried_and_still_checked(tmp_path, monkeypatch):
+    cfg = cfg_with(tmp_path, "Initech")
+    link = "https://work.initech.example/jobs"
+    lookup(monkeypatch, {link: [("greenhouse", "itch", [posting("initech")])]})
+    store = Store(cfg.state)
+    [r] = officeboards.report(cfg, store, ["Initech"], read=lambda url: "", link=link)
+    with pytest.raises(ValueError, match="one company"):
+        officeboards.report(cfg, store, link=link)
+    store.close()
+    assert (r.status, r.entry) == ("added", "greenhouse:itch")
+
+
 def test_a_site_that_turns_the_lookup_away_is_not_asked_again(tmp_path):
     asked = []
 

@@ -274,9 +274,10 @@ def watch(cfg: Config, r: Result, get=None) -> Config:
 
 
 def run(cfg: Config, store: Store, names: list[str] | None = None, add: bool = True, again: bool = False,
-        progress=None, read=None) -> list[Result]:
+        progress=None, read=None, link: str = "") -> list[Result]:
     """Look for the boards of the counted companies with none watched (or of `names`), and with `add` watch the ones
-    that pass the check. A company looked for before is left (its saved result is returned) unless `again`."""
+    that pass the check. A company looked for before is left (its saved result is returned) unless `again`. `link`:
+    a careers page you know, tried first and checked like any other."""
     todo, out = unwatched(cfg, names), []
     past = saved(cfg)
     for name in list(todo):
@@ -292,6 +293,9 @@ def run(cfg: Config, store: Store, names: list[str] | None = None, add: bool = T
         out.append(r)
         _save(cfg, r)
     seen = known(store, todo)
+    if link:
+        for company in seen.values():
+            company.links.insert(0, link)
     gentle, limited, writing = Gentle(read), set(), threading.Lock()
 
     def one(name: str) -> Result:
@@ -323,15 +327,17 @@ def line(r: Result) -> str:
 
 
 def report(cfg: Config, store: Store, names: list[str] | None = None, add: bool = True, again: bool = True,
-           read=None) -> list[Result]:
+           read=None, link: str = "") -> list[Result]:
     """run(), printed as it goes: what was found for each company, or why not."""
+    if link and len(names or []) != 1:
+        raise ValueError("--link is one company's careers page: name that company with --find-boards")
     todo = unwatched(cfg, names)
     if not todo:
         print("Every company asked about has a board watched.")
         return []
     print(f"Looking for the boards of {len(todo)} compan{'y' if len(todo) == 1 else 'ies'} with none watched…",
           flush=True)
-    results = run(cfg, store, names, add, again, progress=lambda r: print(line(r), flush=True), read=read)
+    results = run(cfg, store, names, add, again, progress=lambda r: print(line(r), flush=True), read=read, link=link)
     print("\n" + summary(results), end="")
     return results
 
