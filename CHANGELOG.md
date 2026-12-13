@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **one paraphrased quote no longer turns a met requirement into a gap.** When the scorer couldn't find one of
+  several evidence quotes in your resume, it downgraded the whole requirement (met to partly met), though its other
+  quotes were real. Such a quote is now dropped and the requirement read as the model judged it, on the quotes that
+  were found, with the gaps, must-haves count and score to match; a requirement whose quotes were all not found still
+  counts as downgraded. Applies to scores already stored too. Nothing is scored again.
 - New: **Apply looks that the posting is still open** before you spend time on the form. An open one (or one that can't
   be checked, such as a LinkedIn or Indeed link) opens as before, with no extra click; one found closed is marked
   closed and says so, with "Open anyway".

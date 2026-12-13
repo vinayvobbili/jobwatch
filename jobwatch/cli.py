@@ -100,6 +100,7 @@ from . import (
     prune,
     questions,
     quiet,
+    quotedrop,
     ratings,
     reached,
     recompute,
@@ -3216,7 +3217,7 @@ def cmd_profile_gaps(args, cfg, store):
         _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
                else profilegaps.render_job(job.key, rows), args.out)
         return
-    scored = [(r["key"], reconcile(softtraits.reconcile(json.loads(r["result"])), cfg.education))
+    scored = [(r["key"], reconcile(softtraits.reconcile(quotedrop.reconcile(json.loads(r["result"]))), cfg.education))
               for r in store.newest_scores()]
     found = profilegaps.audit(scored, facts, text, args.min_jobs)
     _write(profilegaps.to_json(found, len(scored)) if args.format == "json"

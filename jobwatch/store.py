@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import actjobs, copymark, gaptier, linkedin, origin, rounds, scorestate, softtraits, storyfit
+from . import actjobs, copymark, gaptier, linkedin, origin, quotedrop, rounds, scorestate, softtraits, storyfit
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
 from .models import Job, shown_company
@@ -591,20 +591,21 @@ class Scores(Mapping):
 
     def __getitem__(self, key: str) -> dict:
         text, rid = self._raw[key]
-        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(json.loads(text)), self._education),
-                                               self._gap_rules), rid,
+        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(json.loads(text))),
+                                                         self._education), self._gap_rules), rid,
                               self._current, self._kept, self._marks.get(key))
         ev = self._evidence.get(key)
         return storyfit.annotate(fit, json.loads(ev), self._story_fit) if ev else fit
 
     def for_min_fit(self, key: str) -> dict | None:
         """What the filters' fit minimum reads of a job's fit (filters.rejection): its score, and the story score
-        where there is one. The stored score is never changed by the reads above (gaps, tiers, stale flags), so
-        without story evidence it is all there is, and it costs a JSON parse where the whole read costs about a
-        millisecond; a job with evidence gets the full read. None for a job with no score, as get() gives."""
+        where there is one. The stored score is changed by the reads above (gaps, tiers, stale flags) only where a
+        quote check downgraded a verdict (quotedrop.py), so otherwise it is all there is without story evidence,
+        and it costs a JSON parse where the whole read costs about a millisecond; a job with evidence or such a
+        downgrade gets the full read. None for a job with no score, as get() gives."""
         if key not in self._raw:
             return None
-        if self._evidence.get(key):
+        if self._evidence.get(key) or "; downgraded " in self._raw[key][0]:
             return self[key]
         return {"score": json.loads(self._raw[key][0]).get("score")}
 
@@ -2259,8 +2260,8 @@ class Store:
                               "ORDER BY scored_at DESC, rowid DESC LIMIT 1", (key,)).fetchone()
         if not row:
             return None
-        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(json.loads(row["result"])),
-                                                         self.education), self.gap_rules),
+        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(
+                                  json.loads(row["result"]))), self.education), self.gap_rules),
                               row["resume"], resume_family(resume), scorestate.kept_map(self.db),
                               scorestate.marks(self.db, [key]).get(key))
         ev = self._story_evidence([key]).get(key)

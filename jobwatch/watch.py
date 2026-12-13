@@ -29,6 +29,7 @@ from . import (
     levels,
     linkedin,
     quiet,
+    quotedrop,
     scorecontext,
     searchwords,
     softtraits,
@@ -2117,7 +2118,8 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
                 store.save_score(key, rid, fit)
             if fit.get("fallback") and not _only_limit(fit["fallback"]):
                 store.save_score_failure(e.job.key, rid, cfg.score_model, fit["fallback"])
-            e.fit = brief(reconcile(softtraits.reconcile(fit), cfg.education))  # as a read of the stored score gives it
+            # as a read of the stored score gives it
+            e.fit = brief(reconcile(softtraits.reconcile(quotedrop.reconcile(fit)), cfg.education))
         elif e.job.key in errors and not _only_limit(errors[e.job.key]):
             store.save_score_failure(e.job.key, rid, cfg.score_model, errors[e.job.key])
     if entries:
