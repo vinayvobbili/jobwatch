@@ -26,7 +26,7 @@ import sysconfig
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import credit, resumechain, scorecontext, tailor
+from . import credit, resumechain, scorecontext, tailor, versionmatch
 from .ai import INSTALL_SCORE
 from .config import Config, fallback_entry
 from .models import Job
@@ -234,6 +234,8 @@ def lines(record: dict) -> list[str]:
     for g in record.get("gaps") or []:
         out.append(f"  Missing: {g['gap']}" + (f" (a real gap, don't add it: {g['real']})" if g.get("real") else ""))
     out += [f"  Flag: {f}" for f in record.get("flags") or []]
+    if record.get("pdf"):
+        out.append(f"  Read: {record['pdf']}")
     return out
 
 
@@ -249,7 +251,11 @@ def version_for(cfg: Config, store: Store, key: str, version: str = "") -> tuple
         if version not in {v["name"] for v in versions}:
             raise ResumeScoreError(f"resume-kit has no version {version!r}: `resume list` shows them")
         return job, version, argv
-    name, new = tailor._version_for(job, store.package(job.key).resume(), versions)
+    kept = store.package(job.key).resume()
+    if kept and not versionmatch.builders(kept, versions):  # never score another file than the one with the job
+        raise ResumeScoreError(f"the resume kept with the job, {kept.name}, isn't the build of any resume-kit version: "
+                               "name the version with --version")
+    name, new = tailor._version_for(job, kept, versions)
     if new:
         raise ResumeScoreError(f"there is no resume version for {job.display_company}: {job.title} yet: "
                                f"`jobwatch tailor {job.key}` builds one")

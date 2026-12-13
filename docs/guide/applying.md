@@ -388,7 +388,7 @@ jobwatch resume-score c1 --version initech-staff-data-engineer --backend local
 jobwatch resume-score c1 --record score.json   # keep one that was made already (see below)
 ```
 
-- It scores the version that built the job's resume (the one **Prepare** or `jobwatch tailor` made), against the
+- It scores the version that built the job's resume (the one **Prepare** or `jobwatch tailor` made, or one you wrote by hand, titled "Company: Title"), against the
   posting that version was drafted from. `--version` picks another; a job with no version yet is pointed to
   `jobwatch tailor`.
 - The screener blinds the resume's own location, so beside the resume it is told only where you are based and may

@@ -3320,7 +3320,8 @@ def cmd_resume_score(args, cfg, store):
                 print(f"[{i}/{len(keys)}] {key}: not scored: {e}", flush=True)
                 continue
             print(f"[{i}/{len(keys)}] {key}: {made['score']:.0f}/100, must-haves {made['must_haves_met']}/"
-                  f"{made['must_haves_total']}, by {made['scored_by'] or 'unknown'}", flush=True)
+                  f"{made['must_haves_total']}, by {made['scored_by'] or 'unknown'}, read {made.get('pdf') or '?'}",
+                  flush=True)
         if older:
             print(f"{older} of {len(keys)} {resumescore.SENT_OLDER}")
         if failed:

@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import versionmatch
 from .config import Config
 from .models import Job
 from .store import PROD_STATE_ENV, STAGES, Store
@@ -107,13 +108,17 @@ def _versions(argv: list[str]) -> list[dict]:
 
 def _version_for(job: Job, kept: Path | None, versions: list[dict]) -> tuple[str, bool]:
     """(version, new) for the job: the version that built the resume its package already has (one tailored by
-    hand, under any name), else the one named after the job, else a new one by that name."""
-    if kept:
-        for v in versions:
-            if v.get("output") and f"{v['output']}.pdf" == kept.name:
-                return v["name"], False
+    hand, under any name), else the one named after the job, else one written by hand for it (versionmatch.py), else
+    a new one named after the job."""
     name = version_name(job)
-    return name, name not in {v["name"] for v in versions}
+    if kept and (built := versionmatch.builders(kept, versions)):
+        mine = next((v for v in built if v["name"] == name), built[0])  # several can share one output
+        return mine["name"], False
+    if name in {v["name"] for v in versions}:
+        return name, False
+    if by_hand := versionmatch.hand_made(job, versions):
+        return by_hand, False
+    return name, True
 
 
 def auto_draft(new: bool, version: dict, before: dict) -> bool:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import ats, cli, config, tailor
+from jobwatch import ats, cli, config, resumescore, tailor
 from jobwatch.autofill import resume_for
 from jobwatch.models import Job
 from jobwatch.store import Store
@@ -22,6 +22,7 @@ class FakeKit:
     def __init__(self, versions=(), build_code=0, build_out=None, build_err="", pdf_name="Jordan_Rivera_Resume_X.pdf"):
         self.versions = list(versions)
         self.outputs: dict[str, str] = {}  # a version's own PDF stem; others build pdf_name
+        self.titles: dict[str, str] = {}  # a version's own title
         self.calls: list[tuple[list[str], str | None]] = []
         self.build_code, self.build_err, self.pdf_name = build_code, build_err, pdf_name
         self.build_out = build_out
@@ -54,8 +55,8 @@ class FakeKit:
             return done(1, f"{argv[2]}: 3 page(s)\n  spills onto page 3:\n", "")
         if verb == "list":
             assert argv[2:] == ["--json"]
-            return done(out=json.dumps([{"name": v, "title": "A title", "output": self.output(v), "posting": "",
-                                         "applied": "",
+            return done(out=json.dumps([{"name": v, "title": self.titles.get(v, "A title"),
+                                         "output": self.output(v), "posting": "", "applied": "",
                                          **({} if self.worded is None else {"own_summary": v in self.worded})}
                                         for v in self.versions]))
         if verb == "draft":
@@ -151,6 +152,27 @@ def test_a_resume_tailored_by_hand_is_rebuilt_under_its_own_name(ctx, kit):
     pkg = store.package("c1")
     assert [f["name"] for f in pkg.data()["files"]] == ["Jordan_Rivera_Resume_Initech.pdf"]
     assert pkg.resume().read_bytes() == b"%PDF-1 built"
+
+
+def test_a_version_written_by_hand_under_the_companys_short_name_is_the_one_every_command_reads(
+        watchlist, web, kit):
+    watchlist.write_text(watchlist.read_text().replace("name: Initech}", "name: Initech Financial Group}"))
+    App(watchlist).post_fetch({})
+    cfg = config.load(watchlist)
+    store = Store(cfg.state)
+    try:
+        kit.versions = ["initech-data", "base"]
+        kit.titles = {"initech-data": "Initech — Staff Data Engineer"}
+        kit.outputs = {"initech-data": "Jordan_Rivera_Resume_Initech"}
+        assert resumescore.version_for(cfg, store, "c1")[1] == "initech-data"
+        assert tailor.tailor(cfg, store, "c1")["version"] == "initech-data" and "draft" not in kit.verbs()
+        assert ats.check(cfg, store, "c1", ai=False)["file"] == "Jordan_Rivera_Resume_Initech.pdf"
+        # another file with the job: the score says so rather than reading some other version's
+        store.package("c1").attach("Elsewhere.pdf", b"%PDF-1 elsewhere", "resume")
+        with pytest.raises(resumescore.ResumeScoreError, match=r"Elsewhere\.pdf"):
+            resumescore.version_for(cfg, store, "c1")
+    finally:
+        store.close()
 
 
 def test_an_old_resume_kit_is_asked_to_update(ctx, kit, monkeypatch):

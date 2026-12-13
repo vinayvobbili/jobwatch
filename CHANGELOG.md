@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: a resume version you wrote by hand under a company's short name ("Initech — Data Engineer" for Initech Financial
+  Group) is now the job's own, so no second draft is made beside it. `jobwatch resume-score` never scores another
+  resume than the one kept with the job, and says which file it read.
 - New: **companies with an office near you get their boards watched.** Count one (Settings, the Filters dialog or
   `jobwatch offices --add`) and jobwatch looks for its board, checks that it is theirs (a model, or a text match with
   none), watches it, and says what it found or why not. `jobwatch offices --find-boards` does it for every counted
