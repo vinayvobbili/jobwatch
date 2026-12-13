@@ -115,14 +115,14 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   const bar = h("div", { class: "wait-bar", role: "progressbar", "aria-label": title, "aria-valuemin": "0", "aria-valuemax": String(expected) }, fillEl);
   const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line wait-tip" });
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
-  // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter. Pip holds
-  // on to the top edge, to the side, and reads along.
+  // the radar (page/wait-radar.js) is the centrepiece, right under the title, the tip below it; the bar and its seconds
+  // come last, quieter. Pip holds on to the top edge, to the side, and reads along.
   const heading = h("p", { class: "wait-title" }, title), secs = h("span", {}), of = h("span", {});
   if (chat) count.append(secs, of);
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
     chat ? [h("div", { class: "wait-head" }, h("span", { class: "wait-dot", "aria-hidden": "true" }), heading), line,
       h("div", { class: "wait-foot" }, bar, count)]
-      : [pipButton("peeking", 92), heading, line, bar, count], note ? h("p", { class: "wait-note" }, note) : null, tick);
+      : [pipButton("peeking", 92), heading, waitRadar(), line, bar, count], note ? h("p", { class: "wait-note" }, note) : null, tick);
   const lead = inline && !chat ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
   const started = since && since < Date.now() ? since : Date.now();
   let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;

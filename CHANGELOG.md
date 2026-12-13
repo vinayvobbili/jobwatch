@@ -14,7 +14,9 @@
   and then asks **Did you submit it?** (only Yes marks it applied), **P** opens Prepare, **S** skips, **N** steps on,
   **U** undoes. A job on HOLD asks first, closed postings are left out, and you submit every form yourself.
 - New: **a radar for every wait.** The logo's sweep turns while the boards are being checked for new jobs, and the
-  page's spinners are drawn as the same radar. With reduced motion they pulse gently instead.
+  page's spinners are drawn as the same radar. With reduced motion they pulse gently instead. The loading panel has a
+  large one as its centrepiece, with pinging rings and blips that light up as the sweep passes (still with reduced
+  motion).
 - New: **a contact's name opens your LinkedIn conversation with them** (else their profile), wherever people you know
   are listed: cards, Details, Referrals, Company, triage, Comps and the prep sheet. Import your LinkedIn archive
   again to get the conversation links.

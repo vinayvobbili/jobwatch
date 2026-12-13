@@ -1,0 +1,52 @@
+/* The loading panel's radar (page/wait-radar.js), its centrepiece: a dial with a turning sweep and its fading trail,
+   rings pinging out and blips that light up as the sweep passes. The tip's own icon shrinks to sit beside its label, so
+   two big circles never compete. Colours are the theme's tokens, so it follows light, dark and every look. With reduced
+   motion (or animations off, look.css) it stands still, its blips lit. */
+.wait-radar { --radar-turn: 2.4s; position: relative; width: 104px; height: 104px; margin: 0 auto 6px; }
+.radar-dial { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background:
+    linear-gradient(90deg, transparent calc(50% - .5px), color-mix(in srgb, var(--accent) 24%, transparent) 50%, transparent calc(50% + .5px)),
+    linear-gradient(transparent calc(50% - .5px), color-mix(in srgb, var(--accent) 24%, transparent) 50%, transparent calc(50% + .5px)),
+    radial-gradient(circle closest-side, transparent 0 32%, color-mix(in srgb, var(--accent) 30%, transparent) 33% 34%, transparent 35% 65%,
+      color-mix(in srgb, var(--accent) 30%, transparent) 66% 67%, transparent 68%),
+    radial-gradient(circle, color-mix(in srgb, var(--accent-2) 8%, var(--panel-solid)), color-mix(in srgb, var(--accent) 20%, var(--panel-solid)));
+  box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 65%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent); }
+/* the sweep: its leading edge starts at the top, the trail fading out behind it */
+.radar-beam { position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(transparent 0 190deg, color-mix(in srgb, var(--accent) 18%, transparent) 260deg,
+    color-mix(in srgb, var(--accent-2) 68%, transparent) 357deg, var(--accent-2) 358deg 360deg);
+  animation: radar-beam var(--radar-turn) linear infinite; }
+.radar-hub { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.radar-blip { --blip: var(--good); position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: var(--blip); box-shadow: 0 0 8px 1px var(--blip);
+  animation: radar-blip var(--radar-turn) ease-out infinite; }
+.radar-blip.b { --blip: var(--accent-2); }
+.radar-blip.c { --blip: var(--warn); }
+.radar-blip::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--blip); opacity: 0;
+  animation: radar-found var(--radar-turn) ease-out infinite; animation-delay: inherit; }
+/* the rings that ping outwards from the dial, one after another */
+.radar-ping { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0;
+  animation: radar-ping var(--radar-turn) cubic-bezier(.2, .6, .4, 1) infinite; }
+.radar-ping:nth-child(2) { border-color: var(--accent-2); animation-delay: calc(var(--radar-turn) / -3); }
+.radar-ping:nth-child(3) { animation-delay: calc(var(--radar-turn) / -1.5); }
+@keyframes radar-beam { to { transform: rotate(360deg); } }
+@keyframes radar-blip { 0% { opacity: 1; transform: scale(1.5); } 30% { opacity: .9; transform: scale(1); }
+  85% { opacity: .12; transform: scale(.7); } 100% { opacity: 0; transform: scale(.4); } }
+@keyframes radar-found { 0% { opacity: .9; transform: scale(.8); } 40%, 100% { opacity: 0; transform: scale(2.8); } }
+@keyframes radar-ping { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(1.42); } }
+
+/* the tip under the radar: a small icon beside the kind's label, the text below them both */
+.wait-screen .wait-tip { flex-direction: row; flex-wrap: wrap; align-content: center; column-gap: 8px; row-gap: 8px; height: 7.25rem; }
+.wait-screen .wait-tip .wait-ico { width: 24px; height: 24px; }
+.wait-screen .wait-tip .wait-ico .ico { width: 14px; height: 14px; }
+.wait-screen .wait-tip .wait-kind { margin: 0; }
+.wait-screen .wait-tip .wait-text { flex: 0 0 100%; max-width: 100%; padding: 0 1rem; box-sizing: border-box; }
+.wait-screen .wait-title { margin-bottom: 14px; }
+.wait-wrap { bottom: 30rem; }
+.wait-wrap.inline { bottom: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-beam, .radar-blip, .radar-blip::after, .radar-ping { animation: none; }
+}

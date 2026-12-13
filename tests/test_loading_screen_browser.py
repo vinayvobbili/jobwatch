@@ -297,7 +297,9 @@ TIP_FIT_JS = """() => {
     line.replaceChildren(...waitTip(tip));
     const [ico, label, text] = ['.wait-ico', '.wait-kind', '.wait-text'].map(s => line.querySelector(s));
     const bottom = e => e.offsetTop + e.offsetHeight;
-    if (bottom(ico) > label.offsetTop || bottom(label) > text.offsetTop) return [1, tip.text];   // overlapping
+    // the icon sits beside its label, both above the text
+    if (ico.offsetLeft + ico.offsetWidth > label.offsetLeft || Math.max(bottom(ico), bottom(label)) > text.offsetTop)
+      return [1, tip.text];   // overlapping
     return [Math.max(text.offsetTop + text.offsetHeight - line.clientHeight, -ico.offsetTop), tip.text];
   }).sort((a, b) => b[0] - a[0])[0];
 }"""
