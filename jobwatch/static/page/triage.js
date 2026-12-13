@@ -23,6 +23,7 @@ function todayCard(job, canScore, i) {
 // from /api/job: hardreqs.py reads them from the posting with patterns, never a model). It takes the jobs Today shows,
 // in its order and under its filters (todayOrder). Queue and Skip are the cards' own marks (/api/mark), each with
 // Undo; nothing is applied, submitted or sent. Pip cheers along. Closing it draws Today again, without the decided ones.
+// The dialog, its keys, the progress line and the marks with their Undo are deck.js's, shared with Quick apply.
 let todayOrder = null, triageLive = null;  // triageLive: the open triage's redraw, when Today's pay and advice land
 let triageHeard = null;  // triageHeard(keys, then): the open triage asks again for jobs a score or a read changed
 const TRIAGE_STAMP = { queued: ["bookmark", "Queued"], skipped: ["x", "Skipped"] };
@@ -66,47 +67,39 @@ function openTriage(opener) {
   const jobs = (todayOrder || todayJobs).filter(j => !["queued", "skipped", ...APPLIED].includes(j.status)
     && !appliedAlready(j));  // nothing to decide about those
   if (!jobs.length) { toast("Nothing to triage: no job on Today matches these filters."); return; }
-  // done: each decided job's status; log: the calls in order, for Undo ({job, to, from, prev}); info: /api/job's answer
-  const st = { at: 0, dir: 1, done: new Map(), log: [], info: new Map(), busy: false, error: "", marked: false };
+  const st = { ...deckState(), info: new Map() };  // info: /api/job's answers
   const live = job => todayJobs.find(j => j.key === job.key) || job;  // with its pay and advice, once they have come
-  const shade = h("div", { class: "overlay tri-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
-  const box = h("div", { class: "dialog tri-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Quick triage", tabindex: "-1" });
-  const count = h("span", { class: "tri-count" }), fillBar = h("i"), tally = h("div", { class: "tri-tally" });
-  const stage = h("div", { class: "tri-stage" }), line = h("div", { class: "tri-line" });
-  const acts = h("div", { class: "tri-acts" }), actsFor = new Map();  // key -> { node, state }: see actionsFor
-  const pip = pipButton("ready", 128, PIP_HEAD_BOX), say = h("div", { class: "tri-say", role: "status" }, line);
-  const kbd = k => h("kbd", { class: "tri-kbd" }, k);
-  const keyed = (b, k) => { b.append(kbd(k)); b.setAttribute("aria-keyshortcuts", k); return b; };
-  const back = keyed(h("button", { class: "btn tri-step", type: "button", onclick: () => step(-1), title: "The one before" },
+  const actsFor = new Map();  // key -> { node, state }: see actionsFor
+  const deck = openDeck({ name: "Quick triage", opener, undo: () => undo(),
+    legend: [["Q", "Queue"], ["S", "Skip"], ["U", "Undo"], ["← →", "Step"], ["R", "Read posting"], ["F", "Fit score"],
+      ["D", "Details"], ["O", "Posting"], ["Esc", "Close"]],
+    tallies: [{ cls: "q", icon: "bookmark", title: "Queued in this run" }, { cls: "s", icon: "x", title: "Skipped in this run" }],
+    keymap: k => ({ q: () => decide("queued"), s: () => decide("skipped"), x: () => decide("skipped"),
+      ArrowRight: () => step(1), ArrowLeft: () => step(-1), j: () => step(1), k: () => step(-1),
+      d: () => jobs[st.at] && openDetails(jobs[st.at].key), o: () => jobs[st.at]?.url && posting.click(),
+      r: readNow, f: scoreNow, "/": () => {} })[k],
+    closed: () => {
+      triageLive = triageHeard = null;
+      // a "watch their board?" offer left open: its card on Today is free to be drawn again
+      for (const [key, a] of actsFor) if (a.node.querySelector(".post-offer:not(:empty) .btn") && !a.node.querySelector(".bot-pass")) POSTING_HELD.delete(key);
+      if (st.marked) render();  // Today without the jobs decided here
+    } });
+  const { box, acts, shade, talk, close } = deck;
+  const back = deckKeyed(h("button", { class: "btn tri-step", type: "button", onclick: () => step(-1), title: "The one before" },
     icon("chevron", 14), "Back"), "←");
-  const next = keyed(h("button", { class: "btn tri-step next", type: "button", onclick: () => step(1), title: "The next one, deciding nothing" },
+  const next = deckKeyed(h("button", { class: "btn tri-step next", type: "button", onclick: () => step(1), title: "The next one, deciding nothing" },
     "Next", icon("chevron", 14)), "→");
-  const skip = keyed(actButton("skip", { onclick: () => decide("skipped"), title: "Skip it: it leaves Today (Undo brings it back)" }), "S");
-  const queue = keyed(actButton("queue", { onclick: () => decide("queued"), title: "Queue it to apply later: nothing is applied or sent" }), "Q");
-  const undoBtn = keyed(h("button", { class: "btn tri-undo", type: "button", onclick: () => undo(), title: "Take the last call back" },
+  const skip = deckKeyed(actButton("skip", { onclick: () => decide("skipped"), title: "Skip it: it leaves Today (Undo brings it back)" }), "S");
+  const queue = deckKeyed(actButton("queue", { onclick: () => decide("queued"), title: "Queue it to apply later: nothing is applied or sent" }), "Q");
+  const undoBtn = deckKeyed(h("button", { class: "btn tri-undo", type: "button", onclick: () => undo(), title: "Take the last call back" },
     icon("refresh", 13), "Undo"), "U");
-  const details = keyed(actButton("details", { onclick: () => openDetails(jobs[st.at].key) }), "D");
-  const posting = keyed(h("a", { class: "btn tri-posting", target: "_blank", rel: "noopener noreferrer",
+  const details = deckKeyed(actButton("details", { onclick: () => openDetails(jobs[st.at].key) }), "D");
+  const posting = deckKeyed(h("a", { class: "btn tri-posting", target: "_blank", rel: "noopener noreferrer",
     title: "Read the posting on its own site, in a new tab (nothing is applied)" }, icon("external", 13), "Posting"), "O");
-  const legend = h("div", { class: "tri-keys", "aria-label": "Keys" }, [["Q", "Queue"], ["S", "Skip"], ["U", "Undo"],
-    ["← →", "Step"], ["R", "Read posting"], ["F", "Fit score"], ["D", "Details"], ["O", "Posting"], ["Esc", "Close"]]
-    .map(([k, w]) => h("div", { "data-k": k.toLowerCase() }, kbd(k), h("span", {}, w))));
-  const legendKey = k => legend.querySelector(`[data-k="${k}"]`);  // R and F show only while they do something
-  box.append(
-    h("div", { class: "tri-head" }, h("h2", {}, icon("zap", 18), "Quick triage"), count,
-      h("div", { class: "tri-bar", "aria-hidden": "true" }, fillBar), tally, closeButton(close)),
-    h("div", { class: "tri-body" }, h("div", { class: "tri-main" }, stage, acts),
-      h("aside", { class: "tri-side" }, h("div", { class: "tri-pip" }, say, pip), legend)),
-    h("div", { class: "tri-foot" }, back, h("div", { class: "tri-calls" }, skip, queue), h("div", { class: "tri-more" }, undoBtn, details, posting), next));
-  shade.append(box);
-  document.body.append(shade);
-  box.focus();
+  const legendKey = k => deck.legend.querySelector(`[data-k="${k}"]`);  // R and F show only while they do something
+  deck.foot.append(back, h("div", { class: "tri-calls" }, skip, queue), h("div", { class: "tri-more" }, undoBtn, details, posting), next);
+  deck.mount();
 
-  const talk = ([mood, words]) => {
-    if (pip.firstElementChild.dataset.anchor !== mood) { pip.firstElementChild.replaceWith(pipArt(mood, 128, PIP_HEAD_BOX)); pipDress(pip); }
-    line.textContent = words;
-    bump(say);
-  };
   // The must-haves and the rest /api/job knows, for the job in view and the next one (read ahead, so a step is at once).
   const learn = job => {
     if (!job || st.info.has(job.key)) return;
@@ -192,15 +185,10 @@ function openTriage(opener) {
         h("button", { class: "btn", type: "button", onclick: close }, "Back to Today")));
   };
   function draw(moved = true) {
-    const at = Math.min(st.at, jobs.length), job = jobs[at] ? live(jobs[at]) : null, done = st.done.size;
-    count.textContent = job ? `${at + 1} of ${jobs.length}` : `${jobs.length} of ${jobs.length}`;
-    fillBar.style.width = `${Math.round(done / jobs.length * 100)}%`;
+    const at = Math.min(st.at, jobs.length), job = jobs[at] ? live(jobs[at]) : null;
     const n = k => [...st.done.values()].filter(v => v === k).length;
-    fill(tally, h("span", { class: "q", title: "Queued in this run" }, icon("bookmark", 13), n("queued")),
-      h("span", { class: "s", title: "Skipped in this run" }, icon("x", 13), n("skipped")));
-    const view = job ? card(job) : finish();
-    if (moved) view.classList.add(st.dir < 0 ? "from-left" : "from-right");
-    fill(stage, view);
+    deck.progress(at, jobs.length, st.done.size, [n("queued"), n("skipped")]);
+    deck.show(job ? card(job) : finish(), moved, st.dir);
     for (const b of [skip, queue, details]) b.disabled = !job || st.busy;
     back.disabled = at === 0; next.disabled = !job; undoBtn.disabled = !st.log.length || st.busy;
     posting.hidden = !job?.url;
@@ -224,12 +212,6 @@ function openTriage(opener) {
   function scoreNow() {
     if (jobs[st.at]) actionsFor(live(jobs[st.at])).querySelector("button.act-score")?.click();
   }
-  // the next job not decided yet, after this one and then from the start; past the end when every one is decided
-  const nextOpen = () => {
-    for (const i of [...jobs.keys()].slice(st.at + 1).concat([...jobs.keys()].slice(0, st.at + 1)))
-      if (!st.done.has(jobs[i].key)) return i;
-    return jobs.length;
-  };
   function step(by) {
     const to = Math.max(0, Math.min(jobs.length, st.at + by));
     if (to === st.at) return;
@@ -240,54 +222,25 @@ function openTriage(opener) {
   async function decide(to) {
     const job = jobs[st.at];
     if (!job || st.busy) return;
-    const prev = st.done.get(job.key);
-    if (prev === to) { step(1); return; }
-    st.busy = true; st.error = "";
-    draw(false);
-    let r;
-    try { r = await slowGuard(api("/api/mark", { keys: job.keys || [job.key], status: to })); }
-    catch (e) { st.busy = false; st.error = `Not saved: ${e.message}`; talk(triageSay("error")); draw(false); return; }
-    st.busy = false; st.marked = true;
-    const entry = { job, to, from: prev || job.status, prev };
-    st.done.set(job.key, to); st.log.push(entry);
-    toast(`${to === "queued" ? "📌 Queued" : "Skipped"}: ${job.title}` + (r.warning ? `. ${r.warning}` : ""),
-      () => undo(entry), TONES[to], "Undo", 8000);
+    if (st.done.get(job.key) === to) { step(1); return; }
+    const made = await deckMark(st, job, to, () => draw(false));
+    if (!made) { talk(triageSay("error")); draw(false); return; }
+    toast(`${to === "queued" ? "📌 Queued" : "Skipped"}: ${job.title}` + (made.warning ? `. ${made.warning}` : ""),
+      () => undo(made.entry), TONES[to], "Undo", 8000);
     const said = triageSay(to, st.done.size, jobs.length);
     talk(said);
-    if (st.done.size === jobs.length || said[0] === "celebrating") confetti(pip, { count: st.done.size === jobs.length ? 90 : 40, power: .8 });
-    st.dir = 1; st.at = nextOpen();
+    if (st.done.size === jobs.length || said[0] === "celebrating") confetti(deck.pip, { count: st.done.size === jobs.length ? 90 : 40, power: .8 });
+    st.dir = 1; st.at = deckNext(st, jobs);
     draw();
   }
   async function undo(entry = st.log[st.log.length - 1]) {
-    if (!entry || !st.log.includes(entry) || st.busy) return;
-    st.busy = true;
-    try { await slowGuard(api("/api/mark", { keys: entry.job.keys || [entry.job.key], status: entry.from })); }
-    catch (e) { st.busy = false; toast(`Not undone: ${e.message}`); draw(false); return; }
-    st.busy = false;
-    st.log.splice(st.log.indexOf(entry), 1);
-    if (entry.prev) st.done.set(entry.job.key, entry.prev); else st.done.delete(entry.job.key);
-    document.getElementById("toast").style.display = "none";  // its Undo is spent
+    if (!await deckUnmark(st, entry, () => draw(false))) return;
+    if (!deck.open) { render(); return; }  // the toast's Undo, after closing
     const at = jobs.indexOf(entry.job);
     st.dir = at < st.at ? -1 : 1; st.at = at;
     talk(triageSay("undo"));
     draw();
   }
-  const keys = e => {
-    if (topDialog() !== shade) return;  // a dialog over it (Details) has the keys
-    if (e.key === "Tab") { trapTab(box, e); return; }
-    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
-    if (e.target.closest?.("input, textarea, select, [contenteditable]") || e.altKey) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.metaKey || e.ctrlKey;
-    if (mod && k !== "z") return;
-    const act = mod ? undo : { q: () => decide("queued"), s: () => decide("skipped"), x: () => decide("skipped"), u: undo,
-      ArrowRight: () => step(1), ArrowLeft: () => step(-1), j: () => step(1), k: () => step(-1),
-      d: () => jobs[st.at] && openDetails(jobs[st.at].key), o: () => jobs[st.at]?.url && posting.click(),
-      r: readNow, f: scoreNow, "/": () => {} }[k];
-    if (!act) return;
-    e.preventDefault(); e.stopPropagation();
-    if (!e.repeat || k.startsWith("Arrow")) act();  // a held Q or S makes one call; a held arrow keeps stepping
-  };
-  document.addEventListener("keydown", keys, true);
   triageLive = () => { if (shade.isConnected && !st.busy) draw(false); };
   // A score or a read the server tells of (the background scorer, the extension): that job is asked for again
   triageHeard = async (wanted, then = {}) => {
@@ -301,15 +254,6 @@ function openTriage(opener) {
       if (shade.isConnected) draw(false);
     }
   };
-  function close() {
-    document.removeEventListener("keydown", keys, true);
-    triageLive = triageHeard = null;
-    // a "watch their board?" offer left open: its card on Today is free to be drawn again
-    for (const [key, a] of actsFor) if (a.node.querySelector(".post-offer:not(:empty) .btn") && !a.node.querySelector(".bot-pass")) POSTING_HELD.delete(key);
-    shade.remove();
-    if (opener?.isConnected) opener.focus();
-    if (st.marked) render();  // Today without the jobs decided here
-  }
   talk(triageSay("start", 0, jobs.length));
   draw();
 }

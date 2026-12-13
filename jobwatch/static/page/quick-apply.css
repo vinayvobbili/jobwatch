@@ -1,0 +1,34 @@
+/* Quick apply (openQuickApply): Quick triage's shell (today.css, .tri-*) with a readiness strip, the "Did you submit
+   it?" step and the counts at the end. */
+.qa-dialog .tri-head h2 .ico { color: var(--accent-2); }
+.qa-ready { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; min-height: 68px; }
+.qa-ready > .error, .qa-ready > .skel { grid-column: 1 / -1; }
+.qa-chip { --tc: var(--muted); display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--tc) 40%, var(--line)); background-color: color-mix(in srgb, var(--tc) 9%, var(--panel-solid));
+  background-image: var(--gloss-sheen-panel); animation: rise .3s both; }
+.qa-chip[data-tone="ok"] { --tc: var(--good); } .qa-chip[data-tone="warn"] { --tc: var(--warn); }
+.qa-chip h4 { margin: 0 0 2px; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.qa-chip b { display: block; font-size: 15px; line-height: 1.3; }
+.qa-chip small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.qa-ico { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; color: var(--tc);
+  background: color-mix(in srgb, var(--tc) 16%, var(--panel-solid)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.qa-card .tri-grid { margin-top: 14px; }
+.qa-card .tri-tile.t-why { --tc: #f59e0b; grid-column: span 2; }
+.qa-card .tri-tile.t-note { --tc: #0ea5e9; grid-column: 1 / -1; }
+.qa-note { white-space: pre-line; overflow-wrap: anywhere; }
+.qa-card .verdict { margin-top: 14px; }
+.tri-stamp.applied { --tc: var(--good); }
+.qa-slot, .qa-prep { display: inline-flex; align-items: center; gap: 6px; }
+.qa-slot[hidden] { display: none; }
+.qa-slot .act-apply { min-width: 8em; justify-content: center; font-size: 16px; }
+.qa-ask { gap: 14px; animation: rise .25s both; }
+.qa-ask-say { display: grid; margin-right: auto; }
+.qa-ask-say b { font-size: 18px; }
+.qa-end .qa-counts { display: flex; justify-content: center; gap: 14px; margin: 18px 0 14px; }
+.qa-count { --tc: var(--accent); display: grid; justify-items: center; gap: 2px; min-width: 112px; padding: 14px 18px; border-radius: 16px;
+  color: var(--tc); border: 1px solid color-mix(in srgb, var(--tc) 35%, var(--line)); background-color: color-mix(in srgb, var(--tc) 10%, var(--panel-solid));
+  background-image: var(--gloss-sheen-panel); animation: rise .35s both; }
+.qa-count.a { --tc: var(--good); } .qa-count.s { --tc: var(--bad); }
+.qa-count b { font-size: 30px; font-variant-numeric: tabular-nums; color: var(--text); }
+.qa-count span { font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .qa-chip, .qa-ask, .qa-count { animation: none; } }

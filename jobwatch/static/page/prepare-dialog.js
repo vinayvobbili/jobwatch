@@ -7,6 +7,7 @@
 // need a decision, or failed. The same job object gets the same button back when its card is drawn again (a re-sort, a
 // score arriving); so does a job whose work is still running, and a letter being edited is never lost to a redraw.
 const prepared = new WeakMap();
+let preparedHeard = null;  // preparedHeard(key): the open Quick apply reads again what is ready for that job
 const PREP_RUNNING = new Map();  // job key -> that job's button, while a step of it runs
 const PREP_EDITS = new Map();    // job key -> its cover letter panel, kept while it holds an unsaved edit
 const PREP_FAILED = new Map();   // job key -> {step: why it failed}, since the page loaded (only successes are saved)
@@ -92,6 +93,7 @@ function prepareButton(job) {
       b.title = [...lines, (word === "Review" ? "Opens what is prepared for this job: " : "Lists what can be prepared for this job: ") +
         "the tailored resume, the ATS keyword check, the resume score and the cover letter, each with where it stands. " +
         "Nothing starts until you press a button there."].join("\n");
+      preparedHeard?.(job.key);
     } };
   b.mark = ctl.mark;
   // an approved or edited headline and summary: the button and the open dialog say so at once

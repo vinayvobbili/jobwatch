@@ -54,6 +54,7 @@ function openNotice(ctl, close) {
   const skip = choice("skip", "Skip this job", "btn", "Take it off the queue (Undo is offered)", async () => {
     ctl.gate = null; close(false);
     await mark(job, "skipped", null, `Skipped ${job.title}`, "queued");
+    preparedHeard?.(job.key);
   });
   const choices = closed
     ? [skip, choice("anyway", "Prepare anyway", "btn", "The check is wrong: build it all the same", () => {

@@ -102,6 +102,7 @@ async function renderQueue() {
     const ordered = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
       : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
     const table = jobsView() === "table";
+    queueOrder = table ? sheetOrder("queue", shownColumns("queue", jobColumns("queue")), ordered) : ordered;  // what Quick apply goes through
     list.classList.toggle("sheet-host", table);
     list.classList.toggle("grid-cards", !table);
     if (table) {
@@ -121,6 +122,9 @@ async function renderQueue() {
     }));
     fill(pager, pg.nav);
   };
+  queueOrder = null;  // not the last visit's order, until this one has drawn
+  const quick = quickApplyButton();
+  quick.disabled = true;  // until the list is in
   const step = (n, title, text) => h("div", { class: "step" }, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), h("div", {}, text)));
   const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the list, then the pay and advice
@@ -136,7 +140,8 @@ async function renderQueue() {
         step(4, "It’s recorded for you", "The jobwatch extension moves it to Applications when you press Submit. " +
           "Applied without it? Open the job and mark it as applied.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue())), extraNote, listHost]), "an-layout"));
+    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), h("div", { class: "today-acts" }, quick)),
+      extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)
   const merge = () => rows.map(j => extra ? (extra[j.key] ? { ...j, ...extra[j.key] } : j) : extraFailed ? j : { ...j, extraPending: true });
@@ -152,6 +157,8 @@ async function renderQueue() {
         "Open Today, press Queue on the jobs worth a shot, and they land here in the order to apply to them.", findJobsButton()));
     }
     if (heads) drawQueue(); else drawLate(list, drawQueue);  // (the second call: the cards again, in place)
+    quick.disabled = false;
+    quickLive?.();
     watchPay(queueJobs);
   };
   // The panel goes as soon as the cards are drawn (the list), and the second call fills in their pay and advice behind it;

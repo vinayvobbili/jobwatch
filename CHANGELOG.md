@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **Quick apply on the Queue**, the Queue's counterpart of Quick triage: one queued job at a time, large, with
+  what is ready for it (tailored resume, ATS keywords, cover letter, resume score). **A** opens the application form
+  and then asks **Did you submit it?** (only Yes marks it applied), **P** opens Prepare, **S** skips, **N** steps on,
+  **U** undoes. A job on HOLD asks first, closed postings are left out, and you submit every form yourself.
 - Fixed: **Prepare checks that the job is still open before it builds anything.** Starting a step in the Prepare
   dialog, `jobwatch tailor`, `jobwatch cover` and the MCP tool `tailor_resume` first look at the company's board or
   posting (never LinkedIn or Indeed; an alert job is first looked for on the company's own board). A closed job is
