@@ -55,9 +55,9 @@ def test_an_answer_to_an_any_of_row_holds_when_a_later_job_lists_only_one_name(s
 
 
 def test_a_slash_list_is_split_and_team_and_role_descriptions_are_dropped():
-    posting = ("Experience in Forward Deployed Engineering / Solutions Engineering / early-stage startups / founding "
+    posting = ("Experience in Field Engineering / Solutions Engineering / early-stage startups / founding "
                "engineering teams. We use CI/CD and A/B testing; Docker/Kubernetes shops welcome.")
-    reply = json.dumps({"must": ["Forward Deployed Engineering / Solutions Engineering / early-stage startups / "
+    reply = json.dumps({"must": ["Field Engineering / Solutions Engineering / early-stage startups / "
                                  "founding engineering teams", "CI/CD", "A/B testing"],
                         "nice": ["Docker / Kubernetes"]})
     assert [t["term"] for t in atsai.parse(reply, posting)] == ["CI/CD", "A/B testing", "Docker", "Kubernetes"]

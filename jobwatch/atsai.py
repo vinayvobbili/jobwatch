@@ -107,7 +107,7 @@ def parse(reply: str, posting: str) -> list[dict]:
 # for the model's own judgement (SYSTEM asks it to leave these out).
 _NOT_A_SKILL = re.compile(
     r"(?:\b(?:teams?|groups?|organi[sz]ations?|start-?ups?|companies|engineers?|managers?|architects?|scientists?|"
-    r"developers?|leads?|directors?)|^(?:forward[ -]deployed|solutions?|sales|customer|field|founding|support|"
+    r"developers?|leads?|directors?)|^(?:\w+[ -]deployed|solutions?|sales|customer|field|founding|support|"
     r"professional services) engineering)$", re.I)
 
 
