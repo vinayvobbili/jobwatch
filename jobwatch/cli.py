@@ -83,6 +83,7 @@ from . import (
     mygreenhouse,
     nearby,
     notes,
+    officeboards,
     offices,
     origin,
     outreach,
@@ -2393,6 +2394,17 @@ def cmd_offices(args, cfg, store):
         cfg = offices.add(cfg, args.known, known=True)
         print(f"Known to have a tech office near you: {', '.join(args.known)}. Counted, and not doubted for having no "
               f"tech job seen there ({cfg.path}; the old file is kept as {cfg.path.name}.bak).")
+        if not args.no_find:
+            officeboards.report(cfg, store, args.known)
+        return
+    if args.find_boards is not None:
+        officeboards.report(cfg, store, args.find_boards or None, add=not args.dry_run, again=args.again)
+        return
+    if args.fetch:
+        officeboards.fetch_new(cfg, store)
+        return
+    if args.boards:
+        officeboards.show(cfg, args.format)
         return
     rows = offices.found(cfg, store)
     names = [r["name"] for r in rows] if args.add_all else (args.add or [])
@@ -2401,6 +2413,8 @@ def cmd_offices(args, cfg, store):
         print(f"Counted as having an office near you: {', '.join(names)}. Their jobs anywhere now pass your place "
               f"filter, with a warning to ask the recruiter about that office ({cfg.path}; the old file is kept as "
               f"{cfg.path.name}.bak).")
+        if not args.no_find:
+            officeboards.report(cfg, store, names)
         return
     doubtful = offices.unproven(cfg, store)
     if args.format == "json":
@@ -4584,6 +4598,18 @@ def build_parser() -> argparse.ArgumentParser:
                    "because the posting offers remote by arrangement (\"unless designated remote\")")
     p.add_argument("--jobs", metavar="COMPANY", help="the jobs this company has posted in your places, open or "
                    "closed (counted or not)")
+    p.add_argument("--find-boards", nargs="*", metavar="COMPANY", help="look for the board of each counted company "
+                   "with none watched (or of those named), check that it's theirs, and watch it; say what was found "
+                   "or why not")
+    p.add_argument("--dry-run", action="store_true", help="with --find-boards: report only, watch nothing")
+    p.add_argument("--again", action="store_true", help="with --find-boards: look again for companies looked for "
+                   "before")
+    p.add_argument("--boards", action="store_true", help="what the last look for boards found, the companies "
+                   "without one grouped by careers system")
+    p.add_argument("--no-find", action="store_true", help="with --add, --add-all or --known: don't look for the "
+                   "newly counted companies' boards")
+    p.add_argument("--fetch", action="store_true", help="read the counted companies' boards not read yet and say how "
+                   "many roles pass your filters and wait for a fit score; scores nothing")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_offices)
 

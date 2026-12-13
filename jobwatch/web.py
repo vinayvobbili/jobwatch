@@ -103,6 +103,7 @@ from . import (
     mygreenhouse,
     notelog,
     offices,
+    officewatch,
     onboard,
     origin,
     outreach,
@@ -967,6 +968,7 @@ class App:
         self.refresher = Refresher(self)
         self.solver = Solver(self)
         self.discoverer = Discoverer(self)
+        self.office_boards = officewatch.OfficeBoards(self)
         self.background = background
         self.port: int | None = None  # where the page listens, once serving (the digest's notification opens it)
         self._digest_kept: tuple | None = None  # (token, when, digest) of the last Today list, for its extra call
@@ -1243,9 +1245,12 @@ class App:
             if seen is not None and seen != self._file_version():
                 raise ApiError("The watchlist changed since this page read it (by hand, the CLI or another tab). "
                                "Nothing was saved: reload Settings and make the change again.", HTTPStatus.CONFLICT)
+            counted = config.load(self.path).filters.nearby_offices if self.path.is_file() else []
             cfg = config.save(self.path, settings)
             file_version = self._file_version()
         self.score_in_background()  # new filters, resume or scoring setting: maybe more to score
+        if self.background and "filters" in settings:  # a company newly counted: look for its board (officewatch.py)
+            self.office_boards.look(officewatch.newly_counted(counted, cfg.filters.nearby_offices))
         return {"saved": str(cfg.path), "companies": len(cfg.boards), "file_version": file_version}
 
     # -- the title and text filters in plain words (plainrules.py): read, added to, tried. None of these writes the

@@ -1,0 +1,22 @@
+/* The card that says what was found for each company newly counted as having an office near you (office-boards.js):
+   bottom left, clear of the chat button, with the app's gradient border and a small radar while the lookup runs. */
+.office-boards { position: fixed; left: 18px; bottom: 18px; z-index: 35; width: min(440px, calc(100% - 36px));
+  border: 2px solid transparent; border-radius: var(--radius); padding: 12px 14px;
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box;
+  box-shadow: 0 18px 44px -14px rgba(20, 26, 46, .45); animation: rise .3s cubic-bezier(.2, .7, .2, 1); }
+.ob-head { display: flex; align-items: center; gap: 10px; }
+.ob-title { flex: 1; min-width: 0; }
+.ob-clock { font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; color: var(--muted); font-size: .8rem; }
+.ob-close { all: unset; cursor: pointer; padding: 0 6px; font-size: 20px; line-height: 1; color: var(--muted); }
+.ob-close:hover { color: var(--text); }
+.ob-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.ob-radar { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 2px solid var(--accent);
+  background: conic-gradient(from 0deg, transparent 0 65%, color-mix(in srgb, var(--accent) 70%, transparent)); }
+.office-boards.going .ob-radar { animation: ob-sweep 1.4s linear infinite; }
+.ob-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(320px, 45vh); overflow-y: auto;
+  overscroll-behavior: contain; }
+.ob-list li { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .85rem;
+  overflow-wrap: anywhere; animation: rise .3s cubic-bezier(.2, .7, .2, 1); }
+.ob-list li.ob-added { font-weight: 600; }
+@keyframes ob-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .office-boards, .ob-list li, .office-boards.going .ob-radar { animation: none; } }

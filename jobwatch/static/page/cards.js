@@ -148,6 +148,7 @@ function listenForEvents() {
       showAdvice(said);
     });
   });
+  es.addEventListener("office-boards", e => officeBoardsHeard(JSON.parse(e.data)));
   es.addEventListener("score-failed", e => {
     const d = JSON.parse(e.data);
     RESCORING.delete(d.key);

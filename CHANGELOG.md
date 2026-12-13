@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New: **companies with an office near you get their boards watched.** Count one (Settings, the Filters dialog or
+  `jobwatch offices --add`) and jobwatch looks for its board, checks that it is theirs (a model, or a text match with
+  none), watches it, and says what it found or why not. `jobwatch offices --find-boards` does it for every counted
+  company with none; `--boards` lists the ones still without, grouped by careers system; `--fetch` reads the new
+  boards and says how many roles need a fit score.
+- New: **TalentBrew (Radancy) careers sites** can be watched (`sitemap:careers.example.com`), with their remote flag
+  and employer name. A sitemap board too big for one read now reads the roles your title filters want first.
+- Fixed: `jobwatch deploy` no longer holds a commit back because publishing the docs site failed; only test workflows
+  decide.
 - Fixed: **one paraphrased quote no longer turns a met requirement into a gap.** When the scorer couldn't find one of
   several evidence quotes in your resume, it downgraded the whole requirement (met to partly met), though its other
   quotes were real. Such a quote is now dropped and the requirement read as the model judged it, on the quotes that
