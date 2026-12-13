@@ -1757,7 +1757,7 @@ class Store:
 
     def package(self, key: str) -> Package:
         """What was sent with the application for this job (key or posting id)."""
-        return Package(self.packages, self.find(key)[0].key)
+        return Package(self.packages, self.find(key)[0].key, self.education)
 
     def track(self, key: str, *, note: str | None = None, next_step: str | None = None,
               follow_up: str | None = None, applied: str | None = None, round: str | None = None,

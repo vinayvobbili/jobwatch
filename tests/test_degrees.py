@@ -14,10 +14,11 @@ from jobwatch.degrees import (
     parse_degree,
     profile_file,
     reconcile,
+    reconcile_resume,
     required_level,
 )
 from jobwatch.models import Job
-from jobwatch.score import resume_id
+from jobwatch.score import resume_id, soft_gaps
 from jobwatch.store import Store
 from jobwatch.watch import Entry
 from jobwatch.web import App
@@ -143,8 +144,11 @@ def test_a_bachelors_requirement_is_met_by_a_bachelors():
 
 
 def test_or_a_related_discipline_takes_a_related_degree():
-    assert meets(BACHELOR, (BACHELORS_CIVIL,)) is BACHELORS_CIVIL
-    assert meets("BS in Computer Science or a related field", (BACHELORS_CIVIL,)) is BACHELORS_CIVIL
+    assert meets(BACHELOR, (BACHELORS_CIVIL,)) is BACHELORS_CIVIL  # any technical discipline
+    electrical = parse_degree("B.E. in Electrical Engineering")
+    assert meets("BS in Computer Science or a related field", (electrical,)) is electrical
+    assert meets("BS in Computer Science or a related field", (BACHELORS_CIVIL,)) is None
+    assert meets("BS in Computer Science or equivalent experience", (BACHELORS_CIVIL,)) is None
 
 
 def test_a_field_the_profile_lacks_is_not_met():
@@ -209,13 +213,38 @@ def test_no_education_changes_nothing():
     assert reconcile(None, ASSIGNED) is None
 
 
+MASTERS_OR_PHD = "Master's or Ph.D. in Computer Science, Mathematics, or a related field"
+
+
+def test_a_masters_meets_soft_gaps_that_offer_a_phd_or_ask_a_bachelors():
+    """A score with no gaps of its own lists its unmet rows as soft gaps: met degrees leave those too."""
+    rows = [{"requirement": r, "kind": "nice_to_have", "verdict": "partial", "evidence": []}
+            for r in (MASTERS_OR_PHD, BACHELOR)]
+    out = reconcile(fit([], requirements=rows), ASSIGNED)
+    assert soft_gaps(out) == [] and out["must_haves_met"] == 5  # nice to haves aren't counted
+    assert len(out["reconciled"]) == 2
+
+
+def test_a_required_phd_stays_a_gap_for_a_bachelors_or_a_masters():
+    for held in ((BACHELORS_CS,), (MASTERS,)):
+        original = fit(["PhD in Computer Science required"])
+        assert reconcile(original, held) is original
+
+
+def test_a_kept_resume_score_has_no_gap_for_a_met_degree():
+    record = {"score": 70, "must_haves_met": 3, "must_haves_total": 5,
+              "gaps": [{"gap": MASTERS_OR_PHD, "real": ""}, {"gap": DISTRIBUTED, "real": ""}]}
+    out = reconcile_resume(record, ASSIGNED)
+    assert [g["gap"] for g in out["gaps"]] == [DISTRIBUTED] and out["must_haves_met"] == 4
+
+
 def test_the_requirement_rows_of_a_met_degree_turn_met():
     rows = [{"requirement": BACHELOR, "kind": "must_have", "verdict": "partial", "evidence": []},
             {"requirement": DISTRIBUTED, "kind": "must_have", "verdict": "partial", "evidence": []},
             {"requirement": BACHELOR, "kind": "nice_to_have", "verdict": "partial", "evidence": []}]
     out = reconcile(fit([BACHELOR, DISTRIBUTED], requirements=rows), ASSIGNED)["requirements"]
     assert out[0]["verdict"] == "met" and "MS in Computer Science" in out[0]["reconciled"]
-    assert out[1] == rows[1] and out[2] == rows[2]
+    assert out[1] == rows[1] and out[2]["verdict"] == "met"
     assert rows[0]["verdict"] == "partial"  # the stored one is not touched
 
 

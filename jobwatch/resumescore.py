@@ -209,7 +209,7 @@ def kept_scores(store: Store, since: date | None = None, by: str = "",
     for job in store.iter_where(include_closed=True):
         if any(s.lower() in job.key.lower() for s in skip):
             continue
-        pkg = Package(store.packages, job.key)
+        pkg = Package(store.packages, job.key, store.education)
         if pkg.dir.name not in scored or not (record := pkg.resume_score()):
             continue
         made = str(record.get("scored_at") or "")[:10]

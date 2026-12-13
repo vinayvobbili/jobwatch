@@ -2411,7 +2411,8 @@ class App:
         # A job applied to or skipped is past advice (_advice gives it none).
         late = {e.job.key: {"worth": worth[e.job.key], "resume": kept[e.job.key],
                             # a second small badge beside the fit ring (None until a score is kept: no badge)
-                            "resume_score": resumescore.compact(Package(store.packages, e.job.key).resume_score()),
+                            "resume_score": resumescore.compact(
+                                Package(store.packages, e.job.key, store.education).resume_score()),
                             # What Prepare saved (resume, last ATS check, newest letter): the chips after a reload.
                             "prepare": prepare.state(cfg, store, e.job, kept[e.job.key]),
                             "unscored": None if e.fit else unscored_reason(cfg, store, e.job, why, e.record),
@@ -2531,7 +2532,7 @@ class App:
                 {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
                  # the Applications table: why a number it shows is missing, and what could work it out
                  "gaps": appscores.missing(cfg, store, j, fits.get(j.key),
-                                           resumescore.compact(Package(store.packages, j.key).resume_score()),
+                                           resumescore.compact(store.package(j.key).resume_score()),
                                            prepare.saved_ats(cfg, store, j)),
                  "url": j.url, "pay": j.pay(), "alert_url": boardfirst.alert_link(rec) or None,
                  **origin.fields(j, rec),
@@ -2555,7 +2556,8 @@ class App:
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
-                 "resume_score": resumescore.compact(Package(store.packages, j.key).resume_score()),
+                 "resume_score": resumescore.compact(
+                     Package(store.packages, j.key, store.education).resume_score()),
                  "ats": prepare.saved_ats(cfg, store, j),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}
@@ -2929,7 +2931,7 @@ class App:
                     "contacts": known.at(job.display_company, job.company) if known else [],
                     "find_referral": contacts.linkedin_search(job.display_company),
                     "candidate_home": store.candidate_home(job),
-                    "package": Package(store.packages, job.key).data(),
+                    "package": Package(store.packages, job.key, store.education).data(),
                     "ats": prepare.saved_ats(cfg, store, job),
                     # what a form could screen on (office days, relocating, years managing...): read from the posting
                     # with patterns, no model; the triage view shows it beside the fit

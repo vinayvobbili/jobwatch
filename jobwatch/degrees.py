@@ -4,12 +4,14 @@ A fit score judges each requirement against the resume as the scorer's model rea
 level on the way ("MS in Computer Science" read as a subject with no level), so a posting's "Bachelor's degree in
 Computer Science or a related discipline" comes back partly met and lands among the gaps. The profile jobwatch
 reads (profile.yaml, the facts resume-kit builds resumes from: next to the watchlist, else resume-kit's content
-folder) lists the degrees themselves. Where a gap is a plain degree requirement and a degree in the profile is at
-that level or above, in the field asked for (or a related one, when the posting says so), the gap is dropped
-and counts as met. The score itself isn't changed, and nothing is scored again.
+folder) lists the degrees themselves. Where a gap or a requirement row is a plain degree requirement and a degree in
+the profile is at that level or above, in the field asked for (or a related one, when the posting says so), the gap
+is dropped and the requirement counts as met. It happens when a score is read, so stored scores are corrected too:
+the score itself isn't changed, and nothing is scored again. No model is asked: the lines are matched by pattern.
 
-Conservative on purpose: a PhD requirement, a field the profile lacks, and a line that also asks for years of
-experience, a certification or a clearance are left alone. With no education in the profile nothing changes.
+Conservative on purpose: a PhD requirement (one that offers no lower degree instead), a field the profile lacks, and
+a line that also asks for years of experience, a certification or a clearance are left alone. With no education in
+the profile nothing changes.
 """
 
 from __future__ import annotations
@@ -53,6 +55,17 @@ _EXPERIENCE_ALTERNATIVE = re.compile(r"\b(?:or\s+)?(?:equivalent|related|relevan
 _MORE_THAN_DEGREE = re.compile(r"\byears?\b|\byrs?\b|\bexperience\b|certif|clearance|licen[cs]e|proficien", re.I)
 _QUALIFIER = re.compile(r"\brelated\b|\brelevant\b|\bequivalent\b|\bsimilar\b|\btechnical\b|\banalytical\b"
                         r"|\bquantitative\b|\bscientific\b|\bSTEM\b", re.I)
+# Words that take any technical degree. Without them, "Computer Science or a related field" takes the fields next to
+# computing only (computing and math families, electrical and computer engineering), not every kind of engineering.
+_ANY_TECHNICAL = re.compile(r"\btechnical\b|\banalytical\b|\bquantitative\b|\bscientific\b|\bSTEM\b", re.I)
+_NEAR_COMPUTING = frozenset({"computing", "math"})
+_ELECTRICAL = re.compile(r"electri|electronic", re.I)
+# A doctorate offered beside a lower degree ("Master's or Ph.D.", "BS/MS/PhD", "PhD or Master's") isn't required.
+_LOWER = r"(?:master|bachelor|M\.?S\.?c?\b|B\.?S\.?c?\b|MBA\b)"
+_DOCTORATE_OPTIONAL = re.compile(
+    r"(?:\bor\b|/)\s*(?:an?\s+)?(?:ph\.?\s?d|doctor)"
+    r"|(?:ph\.?\s?d\.?|doctorate)(?:\s+degree)?(?:\s+in\s+[^;.,]{1,60}?)?\s*(?:/|,?\s*\bor\b)\s*(?:an?\s+)?" + _LOWER,
+    re.I)
 _SUBJECT_FILLER = re.compile(r"\bof\s+(?:science|arts)\b", re.I)
 _NAMED_FIELD = re.compile(r"\b(?:in|majoring in)\s+(?:an?\s+|the\s+)?(?!an?\b|the\b|related\b|relevant\b|technical\b"
                           r"|similar\b|equivalent\b|quantitative\b|analytical\b|scientific\b|STEM\b)([A-Za-z]+)", re.I)
@@ -145,13 +158,13 @@ def load(path: Path | None) -> tuple[Degree, ...]:
 
 def required_level(requirement: str) -> int | None:
     """The degree level a requirement asks for (the lowest it names: "Bachelor's or Master's" is a bachelor's); None
-    when it isn't a plain degree requirement, or asks for a doctorate, years, a certification and the like."""
+    when it isn't a plain degree requirement, or asks for a doctorate only, years, a certification and the like."""
     if not (_DEGREE_WORD.search(requirement) or _ABBR_IN.search(requirement)):
         return None
     if _MORE_THAN_DEGREE.search(_EXPERIENCE_ALTERNATIVE.sub("", requirement)):
         return None
     levels = level_in(requirement)
-    if 3 in levels:
+    if 3 in levels and (len(levels) == 1 or not _DOCTORATE_OPTIONAL.search(requirement)):
         return None
     return min(levels) if levels else 1  # a "degree" with no level asks for a bachelor's
 
@@ -160,48 +173,81 @@ def meets(requirement: str, education: tuple[Degree, ...]) -> Degree | None:
     """The degree in the profile that meets a degree requirement, or None (it isn't one, or none does)."""
     if not (need := required_level(requirement)):
         return None
-    plain = _SUBJECT_FILLER.sub("", requirement)
+    # "or equivalent experience" is another way in, not another field: it widens nothing here.
+    plain = _EXPERIENCE_ALTERNATIVE.sub("", _SUBJECT_FILLER.sub("", requirement))
     families = _families(plain)
     qualified = bool(_QUALIFIER.search(plain))
     named = _NAMED_FIELD.search(plain)
     enough = sorted((d for d in education if d.level >= need), key=lambda d: d.level)
     if not families:
         return None if named or not enough else enough[0]  # "a bachelor's degree": any field
-    # The subject the posting names first, then (when it says "or related") any technical one.
+    # The subject the posting names first, then (when it says "or related") a related one.
     return next((d for d in enough if d.fields & families), None) or next(
-        (d for d in enough if qualified and d.technical), None)
+        (d for d in enough if qualified and _related(d, families, plain)), None)
 
 
-def reconcile(fit: dict | None, education: tuple[Degree, ...]) -> dict | None:
-    """The fit with its met degree requirements taken out of the gaps and counted as met. A copy, with
-    "reconciled": the notes saying which and why; the fit itself when nothing was met (or there's no education).
-    Gaps can join several requirements with " · ": only the degree part goes."""
-    if not fit or not education or not fit.get("gaps"):
-        return fit
-    notes: list[str] = []
-    gaps = []
-    for gap in fit["gaps"]:
+def _related(degree: Degree, families: frozenset, requirement: str) -> bool:
+    """Whether a degree outside the families a requirement names is in a related field."""
+    if not families & _NEAR_COMPUTING or _ANY_TECHNICAL.search(requirement):
+        return degree.technical
+    return bool(degree.fields & _NEAR_COMPUTING or _ELECTRICAL.search(degree.text))
+
+
+def _split_met(gaps: list, education: tuple[Degree, ...]) -> tuple[list[str], dict[str, Degree]]:
+    """(the gaps left, {requirement: the degree that meets it}). A gap can join several requirements with " · ":
+    only the degree part goes."""
+    left, met = [], {}
+    for gap in gaps:
         kept = []
         for part in split_gap(gap):
             if d := meets(part, education):
-                notes.append(f"{part.strip()}: met by your {d.text} (the score was not made again)")
+                met[part.strip()] = d
             else:
                 kept.append(part)
         if kept:
-            gaps.append(SEPARATOR.join(kept))
-    if not notes:
+            left.append(SEPARATOR.join(kept))
+    return left, met
+
+
+def reconcile(fit: dict | None, education: tuple[Degree, ...]) -> dict | None:
+    """The fit with its met degree requirements taken out of the gaps, their rows (must-have or nice to have: a
+    fit with no gaps lists its rows as soft gaps) made met and the must-haves counted. A copy, with "reconciled":
+    the notes saying which and why; the fit itself when nothing was met (or there's no education)."""
+    if not fit or not education:
         return fit
-    out = {**fit, "gaps": gaps, "reconciled": notes}
+    gaps, met = _split_met(fit.get("gaps") or [], education)
+    musts = set(met)  # fit.gaps are must-haves
+    rows = []
+    for row in fit.get("requirements") or []:
+        asked = str(row.get("requirement", "")).strip()
+        if row.get("verdict") != "met" and (d := meets(asked, education)):
+            row = {**row, "verdict": "met", "reconciled": f"met by your {d.text}"}
+            met[asked] = d
+            if row.get("kind") == "must_have":
+                musts.add(asked)
+        rows.append(row)
+    if not met:
+        return fit
+    out = {**fit, "gaps": gaps, "reconciled": [
+        f"{asked}: met by your {d.text} (the score was not made again)" for asked, d in met.items()]}
     total = fit.get("must_haves_total") or 0
-    out["must_haves_met"] = min(total, (fit.get("must_haves_met") or 0) + len(notes))  # never past the total
+    out["must_haves_met"] = min(total, (fit.get("must_haves_met") or 0) + len(musts))  # never past the total
     if fit.get("requirements"):
-        out["requirements"] = [_row(r, education) for r in fit["requirements"]]
+        out["requirements"] = rows
     return out
 
 
-def _row(row: dict, education: tuple[Degree, ...]) -> dict:
-    """A requirement row, made met when it is a must-have degree requirement the profile meets."""
-    if row.get("kind") != "must_have" or row.get("verdict") == "met" or not (d := meets(
-            str(row.get("requirement", "")), education)):
-        return row
-    return {**row, "verdict": "met", "reconciled": f"met by your {d.text}"}
+def reconcile_resume(record: dict | None, education: tuple[Degree, ...]) -> dict | None:
+    """The same for a kept resume score (resumescore.py), whose gaps are {gap, real} and are all must-haves."""
+    if not record or not education:
+        return record
+    kept, dropped = [], 0
+    for row in record.get("gaps") or []:
+        left, met = _split_met([row.get("gap")], education)
+        dropped += len(met)
+        if left:
+            kept.append({**row, "gap": left[0]})
+    if not dropped:
+        return record
+    total = record.get("must_haves_total") or 0
+    return {**record, "gaps": kept, "must_haves_met": min(total, (record.get("must_haves_met") or 0) + dropped)}

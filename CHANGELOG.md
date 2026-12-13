@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **a degree you hold is no longer listed as a gap.** "Master's or Ph.D. in ..." and "Bachelor's degree in ..."
+  lines (nice to have or must-have, also on scores already stored) are met by a master's in the field; a PhD that is
+  required stays a gap. "Computer Science or a related field" now takes math and electrical or computer engineering
+  degrees, not every kind of engineering. Nothing is scored again.
 - New: **Quick apply on the Queue**, the Queue's counterpart of Quick triage: one queued job at a time, large, with
   what is ready for it (tailored resume, ATS keywords, cover letter, resume score). **A** opens the application form
   and then asks **Did you submit it?** (only Yes marks it applied), **P** opens Prepare, **S** skips, **N** steps on,

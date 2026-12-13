@@ -15,6 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import secretfields
+from .degrees import reconcile_resume
 from .models import Job
 
 MANIFEST = "package.json"   # {"answers": [{"question", "answer"}], "note": "...", "files": {name: {...}},
@@ -60,7 +61,8 @@ def kind_of(name: str) -> str:
 
 
 class Package:
-    def __init__(self, root: Path, key: str):
+    def __init__(self, root: Path, key: str, education: tuple = ()):
+        self.education = education  # the profile's degrees: a resume score read back has no gap for a met one
         self.key = key
         self.dir = Path(root) / _safe(key)
 
@@ -105,9 +107,10 @@ class Package:
     def resume_score(self) -> dict | None:
         """What a screener said of the resume against the posting (resumescore.py), or None before one was made."""
         try:
-            return json.loads((self.dir / RESUME_SCORE).read_text(encoding="utf-8")) or None
+            record = json.loads((self.dir / RESUME_SCORE).read_text(encoding="utf-8")) or None
         except FileNotFoundError:
             return None
+        return reconcile_resume(record, self.education)
 
     def summary(self) -> dict:
         m = self._manifest()

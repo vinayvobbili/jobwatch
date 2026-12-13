@@ -145,6 +145,7 @@ from . import (
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH, clean_link, link_keys, link_of, parse_link
+from .degrees import reconcile
 from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day, local_when
@@ -3215,7 +3216,8 @@ def cmd_profile_gaps(args, cfg, store):
         _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
                else profilegaps.render_job(job.key, rows), args.out)
         return
-    scored = [(r["key"], softtraits.reconcile(json.loads(r["result"]))) for r in store.newest_scores()]
+    scored = [(r["key"], reconcile(softtraits.reconcile(json.loads(r["result"])), cfg.education))
+              for r in store.newest_scores()]
     found = profilegaps.audit(scored, facts, text, args.min_jobs)
     _write(profilegaps.to_json(found, len(scored)) if args.format == "json"
            else profilegaps.render(found, len(scored), args.top), args.out)
