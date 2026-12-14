@@ -278,12 +278,29 @@ def drop_unpackable(stage: Path):
             shutil.rmtree(target) if target.is_dir() else target.unlink()
 
 
+def mapping_file(stage: Path) -> str:
+    """MakeAppx's mapping file: every file under stage, by its full path, to its place in the package."""
+    lines = ["[Files]"]
+    for path in sorted(p for p in stage.rglob("*") if p.is_file()):
+        lines.append(f'"{path}" "{path.relative_to(stage).as_posix().replace("/", chr(92))}"')
+    return "\n".join(lines) + "\n"
+
+
 def pack_msix(stage: Path, out: Path, version: str, identity: tuple[str, str, str]) -> Path:
     drop_unpackable(stage)
     (stage / "AppxManifest.xml").write_text(manifest(version, *identity), encoding="utf-8")
     msix = out / f"jobwatch-{msix_version(version)}-{ARCH}.msix"
     msix.unlink(missing_ok=True)
-    run([sdk_tool("makeappx.exe"), "pack", "/o", "/h", "SHA256", "/d", stage, "/p", msix])
+    # A mapping file, not /d: MakeAppx then names the line it refuses. Its whole output is kept beside the package.
+    mapping = out / "makeappx-files.txt"
+    mapping.write_text(mapping_file(stage), encoding="utf-8")
+    log = out / "makeappx.log"
+    done = subprocess.run([str(sdk_tool("makeappx.exe")), "pack", "/o", "/h", "SHA256", "/f", str(mapping),
+                           "/p", str(msix)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    log.write_text(done.stdout + done.stderr, encoding="utf-8")
+    if done.returncode:
+        said = [line for line in (done.stdout + done.stderr).splitlines() if "error" in line.lower()]
+        raise SystemExit("build_windows: makeappx failed (all of it in " + str(log) + ")\n" + "\n".join(said[-20:]))
     (stage / "AppxManifest.xml").unlink()  # the installer's copy of the folder doesn't need it
     return msix
 
