@@ -209,6 +209,7 @@ function drawTodayPage(d, state) {
     if (v.sort === "worth") jobs = [...jobs].sort(byWorth);
     jobs = scoredFirst(cluesFirst(focusFirst(jobs, v), v), v);
     if (v.sort === "fit") jobs = skipLast(jobs);
+    if (v.sort === "worth") jobs = heldLast(jobs);  // on hold: at the end, whatever it would be worth
     // a must-have you'd answer No to: after the rest in any sort, and never among the picks
     jobs = [...jobs.filter(j => !j.knockout?.out), ...jobs.filter(j => j.knockout?.out)];
     const leftOut = jobs.filter(j => j.knockout?.out).length;

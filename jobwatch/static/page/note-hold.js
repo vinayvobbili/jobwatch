@@ -31,6 +31,9 @@ function jobHold(note) {
   });
   return hold;
 }
+// Held jobs after all the others, each group in the order given: what a sort by worth or by age does with a hold
+// ("Apply next" leaves them out of its order itself).
+function heldLast(jobs) { return [...jobs.filter(j => !jobHold(j.note)), ...jobs.filter(j => jobHold(j.note))]; }
 function noteTitle(note) {
   const lines = noteLines(note);
   return noteOrder(note).map(i => lines[i]).map(([day, text]) => day ? `${day}: ${text}` : text).join("\n");

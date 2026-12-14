@@ -100,7 +100,8 @@ async function renderQueue() {
       return;
     }
     const ordered = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
-      : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
+      : queueView.sort === "next" ? queueJobs
+      : heldLast(queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs);
     const table = jobsView() === "table";
     queueOrder = table ? sheetOrder("queue", shownColumns("queue", jobColumns("queue")), ordered) : ordered;  // what Quick apply goes through
     list.classList.toggle("sheet-host", table);

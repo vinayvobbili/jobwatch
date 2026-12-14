@@ -27,6 +27,18 @@ CASES = [
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_held_job_sorts_last_and_the_rest_keep_their_order(tmp_path):
+    source = resources.files("jobwatch").joinpath("static", "page", "note-hold.js").read_text(encoding="utf-8")
+    js = tmp_path / "last.js"
+    jobs = [{"id": "a", "note": HOLD}, {"id": "b"}, {"id": "c", "note": FIRST}, {"id": "d", "note": HOLD}]
+    js.write_text(source + f"\nconsole.log(JSON.stringify(heldLast({json.dumps(jobs)}).map(j => j.id)));",
+                  encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["b", "c", "a", "d"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_hold_is_read_and_lifted_the_same_by_the_page_and_the_order(tmp_path):
     source = resources.files("jobwatch").joinpath("static", "page", "note-hold.js").read_text(encoding="utf-8")
     js = tmp_path / "hold.js"
