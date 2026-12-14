@@ -3437,6 +3437,28 @@ def cmd_contact(args, cfg, store):
     print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else outreach.render(got))
 
 
+def cmd_draft_answer(args, cfg, store):
+    """One form answer for a tracked job, drafted as the extension's panel drafts it: to test and compare drafts
+    without a browser. Nothing is filled in or kept."""
+    try:
+        job, _ = store.find(args.key)
+    except KeyError as e:
+        raise SystemExit(f"jobwatch: {e.args[0] if e.args else e}") from None
+    try:
+        got = autofill.draft(cfg, store, job.url, args.question, args.words, help=args.help_text, job=job)
+    except ValueError as e:
+        raise SystemExit(f"jobwatch: {e}") from None
+    if args.format == "json":
+        print(json.dumps(got, indent=2))
+        return
+    if args.steps and got.get("first_draft"):
+        print(f"First draft ({len(got['first_draft'].split())} words):\n{got['first_draft']}\n\nFinal:")
+    print(got.get("answer") or f"(no answer: {got.get('blocked') or 'nothing to stand on'})")
+    for k in ("note", "model"):
+        if got.get(k):
+            print(f"\n{k}: {got[k]}", file=sys.stderr)
+
+
 def cmd_cover(args, cfg, store):
     """A cover letter draft for the job, kept as a numbered version; or the saved versions, or two of them side by
     side. Nothing is sent."""
@@ -5143,6 +5165,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-draft", action="store_true", help="only list the people and the searches")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_contact)
+
+    p = sub.add_parser("draft-answer", help="draft one application form answer for a tracked job, as the browser "
+                       "extension does: to test and compare drafts without a browser",
+                       description="Writes the answer from the posting, your resume and your stories with the essay "
+                       "model (chat.essay_model, else chat.claude_model; llm.order applies), checks it in a second "
+                       "pass and keeps it within a word or character limit the question or --help-text states. "
+                       "Prints the answer, then a note on its length and checking. Nothing is filled in or kept.")
+    p.add_argument("key")
+    p.add_argument("question")
+    p.add_argument("--help-text", default="", help="the form's help text under the question, where limits often are")
+    p.add_argument("--words", type=int, default=autofill.WORDS,
+                   help=f"the most words when the question states no limit (default {autofill.WORDS})")
+    p.add_argument("--steps", action="store_true", help="print the first draft too, before its check and fitting")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_draft_answer)
 
     p = sub.add_parser("cover", help="draft a cover letter for a job in a tone you pick, leaning on what you say, "
                        "kept as versions you can compare side by side",

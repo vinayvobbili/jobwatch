@@ -42,7 +42,8 @@ def test_the_defaults_are_the_values_once_fixed_in_the_code(watchlist):
     assert (cfg.pay.ask_over, cfg.pay.round, cfg.pay.today) == (10, 5000, 15)
     assert (cfg.suggest.half_life, cfg.suggest.limit, cfg.learn_jobs) == (30, 10, 5)
     d = config.defaults()
-    assert d["chat"] == {"claude_model": "claude-sonnet-5-5", "local_model": "", "max_tokens": 1500, "max_turns": 24}
+    assert d["chat"] == {"claude_model": "claude-sonnet-5-5", "essay_model": "", "local_model": "", "max_tokens": 1500,
+                         "max_turns": 24}
     assert d["pay"] == {"levels": False, "region": "", "ask_over": 10, "round": 5000, "today": 15}
     assert d["suggestions"] == {"half_life": 30, "limit": 10, "auto_watch": False, "min_jobs": 2, "never_watch": (),
                                "watch_always": ()}

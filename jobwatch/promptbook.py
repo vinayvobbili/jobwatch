@@ -110,6 +110,7 @@ def _own() -> tuple[Entry, ...]:
         cover,
         drafts,
         drillclub,
+        essay,
         fitwording,
         followup,
         mock,
@@ -193,8 +194,12 @@ def _own() -> tuple[Entry, ...]:
               coaching.SYSTEM, (), ((GUARD, coaching.GUARD), (FORMAT, coaching.FORMAT)),
               request="The resume, in <resume>, and its numbered bullets, in <bullets>."),
         Entry("form_answer", "Application forms", "Form answer", "A drafted answer to an open question on an "
-              "application form.", autofill.DRAFT, ("words", "context"),
-              ((FORMAT, autofill.DRAFT_FORMAT), (GUARD, autofill.PAGE)), request=form_request),
+              "application form.", essay.DRAFT, ("words", "context"),
+              ((FORMAT, essay.DRAFT_FORMAT), (GUARD, autofill.PAGE)), request=form_request),
+        Entry("form_review", "Application forms", "Form answer review", "A second reading of a drafted answer: each "
+              "claim checked against your resume and stories, the question answered, plain words.", essay.REVIEW,
+              ("limit", "context"), ((FORMAT, essay.REVIEW_FORMAT), (GUARD, autofill.PAGE)),
+              request="The form's question, in <question>, and the draft to check, in <draft>."),
         Entry("form_pick", "Application forms", "Form choices", "Which choices of a form question your resume or "
               "stories show.", autofill.PICK, ("how", "context"),
               ((FORMAT, autofill.PICK_FORMAT), (GUARD, autofill.PAGE)), request=form_request),

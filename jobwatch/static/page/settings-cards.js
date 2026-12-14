@@ -215,12 +215,14 @@ function chatCard(s) {
   const backend = choice([["", "Same as fit scores"], ["claude", "Claude API (needs ANTHROPIC_API_KEY)"],
     ["local", "On this Mac (Apple Silicon)"]], c.backend);
   const claude = textInput(c.claude_model, d.claude_model);
+  const essay = textInput(c.essay_model, c.claude_model || d.claude_model);
   const tokens = numInput(c.max_tokens, d.max_tokens, { min: 1, max: 64000, step: 100 });
   const turns = numInput(c.max_turns, d.max_turns, { min: 1, max: 200 });
   const el = setCard("chat", "Chat", [askName(), ", on every tab and beside each job"],
     h("div", { class: "fields" },
       field("Runs on", backend, "Claude gets your question, resume and the jobs; this Mac keeps them here."),
       field("Claude model", claude, "When it runs on Claude."),
+      field("Essay model", essay, "Form essays and prep answers, when Claude writes them. Empty: the Claude model."),
       field("Longest reply", tokens, "In tokens, about ¾ of a word each."),
       field("Messages sent", turns, "The latest messages of a conversation sent with each question.")),
     h("p", { class: "small muted" }, "What it's told before every question: ",
@@ -228,7 +230,7 @@ function chatCard(s) {
         "Prompts › Chat assistant"), "."));
   el.classList.add("full");
   el.values = () => merged(c, { backend: backend.value || null, claude_model: textOf(claude),
-    max_tokens: numberOf(tokens), max_turns: numberOf(turns) });
+    essay_model: textOf(essay), max_tokens: numberOf(tokens), max_turns: numberOf(turns) });
   return el;
 }
 

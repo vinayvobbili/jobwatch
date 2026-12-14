@@ -74,6 +74,7 @@ scoring:
 chat:                                     # Ask Pip; leave any of these out for its default
   backend: local                          # claude or local; default: scoring.backend
   claude_model: claude-sonnet-5-5
+  # essay_model: claude-opus-5-5          # form essays and prep answers by Claude; default: claude_model
   max_tokens: 1500                        # the longest reply
   max_turns: 24                           # the latest messages of a conversation sent with each question
   # prompt: ...                           # its instructions (Settings > Chat); must keep {today} and {context}

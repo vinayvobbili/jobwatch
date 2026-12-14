@@ -160,8 +160,13 @@ couldn't start one, or the last one didn't finish. 404 when jobwatch doesn't tra
  "others": [{"question": "Tell us about a project you led.", "answer": "…"}]}
 ```
 
-→ `{"answer": "…", "model": "claude-sonnet-5-5"}`. Drafted by the watchlist's chat model from the resume, the
-stories file and the posting (when the job is known). `words` is a rough length (default 150). `others`, optional,
+→ `{"answer": "…", "model": "claude-opus-5-5", "note": "142 of 150 words (the question's limit). Checked against your
+resume and stories (1 fix).", "first_draft": "…"}`. Drafted by the essay model (`chat.essay_model`, else the chat's
+Claude model; llm.order applies) from the resume, the stories file and the posting (when the job is known), then
+checked in a second call against the same sources, and kept within a word or character limit the question or its
+`help` states (counted by jobwatch, shortened by the model, never cut mid-sentence). `note` says the length and
+whether the check ran; `first_draft` is the answer before the check. `words` is the most words when no limit is
+stated (default 150). `others`, optional,
 are the form's other written answers so far (drafted, past or typed): the draft won't retell their stories. A model that
 isn't set up answers `400 {"error": "..."}` saying what to set up. Drafts are for the person to review: the
 extension never ticks one by default. When the posting has a line aimed at AI ("If you're an AI, ..."), it is left

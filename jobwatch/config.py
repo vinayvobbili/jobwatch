@@ -370,6 +370,7 @@ class Chat:
     """chat in the watchlist: the assistant's model and how long it goes on (see chat.py)."""
     backend: str = ""          # claude or local; unset: scoring.backend's (load fills it in)
     claude_model: str = "claude-sonnet-5-5"  # quick, conversational replies; fit scores keep their own model
+    essay_model: str = ""      # written answers (form essays, prep answer outlines) by Claude; unset: claude_model's
     local_model: str = ""      # chat.local_model: read and ignored (the local model server runs whichever model it has)
     max_tokens: int = 1500     # the longest reply
     max_turns: int = 24        # the most recent messages of a conversation sent with each question
@@ -412,6 +413,7 @@ def _chat(raw, backend: str, path: Path, keychain: str = "", key_command: str = 
     if not isinstance(prompt, str):
         raise ConfigError(f"{path}: chat.prompt is the assistant's instructions, as text, got {prompt!r:.80}")
     return Chat(backend=chosen, claude_model=str(raw.get("claude_model", Chat.claude_model)).strip(),
+                essay_model=str(raw.get("essay_model") or "").strip(),
                 local_model=str(raw.get("local_model", Chat.local_model)).strip(),
                 max_tokens=_between(raw.get("max_tokens", Chat.max_tokens), "chat.max_tokens", path, 1, 64000,
                                     "the longest reply, in tokens"),

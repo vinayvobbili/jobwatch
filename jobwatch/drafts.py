@@ -237,6 +237,8 @@ def draft(cfg: Config, store: Store, key: str, ask_lines: list[tuple[str, str]],
         bank = stories.load(cfg.stories)
     except ConfigError as e:
         return [], f"Not drafted: {e}"
+    from .essay import essay_cfg  # it imports this module
+    cfg = essay_cfg(cfg)  # answers you'll say on a call: the essay model, as form answers
     system = promptbook.render(cfg, "prep_answers", context=context(ask_lines, screen, resume, bank, posting))
     told: dict = {}
     reply, inputs, cached, why = _complete(cfg, store, key, system, [{"role": "user", "content": ASK}], told=told)

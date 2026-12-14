@@ -174,10 +174,12 @@ def test_submitted_adds_a_page_it_doesnt_know(app):
 
 
 def test_draft(app, monkeypatch):
-    seen = {}
+    seen, calls = {}, []
 
     def reply(backend, system, messages, model="", max_tokens=0):
-        seen.update(system=system, messages=messages)
+        calls.append(system)
+        seen.setdefault("system", system)
+        seen.setdefault("messages", messages)
         yield "I build platforms "
         yield "that teams trust."
         yield {"output_tokens": 9}
@@ -186,7 +188,10 @@ def test_draft(app, monkeypatch):
     monkeypatch.setattr(chat, "reply", reply)
     got = app.ext_draft({"url": FORM, "question": "  Why do you want this role? ", "words": 80})
     assert got["answer"] == "I build platforms that teams trust."
-    assert "about 80 words" in seen["system"] and "Staff Data Engineer" in seen["system"]
+    assert "at most 80 words" in seen["system"] and "Staff Data Engineer" in seen["system"]
+    # a second call reviewed it; its reply wasn't the JSON asked for, so the first draft stands and the note says so
+    assert len(calls) == 2 and "You check one drafted answer" in calls[1]
+    assert "6 words (no limit stated)" in got["note"] and "review came back unusable" in got["note"]
     assert "Kubernetes" in seen["system"] and seen["messages"][0]["content"].endswith("Why do you want this role?\n</question>")
     assert "form's other answers so far" not in seen["system"]
     with pytest.raises(ValueError, match="send the question"):
@@ -225,7 +230,7 @@ def test_a_draft_sees_the_forms_other_answers(app, monkeypatch):
     seen = {}
 
     def reply(backend, system, messages, model="", max_tokens=0):
-        seen["system"] = system
+        seen.setdefault("system", system)  # the draft's; the review's comes second
         yield "Another story."
 
     monkeypatch.setattr(chat, "check", lambda *a: None)
@@ -336,7 +341,7 @@ def test_a_draft_never_holds_a_placeholder_and_gets_only_the_applicants_own_link
     seen = {}
 
     def reply(backend, system, messages, model="", max_tokens=0):
-        seen["system"] = system
+        seen.setdefault("system", system)  # the draft's; the review's comes second
         yield ("I rebuilt the deploy pipeline at Initech. See [PR link 1] [repo link] for the code. My work is at "
                "<your GitHub URL>.\n\nTODO add a number. My profile: [Jordan](https://example.com/jordan).")
 
