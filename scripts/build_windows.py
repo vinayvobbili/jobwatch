@@ -350,6 +350,7 @@ def test_sign(msix: Path, publisher: str) -> Path:
     shutil.copy(msix, signed)
     pfx = msix.with_name("test-cert.pfx")
     script = (
+        "Import-Module Microsoft.PowerShell.Security; Import-Module PKI; "
         f"$c = New-SelfSignedCertificate -Type Custom -Subject '{publisher}' -KeyUsage DigitalSignature "
         "-FriendlyName 'jobwatch test signing' -CertStoreLocation Cert:\\CurrentUser\\My "
         "-TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'); "
@@ -357,7 +358,10 @@ def test_sign(msix: Path, publisher: str) -> Path:
         f"Export-PfxCertificate -Cert $c -FilePath '{pfx}' -Password $p | Out-Null; "
         f"Import-PfxCertificate -FilePath '{pfx}' -Password $p -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople "
         "| Out-Null")
-    run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
+    # Windows PowerShell started from pwsh inherits pwsh's PSModulePath and then can't load its own PKI module
+    # (no Cert: drive): start it with its own
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], env=env)
     run([sdk_tool("signtool.exe"), "sign", "/fd", "SHA256", "/f", pfx, "/p", "jobwatch-test", signed])
     pfx.unlink()
     return signed
