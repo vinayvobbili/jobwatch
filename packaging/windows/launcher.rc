@@ -1,0 +1,2 @@
+// The programs' icon (Explorer, the installer's shortcuts). scripts/build_windows.py writes jobwatch.ico beside it.
+1 ICON "jobwatch.ico"
