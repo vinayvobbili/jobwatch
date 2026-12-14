@@ -5,6 +5,7 @@
 - New: **Score it** on Today's Add a job: the job is saved without being queued, scored at once, and kept at the top of
   Today (whatever the filters would hide) with its score, must-haves and gaps until you press Queue or Skip. "Add to the
   queue" is still there, second.
+- New: Today and Queue say **about 15 min** each, for a daily routine of half an hour. Tutorial 2 walks it.
 - New: **the keywords you confirmed are added by themselves** to each resume tailored or rebuilt before you apply, when
   the posting asks for them; the result names them. One you took off, ignored or marked a gap stays off, and nothing
   unconfirmed is added. resume-kit judges each first (a model, else its patterns): only what the posting really asks
