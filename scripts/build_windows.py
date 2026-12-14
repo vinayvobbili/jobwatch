@@ -141,7 +141,9 @@ def run(cmd: list | str, **kw) -> str:
     done = subprocess.run(cmd if isinstance(cmd, str) else [str(c) for c in cmd], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", **kw)
     if done.returncode:
-        tail = "\n".join((done.stdout + done.stderr).splitlines()[-40:])
+        said = [line for line in (done.stdout + done.stderr).splitlines()
+                if line.strip() and not line.startswith("Processing ")]  # MakeAppx names every file it packs
+        tail = "\n".join(said[-40:])
         raise SystemExit(f"build_windows: {shown.split()[0]} failed ({done.returncode})\n{tail}")
     return done.stdout
 
@@ -245,7 +247,37 @@ def stage_app(stage: Path):
     shutil.copy(ROOT / "LICENSE", stage / "LICENSE.txt")
 
 
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
+BAD_CHARS = set('<>:"|?*%#{}^`[]')  # what an MSIX part name can't hold (OPC part names, URI-escaped)
+
+
+def unpackable(stage: Path) -> list[str]:
+    """The files under stage whose path MakeAppx refuses ("the filename ... syntax is incorrect"): a reserved device
+    name, a character a package part name can't hold, or a part ending in a dot or space. Relative, with /."""
+    bad = []
+    for path in sorted(stage.rglob("*")):
+        rel = path.relative_to(stage).as_posix()
+        for part in rel.split("/"):
+            if (part.split(".")[0].lower() in RESERVED or BAD_CHARS & set(part) or part.endswith((".", " "))
+                    or any(ord(c) < 32 for c in part)):
+                bad.append(rel)
+                break
+    return bad
+
+
+def drop_unpackable(stage: Path):
+    """Remove what MakeAppx would refuse, only from the bundled packages (test data, mostly), saying what went."""
+    for rel in unpackable(stage):
+        if not rel.startswith("python/Lib/site-packages/"):
+            raise SystemExit(f"build_windows: MakeAppx can't package {rel}")
+        target = stage / rel
+        if target.exists():
+            print(f"- left out (MakeAppx can't hold its name): {rel}", flush=True)
+            shutil.rmtree(target) if target.is_dir() else target.unlink()
+
+
 def pack_msix(stage: Path, out: Path, version: str, identity: tuple[str, str, str]) -> Path:
+    drop_unpackable(stage)
     (stage / "AppxManifest.xml").write_text(manifest(version, *identity), encoding="utf-8")
     msix = out / f"jobwatch-{msix_version(version)}-{ARCH}.msix"
     msix.unlink(missing_ok=True)
