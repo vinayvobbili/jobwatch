@@ -259,9 +259,10 @@ def unpackable(stage: Path) -> list[str]:
     for path in sorted(stage.rglob("*")):
         rel = path.relative_to(stage).as_posix()
         for part in rel.split("/"):
-            # a name that is all extension (uv's --target leaves .lock) is refused too
+            # a name that is all extension (uv's --target leaves .lock) is refused too, and so is a _rels folder
+            # anywhere (the package format keeps that name for its own relationships)
             if (part.split(".")[0].lower() in RESERVED or BAD_CHARS & set(part) or part.endswith((".", " "))
-                    or part.startswith(".") or any(ord(c) < 32 for c in part)):
+                    or part.startswith(".") or part.lower() == "_rels" or any(ord(c) < 32 for c in part)):
                 bad.append(rel)
                 break
     return bad
