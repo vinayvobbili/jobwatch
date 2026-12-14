@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "jobwatch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "jobwatch==0.16.0", "jobwatch-mcp"]
+    }
+  }
+}

@@ -72,6 +72,22 @@ when and how to use these tools (setup, the daily loop, status emails, interview
 you). Copy the folder into `~/.claude/skills/`, or zip it for a skills marketplace: `cd plugin/skills && python -m
 zipfile -c jobwatch-skill.zip jobwatch`.
 
+## Other coding agents
+
+The same plugin installs from this repository into other agents, one command each, with no account on jobwatch's
+side. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first: the server starts with its `uvx`.
+
+| Agent | Command |
+|---|---|
+| OpenAI Codex | `codex plugin marketplace add vinayvobbili/jobwatch && codex plugin add jobwatch@jobwatch` |
+| GitHub Copilot CLI | `copilot plugin marketplace add vinayvobbili/jobwatch && copilot plugin install jobwatch@jobwatch` |
+| Gemini CLI | `gemini extensions install https://github.com/vinayvobbili/jobwatch --ref main` |
+| Antigravity CLI | `agy plugin install https://github.com/vinayvobbili/jobwatch/tree/main/plugin` |
+
+Each brings the tools and the skill, and reads the default watchlist, `~/.config/jobwatch/config.yaml`. The
+installs were checked without signing in to any of them: the plugin installs and lists its server, not that a model
+in that agent has worked through a job search.
+
 ## Claude plugin and desktop extension
 
 [plugin/](../../plugin) is a Claude plugin with the skill and the server together. In Claude Code:

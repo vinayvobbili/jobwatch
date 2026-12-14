@@ -1,0 +1,11 @@
+{
+  "name": "jobwatch",
+  "version": "0.16.0",
+  "description": "Watch company job boards, rank new matches, track every application and prep for interviews. Never applies for you.",
+  "mcpServers": {
+    "jobwatch": {
+      "command": "uvx",
+      "args": ["--from", "jobwatch==0.16.0", "jobwatch-mcp"]
+    }
+  }
+}

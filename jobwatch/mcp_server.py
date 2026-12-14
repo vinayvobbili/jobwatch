@@ -1694,6 +1694,9 @@ def open_page() -> dict:
 
 
 def main() -> None:
+    # An agent that doesn't fill in a Claude plugin's options passes "${user_config.watchlist}" through as written
+    if os.environ.get("JOBWATCH_CONFIG", "").startswith("${"):
+        del os.environ["JOBWATCH_CONFIG"]
     use_system_trust()
     server.run()
 

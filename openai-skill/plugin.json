@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "jobwatch",
+  "version": "0.0.0",
+  "description": "The daily routine for a job search run with jobwatch: watch company job boards, triage new roles, track applications and prepare for interviews. A skill only.",
+  "author": {
+    "name": "Vinay Vobbilichetty",
+    "url": "https://github.com/vinayvobbili"
+  },
+  "homepage": "https://vinayvobbili.github.io/jobwatch/",
+  "repository": "https://github.com/vinayvobbili/jobwatch",
+  "license": "MIT",
+  "keywords": ["job-search", "job-tracker", "applications", "interview-prep"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "jobwatch",
+        "shortDescription": "Run your job search",
+        "longDescription": "A routine for a job search run with jobwatch, the free, open-source job-board watcher and application tracker: watch the boards of employers you name, triage new roles, record applications, read status emails and prepare for interviews. It never applies for you. This plugin is the skill alone. The tools that check boards and keep the tracker are jobwatch installed on your own computer, so they work in a local agent such as Codex, not in a chat in the cloud.",
+        "developerName": "Vinay Vobbilichetty",
+        "category": "Productivity",
+        "capabilities": [],
+        "websiteURL": "https://vinayvobbili.github.io/jobwatch/",
+        "supportURL": "https://github.com/vinayvobbili/jobwatch/issues",
+        "privacyPolicyURL": "https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data",
+        "defaultPrompt": [
+          "Help me decide which companies and job titles to watch.",
+          "What is the daily routine for working through new job matches?",
+          "Get me ready for an interview from the posting I paste."
+        ],
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

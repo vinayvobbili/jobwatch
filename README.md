@@ -65,6 +65,9 @@ Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#read
 
 A chat on claude.ai can't reach jobwatch on your computer.
 
+Codex, Copilot CLI, Gemini CLI or Antigravity:
+[one command each](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/mcp.md#other-coding-agents).
+
 Extras: `jobwatch[local]` (fit scores with a local model on any
 OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`),
 `jobwatch[video]` (drill videos) and `jobwatch[lca]` (H-1B wage filings as a second pay source). Prefer a terminal?
