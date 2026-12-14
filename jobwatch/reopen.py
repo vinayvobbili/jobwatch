@@ -9,6 +9,24 @@ from __future__ import annotations
 from .config import Config
 from .models import Job
 from .store import Store
+from .watch import Check, check_postings
+
+REFUSED_STOP = 10  # postings unreadable in a row on one board: its site is refusing, and asking on only prolongs it
+
+
+def recheck(cfg: Config, store: Store, names: list[str], get=None) -> tuple[list[Check], int]:
+    """Check each of `marked_closed`: (what was found, how many were left unasked because their board's site stopped
+    answering). No search for a repost: that's another read or more for each job still closed."""
+    checks, left, refused = [], 0, {}
+    for job, rec in marked_closed(cfg, store, names):
+        board = (job.source, job.company)
+        if refused.get(board, 0) >= REFUSED_STOP:
+            left += 1
+            continue
+        found = check_postings(store, get=get, watched=cfg.boards, jobs=[(job, rec)], settle=False, reposts=False)
+        refused[board] = refused.get(board, 0) + 1 if found[0].result == "unknown" else 0
+        checks += found
+    return checks, left
 
 
 def marked_closed(cfg: Config, store: Store, names: list[str]) -> list[tuple[Job, dict]]:

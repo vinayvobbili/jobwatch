@@ -277,6 +277,29 @@ def test_a_full_feed_is_not_the_whole_board(tmp_path, capsys):
     assert not Store(cfg.state).find(older.key)[1]["closed"]
 
 
+def test_rechecking_closed_jobs_stops_asking_a_site_that_refuses(tmp_path):
+    from jobwatch import config, reopen
+    from jobwatch.store import Store
+
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies:\n  - {{source: avature, board: {BOARD}, name: Initech}}\nstate: state.db\n")
+    cfg = config.load(path)
+    store = Store(cfg.state)
+    jobs = [Job(source="avature", company=BOARD, id=str(n), title=f"Platform Engineer {n}",
+                url=f"https://{BOARD}/JobDetail/Platform-Engineer/{n}") for n in range(1, reopen.REFUSED_STOP + 4)]
+    store.sync("avature", BOARD, jobs)
+    for job in jobs:
+        store.set_closed(job.key, True)
+    asked = []
+
+    def refuse(url, *args, **kwargs):
+        asked.append(url)
+        raise sources.SourceError(f"{url}: HTTP 406")
+
+    checks, left = reopen.recheck(cfg, store, ["Initech"], get=refuse)
+    assert (len(checks), left, len(asked)) == (reopen.REFUSED_STOP, 3, reopen.REFUSED_STOP)
+
+
 def test_the_search_page_stops_at_the_cap_and_at_a_page_with_nothing_new():
     one = search_page((FDE, "Senior Platform Engineer"))
     web = FakeWeb({**EMPTY_LISTS, search_url(0): one, search_url(1): one})  # a portal that ignores jobOffset

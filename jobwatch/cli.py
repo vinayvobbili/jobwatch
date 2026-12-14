@@ -3496,9 +3496,10 @@ def cmd_comps(args, cfg, store):
 def cmd_check(args, cfg, store):
     if args.keys:  # these jobs only, whatever their status (one closed by mistake reopens if it's up)
         checks = check_postings(store, watched=cfg.boards, jobs=[store.find(k) for k in args.keys])
-    elif args.closed_on:  # no search for a repost: that's another read or more for each job still closed
-        checks = check_postings(store, watched=cfg.boards, jobs=reopen.marked_closed(cfg, store, args.closed_on),
-                                settle=False, reposts=False)
+    elif args.closed_on:
+        checks, left = reopen.recheck(cfg, store, args.closed_on)
+        if left:
+            print(f"{left} not asked: the site stopped answering. Run it again later.", file=sys.stderr)
     elif args.daily:  # what the scheduled check does: Today's alert jobs too, a day's cap, none twice in a day
         checks = check_daily(store, watched=cfg.boards)
     else:
