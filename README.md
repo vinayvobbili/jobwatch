@@ -15,6 +15,8 @@ With sound (2½ minutes, made from made-up data):
 
 https://github.com/user-attachments/assets/832f9394-63fb-4ede-8159-a41b4b19432a
 
+[▶ Watch on YouTube](https://youtu.be/-AFBqMlFiAk)
+
 ## Get started
 
 **No AI needed.** The page (`jobwatch ui`) watches boards, ranks what's new and tracks your applications with no AI
@@ -155,7 +157,7 @@ Files stay on your computer. Fit scores and chat on the Claude API or Antigravit
 
 ## Tutorials
 
-Seven videos of one to two and a half minutes, made from made-up data.
+Seven videos of one to two and a half minutes, made from made-up data. [▶ Watch on YouTube](https://www.youtube.com/playlist?list=PLSQHCXnLXiGw)
 
 **Getting started**: install, the four onboarding steps, Today.
 
