@@ -17,28 +17,40 @@ https://github.com/user-attachments/assets/71b048d0-d372-42fd-a247-c4a59c3ffd71
 
 ## Get started
 
-**No terminal:** install the
-[Claude Desktop extension](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md), then
-say "open jobwatch": the page opens in your browser.
+**No AI needed.** The page (`jobwatch ui`) watches boards, ranks what's new and tracks your applications with no AI
+and no Claude account. AI is optional: fit scores, for one, can come from a local model or any OpenAI-compatible
+provider.
 
-**With a terminal:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python with it, then jobwatch:
+**Windows**, in a terminal ([uv](https://docs.astral.sh/uv/getting-started/installation/) brings Python with it):
 
 ```
-curl -LsSf https://astral.sh/uv/install.sh | sh      # Mac or Linux (or: brew install uv)
-powershell -c "irm https://astral.sh/uv/install.ps1 | iex"      # Windows (or: winget install astral-sh.uv)
+winget install astral-sh.uv
+```
 
+Open a new terminal, then:
+
+```
 uv tool install jobwatch
+jobwatch ui
+```
+
+If Windows can't find `jobwatch`, run `uv tool update-shell` and open a new terminal.
+
+**Mac or Linux:**
+
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh      # or: brew install uv
+uv tool install jobwatch      # in a new terminal
 jobwatch ui
 ```
 
 Already have Python? `pipx install jobwatch` works too.
 
+The page walks you through four short steps; then press **Check for new jobs**. `jobwatch service install` keeps
+it always running (macOS, Linux or Windows).
+
 Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#readme):
 `uv tool install "jobwatch[score]"` (or pip).
-
-A page opens on your computer and walks you through four short steps: about you and your resume, the jobs you
-want, the companies to watch, and (optionally) fit scores and job-alert emails. Then press **Check for new
-jobs**. `jobwatch service install` keeps it always running (macOS, Linux or Windows).
 
 **Or run it from Claude:**
 
@@ -46,12 +58,12 @@ jobs**. `jobwatch service install` keeps it always running (macOS, Linux or Wind
   vinayvobbili/jobwatch`, then `/plugin install jobwatch@jobwatch` (or Settings → Plugins → Add marketplace). The
   [plugin](https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md) brings the tools and a skill with
   the daily routine, and runs jobwatch with uv. Then ask Claude "watch Stripe for product designer roles".
-- **Claude Desktop with Settings → Extensions**: [download the extension](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
-  (`jobwatch.mcpb`, always the latest release), open it and press Install.
+- **Claude Desktop, no terminal**: [download the extension](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
+  (`jobwatch.mcpb`), press Install, then say "open jobwatch".
   [Plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md), with
   [what Claude's install warning means](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md#the-warning-when-you-install).
 
-A chat on claude.ai, or in an app whose plugins run in the cloud, can't reach jobwatch on your computer.
+A chat on claude.ai can't reach jobwatch on your computer.
 
 Extras: `jobwatch[local]` (fit scores with a local model on any
 OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`),
@@ -99,7 +111,7 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 
 ## How the agents work
 
-Guardrails, gates and evals on [one page](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/how-the-agents-work.md).
+Guardrails, gates and evals: [one page](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/how-the-agents-work.md).
 
 ## Design in 5 lines
 
@@ -139,8 +151,7 @@ Guardrails, gates and evals on [one page](https://github.com/vinayvobbili/jobwat
 Files stay on your computer. Fit scores and chat on the Claude API or Antigravity send them the posting and resume
 (drafts add stories, past answers). Used from Claude, tool answers go to Anthropic. On-device models send nothing.
 
-**Meet Pip**, the page's little bird, named for the first crack a hatching chick makes in its egg (it "pips").
-Fitting for breaking into a new job, and for something you can `pip install`.
+**Meet Pip**, the page's little bird, named for the first crack a hatching chick makes in its egg.
 
 ## Tutorials
 
