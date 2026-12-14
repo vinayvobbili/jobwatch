@@ -253,13 +253,15 @@ BAD_CHARS = set('<>:"|?*%#{}^`[]')  # what an MSIX part name can't hold (OPC par
 
 def unpackable(stage: Path) -> list[str]:
     """The files under stage whose path MakeAppx refuses ("the filename ... syntax is incorrect"): a reserved device
-    name, a character a package part name can't hold, or a part ending in a dot or space. Relative, with /."""
+    name, a character a package part name can't hold, a part starting with a dot or ending in a dot or space.
+    Relative, with /."""
     bad = []
     for path in sorted(stage.rglob("*")):
         rel = path.relative_to(stage).as_posix()
         for part in rel.split("/"):
+            # a name that is all extension (uv's --target leaves .lock) is refused too
             if (part.split(".")[0].lower() in RESERVED or BAD_CHARS & set(part) or part.endswith((".", " "))
-                    or any(ord(c) < 32 for c in part)):
+                    or part.startswith(".") or any(ord(c) < 32 for c in part)):
                 bad.append(rel)
                 break
     return bad

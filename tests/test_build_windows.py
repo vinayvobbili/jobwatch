@@ -51,11 +51,11 @@ def test_manifest_refuses_a_publisher_that_is_not_a_certificate_subject(publishe
 
 def test_unpackable_names_what_makeappx_refuses(tmp_path):
     site = tmp_path / "python" / "Lib" / "site-packages"
-    for rel in ("pkg/ok_file.py", "pkg/data/aux.py", "pkg/tests/[case].txt", "pkg/a%20b.txt", "pkg/~ok.txt"):
+    for rel in ("pkg/ok_file.py", "pkg/data/aux.py", "pkg/tests/[case].txt", "pkg/a%20b.txt", "pkg/~ok.txt", ".lock"):
         (site / rel).parent.mkdir(parents=True, exist_ok=True)
         (site / rel).write_text("x")
     names = {p.rsplit("/", 1)[-1] for p in bw.unpackable(tmp_path)}
-    assert names == {"aux.py", "[case].txt", "a%20b.txt"}
+    assert names == {"aux.py", "[case].txt", "a%20b.txt", ".lock"}
     bw.drop_unpackable(tmp_path)
     assert bw.unpackable(tmp_path) == [] and (site / "pkg" / "ok_file.py").exists()
 
