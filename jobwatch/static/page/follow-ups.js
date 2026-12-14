@@ -412,7 +412,8 @@ function trackFields(a) {
 
 // A job found somewhere else. A link to one job on a board jobwatch reads fills in the rest; for anything else
 // (LinkedIn, a company's own site) give the company and title, and paste the posting so it can be scored.
-// d: the Applications data (stages, today), or null to add a job to the queue, to consider.
+// d: the Applications data (stages, today), or null to add a job to consider: scored first ("Score it", score-first.js),
+// or straight to the queue.
 function addForm(d) {
   const queued = !d;
   const url = h("input", { type: "text", placeholder: "https://…" });
@@ -422,23 +423,45 @@ function addForm(d) {
   const stage = queued ? null : stageSelect("applied", d.stages);
   const f = queued ? null : trackFields({ applied_at: d.today });
   const msg = h("span", { class: "small error" });
-  const add = h("button", { class: "btn primary" }, queued ? "Add to the queue" : "Add");
-  add.onclick = async () => {
-    add.disabled = true; msg.textContent = "";
+  const add = h("button", { class: queued ? "btn" : "btn primary" }, queued ? "Add to the queue" : "Add");
+  const score = queued ? h("button", { class: "btn primary", title: "Save it and score it now, without queueing it: you decide after" },
+    icon("gauge", 14), "Score it") : null;
+  const save = async (button, status) => {
+    const buttons = [score, add].filter(Boolean), idle = [...button.childNodes];
+    buttons.forEach(b => { b.disabled = true; });
+    msg.textContent = "";
+    const stop = buttonBusy(button, button === score ? "Saving it…" : "Adding…", { usual: "posting" });  // a link is read here
     try {
       const r = await api("/api/add", { url: url.value, company: company.value, title: title.value, text: text.value,
-        status: queued ? "queued" : stage.value, ...(f ? f.values() : {}) });
-      confetti(add, { count: 60, power: .8 });
-      const said = `${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${r.read ? " (read from the link)" : ""}`;
+        status, ...(f ? f.values() : {}) });
+      stop(true);
+      const read = r.read ? " (read from the link)" : "";
+      let said;
+      if (button === score) {
+        said = `Saved ${r.company}: ${r.title}${read}. Not queued.`;
+        pinDeciding(r.key, "new");
+        scoreFirst(r.key);
+      } else {
+        confetti(button, { count: 60, power: .8 });
+        said = `${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${read}`;
+        stopDeciding(r.key);
+      }
       toast(said);
       if (!r.board_offer) return render();
       // Its company's board isn't watched: offer to watch it, here, until Done or No thanks
       fill(card, h("h3", {}, said), ...watchOffer(r.board_offer, () => render()));
-    } catch (e) { msg.textContent = e.message; add.disabled = false; }
+    } catch (e) {
+      stop();
+      button.replaceChildren(...idle);
+      msg.textContent = e.message;
+      buttons.forEach(b => { b.disabled = false; });
+    }
   };
+  if (score) score.onclick = () => save(score, "new");
+  add.onclick = () => save(add, queued ? "queued" : stage.value);
   const card = h("div", { class: "card" },
     h("h3", {}, queued ? "Add a job " : "Add an application ", h("span", { class: "hint" },
-      queued ? "you found somewhere else, to look at before applying: LinkedIn, a referral, a recruiter"
+      queued ? "you found somewhere else (LinkedIn, a referral, a recruiter): score it, then decide whether to queue it"
         : "for a job you found somewhere else: a referral, a recruiter, LinkedIn")),
     h("label", {}, "Link to the posting ", h("span", { class: "hint" }, "on its own is enough for a board jobwatch reads")), url,
     h("div", { class: "grid" },
@@ -446,7 +469,7 @@ function addForm(d) {
       stage ? h("div", {}, h("label", {}, "Stage"), stage) : null),
     h("label", {}, "The posting ", h("span", { class: "hint" }, "(optional)")), text,
     f ? f.el : null,
-    h("div", { class: "row actions" }, add, h("button", { class: "btn", onclick: () => card.remove() }, "Cancel"), msg));
+    h("div", { class: "row actions" }, score, add, h("button", { class: "btn", onclick: () => card.remove() }, "Cancel"), msg));
   setTimeout(() => url.focus(), 0);
   return card;
 }

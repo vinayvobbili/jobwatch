@@ -1,0 +1,28 @@
+/* "Score it": the jobs pinned at the top of Today until you queue or skip them (score-first.js) */
+.deciding-host { display: flex; flex-direction: column; }
+.card.decide-card { --stripe: var(--grad); border: 2px solid transparent; padding: 14px 20px 16px 22px;
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box;
+  box-shadow: var(--shadow-hover); }
+.dc-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 3px 11px; border-radius: 999px;
+  background: var(--grad); color: #fff; font-size: 12px; font-weight: 700; }
+.dc-head { display: flex; gap: 14px; align-items: flex-start; }
+.dc-head > .mono { flex: none; }
+.dc-id { flex: 1; min-width: 0; }
+.dc-id .title { font-weight: 700; font-size: 17px; }
+.dc-fit { flex: none; text-align: center; max-width: 220px; }
+.dc-fit .fitstats { justify-content: center; }
+.dc-summary { margin: 10px 0 0; }
+.dc-note { margin-top: 10px; color: var(--warn-text); }
+.dc-error { margin-top: 10px; }
+.dc-wait { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; }
+.dc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 26px; margin-top: 6px; }
+.dc-col h4 { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; color: var(--accent); }
+.dc-musts, .dc-screen { margin: 0; padding: 0; list-style: none; }
+.dc-musts li, .dc-screen li { margin: 4px 0; }
+.dc-screen .s-short b { color: var(--bad); }
+.dc-screen .s-check b { color: var(--warn-text); }
+.dc-screen .s-meets b { color: var(--good); }
+.dc-col .gaps.full .gaps-head { display: none; }  /* the column has its own heading */
+.dc-paste textarea { width: 100%; box-sizing: border-box; margin-top: 8px; }
+.dc-fix { margin-top: 10px; gap: 10px; flex-wrap: wrap; align-items: center; }
+.dc-foot { margin-top: 14px; gap: 10px; }

@@ -55,6 +55,7 @@ async function renderToday() {
 
 function drawTodayPage(d, state) {
   const addArea = h("div", {});  // the Add a job form, opened from the button beside Play brief
+  const deciding = decidingPanel();  // jobs added with "Score it", pinned until queued or skipped (score-first.js)
   let hidden = state.hidden, extraObj = state.extra, extraFailed = false;  // extraObj: the rest of each job's data, once it has come
   // (until it has, a card holds the places of its pay and advice: extraPending, see jobCard)
   const merge = ({ extraPending, ...j }) => extraObj ? (extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j)
@@ -200,9 +201,10 @@ function drawTodayPage(d, state) {
     const q = v.q.trim().toLowerCase();
     const through = (j, posted) => (!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) &&
       (!v.company || j.company === v.company) && quickNarrow(j, { ...v, posted });
-    let jobs = todayJobs.filter(j => through(j, v.posted));
+    const pool = todayJobs.filter(j => !isDeciding(j.key));  // a pinned one has its own card above the list
+    let jobs = pool.filter(j => through(j, v.posted));
     // How many only Posted within hides: every other filter lets them through.
-    const older = v.posted ? todayJobs.filter(j => through(j, 0)).length - jobs.length : 0;
+    const older = v.posted ? pool.filter(j => through(j, 0)).length - jobs.length : 0;
     const olderNote = older ? ` (${older} posted over ${dayCount(v.posted)} ago hidden)` : "";
     if (v.sort === "new") jobs = [...jobs].sort((a, b) => (a.age_days ?? 1e4) - (b.age_days ?? 1e4));
     if (v.sort === "pay") jobs = [...jobs].sort((a, b) => (payTop(b) ?? -1) - (payTop(a) ?? -1));
@@ -289,7 +291,7 @@ function drawTodayPage(d, state) {
         ? panel("Roles", roles) : null,
       panel("Companies", companies),
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, listSwitch(() => drawToday({ keepStaying: true })), todayActs(true, () => fill(addArea, addForm(null)))), addArea, briefBox(), hiddenNote, list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, listSwitch(() => drawToday({ keepStaying: true })), todayActs(true, () => fill(addArea, addForm(null)))), addArea, deciding, briefBox(), hiddenNote, list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
     checks = c; arrived = c.running ? 0 : newSince(d.checked, c); sayPip();

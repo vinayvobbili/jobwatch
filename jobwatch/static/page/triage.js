@@ -43,7 +43,7 @@ function todayActs(ready = true, addJob = null) {
   const triage = triageButton();
   triage.disabled = !ready;
   const add = h("button", { class: "btn add-job", type: "button", disabled: !ready, onclick: addJob,
-    title: "Found a job somewhere else? Add it with a link, or the company and the title, and it goes on your queue." },
+    title: "Found a job somewhere else? Add it with a link, or the company and the title: score it first, or queue it at once." },
     icon("plus", 13), "Add a job");
   // the refresh icon ("Check for new jobs") leads the row; it is one button for the page, moved in here each time Today draws
   const row = h("div", { class: "today-acts" }, fetchBtn, add, briefButton(), triage);

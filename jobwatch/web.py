@@ -2746,8 +2746,9 @@ class App:
     def post_add(self, body) -> dict:
         def run(cfg, store):
             status = body.get("status") or "applied"
-            if status not in ("queued", *STAGES):
-                raise ApiError(f"status must be queued or one of {', '.join(STAGES)}")
+            # new: saved to be looked at, not queued (Today's "Score it": a job already tracked keeps its status)
+            if status not in ("new", "queued", *STAGES):
+                raise ApiError(f"status must be new, queued or one of {', '.join(STAGES)}")
             try:
                 link = body.get("url") or ""
                 job, read = save_job(store, link, body.get("company") or watched_name(cfg, link),
@@ -3487,10 +3488,15 @@ class App:
             rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
             if (cached := store.score(job.key, rid)) and not cached.get("stale"):
                 return cached  # a stale one is scored again: pressing Score on it is the decision
+            if not job.description.strip():
+                raise ApiError("This job has no posting text to score. Paste the posting's text first.")
             # through score_entries, so the score is an Activity row like every other (it saved none before).
             # force: pressing Score is the person's choice, even for a closed posting (one call, on that one job)
-            done, errors = score_entries(cfg, store, [Entry(job, record, 0.0, [])], progress=lambda m: None,
-                                         by="page", force=True)
+            try:
+                done, errors = score_entries(cfg, store, [Entry(job, record, 0.0, [])], progress=lambda m: None,
+                                             by="page", force=True)
+            except ScoringUnavailable as e:  # no scorer that can run: its own words, not a crash
+                raise ApiError(str(e), HTTPStatus.BAD_GATEWAY) from None
             if not done:
                 raise ApiError(errors.get(job.key, "scoring failed"), HTTPStatus.BAD_GATEWAY)
             return store.score(job.key, rid)

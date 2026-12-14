@@ -132,6 +132,7 @@ function listenForEvents() {
     RESCORING.delete(d.key);
     RESCORE_HEARD.get(d.key)?.({ kind: "score", data: d });
     triageHeard?.(keys);
+    decidingHeard(keys);
     // A card on Today the score would drop stays, drawn again where it stands; the others are drawn as before.
     const held = keys.filter(k => stayHold(k, d.fit)), rest = keys.filter(k => !held.includes(k));
     held.forEach(stayRedraw);
@@ -160,6 +161,7 @@ function listenForEvents() {
     const said = d.asked ? `${d.error}. Try again, or pick another model` : `Scoring${again ? " again" : ""} failed: ${d.error}`;
     if (!heard) toast(said);
     cardNote(d.key, said, true);  // stays on the card: a toast is easy to miss
+    decidingHeard([d.key], said);
     // an unscored card now says why, and offers Score
     const failed = { unscored: { code: "failed", text: `Scoring failed: ${d.error}` } };
     redrawUnscored([d.key], { [d.key]: failed });
