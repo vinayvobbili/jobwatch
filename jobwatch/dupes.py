@@ -542,3 +542,11 @@ def pairs_text(found: list[Pair]) -> str:
     out.append(f"\n{strong} the same opening, {len(found) - strong} possibly (same title). Nothing was changed: skip "
                "the one you don't need with `jobwatch mark skipped <key>`.")
     return "\n".join(out)
+
+
+def excluded_company(job: Job, names: list[str]) -> str | None:
+    """Which of the names left out the job's company goes by (companies), as written; None if none."""
+    if not names:
+        return None
+    mine = companies(job)
+    return next((n for n in names if company_key(str(n)) in mine), None)
