@@ -138,8 +138,10 @@ function atsPanel(job, full = false) {
       const back = { add: "remove", confirm: "remove", ignore: "undo", gap: "undo" }[action];
       const done = (r.done || [r.did]).map(d => d.term || term);
       const already = r.already?.length ? ` (already on it: ${r.already.join(", ")})` : "";
-      const said_ = { add: done.length ? `Added ${done.join(", ")}: the resume was rebuilt${already}`
-          : `Already on the resume: ${(r.already || []).join(", ")}`, confirm: `Added ${term} in your words: the resume was rebuilt`,
+      const noted = (r.done || [r.did]).flatMap(d => [d.line?.note, d.line?.limit && `${d.term} limit: ${d.line.limit}`])
+        .filter(Boolean).map(x => ` · ${x}`).join("");
+      const said_ = { add: done.length ? `Added ${done.join(", ")}: the resume was rebuilt${already}${noted}`
+          : `Already on the resume: ${(r.already || []).join(", ")}`, confirm: `Added ${term} in your words: the resume was rebuilt${noted}`,
         ignore: `${term} no longer counts at this job`, gap: `${term} is marked a real gap`,
         remove: `Took ${term} off the resume`, undo: `${term} counts again` }[action];
       toast(said_, back ? async () => {
@@ -176,12 +178,12 @@ function atsPanel(job, full = false) {
     e.where ? h("b", {}, e.where + ": ") : null, e.text));
   const supported = m => {
     const row = h("div", { class: "ats-row" });
-    const add = h("button", { class: "btn primary", type: "button", title: `Put ${m.add} on the version's skills line and rebuild the PDF ` +
+    const add = h("button", { class: "btn primary", type: "button", title: `Put ${m.add} on the version's Key skills line and rebuild the PDF` +
       "(resume-kit; it stays within the page target or comes off again)" }, icon("plus", 13), `Add ${m.add}`);
     add.onclick = () => choose(add, row, "add", m.term, "", "Adding…");
     fill(row, h("div", { class: "ats-term" }, h("span", { class: "ats-miss" }, m.term), h("span", { class: "muted small" }, ATS_KIND[m.kind])),
       evidence(m),
-      m.plan ? h("div", { class: "ats-plan small" }, h("span", { class: "muted" }, "would print: "), m.plan.after) : null,
+      atsPlan(m),
       h("div", { class: "ats-acts" }, add, ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
     return row;
   };
@@ -196,7 +198,7 @@ function atsPanel(job, full = false) {
     const words = h("input", { type: "text", maxlength: 300, "aria-label": `Where and how ${m.term} is true of you`,
       placeholder: "If it's true of you: where and how, in your own words" });
     const yes = h("button", { class: "btn", type: "button", title: "Your words become the fact that backs it, and it goes on the " +
-      "version's skills line; nothing is added without them" }, "Add with my words");
+      "version's Key skills line; nothing is added without them" }, "Add with my words");
     yes.onclick = () => {
       if (words.value.trim().split(/\s+/).length < 3) { row.querySelector(".ats-err").textContent = "Say where and how, in a few words."; return words.focus(); }
       choose(yes, row, "confirm", m.add || m.term, words.value.trim(), "Adding…");

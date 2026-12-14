@@ -130,7 +130,12 @@ def test_confirmed_keywords_the_posting_asks_for_are_sent_to_the_version_and_nam
     monkeypatch.setattr(atsterms, "profile_of", lambda cfg: facts)
     atsterms.remember(store, "c1", "RAG", atsterms.GAP)
     r = tailor.tailor(cfg, store, "c1")
-    assert kit.asked == {"asked": ["Agent"], "off": ["RAG"]}  # the posting asks for agents, not Haskell
+    assert kit.asked["asked"] == ["Agent"] and kit.asked["off"] == ["RAG"]  # the posting asks for agents, not Haskell
+    assert set(kit.asked["must"]) <= {"Agent"}
+    (watchlist.parent / "terms.yaml").write_text("terms:\n  Agent: {said: a weekend build, limit: personal project}\n")
+    found = ats.check(cfg, store, "c1")
+    assert next(m for m in found["missing"] if m["add"] == "Agent")["limit"] == "personal project"
+    assert "limit: personal project" in ats.render(found)
     assert r["added"] == ["Agent"] and r["problems"] == []
     assert kit.verbs().index("auto-terms") < kit.verbs().index("build")
 

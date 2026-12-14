@@ -1,4 +1,13 @@
 "use strict";
+// What adding a missing keyword would print (resume-kit's Key skills line), and what that line would not say.
+function atsPlan(m) {
+  const p = m.plan || {};
+  return [m.plan ? h("div", { class: "ats-plan small" }, h("span", { class: "muted" }, "would print: "), p.after) : null,
+    p.note ? h("div", { class: "muted small" }, `Note: ${p.note}`) : null,
+    m.limit ? h("div", { class: "muted small" }, h("b", {}, `Limit: ${m.limit}. `),
+      "The line prints the keyword alone, so it is never added by itself.") : null];
+}
+
 // The keyword pass's "your facts show this, in other words" group (atsjudge.py): missing keywords no fact names in their
 // words, but a model read one of your facts as showing, quoting it. Each is a suggestion: one click adds it, that
 // fact being your confirmation; "Add all" adds the group. Nothing is added without a click, and "Not true of me" and
@@ -7,7 +16,7 @@
 function atsJudgedGroup(rows, by, p) {
   const one = m => {
     const row = h("div", { class: "ats-row" }), e = (m.evidence || [])[0] || {};
-    const add = h("button", { class: "btn primary", type: "button", title: `Put ${m.add} on the version's skills line and rebuild the ` +
+    const add = h("button", { class: "btn primary", type: "button", title: `Put ${m.add} on the version's Key skills line and rebuild the` +
       "PDF; this fact is kept as what confirms it (resume-kit; it stays within the page target or comes off again)" },
       icon("plus", 13), `Add ${m.add}`);
     add.onclick = () => p.choose(add, row, "add", m.term, "", "Adding…");
@@ -18,8 +27,8 @@ function atsJudgedGroup(rows, by, p) {
       h("div", { class: "ats-ev small" }, h("span", { class: "ats-how", title: `${by || "A model"} read this fact as showing it. ` +
         "Check it does: your click is the confirmation." }, "your fact"), e.where ? h("b", {}, e.where + ": ") : null,
         h("q", {}, e.text || "")),
-      m.plan ? h("div", { class: "ats-plan small" }, h("span", { class: "muted" }, "would print: "), m.plan.after) : null,
-      h("div", { class: "ats-acts" }, add, no, p.ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
+      atsPlan(m),
+      h("div", { class: "ats-acts" }, add, no,p.ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
     return row;
   };
   const all = rows.length > 1 ? h("button", { class: "btn", type: "button", title: "Add every keyword in this group, each confirmed " +

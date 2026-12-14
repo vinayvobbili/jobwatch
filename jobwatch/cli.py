@@ -3409,6 +3409,11 @@ def cmd_ats(args, cfg, store):
         print(f"\nAlready on the resume, so nothing to add: {', '.join(r['already'])}")
     if r.get("done") and args.format != "json":
         print(f"Added: {', '.join(d['term'] for d in r['done'])}")
+        for d in r["done"]:
+            line = d.get("line") or {}
+            for said in (line.get("note"), line.get("limit") and f"limit: {line['limit']}"):
+                if said:
+                    print(f"  {d['term']}: {said}")
 
 
 def cmd_followup(args, cfg, store):
@@ -5084,7 +5089,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "job (else your general resume)")
     p.add_argument("--add", action="append", metavar="TERM", help="a missing keyword your facts show (in its words, "
                    "or in others as a model judged them, the quoted fact confirming it): add it to the "
-                   "job's resume version (a skills line) and rebuild, within the page target; repeatable, as are "
+                   "job's resume version (its Key skills line) and rebuild, within the page target; repeatable, as are "
                    "--remove, --ignore, --gap and --undo")
     p.add_argument("--confirm", action="append", metavar="TERM", help="a missing keyword no fact was found to show, "
                    "which is true of you: give --said, your own words for where and how, then it is added as --add "

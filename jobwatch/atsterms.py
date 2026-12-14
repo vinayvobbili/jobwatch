@@ -6,7 +6,7 @@ is sorted into one of four, from your own files, with no model (and a fifth, jud
 
 - supported: a fact in your profile (resume-kit's profile.yaml) shows it, in the same words (one the version left
   out) or in other words (data/related.yaml: narrower work that implies it), or you confirmed it before (resume-kit's
-  terms.yaml). The fact is the evidence, and adding the keyword puts it on one of the version's skills lines and
+  terms.yaml). The fact is the evidence, and adding the keyword puts it on the version's "Key skills" line and
   rebuilds (tailor.add_term), still within the page target;
 - judged: no fact uses its words, but a model read one of your facts as showing it in other words, and quoted it
   (atsjudge.py, when a model answers). The quoted fact is the evidence; you add it with a click, as supported;

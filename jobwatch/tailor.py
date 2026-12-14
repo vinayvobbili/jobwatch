@@ -344,7 +344,7 @@ def add_term(cfg: Config, store: Store, key: str, term: str, near: str = "", sai
     The keyword must be true of the person: resume-kit refuses one nobody confirmed, and confirms it here only with
     what the person chose, the facts that show it (backed_by) or their own words (said). A rebuild that misses the
     page target or a fact check takes the keyword off again and rebuilds, and says so (TailorError). Returns what
-    tailor() does, with term and line ({line, before, after})."""
+    tailor() does, with term and line ({line, before, after}, and resume-kit's note and limit when it has them)."""
     argv = command(cfg.resume_kit)
     job, _ = store.find(key)
     versions: list[dict] | None = _versions(argv)
@@ -371,7 +371,8 @@ def add_term(cfg: Config, store: Store, key: str, term: str, near: str = "", sai
         why = "; ".join(r["problems"][:2]) or "the build failed"
         raise TailorError(f"{term} was taken off again: with it the resume missed its page target or a fact check "
                           f"({why}). Make room in the version (drop a bullet or a skills line), then add it again.")
-    return {**r, "term": term, "line": {k: line.get(k) for k in ("line", "before", "after")}}
+    return {**r, "term": term, "line": {k: line.get(k) for k in ("line", "before", "after")}
+            | {k: line[k] for k in ("note", "limit") if line.get(k)}}
 
 
 def remove_term(cfg: Config, store: Store, key: str, term: str) -> dict:

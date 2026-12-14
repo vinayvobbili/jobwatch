@@ -5,8 +5,10 @@
 - New: **the keywords you confirmed are added by themselves** to each resume tailored or rebuilt before you apply, when
   the posting asks for them; the result names them. One you took off, ignored or marked a gap stays off, and nothing
   unconfirmed is added. resume-kit judges each first (a model, else its patterns): only what the posting really asks
-  for, never a word of its equal-opportunity or legal notices, and only on a skills line it reads true on, never one
-  written as a sentence. Needs a resume-kit with `resume auto-terms` and that judgement.
+  for, never a word of its equal-opportunity or legal notices. They go on one "Key skills" line, the posting's
+  must-haves first and 8 at most, every other line printing as written; one true only in a limited way (a personal
+  project, coursework, familiarity) is never added by itself, and the keyword check names its limit. Needs a
+  resume-kit with `resume auto-terms` and that judgement.
 - Fix: `jobwatch ats KEY --add A --add B` with A already on the resume says so and adds the rest; before, it stopped
   at A with "A isn't one your facts show".
 - Fix: a gap line that trips a guardrail is no longer hard just for naming the word. A model reads it, so "Alpha, Beta

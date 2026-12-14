@@ -363,7 +363,9 @@ def _plans(cfg: Config, store: Store, job, missing: list[dict]) -> None:
         return
     for m in missing:
         if (p := plans.get(m["add"])) and not p.get("error"):
-            m["plan"] = {k: p[k] for k in ("line", "before", "after")}
+            m["plan"] = {k: p[k] for k in ("line", "before", "after", "note") if k in p}
+            if p.get("limit"):  # resume-kit's reading: the line prints the keyword alone
+                m["limit"] = p["limit"]
 
 
 _SHOWN = (atsterms.SUPPORTED, atsterms.JUDGED)  # missing from the resume's text, but your facts show it
@@ -413,6 +415,10 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     plain = ("term", "kind", "count")
     missing = [{**{k: r[k] for k in plain}, "sort": r["sort"], "add": r["add"], "evidence": r["evidence"]}
                for r in real if not r["found"]]
+    known = atsterms.confirmed(profile)
+    for m in missing:  # a limit you set shows even before the job has a version to plan on
+        if m["add"] and (limit := known.get(atsterms._key(m["add"]), {}).get("limit")):
+            m["limit"] = limit
     if plans and not resume:
         _plans(cfg, store, job, missing)
     result = {"key": job.key, "company": job.display_company, "title": job.title, "file": Path(path).name,
@@ -459,7 +465,7 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
     again (what check returns, with `did`):
 
     add      the check found it supported by your facts (by their words, or as a model judged them): confirm it from
-             the facts it showed and put it on the version's skills line, rebuilding the resume (tailor.add_term);
+             the facts it showed and put it on the version's Key skills line, rebuilding the resume (tailor.add_term);
     confirm  nothing in your files shows it and you say it is true: `said` is your own words for where and how, kept
              as the fact that backs it, then as add;
     remove   take it off the version again (it stays confirmed);
@@ -534,6 +540,15 @@ def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], 
     return {**(r or check(cfg, store, key)), "done": done, "already": already}
 
 
+def _plan_lines(m: dict) -> list[str]:
+    """What adding the keyword would print, and what that line would not say."""
+    p = m.get("plan") or {}
+    return [*([f"      would print: {p['after']}"] if p else []),
+            *([f"      note: {p['note']}"] if p.get("note") else []),
+            *([f"      limit: {m['limit']} (the line prints the keyword alone, so it is never added by itself)"]
+              if m.get("limit") else [])]
+
+
 def render(r: dict) -> str:
     """The check as the text `jobwatch ats` prints: x of y real keywords (and where it started), the hard requirements
     a form screens on, then each missing keyword by what to do about it."""
@@ -570,14 +585,14 @@ def render(r: dict) -> str:
         for m in sorts[atsterms.SUPPORTED]:
             out.append(f"  {m['term']}  ({label[m['kind']]}): adds {m['add']!r}")
             out += [f"      {e['how']}: {e['where'] + ': ' if e['where'] else ''}{e['text']}" for e in m["evidence"]]
-            if p := m.get("plan"):
-                out.append(f"      would print: {p['after']}")
+            out += _plan_lines(m)
     if sorts[atsterms.JUDGED]:
         out += ["", f"Missing, but your facts show it in other words (as {r.get('facts_by') or 'a model'} read them; "
                 "add it with that fact as your confirmation: `--add TERM`; `--gap TERM` if it isn't true of you):"]
         for m in sorts[atsterms.JUDGED]:
             out.append(f"  {m['term']}  ({label[m['kind']]}): adds {m['add']!r}")
             out += [f"      {e['where'] + ': ' if e['where'] else ''}\"{e['text']}\"" for e in m["evidence"]]
+            out += _plan_lines(m)
     if sorts[atsterms.ASK]:
         none = (f"no fact shows it, in its words or others (as {r['facts_by']} read them)" if r.get("facts_by")
                 else "no fact uses its words (no model checked for other wording)")

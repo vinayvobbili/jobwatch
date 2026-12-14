@@ -3,9 +3,10 @@
 tailor.tailor asks before each build of a resume not yet applied with: the posting is read as the ATS check reads it
 (a model, else the patterns), and each keyword that is one you confirmed (resume-kit's terms.yaml) goes to
 `resume auto-terms` as a candidate only: resume-kit judges each (a model, else its patterns) and adds one only when
-the posting really asks for it, outside its legal notices, on a skills line it reads true on; jobwatch adds nothing
-itself. What you ignored for this job or marked a
-gap is sent as `off`. Nothing you haven't confirmed is ever sent; resume-kit keeps off what you took off a version,
+the posting really asks for it, outside its legal notices, and none that is limited (a personal project, coursework,
+familiarity); they go on one "Key skills" line of the version, must-haves first. jobwatch adds nothing itself. What you
+ignored for this job or marked a gap is sent as `off`, and what the posting requires as `must`.
+Nothing you haven't confirmed is ever sent; resume-kit keeps off what you took off a version,
 and takes a term off again when the build misses its page target or a fact check.
 """
 
@@ -19,12 +20,12 @@ from .models import Job
 from .store import Store
 
 SAID = "Keywords added by themselves: "  # resume-kit's line in a build's output
-TIMEOUT = 240  # resume-kit asks a model whether each is asked for and where it reads true (its termjudge.py)
+TIMEOUT = 240  # resume-kit asks a model whether each is asked for and required (its termjudge.py)
 
 
-def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str]] | None:
-    """(the confirmed terms the posting asks for, the confirmed ones to keep off this job); None when you have
-    confirmed nothing."""
+def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str], list[str]] | None:
+    """(the confirmed terms the posting asks for, the confirmed ones to keep off this job, those asked for that it
+    requires); None when you have confirmed nothing."""
     known = atsterms.confirmed(atsterms.profile_of(cfg))
     if not known:
         return None
@@ -34,6 +35,7 @@ def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str]] |
     off = {k for k, v in known.items()
            if k in data["gaps"] or atsterms.ignored_here(data, job.key, v["term"], False)}
     asked: dict[str, str] = {}
+    must: set[str] = set()
     for row in ats.keywords(posting.title, posting.display_company, posting.description, read):
         names = row.get("members") or [row]
         hits = [k for n in names for k in (atsterms._key(n.get("as_written") or n["term"]), atsterms._key(n["term"]))
@@ -44,7 +46,10 @@ def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str]] |
             off.update(hits)
         else:
             asked[hits[0]] = known[hits[0]]["term"]
-    return [t for k, t in asked.items() if k not in off], sorted(known[k]["term"] for k in off)
+            if row["kind"] == "must":
+                must.add(hits[0])
+    return ([t for k, t in asked.items() if k not in off], sorted(known[k]["term"] for k in off),
+            [t for k, t in asked.items() if k in must and k not in off])
 
 
 def ask(cfg: Config, store: Store, job: Job, argv: list[str], name: str) -> None:
@@ -54,7 +59,7 @@ def ask(cfg: Config, store: Store, job: Job, argv: list[str], name: str) -> None
     if (got := wanted(cfg, store, job)) is None:
         return
     try:
-        _run([*argv, "auto-terms", name], TIMEOUT, stdin=json.dumps({"asked": got[0], "off": got[1]}))
+        _run([*argv, "auto-terms", name], TIMEOUT, stdin=json.dumps({"asked": got[0], "off": got[1], "must": got[2]}))
     except TailorError:
         pass
 
