@@ -343,7 +343,9 @@ read more. Settings → AI & fit scores → **What the scorer reads about you**,
   certifications. Never your name, contact details, or anything under a key that reads private, personal, family,
   immigration, pay, salary or notes. A line that trips a `forbidden` rule in the `guardrails.yaml` beside your
   profile is left out, so the scorer is never told a claim your own guardrails forbid. Lines the resume already says
-  are left out, and so is the shorter of two near copies.
+  are left out, and so is the shorter of two near copies. The keywords you confirmed are true of you (resume-kit's
+  `terms.yaml` beside the profile) are sent the same way, with your own words about one only when they name nothing
+  the resume and facts don't.
 - **+ Facts and story digest** (`resume_facts_stories`): and each story reduced to a resume-style line: its title,
   its skills, and one outcome sentence from its result. The digest is made by plain code, never a model.
   Parenthetical notes and quoted speech are removed first; then a title, tag or sentence is dropped when it trips a

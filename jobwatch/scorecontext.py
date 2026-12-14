@@ -13,7 +13,8 @@ back job after job. Two more settings send more, and nothing beyond them:
                          never a line that trips a `forbidden` rule of the guardrails beside the profile
                          (guardrails.yaml), so the scorer is never told a claim the profile itself forbids. A line the
                          resume already says word for word is left out, and so is a near copy of another fact, and
-                         one with a word in scoring.context_deny.
+                         one with a word in scoring.context_deny. The keywords you confirmed (terms.yaml beside the
+                         profile) go with them, under the same checks (termfacts.py).
   resume_facts_stories   and a STORY DIGEST: each story in your story file (stories:) reduced, with no model, to
                          resume-style claims: its title, the tags (skills) that pass, and one outcome sentence from
                          its result. Parenthetical notes and quoted speech are removed first. A title, tag or sentence
@@ -456,6 +457,10 @@ def build(cfg, mode: str | None = None) -> Context:
     if ctx.profile and not rules:
         ctx.notes.append("no guardrails.yaml beside the profile: facts are sent without forbidden-claim checks")
     ctx.facts, ctx.left = pick_facts(facts_from(profile), rules, ctx.resume, tuple(cfg.context_deny))
+    from . import termfacts
+
+    terms, left = termfacts.facts(ctx.profile, ctx.resume, ctx.facts, rules, tuple(cfg.context_deny))
+    ctx.facts, ctx.left = [*ctx.facts, *terms], [*ctx.left, *left]
     lines = [f"- {f.text}" for f in ctx.facts]
     if lines:
         text += ([""] if text else []) + [FACTS_HEADING, *lines]
@@ -518,7 +523,8 @@ def current(cfg, mode: str | None = None) -> Context:
     mode = mode or cfg.score_context
     profile = degrees.profile_file(cfg.path)
     key = (mode, str(cfg.path), tuple(cfg.context_deny), _stamp(cfg.resume), _stamp(profile),
-           _stamp(profile.parent / "guardrails.yaml" if profile else None), _stamp(cfg.stories),
+           _stamp(profile.parent / "guardrails.yaml" if profile else None),
+           _stamp(profile.parent / "terms.yaml" if profile else None), _stamp(cfg.stories),
            _stamp(candidatefacts.answers_file(cfg.path)))
     if key not in _BUILT:
         if len(_BUILT) > 32:
