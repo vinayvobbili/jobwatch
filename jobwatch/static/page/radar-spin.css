@@ -19,16 +19,27 @@ nav button.loading::after { width: 12px; height: 12px; }
 #updating i { width: 12px; height: 12px; color: var(--accent); }
 .btn.spin .ico > *, button.spin .ico > *, .scoring.spin .ico > * { visibility: hidden; }  /* the icon gives way */
 
-/* A score being worked out: two rings and the sweep, round a clear middle for the seconds */
+/* A score being worked out: a radar screen (rings, cross-hairs, a beam with a long trail and a blip that lights as the
+   beam passes it), round a clear middle for the seconds. The beam starts 200deg round from --radar-a, at 153deg, which
+   is where the blip sits. */
 .score-spin {
+  --hair: color-mix(in srgb, var(--accent) 75%, transparent);
   background:
-    radial-gradient(circle closest-side, transparent 0 68%, color-mix(in srgb, var(--accent) 55%, transparent) 70% 73%,
-      transparent 75% 93%, color-mix(in srgb, var(--accent) 45%, transparent) 95%),
-    conic-gradient(from var(--radar-a), transparent 0deg, color-mix(in srgb, var(--accent-2) 55%, transparent) 90deg,
-      var(--accent) 93deg 99deg, transparent 101deg);
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 67%, #000 69%);
-  mask: radial-gradient(circle closest-side, transparent 0 67%, #000 69%);
-  animation: radar-sweep 1.4s linear infinite; }
+    linear-gradient(90deg, transparent calc(50% - .75px), var(--hair) 0 calc(50% + .75px), transparent 0),
+    linear-gradient(0deg, transparent calc(50% - .75px), var(--hair) 0 calc(50% + .75px), transparent 0),
+    radial-gradient(circle closest-side, transparent 0 74%, var(--hair) 75% 78%, transparent 79% 92%,
+      var(--accent) 93%),
+    conic-gradient(from var(--radar-a), transparent 0deg, color-mix(in srgb, var(--accent-2) 12%, transparent) 50deg,
+      color-mix(in srgb, var(--accent-2) 70%, transparent) 190deg, var(--accent) 191deg 200deg, transparent 201deg),
+    color-mix(in srgb, var(--accent) 14%, transparent);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58%);
+  mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58%);
+  animation: radar-sweep 1.6s linear infinite; }
+.score-spin::after { content: ""; position: absolute; left: 68%; top: 85%; width: 13%; height: 13%;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fff 0 35%, var(--accent-2) 60%);
+  box-shadow: 0 0 5px 2px var(--accent-2); animation: radar-blip 1.6s linear infinite; }
+@keyframes radar-blip { 0% { opacity: 1; scale: 1.35; } 35% { opacity: .7; scale: 1; } 75%, 99% { opacity: .08; } }
 /* A ring being scored again: the sweep runs round its rim */
 .fitbox.rescoring .ring::after { border: 0;
   background: conic-gradient(from var(--radar-a), transparent 0deg,
@@ -50,6 +61,7 @@ nav button.loading::after { width: 12px; height: 12px; }
   .busy-spin, nav button.loading::after, #updating i, .btn.spin .ico, button.spin .ico, .scoring.spin .ico,
   .fitbox.rescoring .ring::after, .cd-wait-dot { animation: radar-pulse 2s ease-in-out infinite; }
   .radar-logo.checking .radar-sweep { animation: radar-pulse 2s ease-in-out infinite; }
-  .radar-logo .radar-trail, .radar-logo.checking .radar-trail { opacity: 0; transition: none; }
+  .score-spin::after { animation: none; }
+  .radar-logo .radar-trail,.radar-logo.checking .radar-trail { opacity: 0; transition: none; }
 }
 :root[data-animations="off"] .radar-logo .radar-trail { opacity: 0; }
