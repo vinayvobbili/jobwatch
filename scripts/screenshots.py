@@ -200,7 +200,7 @@ SETTINGS_OPEN = "for (const d of document.querySelectorAll('main details')) d.op
 
 
 def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES), full_page: bool = True,
-          reply: str = CANNED, tabs=TABS, pages: bool = False, widths=("standard",)) -> int:
+          reply: str = CANNED, tabs=TABS, pages: bool = False, widths=("standard",), band: bool = True) -> int:
     """Each of `tabs` in each theme and size (and each of `widths`, the page's Standard / Wide / Full setting), with
     the dialogs, forms and chats that open on those tabs.
     pages: each tab a screen at a time as well (see screens). Returns how many script errors and console errors
@@ -209,7 +209,7 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
     folder = config.expanduser().resolve().parent
     canned_chat(reply)
     found = 0
-    with serving(config) as url, sync_playwright() as p:
+    with serving(config, band=band) as url, sync_playwright() as p:
         browser = p.chromium.launch()
         for theme in themes:
             for size in sizes:
@@ -803,6 +803,8 @@ def main():
     ap.add_argument("--theme", choices=["light", "dark"], action="append")
     ap.add_argument("--size", choices=list(SIZES), action="append")
     ap.add_argument("--viewport", action="store_true", help="only the visible part, not the whole page")
+    ap.add_argument("--no-band", action="store_true", help="leave off the strip that says it's a demo or copy: "
+                    "for a store listing's screenshots (of made-up data only)")
     ap.add_argument("--tab", choices=ALL_TABS, action="append", help="only this tab (and what opens on it)")
     ap.add_argument("--pages", action="store_true", help="each tab a screen at a time too (TAB-THEME-SIZE-p1.png...)")
     ap.add_argument("--demo", action="store_true", help="the README demo video's scenes (scripts/demo)")
@@ -860,7 +862,7 @@ def main():
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for
     errors = shoot(args.config, args.out, tuple(args.theme or ("light", "dark")), sizes, full_page=not args.viewport,
                    reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages,
-                   widths=tuple(args.width or ("standard",)))
+                   widths=tuple(args.width or ("standard",)), band=not args.no_band)
     if args.strict and errors:
         print(f"{errors} page or console errors")
         return 1

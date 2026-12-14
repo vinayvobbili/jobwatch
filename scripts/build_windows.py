@@ -226,8 +226,9 @@ def python_and_jobwatch(stage: Path):
         run(["uv", "export", "--frozen", "--no-dev", "--extra", "score", "--no-emit-project", "--no-hashes",
              "--format", "requirements-txt", "-o", reqs], cwd=ROOT)
         site = py / "Lib" / "site-packages"
-        run(["uv", "pip", "install", "--python", sys.executable, "--target", site, "--no-compile",
-             "-r", reqs, f"{ROOT}[score]"], cwd=ROOT)
+        # the extra's packages are in the export already: jobwatch itself goes in plain, with no deps of its own
+        run(["uv", "pip", "install", "--python", sys.executable, "--target", site, "-r", reqs], cwd=ROOT)
+        run(["uv", "pip", "install", "--python", sys.executable, "--target", site, "--no-deps", ROOT], cwd=ROOT)
     for pth in py.glob("python3*._pth"):
         pth.write_text(with_site_packages(pth.read_text(encoding="utf-8")), encoding="utf-8")
     shutil.rmtree(site / "bin", ignore_errors=True)  # console scripts that name this build machine's Python
