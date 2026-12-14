@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform Engineer | Initech Careers</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 680px; margin: 24px auto; padding: 0 16px; }
+  .err { color: #b00; }
+  .footer { position: relative; display: inline-block; }
+  [data-automation-id="click_filter"] { position: absolute; inset: 0; cursor: pointer; }
+  [role="dialog"] { border: 1px solid #99a; border-radius: 8px; padding: 16px; }
+</style>
+</head>
+<body>
+<!-- An application's last steps, made up: one document, each step swapped in place. Review already thanks you
+     for your interest; Submit moves the address (no page load) to the candidate home and only then shows the
+     confirmation in a modal. ?error=1: the first Submit is refused. ?filter=1: a click_filter box lies over Submit.
+     ?quiet=1: Submit is followed by nothing that says it went through. -->
+<div data-automation-id="applyFlowPage" id="app">
+  <h2>My Information</h2>
+  <form action="#" novalidate>
+    <div><label for="first">First Name*</label> <input type="text" id="first" required></div>
+    <button type="button" data-automation-id="pageFooterNextButton" id="next">Save and Continue</button>
+  </form>
+</div>
+<script>
+const flags = new URLSearchParams(location.search);
+const app = document.getElementById('app');
+window.__submits = 0;
+let refused = false;
+
+function review() {
+  app.innerHTML = `<h2>Review</h2>
+    <p>Thank you for your interest in Initech. Check your answers before you send them.</p>
+    <div id="problem"></div>
+    <div class="footer"><button type="button" data-automation-id="pageFooterNextButton" id="send">Submit</button></div>`;
+  const send = document.getElementById('send');
+  send.addEventListener('click', submit);
+  if (flags.has('filter')) {
+    const cover = document.createElement('div');
+    cover.dataset.automationId = 'click_filter';
+    cover.setAttribute('role', 'button');
+    cover.setAttribute('aria-label', 'Submit');
+    cover.tabIndex = 0;
+    cover.addEventListener('click', () => send.click());
+    send.after(cover);
+  }
+}
+
+function submit() {
+  if (flags.has('error') && !refused) {
+    refused = true;
+    document.getElementById('problem').innerHTML = '<div role="alert" class="err">Error: accept the terms.</div>';
+    return;
+  }
+  window.__submits++;
+  if (flags.has('quiet')) {
+    app.innerHTML = '<p>Please wait.</p>';
+    return;
+  }
+  history.pushState({}, '', '/en-US/Careers/jobTasks/completed/application');
+  app.innerHTML = '<h2>Candidate Home</h2>';
+  setTimeout(() => app.insertAdjacentHTML('beforeend', `<div role="dialog" aria-modal="true">
+    <h3>Application Submitted</h3><p>Thank you</p><p>Process completed</p>
+    <p>Thank you for sending us your online submission.</p><button type="button">OK</button></div>`), 1200);
+}
+
+document.getElementById('next').addEventListener('click', review);
+</script>
+</body>
+</html>

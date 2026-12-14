@@ -26,7 +26,7 @@ def run_js(tmp_path, body: str):
 @needs_node
 def test_every_script_parses():
     """A syntax error in a content script gives a panel that never opens, with no test failing elsewhere."""
-    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js"):
+    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js"):
         r = subprocess.run(["node", "--check", str(EXT / name)], capture_output=True, text=True)
         assert r.returncode == 0, f"{name}: {r.stderr}"
 
@@ -378,6 +378,17 @@ const not = ['Apply for this job', 'Submit application', 'This field is required
 const labels = ['Submit', 'Submit application', 'Apply now', 'Next', 'Back', 'Add another', 'Upload resume'];
 console.log(JSON.stringify([done.map(JW.looksSubmitted), not.map(JW.looksSubmitted), labels.map(JW.isSubmitLabel)]));""")
     assert got == [[True] * 5, [False] * 4, [True, True, True, False, False, False, False]]
+
+
+@needs_node
+def test_a_thank_you_the_form_already_showed_is_not_its_confirmation(tmp_path):
+    got = run_js(tmp_path, """
+const review = 'Review. Thank you for your interest in Initech.';
+const before = JW.successPhrases(review);
+console.log(JSON.stringify([review, review + ' Error: accept the terms.',
+  review + ' Application Submitted', 'Candidate Home. Application Submitted. Thank you. Process completed.',
+].map((now) => JW.newConfirmation(before, now))));""")
+    assert got == [False, False, True, True]
 
 
 @needs_node

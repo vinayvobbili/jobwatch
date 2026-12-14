@@ -1586,27 +1586,32 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     const now = Date.now();
     if (now - lastCapture < 1500) return;
     lastCapture = now;
-    const before = JW.looksSubmitted(document.body.innerText);
-    tell({ type: 'captured', ...sending(), info: info(), frame: location.href });
+    const before = JW.successPhrases(document.body.innerText);
+    tell({ type: 'captured', before, ...sending(), info: info(), frame: location.href });
     poll(before);
   }
 
   /** A multi-step form moving on: what this step holds is kept too, since it leaves the page. */
   function keepStep() {
     if (!alive()) return standDown();
+    watcher++; // moving on: the last Submit didn't send it, and what a later step says is not its confirmation
+    polling = false;
     tell({ type: 'captured', step: true, ...sending(), info: info(), frame: location.href });
   }
 
   // A page that shows its thank-you in place (no navigation): watch for it after each submit, one watcher at a time.
   let polling = false;
+  let watcher = 0; // which watcher counts: a Next press retires it
 
   async function poll(before) {
-    if (before || polling) return;
+    if (polling) return;
     polling = true;
+    const mine = ++watcher;
     for (let i = 0; i < 120; i++) {
       await wait(1000);
+      if (mine !== watcher) return;
       if (!alive()) break;
-      if (JW.looksSubmitted(document.body.innerText) && !currentErrors()) {
+      if (JW.newConfirmation(before, document.body.innerText) && !currentErrors()) {
         tell({ type: 'looksSubmitted' });
         break;
       }
@@ -1614,8 +1619,11 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     polling = false;
   }
 
+  /** A button's words. A box laid over a button (a click_filter) has none but its aria-label. */
+  const labelOf = (el) => (el.tagName === 'INPUT' && el.value) || el.textContent.trim() || el.getAttribute('aria-label') || '';
+
   function isSubmitControl(el) {
-    const label = el.value && el.tagName === 'INPUT' ? el.value : el.textContent;
+    const label = labelOf(el);
     if (JW.isSubmitLabel(label)) return true;
     return (el.type === 'submit' && (el.tagName !== 'BUTTON' || el.hasAttribute('type'))) && !/\b(next|continue|back|previous|upload|add|attach|save)\b/i.test(label);
   }
@@ -1632,7 +1640,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     if (!b) return;
     if (![...registry.values()].some((reg) => reg.els.includes(b))) pressed = { at: Date.now(), el: b };
     if (isSubmitControl(b)) capture();
-    else if (/\b(next|continue)\b/i.test(b.value || b.textContent)) keepStep();
+    else if (/\b(next|continue)\b/i.test(labelOf(b))) keepStep();
   }
 
   function onKey(e) {

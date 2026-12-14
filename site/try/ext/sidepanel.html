@@ -8,6 +8,7 @@
     <title>jobwatch</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="pip.css" />
+    <link rel="stylesheet" href="panel-unsure.css" />
     <style>
       html, body { height: 100%; }
       body { display: flex; flex-direction: column; min-width: 280px; overflow: hidden; }
@@ -327,12 +328,14 @@
     </header>
     <div id="where"></div>
     <section id="recorded" role="status" hidden></section>
+    <section id="unsure" role="status" hidden></section>
     <main id="view"></main>
     <script src="logic.js"></script>
     <script src="../panel-bg.js"></script>
     <script src="auto-read.js"></script>
     <script src="look.js"></script>
     <script src="pip.js"></script>
+    <script src="panel-unsure.js"></script>
     <script src="sidepanel.js"></script>
   </body>
 </html>

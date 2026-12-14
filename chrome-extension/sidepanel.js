@@ -1646,6 +1646,7 @@
   }
 
   async function showRecorded() {
+    JWUnsure.follow(tabId);
     const got = tabId ? (await chrome.storage.session.get(recordedKey()))[recordedKey()] : null;
     recordedCard(got);
   }

@@ -168,7 +168,8 @@ async function handle(msg, tabId, sender) {
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
     case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
-    case 'looksSubmitted': return record(tabId);
+    case 'looksSubmitted':
+    case 'markSubmitted': return record(tabId); // the panel's "Mark as applied" (panel-unsure.js)
     case 'formChanged': // for the side panel, which hears these straight from the content script
     case 'suggestion':
     case 'answered': return {};
@@ -1015,8 +1016,15 @@ async function captured(tabId, msg, sender) {
   const key = pendingKey(tabId);
   const now = { url, info: msg.info || {} };
   const had = (await chrome.storage.session.get(key))[key];
-  const earlier = had && Date.now() - had.at < PENDING_MAX_MS && JW.sameForm(had, now) ? had : {};
-  const pending = { ...now, ...JW.mergeSent(earlier, msg), submitted: !!earlier.submitted || !msg.step, at: Date.now() };
+  const fresh = had && Date.now() - had.at < PENDING_MAX_MS;
+  const earlier = fresh && JW.sameForm(had, now) ? had : {};
+  // a "Continue" on the page a Submit led to is not a step of another form: what was sent stays as it was
+  if (msg.step && fresh && had.submitted && !JW.sameForm(had, now)) return;
+  const pending = {
+    ...now, ...JW.mergeSent(earlier, msg), submitted: !!earlier.submitted || !msg.step, at: Date.now(),
+    before: msg.step ? earlier.before : msg.before, // the thank-you phrases the page already had at Submit
+    pressedAt: msg.step ? earlier.pressedAt : Date.now(), // the panel asks "Did you submit?" some seconds after
+  };
   try {
     await chrome.storage.session.set({ [key]: pending });
   } catch { // too big for the extension's storage: the files are named, not copied
@@ -1104,7 +1112,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
         return { text: document.body ? document.body.innerText : '', errors };
       },
     });
-    seen = results.some((r) => r.result && JW.looksSubmitted(r.result.text) && !r.result.errors);
+    // at the form's own address only a phrase it didn't have at Submit counts
+    const url = (await chrome.tabs.get(tabId).catch(() => ({}))).url || '';
+    const moved = url.split(/[?#]/)[0] !== pending.url.split(/[?#]/)[0];
+    seen = results.some((r) => r.result && !r.result.errors
+      && (moved ? JW.looksSubmitted(r.result.text) : JW.newConfirmation(pending.before, r.result.text)));
   } catch {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     seen = !!tab && JW.looksSubmitted(`${tab.title || ''} ${(tab.url || '').replace(/[/_-]+/g, ' ')}`);

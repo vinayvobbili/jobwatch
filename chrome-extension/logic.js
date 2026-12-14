@@ -1110,6 +1110,19 @@
     return SUCCESS.test(normalize(text));
   }
 
+  /** Each confirmation phrase in the text with how often it shows: taken as Submit is pressed, since a form's last
+   * step may already say "thank you for your interest". */
+  function successPhrases(text) {
+    const out = {};
+    for (const [phrase] of normalize(text).matchAll(new RegExp(SUCCESS.source, 'g'))) out[phrase] = (out[phrase] || 0) + 1;
+    return out;
+  }
+
+  /** Whether the page says it went through: a phrase it didn't show (as often) when Submit was pressed (`before`). */
+  function newConfirmation(before, text) {
+    return Object.entries(successPhrases(text)).some(([phrase, n]) => n > ((before || {})[phrase] || 0));
+  }
+
   /** A button that would send the form (not Next, Back or Upload). */
   function isSubmitLabel(text) {
     return /^(submit( application)?|apply|send application|apply now|complete application)$/.test(normalize(text));
@@ -1537,7 +1550,7 @@
   }
 
   const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

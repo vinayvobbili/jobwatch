@@ -690,6 +690,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| Unreleased | 2026-12-14 | A submitted application is recorded when the form's last step already thanked the applicant: only a confirmation the page did not show at the press of Submit counts (`page.js`, `logic.js`, `background.js`). A box laid over a button is read by its `aria-label`. When nothing confirms a Submit, the panel asks "Did you submit?" with **Mark as applied** and **Not yet** (`panel-unsure.js`, `panel-unsure.css`). **No new permission, host permission, content script or data type.** | Not submitted |
 | 0.16.0 | 2026-12-12 (manifest only) | The jobwatch 0.16.0 release moved the manifest; the extension's code is 0.15.3's. Not submitted. | Not submitted |
 | 0.15.3 | 2026-12-10 | Upload: `dist/jobwatch-extension-0.15.3.zip`. See "What's new (0.15.3)". Carries 0.15.2's security fixes (hidden fields and frames, a Submit counts only from the user's own press). **No new permission, host permission, content script or data type.** | Submitted, in review |
 | 0.15.1 | 2026-12-06 | 0.14.4 plus Read posting reading only a tab jobwatch opened (0.15.0) and the cover letter as a PDF (0.15.1). | Published (approved and live 2026-12-06) |

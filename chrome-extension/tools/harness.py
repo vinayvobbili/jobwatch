@@ -36,6 +36,7 @@ ROUTES = [
     (r"^/hostile$", "hostile.html"),  # a page that hides questions and fakes a Submit (careers.initech.example)
     (r"^/hostile-frame$", "hostile-frame.html"),  # the see-through frame it holds, from another site
     (r"^/initech/j/\w+/apply/?$", "workable.html"),
+    (r"^/.+_JR-123-1/apply/applyManually$", "apply-steps.html"),  # a whole application, step by step
     (r"^/.+/apply/applyManually$", "workday.html"),  # Workday's My Experience step
     (r"^/initech/jobs/\d+$", "greenhouse.html"),
     (r"^/embed/job_app$", "greenhouse.html"),
