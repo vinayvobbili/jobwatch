@@ -14,8 +14,9 @@ none of its own), one per requirement (a gap string joined with " · " is split 
 - the scorer's tier, matched to the gap by the requirement's wording. A score made before the scorer tiered, or by an
   edited prompt that doesn't ask, has none: such a gap is left untiered and the page shows it as it always did.
 - your guardrails (guardrails.yaml beside the profile: resume-kit's `forbidden` rules, the claims you never make).
-  A gap that trips one is always hard, whatever the scorer said and even in an old score: the check is code, not the
-  model's judgment, and it runs when the score is read, so a rule added later applies at once.
+  A gap that trips one is hard, whatever the scorer said and even in an old score, unless a model read the line and
+  found it can be met without that claim ("Anthropic, OpenAI or AWS Bedrock": see gapjudge.py). With no model, or
+  none asked yet, the pattern decides. It runs when the score is read, so a rule added later applies at once.
 
 Nothing here changes a score, its must-haves or any verdict.
 """
@@ -25,6 +26,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .gapjudge import key, tripped
 from .gaplist import gap_items, split_gap
 
 # what score.soft_gaps adds after a requirement: "(must-have, missing)", "(nice to have, partly)"
@@ -61,12 +63,13 @@ def _requirement_tiers(fit: dict) -> dict[str, dict]:
     return {_norm(r.get("requirement", "")): r for r in fit.get("requirements") or [] if r.get("tier") in TIERS}
 
 
-def tiers(fit: dict | None, rules: tuple = ()) -> list[dict]:
-    """[{gap, tier, covered_by?}] for the gaps of `fit` that have a tier (see the module's doc), in the gaps' order."""
+def tiers(fit: dict | None, rules: tuple = (), judged: dict[str, bool] | None = None) -> list[dict]:
+    """[{gap, tier, covered_by?}] for the gaps of `fit` that have a tier (see the module's doc), in the gaps' order.
+    judged: gapjudge.load's answers on the lines that trip a guardrail."""
     if not fit:
         return []
     from .score import soft_gaps
-    from .scorecontext import _norm, _trips
+    from .scorecontext import _norm
 
     rows = _requirement_tiers(fit)
     out, seen = [], set()
@@ -75,7 +78,8 @@ def tiers(fit: dict | None, rules: tuple = ()) -> list[dict]:
             if part in seen:
                 continue
             seen.add(part)
-            if rules and _trips(part, list(rules)):
+            hits = tripped(part, rules) if rules else []
+            if hits and (judged or {}).get(key(part, hits)) is not False:
                 out.append({"gap": part, "tier": "hard", "covered_by": GUARDRAIL_WHY})
                 continue
             row = rows.get(_norm(part)) or rows.get(_norm(_SOFT_SUFFIX.sub("", part)))
@@ -87,9 +91,9 @@ def tiers(fit: dict | None, rules: tuple = ()) -> list[dict]:
     return out
 
 
-def annotate(fit: dict | None, rules: tuple = ()) -> dict | None:
+def annotate(fit: dict | None, rules: tuple = (), judged: dict[str, bool] | None = None) -> dict | None:
     """The fit with its gap tiers under "gap_tiers"; the fit itself when no gap has one."""
-    if found := tiers(fit, rules):
+    if found := tiers(fit, rules, judged):
         return {**fit, "gap_tiers": found}
     return fit
 

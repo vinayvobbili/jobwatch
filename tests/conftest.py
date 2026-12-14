@@ -352,6 +352,12 @@ def no_model_reads_ats_keywords(monkeypatch):
     def no_judge(cfg, terms, facts):
         raise atsai.NoModel("no model in tests")
     monkeypatch.setattr(atsjudge, "ask", no_judge)
+    # Nor one reading a gap line that trips a guardrail (tests/test_gapjudge.py fakes it).
+    from jobwatch import gapjudge
+
+    def no_gaps(cfg, content):
+        raise atsai.NoModel("no model in tests")
+    monkeypatch.setattr(gapjudge, "ask", no_gaps)
 
 
 @pytest.fixture(autouse=True)

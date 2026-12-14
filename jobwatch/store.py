@@ -14,7 +14,19 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import actjobs, copymark, gaptier, linkedin, origin, quotedrop, rounds, scorestate, softtraits, storyfit
+from . import (
+    actjobs,
+    copymark,
+    gapjudge,
+    gaptier,
+    linkedin,
+    origin,
+    quotedrop,
+    rounds,
+    scorestate,
+    softtraits,
+    storyfit,
+)
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
 from .models import Job, shown_company
@@ -581,10 +593,12 @@ class Scores(Mapping):
 
     def __init__(self, raw: dict[str, tuple[str, str]] | None = None, education: tuple = (), resume: str = "",
                  kept: dict[str, str] | None = None, marks: dict[str, tuple[str, str]] | None = None,
-                 evidence: dict[str, str] | None = None, story_fit: bool = False, gap_rules: tuple = ()):
+                 evidence: dict[str, str] | None = None, story_fit: bool = False, gap_rules: tuple = (),
+                 gap_judged: dict[str, bool] | None = None):
         self._raw = raw or {}  # key -> (result JSON, the resume id it was made under)
         self._education = education  # degrees.reconcile's: met degree requirements leave the gaps
         self._gap_rules = gap_rules  # gaptier.annotate's: the guardrails that make a gap hard
+        self._gap_judged = gap_judged or {}  # gapjudge.load's: what a model said of a tripping gap
         self._current = resume_family(resume) if resume else ""
         self._kept, self._marks = kept or {}, marks or {}
         self._evidence, self._story_fit = evidence or {}, story_fit  # storyfit.annotate's: key -> evidence JSON
@@ -592,7 +606,8 @@ class Scores(Mapping):
     def __getitem__(self, key: str) -> dict:
         text, rid = self._raw[key]
         fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(json.loads(text))),
-                                                         self._education), self._gap_rules), rid,
+                                                         self._education), self._gap_rules,
+                                                self._gap_judged), rid,
                               self._current, self._kept, self._marks.get(key))
         ev = self._evidence.get(key)
         return storyfit.annotate(fit, json.loads(ev), self._story_fit) if ev else fit
@@ -2261,7 +2276,8 @@ class Store:
         if not row:
             return None
         fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(
-                                  json.loads(row["result"]))), self.education), self.gap_rules),
+                                  json.loads(row["result"]))), self.education), self.gap_rules,
+                                  gapjudge.load(self.path) if self.gap_rules else None),
                               row["resume"], resume_family(resume), scorestate.kept_map(self.db),
                               scorestate.marks(self.db, [key]).get(key))
         ev = self._story_evidence([key]).get(key)
@@ -2271,7 +2287,7 @@ class Store:
         """Every job's newest fit score by job key, one query for a whole list of jobs (see score)."""
         return Scores({r["key"]: (r["result"], r["resume"]) for r in self.newest_scores()}, self.education, resume,
                       scorestate.kept_map(self.db), scorestate.marks(self.db), self._story_evidence(),
-                      self.story_fit, self.gap_rules)
+                      self.story_fit, self.gap_rules, gapjudge.load(self.path) if self.gap_rules else None)
 
     def _story_evidence(self, keys: list[str] | None = None) -> dict[str, str]:
         """The stored story evidence (storyfit.check) by job key, as JSON text: of these jobs, or of every job."""

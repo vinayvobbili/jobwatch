@@ -24,6 +24,7 @@ from . import (
     estimate,
     failures,
     filltext,
+    gapjudge,
     jobpass,
     lca,
     levels,
@@ -2123,6 +2124,7 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
             e.fit = brief(reconcile(softtraits.reconcile(quotedrop.reconcile(fit)), cfg.education))
         elif e.job.key in errors and not _only_limit(errors[e.job.key]):
             store.save_score_failure(e.job.key, rid, cfg.score_model, errors[e.job.key])
+    gapjudge.after_scoring(cfg, store, [e.job.key for e in entries if e.job.key in results], rid, progress)
     if entries:
         text, ok, lines = _scored_text(entries, results, errors, batch, asked)
         strong = [e for e in entries if (results.get(e.job.key) or {}).get("score", 0) >= STRONG_FIT]

@@ -65,6 +65,7 @@ from . import (
     estimate,
     filltext,
     followup,
+    gapjudge,
     gaptier,
     ics,
     inbox,
@@ -1381,6 +1382,21 @@ def _closed_saved(store):
               "a local or agy score costs nothing per call).")
 
 
+def _judge_gaps(cfg, store):
+    """`scores --judge-gaps`: a model reads each stored score's gap lines that trip a guardrail (gapjudge.py)."""
+    if not cfg.gap_rules:
+        print("No guardrails beside your profile (guardrails.yaml), so no gap is checked against them.")
+        return
+    fits = list(store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)).values())
+    asked, answered = gapjudge.judge(cfg, store.path, fits)
+    if not asked:
+        print("Nothing new to check: every gap line that trips a guardrail has its answer.")
+        return
+    print(f"Checked {answered} of {plural(asked, 'gap line')} that trip a guardrail. No fit score changed.")
+    if answered < asked:
+        print("The rest had no answer from a model: they stay hard gaps until the next check.")
+
+
 STORY_TOP = 10
 
 
@@ -1468,6 +1484,8 @@ def cmd_scores(args, cfg, store):
             print(scorecontext.render(ctx))
     elif args.story_check:
         _story_check(args, cfg, store)
+    elif args.judge_gaps:
+        _judge_gaps(cfg, store)
     elif stale_by:
         _stale_by(args, cfg, store)
     elif args.stale:
@@ -4341,6 +4359,9 @@ def build_parser() -> argparse.ArgumentParser:
                       help="check the gaps fit scores found against your stories, on this computer only (a dry run "
                       "unless --apply): how many jobs your stories would cover gaps for, the top 10 by change. "
                       "Scores are never changed")
+    what.add_argument("--judge-gaps", action="store_true",
+                      help="have a model read each gap line that trips a guardrail, so a list like \"A, B or C\" isn't "
+                      "a hard gap for the one you never claim (new scores are checked as they are made)")
     what.add_argument("--show-context", action="store_true",
                       help="print exactly what the fit scorer is sent about you (scoring.context: the resume text, and "
                       "the profile facts and story digest when on), with its size in tokens and what was left out "
