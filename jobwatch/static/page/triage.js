@@ -225,6 +225,7 @@ function openTriage(opener) {
     if (st.done.get(job.key) === to) { step(1); return; }
     const made = await deckMark(st, job, to, () => draw(false));
     if (!made) { talk(triageSay("error")); draw(false); return; }
+    if (to === "queued") refreshSiblings(job, jobs.map(live)).then(changed => changed.length && shade.isConnected && draw(false));
     toast(`${to === "queued" ? "📌 Queued" : "Skipped"}: ${job.title}` + (made.warning ? `. ${made.warning}` : ""),
       () => undo(made.entry), TONES[to], "Undo", 8000);
     const said = triageSay(to, st.done.size, jobs.length);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: **one queued role holds the rest of that company.** Its other cards say "Hold off" with Snooze instead of
+  "Queue it", as soon as you queue it. The queued role itself still says to go ahead.
 - Fix: a resume version you wrote by hand under a company's short name ("Initech — Data Engineer" for Initech Financial
   Group) is now the job's own, so no second draft is made beside it. `jobwatch resume-score` never scores another
   resume than the one kept with the job, and says which file it read.

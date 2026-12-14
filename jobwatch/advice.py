@@ -168,6 +168,10 @@ class History:
         says close: its posting is gone, or no news for quiet.long days) doesn't count: many never answer."""
         return sum(1 for key, _, status in self._at(entry) if status in IN_PLAY and key not in self.gone)
 
+    def queued(self, entry: Entry) -> int:
+        """Other roles at the company waiting in your queue, their postings not gone (see in_play)."""
+        return sum(1 for key, _, status in self._at(entry) if status == "queued" and key not in self.gone)
+
     def in_flight(self, entry: Entry) -> list[str]:
         """The statuses of the applications in progress at the company (applied, screening, interviewing, an
         offer), one each; one that's likely closed (see in_play) doesn't count. Queued roles aren't in flight."""
@@ -318,8 +322,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
     reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves missing, not a close match,
     or an opening you applied to that was posted again); hold off (the card offers Snooze) when
-    other roles at the company are already queued or in progress, or one is at screening or past it (ask the
-    recruiter there instead, and earlier rejections there don't count as turned down); go ahead (queue it from
+    another role at the company is queued and this one isn't, when BUSY or more are queued or in progress, or one is
+    at screening or past it (ask the recruiter there instead, and earlier rejections there don't count as turned
+    down); go ahead (queue it from
     Today, apply once queued), or go ahead as a stretch when must-haves are missing or the fit is only fair. None
     while the job has no fit score and nothing else to go on."""
     fit, company = entry.fit, entry.job.display_company
@@ -353,8 +358,13 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if stage := history.talking(entry):  # a live process there: ask about this role in it, not cold
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
                                         f"there about this one instead of applying cold, or {later}"}
+    # nothing speaks for it: on-site elsewhere, no score, nobody there to ask
+    nowhere = "place" in why and said.action == "skip" and score is None and not entry.contacts
+    # one role queued there is enough to hold the rest; the queued ones themselves go ahead
+    if not nowhere and (entry.record or {}).get("status") != "queued" and (n := history.queued(entry)):
+        return {"call": "hold", "text": f"Hold off: you have {plural(n, 'role')} queued at {company}; {later}"}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
-        if score is None and not entry.contacts:  # nothing speaks for it: no score, nobody there to ask
+        if nowhere:
             return {"call": "skip", "text": f"Skip it: {why['place']}."}
         # The fit ring is about skills, the place is a separate check: with a score on the card, say that, so
         # "stretch" never reads as a second opinion on a 100.

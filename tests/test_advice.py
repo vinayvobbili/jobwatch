@@ -155,19 +155,42 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
     assert call(entry(job())) is None  # no score and nothing to go on
     # Two other roles queued or in progress at the company: hold off, however good this one looks. Not a skip: it
     # turns back once one of those is settled.
-    save_job(store, company="Globex", title="Engineer 1", status="queued")
+    queued = save_job(store, company="Globex", title="Engineer 1", status="queued")[0]
     settles = save_job(store, company="Globex", title="Engineer 2", status="screening")[0]
     assert call(entry(job(**paid), fit(90, 4, 4))) == {
         "call": "hold", "text": "Hold off: 2 other roles at Globex already queued or applied to; snooze it, don't "
                                 "skip: it comes back to your queue once those are settled, or in 3 weeks."}
     # Many never answer: one with no news for quiet.long days (45) is likely closed and no longer holds it.
     later = date.today() + timedelta(days=cfg.quiet.long)
+    assert "1 role queued" in call(entry(job(**paid), fit(90, 4, 4)), History(store, later, cfg.quiet))["text"]
+    assert "2 other roles" in call(entry(job(**paid), fit(90, 4, 4)),
+                                   History(store, later - timedelta(days=1), cfg.quiet))["text"]
+    store.set_status([queued.key], "skipped")
     assert call(entry(job(**paid), fit(90, 4, 4)), History(store, later, cfg.quiet))["call"] == "apply"
-    assert call(entry(job(**paid), fit(90, 4, 4)), History(store, later - timedelta(days=1), cfg.quiet))["call"] \
-        == "hold"
     store.set_status([settles.key], "rejected")
     assert call(entry(job(**paid), fit(90, 4, 4)))["call"] == "apply"
     assert call(entry(job(company="Initech", **paid), fit(90, 4, 4)))["call"] == "apply"
+    store.close()
+
+
+def test_one_queued_role_holds_the_others_at_that_company(watchlist):
+    """One role queued at Initech left its other cards saying "Queue it": they hold off, with something to snooze
+    for. The queued one itself goes ahead, and one gone with its posting holds nothing."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    queued = save_job(store, company="Initech", title="Engineer 1", status="queued")[0]
+
+    def call(status="new", key=None):
+        e, history = entry(job(company="Initech", high=260000), fit(90, 4, 4), status=status), History(store)
+        return verdict(e, history, advise(cfg, e, history))
+
+    assert call() == {
+        "call": "hold", "text": "Hold off: you have 1 role queued at Initech; snooze it, don't skip: it comes back "
+                                "to your queue once those are settled, or in 3 weeks."}
+    assert call("queued")["call"] == "apply"
+    assert [a["key"] for a in store.waiting_on(job(company="Initech"))] == [queued.key]
+    store.set_closed(queued.key, True)
+    assert call()["call"] == "apply"
     store.close()
 
 

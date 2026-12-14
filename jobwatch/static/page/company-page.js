@@ -42,6 +42,8 @@ function companyCard(j, i, c) {
     j.status = to;
     j.follow_up = r.follow_up;
     refreshQueueCount();
+    refreshSiblings(j, c.jobs).then(changed => changed.forEach(x =>
+      document.getElementById("job-" + x.key)?.replaceWith(companyCard(x, c.jobs.indexOf(x), c))));
     return r;
   };
   const act = async (status, label) => {

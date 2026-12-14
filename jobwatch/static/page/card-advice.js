@@ -51,6 +51,14 @@ const whyRow = job => whyList(job, whyPoints(job)) || noAdvice(job);
 async function fetchAdvice(keys) {
   try { return (await api("/api/advice", { keys })).advice || {}; } catch { return {}; }
 }
+// Queuing a role (or taking that back) changes what the company's other cards say (hold off, with Snooze): ask for them
+// again and set the answers on `jobs`. Returns those cards' jobs, [] when there are none to draw again.
+async function refreshSiblings(job, jobs) {
+  const others = jobs.filter(j => j.key !== job.key && j.company === job.company);
+  if (!others.length) return [];
+  const said = await fetchAdvice(others.map(j => j.key));
+  return others.filter(j => said[j.key] && Object.assign(j, said[j.key]));
+}
 function showAdvice(said) {
   for (const [key, a] of Object.entries(said)) {
     const j = { ...(typeof todayJobs !== "undefined" && todayJobs.find(x => x.key === key)), key, ...a };  // its status says if the bottom line shows

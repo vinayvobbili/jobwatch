@@ -65,6 +65,7 @@ async function mark(job, status, note, label, undoStatus) {
     todayJobs = todayJobs.filter(j => j.key !== job.key);
     if (todayJobs.length && !main.querySelector(JOB_ROWS)) drawToday();
     else sayToday();  // (one card fewer, or none left)
+    if (status === "queued") refreshSiblings(job, todayJobs).then(changed => changed.length && drawToday({ keepStaying: true }));
   }
   if (tab === "queue") {
     queueJobs = queueJobs.filter(j => j.key !== job.key);

@@ -3092,14 +3092,15 @@ class App:
 
     def _advice_now(self, cfg, store, found: list[tuple], pay: dict[str, dict], wait_for_pay: bool = False
                     ) -> dict[str, dict]:
-        """{key: {"advice", "verdict", "why_points"}} for these (job, record) pairs as their cards should read now, from
-        the fit the cards show: the job's newest score, flagged when it's stale (see scorestate). A job applied to or
-        further is past advice (all null). wait_for_pay: leave out a job whose expected pay is still being looked up
-        (asked again then)."""
+        """{key: {"advice", "verdict", "why_points", "waiting_on"}} for these (job, record) pairs as their cards
+        should read now, from the fit the cards show: the job's newest score, flagged when it's stale (see
+        scorestate). A job applied to or further is past advice (all null). wait_for_pay: leave out a job whose
+        expected pay is still being looked up (asked again then)."""
         rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
         known, index, history = load_contacts(cfg), dupes.Index(store), advice.History(store, quiet=cfg.quiet)
         fits = _fits(store, rid) if rid else {}
         said = {}
+        open_now = store.pending()
         for job, rec in found:
             if wait_for_pay and ((pay.get(job.key) or {}).get("expected_pay") or {}).get("pending"):
                 continue
@@ -3109,7 +3110,8 @@ class App:
             e = Entry(job, rec, 0, [], fit=brief(fits.get(job.key)),
                       contacts=known.at(job.display_company, job.company) if known else [],
                       duplicate=index.match(job, rec))
-            said[job.key] = self._advice(cfg, e, history, pay)
+            # waiting_on: a card told to hold off needs it for its Snooze button
+            said[job.key] = {**self._advice(cfg, e, history, pay), "waiting_on": store.waiting_on(job, open_now)}
         return said
 
     def post_advice(self, body) -> dict:
