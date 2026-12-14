@@ -224,6 +224,9 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
             words = _fit_wording(cfg, store, argv, name, job, words)
         mine = {**mine, "wording": words}
     fitted: dict = {}
+    if not sent and not words.get("applied"):
+        from . import autoterms
+        autoterms.ask(cfg, store, job, argv, name)  # confirmed keywords the posting asks for (autoterms.py)
     with tempfile.TemporaryDirectory(prefix="jobwatch-resume-") as out:
         done = _build(argv, name, out)
         if newer and not sent and not words.get("applied") and SHORT.search(done.stdout + done.stderr):
@@ -262,11 +265,13 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     pages = re.search(r"(\d+) page\(s\)", done.stdout)
     notes = [line.strip() for line in done.stdout.splitlines()[1:] if line.strip()] + \
         ([done.stderr.strip()] if done.stderr.strip() else [])
+    from .autoterms import said
+    added, notes = said(notes)
     if fitted.get("note") and not fitted.get("full"):  # resume-kit's own "add content" line says less than this
         notes = [n for n in notes if not SHORT.search(n)] + [f"Fitting the page with your facts: {fitted['note']}"]
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
-            "problems": [_trim(n, 300) for n in notes],
+            "problems": [_trim(n, 300) for n in notes], "added": added,
             "wording": {**shown, **({"tried": words["tried"]} if words.get("tried") else {})} if words else None,
             "fitted": {k: fitted[k] for k in ("added", "removed", "full", "note") if k in fitted} or None}
 

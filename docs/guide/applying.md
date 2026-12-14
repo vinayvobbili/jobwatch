@@ -361,6 +361,10 @@ shows `Resume: <file>.pdf`). The command line has
   resume-kit are kept.
 - A draft's headline and summary are the ones of the version it extends. jobwatch writes nothing for you: tailor
   them in resume-kit with facts you've confirmed, then press **Rebuild resume**.
+- **The keywords you confirmed go on by themselves** when the posting asks for them, in each resume tailored or rebuilt
+  before you apply, and the result names them (with a resume-kit that has `auto-terms`). One you take off a version, or
+  ignore or mark a gap for the job, stays off; one that would push the resume past its page target comes off again.
+  Nothing you haven't confirmed is added without your click.
 - Review the PDF (the link on the card) before you apply. If resume-kit says the page target or a fact check
   failed, the card shows what it said.
 - Tailoring ends with [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword): the posting's

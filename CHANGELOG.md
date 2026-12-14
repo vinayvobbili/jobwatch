@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **the keywords you confirmed are added by themselves** to each resume tailored or rebuilt before you apply, when
+  the posting asks for them; the result names them. One you took off, ignored or marked a gap stays off, and nothing
+  unconfirmed is added. Needs a resume-kit with `resume auto-terms`.
 - Fix: a gap line that trips a guardrail is no longer hard just for naming the word. A model reads it, so "Alpha, Beta
   or Gamma" isn't a hard gap over the one you never claim; with no AI the pattern still decides. New scores are checked
   as they are made, and `jobwatch scores --judge-gaps` checks the ones you have.

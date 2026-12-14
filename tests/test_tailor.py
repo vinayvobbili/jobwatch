@@ -31,6 +31,7 @@ class FakeKit:
         self.text = "Jordan Rivera\nExperience\nData Engineer, Globex\n- Built Python pipelines\n"  # pdftotext reads
         self.terms: list[str] = []  # keywords added to the version (add-term), printed on its skills line
         self.too_long_with: set[str] = set()  # keywords that make the build miss its page target
+        self.auto: list[str] = []  # keywords auto-terms added
 
     def __call__(self, argv, input=None, capture_output=None, text=None, timeout=None, **kw):
         assert kw.get("shell") is not True and isinstance(argv, list) and timeout
@@ -39,6 +40,10 @@ class FakeKit:
             return done(out=self.text + ("Skills\n" + ", ".join(self.terms) + "\n" if self.terms else ""))
         self.calls.append((argv, input))
         verb = argv[1]
+        if verb == "auto-terms":
+            self.asked = json.loads(input)
+            self.auto = list(self.asked["asked"])
+            return done(out=json.dumps({"added": self.auto}))
         if verb == "plan-terms":
             return done(out=json.dumps([{"term": a["term"], "line": "skills_data", "before": "Python, SQL",
                                          "after": f"Python, SQL, {a['term']}"} for a in json.loads(input)]))
@@ -71,6 +76,7 @@ class FakeKit:
             pdf = out / f"{self.output(argv[2])}.pdf"
             pdf.write_bytes(self.pdf + ", ".join(self.terms).encode())
             summary = self.build_out or f"{argv[2]}: 2 page(s) -> {pdf}\n"
+            summary += f"  Keywords added by themselves: {'; '.join(self.auto)}\n" if self.auto else ""
             return done(self.build_code, summary, self.build_err)
         raise AssertionError(argv)
 
@@ -110,6 +116,23 @@ def test_a_new_job_is_drafted_from_its_posting_built_and_kept_as_its_resume(ctx,
     assert r["version"] == "initech-staff-data-engineer" and r["pdf"] == "Jordan_Rivera_Resume_X.pdf"
     kept = store.package("c1").resume()
     assert kept.name == "Jordan_Rivera_Resume_X.pdf" and kept.read_bytes() == b"%PDF-1 built"
+
+
+def test_confirmed_keywords_the_posting_asks_for_are_sent_to_the_version_and_named(ctx, kit, watchlist, monkeypatch):
+    """Only confirmed ones, in the posting's other spelling too; one marked a gap is sent as off instead."""
+    from jobwatch import atsterms
+    cfg, store = ctx
+    facts = watchlist.parent / "profile.yaml"
+    facts.write_text("name: Jordan Rivera\n")
+    (watchlist.parent / "terms.yaml").write_text(
+        "terms:\n  RAG: {said: built retrieval at Globex}\n  Agent: {said: built agents at Globex}\n"
+        "  Haskell: {said: wrote Haskell at Globex}\n")
+    monkeypatch.setattr(atsterms, "profile_of", lambda cfg: facts)
+    atsterms.remember(store, "c1", "RAG", atsterms.GAP)
+    r = tailor.tailor(cfg, store, "c1")
+    assert kit.asked == {"asked": ["Agent"], "off": ["RAG"]}  # the posting asks for agents, not Haskell
+    assert r["added"] == ["Agent"] and r["problems"] == []
+    assert kit.verbs().index("auto-terms") < kit.verbs().index("build")
 
 
 def test_the_extension_tailors_the_resume_for_the_job_on_its_page(ctx, kit, monkeypatch):

@@ -3290,6 +3290,8 @@ def cmd_tailor(args, cfg, store):
           f"{'ok' if r['ok'] else 'NOT ok'}; kept {r['pdf']} with {r['key']}")
     for line in r["problems"]:
         print(f"  {line}")
+    if r.get("added"):
+        print(f"  Keywords you confirmed that this posting asks for, added: {', '.join(r['added'])}")
     if kw := r.get("keywords"):  # the keyword pass of what was built: what to do before applying
         print("", kw["error"] if "error" in kw else ats.render(kw), sep="\n")
     print("\nReview the PDF before you apply.")

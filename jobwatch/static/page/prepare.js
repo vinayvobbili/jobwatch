@@ -80,6 +80,8 @@ function tailorPanel(job) {
       r ? h("span", { class: "badge" + (r.ok ? "" : " warn") }, tailorResultLine(r)) : null,
       r ? h("span", { class: "small" }, `version ${r.version}`) : null,
       r && r.problems.length ? h("div", { class: "problems" }, r.problems.join("\n")) : null,
+      r?.added?.length ? h("div", { class: "review small", "data-added-terms": "1" },
+        `Added by themselves, keywords you confirmed that this posting asks for: ${r.added.join(", ")}.`) : null,
       r?.fitted?.added?.length ? h("div", { class: "review small" }, `Filled the page with ${r.fitted.added.length} more of ` +
         "your confirmed facts, the ones closest to this posting.") : null,
       words ? wordingBox(job, words, settle)

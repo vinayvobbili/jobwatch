@@ -1,0 +1,63 @@
+"""The keywords you confirmed that a posting asks for go on its resume by themselves, with no click.
+
+tailor.tailor asks before each build of a resume not yet applied with: the posting is read as the ATS check reads it
+(a model, else the patterns), and each keyword that is one you confirmed (resume-kit's terms.yaml) goes to
+`resume auto-terms`, which puts it on the version and says which it added. What you ignored for this job or marked a
+gap is sent as `off`. Nothing you haven't confirmed is ever sent; resume-kit keeps off what you took off a version,
+and takes a term off again when the build misses its page target or a fact check.
+"""
+
+from __future__ import annotations
+
+import json
+
+from . import ats, atsai, atsterms
+from .config import Config
+from .models import Job
+from .store import Store
+
+SAID = "Keywords added by themselves: "  # resume-kit's line in a build's output
+TIMEOUT = 60
+
+
+def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str]] | None:
+    """(the confirmed terms the posting asks for, the confirmed ones to keep off this job); None when you have
+    confirmed nothing."""
+    known = atsterms.confirmed(atsterms.profile_of(cfg))
+    if not known:
+        return None
+    posting = store.linked(job) or job
+    read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
+    data = atsterms.memory(store)
+    off = {k for k, v in known.items()
+           if k in data["gaps"] or atsterms.ignored_here(data, job.key, v["term"], False)}
+    asked: dict[str, str] = {}
+    for row in ats.keywords(posting.title, posting.display_company, posting.description, read):
+        names = row.get("members") or [row]
+        hits = [k for n in names for k in (atsterms._key(n.get("as_written") or n["term"]), atsterms._key(n["term"]))
+                if k in known]
+        if not hits:
+            continue
+        if atsterms._ignored(data, job.key, row):
+            off.update(hits)
+        else:
+            asked[hits[0]] = known[hits[0]]["term"]
+    return [t for k, t in asked.items() if k not in off], sorted(known[k]["term"] for k in off)
+
+
+def ask(cfg: Config, store: Store, job: Job, argv: list[str], name: str) -> None:
+    """Have resume-kit put them on the version. A resume-kit without `auto-terms`, or one that fails here, only
+    means none are added: the resume still builds."""
+    from .tailor import TailorError, _run
+    if (got := wanted(cfg, store, job)) is None:
+        return
+    try:
+        _run([*argv, "auto-terms", name], TIMEOUT, stdin=json.dumps({"asked": got[0], "off": got[1]}))
+    except TailorError:
+        pass
+
+
+def said(notes: list[str]) -> tuple[list[str], list[str]]:
+    """(the terms a build says it added by itself, the other notes)."""
+    added = [t for n in notes if n.startswith(SAID) for t in n.removeprefix(SAID).split("; ") if t]
+    return added, [n for n in notes if not n.startswith(SAID)]

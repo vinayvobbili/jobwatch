@@ -59,7 +59,8 @@ ALLOWED_PROGRAMS = frozenset({"git", "sysctl", "defaults", "pdftotext", "ffmpeg"
 KIT_FILES = ("variants", "postings", "terms.yaml")
 # the resume-kit commands dev may then start: local ones that read and write only that copy. Never `score` (it
 # spends a scoring model's quota) or one given its own --content.
-KIT_COMMANDS = frozenset({"list", "show", "draft", "build", "check", "terms", "plan-terms", "add-term"})
+KIT_COMMANDS = frozenset({"list", "show", "draft", "build", "check", "terms", "plan-terms", "add-term",
+                          "auto-terms"})
 
 
 class DevError(RuntimeError):
