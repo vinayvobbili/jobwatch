@@ -64,7 +64,7 @@ jobs:
             dist/windows/jobwatch-setup-*.exe
             !dist/windows/*-testsigned.msix
       - name: Install, start, check, uninstall
-        shell: pwsh
+        shell: powershell  # Windows PowerShell: the Appx cmdlets aren't reliable under pwsh 7
         run: |
           $msix = Get-ChildItem dist/windows/*-testsigned.msix | Select-Object -First 1
           $setup = Get-ChildItem dist/windows/jobwatch-setup-*.exe | Select-Object -First 1

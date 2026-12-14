@@ -50,14 +50,15 @@ $cfgDir = Join-Path $HOME '.config\jobwatch'
 $cfg = Join-Path $cfgDir 'config.yaml'
 $state = Join-Path $HOME '.local\share\jobwatch\state.db'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
-Set-Content -Path $cfg -Encoding utf8 -Value @'
+# UTF-8 without a byte-order mark (Windows PowerShell's -Encoding utf8 adds one)
+[System.IO.File]::WriteAllText($cfg, @'
 companies:
   - greenhouse:globex
   - ashby:initech
 fetch_every: off
 filters:
   titles: ["engineer"]
-'@
+'@, (New-Object System.Text.UTF8Encoding $false))
 $cfgHash = (Get-FileHash $cfg).Hash
 
 function Data-Kept([string]$when) {
