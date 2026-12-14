@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import atsai, atsjudge, atsterms, boilerplate, hardreqs, prep, prepare, tailor
+from . import atsai, atsjudge, atsterms, boilerplate, hardreqs, newerbuild, prep, prepare, tailor
 from .autofill import resume_for
 from .config import Config
 from .learn import catalog
@@ -394,6 +394,7 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     posting = store.linked(job) or job
     if not posting.description.strip():
         raise ValueError(f"{job.display_company}: {job.title} has no posting text to take keywords from: add it first")
+    took = None if resume else newerbuild.adopt(cfg, store, job.key)
     kept = None if resume else store.package(job.key).resume()
     path = resume or resume_for(cfg, store, job)
     if not path:
@@ -416,6 +417,7 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
         _plans(cfg, store, job, missing)
     result = {"key": job.key, "company": job.display_company, "title": job.title, "file": Path(path).name,
               "tailored": bool(kept), "given": bool(resume), "read_with": how, "chars": len(text.strip()),
+              "newer_build": bool(took),
               "terms_by": by,
               "score": round(100 * got / total) if total else None,
               "found_n": sum(r["found"] for r in real), "total": len(real),
@@ -529,6 +531,8 @@ def render(r: dict) -> str:
              else "your general resume, not tailored for this job")
     out = [f"{r['company']}: {r['title']}", f"Resume: {r['file']} ({which}; read with {r['read_with']}, "
            f"{r['chars']:,} characters)"]
+    if r.get("newer_build"):
+        out.append("This is your newer `resume build` of it, now kept with the job in place of the older copy.")
     if "terms_by" in r:
         out.append(f"Keywords read by {r['terms_by']}" if r["terms_by"]
                    else "Keywords read by patterns (no AI answered)")

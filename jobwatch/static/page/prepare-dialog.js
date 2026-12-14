@@ -158,7 +158,7 @@ function prepareButton(job) {
 // it ends. `ctl` is prepareButton's: the job's panels, what is running, and run().
 function openPrepare(ctl) {
   const { job } = ctl, key = job.key, back = document.activeElement;
-  let state = null, error = "", timer = 0, gone = false, scoreWasRunning = false;
+  let state = null, error = "", timer = 0, gone = false, scoreWasRunning = false, unwatch = () => {};
   const shade = h("div", { class: "overlay story-shade prep-shade", style: "display:flex",
     onclick: e => { if (e.target === shade) close(); } });
   const box = h("div", { class: "dialog story-dialog prep-dialog", role: "dialog", "aria-modal": "true",
@@ -167,7 +167,7 @@ function openPrepare(ctl) {
   // back from the application's tab: it may be marked applied by now
   const onReturn = () => { if (!document.hidden && state) refresh(); };
   const close = (refocus = true) => {
-    gone = true; clearTimeout(timer); ctl.watch = null;
+    gone = true; clearTimeout(timer); ctl.watch = null; unwatch();
     document.removeEventListener("visibilitychange", onReturn);
     document.removeEventListener("jw-posting-closed", onReturn);
     if (ctl.panels.cover.dirty()) PREP_EDITS.set(key, ctl.panels.cover); else PREP_EDITS.delete(key);
@@ -376,6 +376,10 @@ function openPrepare(ctl) {
   ctl.watch = () => { draw(); refresh(); };
   box.append(head, body);
   shade.append(box);
+  box.addEventListener("input", e => { e.target.dataset.typed = "1"; });
+  unwatch = watchDialog(box, body, { busy: () => !!ctl.busy, refresh,
+    typing: () => ctl.panels.cover.dirty() || !!document.activeElement?.matches(".prep-dialog :is(textarea, input[type=text])")
+      || [...box.querySelectorAll("input[data-typed]")].some(el => el.value) });
   document.addEventListener("keydown", keys, true);
   document.addEventListener("visibilitychange", onReturn);
   document.addEventListener("jw-posting-closed", onReturn);  // its Apply's look found it closed (apply-check.js)

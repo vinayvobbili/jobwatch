@@ -30,6 +30,7 @@ from . import (
     filltext,
     legalanswers,
     linkedin,
+    newerbuild,
     paysuggest,
     promptbook,
     secretfields,
@@ -319,7 +320,10 @@ def filled(a: Applicant) -> dict:
 
 
 def resume_for(cfg: Config, store: Store, job: Job | None) -> Path | None:
-    """The resume to attach: the one kept with this job's application, else the watchlist's."""
+    """The resume to attach: the one kept with this job's application, else the watchlist's. A newer build of the
+    kept one, made with `resume build`, is taken first (newerbuild.py)."""
+    if job:
+        newerbuild.adopt(cfg, store, job.key)
     kept = store.package(job.key).resume() if job else None
     path = kept or cfg.resume
     return path if path and path.is_file() else None

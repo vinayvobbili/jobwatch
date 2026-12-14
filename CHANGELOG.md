@@ -11,6 +11,10 @@
 - Fix: the keywords you confirmed in `terms.yaml` now reach the fit scorer with your profile facts
   (`scoring.context: resume_facts` or `resume_facts_stories`), so a confirmed one stops coming back as a gap. Scores
   you have stay as they are; new ones use it.
+- Fix: a resume you rebuild with `resume build` now takes the older copy's place with its job (card, extension and
+  `jobwatch ats`), until the job is applied to.
+- Fix: an open Prepare/Review dialog reads its job again when something changes it elsewhere, or shows "Changed,
+  refresh" while you're typing in it.
 - Changed: on the Queue, "Worth it" and "Oldest first" (and Today's "Worth it") put jobs on hold at the end.
 - Changed: a card's scoring spinner reads as a radar: cross-hairs, a longer trail and a blip the beam lights.
 - Changed: **one queued role holds the rest of that company.** Its other cards say "Hold off" with Snooze instead of

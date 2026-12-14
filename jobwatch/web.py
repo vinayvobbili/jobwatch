@@ -101,6 +101,7 @@ from . import (
     mock,
     morning,
     mygreenhouse,
+    newerbuild,
     notelog,
     offices,
     officewatch,
@@ -2470,6 +2471,7 @@ class App:
         MCP, the extension): the page then reads its list again. Looking at Today (new -> shown) doesn't change it."""
         def run(cfg, store):
             store.wake_snoozed()
+            newerbuild.adopt_queued(cfg, store)
             rows = store.applications()
             found = quiet_applications(cfg, store, rows)
             today = date.today()
@@ -2477,7 +2479,8 @@ class App:
                 "SELECT key, status, status_at, note, applied_at, next_step, follow_up, round, via, closed, "
                 "duplicate_of FROM jobs WHERE status NOT IN ('new', 'shown') ORDER BY key").fetchall()
             state = ([tuple(r) for r in tracked], store.rounds_for(),
-                     tuple(store.db.execute("SELECT COUNT(*), COUNT(closed) FROM jobs").fetchone()))
+                     tuple(store.db.execute("SELECT COUNT(*), COUNT(closed) FROM jobs").fetchone()),
+                     newerbuild.kept_stamp(store))
             return {"version": hashlib.sha1(repr(state).encode()).hexdigest()[:16],
                     "queue": store.db.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0],
                     "due": sum(1 for j, rec in rows if report.follow_up_due(rec, found.get(j.key))),
@@ -3304,6 +3307,7 @@ class App:
                 job, rec = store.find(key)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            newerbuild.adopt(cfg, store, job.key)
             name = self._resume_name(store, job)
             saved = prepare.state(cfg, store, job, name)
             can = tailor.ready(cfg.resume_kit)

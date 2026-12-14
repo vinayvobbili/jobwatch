@@ -51,6 +51,7 @@ async function refreshLive() {
   liveBusy = true;
   try {
     const version = await refreshQueueCount(true), at = tab, was = listVersion, ctl = tabCtl;
+    if (version) liveDialog?.changed(version);  // an open Prepare dialog reads its own job (prepare-live.js)
     if (!version || version === was) return;
     const calls = LIVE_CALLS[at];
     if (!calls) { listVersion = version; return; }

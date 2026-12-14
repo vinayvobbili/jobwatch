@@ -30,6 +30,33 @@ def test_the_open_queue_follows_a_change_made_elsewhere(watchlist, web, page):
     store.close()
 
 
+def test_the_open_prepare_dialog_reads_its_job_again_but_not_under_what_is_typed(watchlist, web, page):
+    store = Store(config.load(watchlist).state)
+    job = store.add("Initech", "Platform Engineer", status="queued")
+    page.click("#tabs button[data-tab=queue]")
+    page.get_by_role("button", name="Prepare").first.click()
+    dialog = page.locator(".prep-dialog")
+    resume = dialog.locator("[data-act=tailor] .pa-now")
+    sync_api.expect(resume).to_contain_text("resume")
+    page.wait_for_load_state("networkidle")
+
+    store.package(job.key).attach("first.pdf", b"one", "resume")  # as a command line run would
+    page.evaluate(LOOK_AGAIN)
+    sync_api.expect(resume).to_contain_text("first.pdf")
+    sync_api.expect(dialog.locator(".prep-changed")).to_be_hidden()
+
+    dialog.get_by_label("What the new letter leans on").fill("half a thought")
+    store.package(job.key).attach("second.pdf", b"two", "resume")
+    page.evaluate(LOOK_AGAIN)
+    again = dialog.locator(".prep-changed")
+    sync_api.expect(again).to_be_visible()
+    sync_api.expect(resume).to_contain_text("first.pdf")
+    again.click()
+    sync_api.expect(resume).to_contain_text("second.pdf")
+    sync_api.expect(dialog.get_by_label("What the new letter leans on")).to_have_value("half a thought")
+    store.close()
+
+
 def test_a_read_that_only_peeks_leaves_todays_jobs_new(watchlist, jobs):
     app = App(watchlist)
     before = app.get_counts({})["version"]
