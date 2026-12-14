@@ -6,6 +6,9 @@
   Today (whatever the filters would hide) with its score, must-haves and gaps until you press Queue or Skip. "Add to the
   queue" is still there, second.
 - New: Today and Queue say **about 15 min** each, for a daily routine of half an hour. Tutorial 2 walks it.
+- New: **the plugin installs into OpenAI Codex, GitHub Copilot CLI, Gemini CLI and Antigravity CLI** from the GitHub
+  repository, one command each (see the [MCP server](docs/guide/mcp.md#other-coding-agents) guide). An agent that
+  leaves Claude's `${user_config.watchlist}` unfilled no longer makes jobwatch use it as a file name.
 - New: **the keywords you confirmed are added by themselves** to each resume tailored or rebuilt before you apply, when
   the posting asks for them; the result names them. One you took off, ignored or marked a gap stays off, and nothing
   unconfirmed is added. resume-kit judges each first (a model, else its patterns): only what the posting really asks

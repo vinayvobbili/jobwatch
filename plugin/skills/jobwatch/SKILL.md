@@ -12,7 +12,8 @@ on the user's computer. Nothing is sent anywhere except the job boards it reads.
 ## Setup (once)
 
 The jobwatch plugin from the `vinayvobbili/jobwatch` marketplace starts the server for you in Claude Code (the
-Claude app's Code tab too) and Cowork. With only the skill, the server is added once (below). A
+Claude app's Code tab too), Cowork, Codex and GitHub Copilot CLI, and so does the Gemini CLI extension from the same
+repository. With only the skill, the server is added once (below). A
 chat whose plugins run in the cloud has this skill but not the tools, because jobwatch's data is on the
 person's computer: say so, and suggest the Code tab, or the jobwatch desktop extension (a `.mcpb` file on
 github.com/vinayvobbili/jobwatch/releases) in a Claude Desktop with Settings → Extensions.

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "jobwatch",
+  "version": "0.16.0",
+  "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. Never applies for you.",
+  "author": {
+    "name": "Vinay Vobbilichetty",
+    "url": "https://github.com/vinayvobbili"
+  },
+  "homepage": "https://github.com/vinayvobbili/jobwatch",
+  "repository": "https://github.com/vinayvobbili/jobwatch",
+  "license": "MIT",
+  "keywords": ["jobs", "job-search", "job-tracker", "applications", "interview-prep"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "jobwatch",
+        "shortDescription": "Track your job search",
+        "longDescription": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. Never applies for you.",
+        "developerName": "Vinay Vobbilichetty",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/vinayvobbili/jobwatch",
+        "privacyPolicyURL": "https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data",
+        "composerIcon": "./.claude-plugin/icon.png",
+        "logo": "./.claude-plugin/icon.png"
+      }
+    }
+  }
+}

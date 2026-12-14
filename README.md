@@ -67,6 +67,8 @@ Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#read
 
 A chat on claude.ai can't reach jobwatch on your computer.
 
+Also [Codex, Copilot, Gemini or Antigravity](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/mcp.md#other-coding-agents).
+
 Extras: `jobwatch[local]` (fit scores with a local model on any
 OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`),
 `jobwatch[video]` (drill videos) and `jobwatch[lca]` (H-1B wage filings as a second pay source). Prefer a terminal?
@@ -200,6 +202,7 @@ has what moves an application from the pile to a recruiter's call.
 Everything else is in [the guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/README.md).
 [Development](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/development.md) covers tests and
 releases. MIT licensed.
+[Privacy](https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data), [support](https://github.com/vinayvobbili/jobwatch/issues).
 
 If jobwatch helps your search, a ⭐ on GitHub is how I know: jobwatch has no usage tracking, so stars are the
 only count of who uses it. If it landed you an interview, a [$1 coffee](https://ko-fi.com/vinayvobbili) says so too.

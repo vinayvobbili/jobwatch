@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "jobwatch": {
+      "command": "uvx",
+      "args": ["--from", "jobwatch==0.16.0", "jobwatch-mcp"]
+    }
+  }
+}
