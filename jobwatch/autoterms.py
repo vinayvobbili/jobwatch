@@ -2,7 +2,9 @@
 
 tailor.tailor asks before each build of a resume not yet applied with: the posting is read as the ATS check reads it
 (a model, else the patterns), and each keyword that is one you confirmed (resume-kit's terms.yaml) goes to
-`resume auto-terms`, which puts it on the version and says which it added. What you ignored for this job or marked a
+`resume auto-terms` as a candidate only: resume-kit judges each (a model, else its patterns) and adds one only when
+the posting really asks for it, outside its legal notices, on a skills line it reads true on; jobwatch adds nothing
+itself. What you ignored for this job or marked a
 gap is sent as `off`. Nothing you haven't confirmed is ever sent; resume-kit keeps off what you took off a version,
 and takes a term off again when the build misses its page target or a fact check.
 """
@@ -17,7 +19,7 @@ from .models import Job
 from .store import Store
 
 SAID = "Keywords added by themselves: "  # resume-kit's line in a build's output
-TIMEOUT = 60
+TIMEOUT = 240  # resume-kit asks a model whether each is asked for and where it reads true (its termjudge.py)
 
 
 def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str]] | None:

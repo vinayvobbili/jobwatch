@@ -377,6 +377,20 @@ def test_every_repeated_add_is_added(ctx, capsys, monkeypatch):
     assert [d["term"] for d in json.loads(capsys.readouterr().out)["done"]] == added
 
 
+def test_an_add_already_on_the_resume_says_so_and_the_rest_go_on(ctx, capsys, monkeypatch):
+    _, _, key, path = ctx
+    rows = [{"term": t, "add": t, "sort": "supported", "evidence": []} for t in ("Kafka", "Go")]
+    added: list[str] = []
+    # Rust is on the resume from the start; Go goes on with Kafka's rebuild
+    monkeypatch.setattr(ats, "check", lambda *a, **k: {
+        "missing": [r for r in rows if r["term"] not in added and not (r["term"] == "Go" and added)],
+        "found": [{"term": t} for t in ["Rust", *added, *(["Go"] if added else [])]]})
+    monkeypatch.setattr(ats.tailor, "add_term", lambda c, s, k, term, **kw: added.append(term) or {"line": {}})
+    cli.main(["-c", str(path), "ats", key, "--add", "Rust", "--add", "Kafka", "--add", "Go", "--format", "json"])
+    got = json.loads(capsys.readouterr().out)
+    assert added == ["Kafka"] and [d["term"] for d in got["done"]] == ["Kafka"] and got["already"] == ["Rust", "Go"]
+
+
 def test_the_page_endpoint_returns_the_check_and_errors_plainly(ctx):
     _, _, key, path = ctx
     got = App(path).get_ats({"key": [key]})

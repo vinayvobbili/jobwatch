@@ -3405,6 +3405,10 @@ def cmd_ats(args, cfg, store):
     else:
         r = ats.check(cfg, store, args.key, args.resume)
     print(json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else ats.render(r))
+    if r.get("already") and args.format != "json":
+        print(f"\nAlready on the resume, so nothing to add: {', '.join(r['already'])}")
+    if r.get("done") and args.format != "json":
+        print(f"Added: {', '.join(d['term'] for d in r['done'])}")
 
 
 def cmd_followup(args, cfg, store):

@@ -137,7 +137,9 @@ function atsPanel(job, full = false) {
       stop(true); keep(r); draw(r);
       const back = { add: "remove", confirm: "remove", ignore: "undo", gap: "undo" }[action];
       const done = (r.done || [r.did]).map(d => d.term || term);
-      const said_ = { add: `Added ${done.join(", ")}: the resume was rebuilt`, confirm: `Added ${term} in your words: the resume was rebuilt`,
+      const already = r.already?.length ? ` (already on it: ${r.already.join(", ")})` : "";
+      const said_ = { add: done.length ? `Added ${done.join(", ")}: the resume was rebuilt${already}`
+          : `Already on the resume: ${(r.already || []).join(", ")}`, confirm: `Added ${term} in your words: the resume was rebuilt`,
         ignore: `${term} no longer counts at this job`, gap: `${term} is marked a real gap`,
         remove: `Took ${term} off the resume`, undo: `${term} counts again` }[action];
       toast(said_, back ? async () => {

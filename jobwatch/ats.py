@@ -472,8 +472,10 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
     job, _ = store.find(key)
     did: dict = {"action": action, "term": term}
     if action == "add":
-        row = next((m for m in check(cfg, store, job.key, plans=False)["missing"]
-                    if term.lower() in (m["term"].lower(), m["add"].lower())), None)
+        now = check(cfg, store, job.key, plans=False)
+        row = next((m for m in now["missing"] if term.lower() in (m["term"].lower(), m["add"].lower())), None)
+        if not row and term.lower() in {f["term"].lower() for f in now.get("found", [])}:  # nothing to add: say so
+            return {**check(cfg, store, job.key), "did": {**did, "already": True}}
         if not row or row["sort"] not in _SHOWN:
             raise ValueError(f"{term} isn't one your facts show: if it is true of you, confirm it in your own words")
         ids = tuple(dict.fromkeys(e["id"] for e in row["evidence"] if e["id"] and e["how"] != "confirmed"))
@@ -496,23 +498,28 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
 
 
 def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], said: str = "") -> dict:
-    """`act` for each of `terms` (a repeated --add and the like): the last check, with `done`, each one's `did`. Adds
-    are all checked first, so one your facts don't show changes nothing."""
+    """`act` for each of `terms` (a repeated --add and the like): the last check, with `done`, each one's `did`, and
+    `already`, the adds the resume shows already (said, and the rest go on). Adds are all checked first, so one your
+    facts don't show changes nothing."""
     terms = list(dict.fromkeys(" ".join(t.split()) for t in terms))
+    already: list[str] = []
     if len(terms) > 1:
         if action == "confirm":
             raise ValueError("one --confirm at a time: each keyword needs its own --said")
         if not all(terms):
             raise ValueError("name the keyword")
         if action == "add":
-            rows = check(cfg, store, key, plans=False)["missing"]
-            shown = {n.lower(): m["add"] for m in rows if m["sort"] in _SHOWN
+            now = check(cfg, store, key, plans=False)
+            shown = {n.lower(): m["add"] for m in now["missing"] if m["sort"] in _SHOWN
                      for n in (m["term"], m["add"])}
-            if unshown := [t for t in terms if t.lower() not in shown]:
+            found = {f["term"].lower() for f in now.get("found", [])}
+            already = [t for t in terms if t.lower() not in shown and t.lower() in found]
+            if unshown := [t for t in terms if t.lower() not in shown and t not in already]:
                 raise ValueError(f"nothing was added: your facts don't show {', '.join(unshown)}. What is true of "
                                  "you, confirm in your own words")
-            terms = list(dict.fromkeys(shown[t.lower()] for t in terms))
+            terms = list(dict.fromkeys(shown[t.lower()] for t in terms if t not in already))
     done: list[dict] = []
+    r: dict | None = None
     for term in terms:
         try:
             r = act(cfg, store, key, action, term, said)
@@ -520,8 +527,11 @@ def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], 
             if not done:
                 raise
             raise type(e)(f"{e} (already done: {', '.join(d['term'] for d in done)})") from None
-        done.append(r["did"])
-    return {**r, "done": done}
+        if r["did"].get("already"):  # an earlier add put it on
+            already.append(r["did"]["term"])
+        else:
+            done.append(r["did"])
+    return {**(r or check(cfg, store, key)), "done": done, "already": already}
 
 
 def render(r: dict) -> str:

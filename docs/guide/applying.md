@@ -364,7 +364,9 @@ shows `Resume: <file>.pdf`). The command line has
 - **The keywords you confirmed go on by themselves** when the posting asks for them, in each resume tailored or rebuilt
   before you apply, and the result names them (with a resume-kit that has `auto-terms`). One you take off a version, or
   ignore or mark a gap for the job, stays off; one that would push the resume past its page target comes off again.
-  Nothing you haven't confirmed is added without your click.
+  Nothing you haven't confirmed is added without your click. resume-kit judges each one first: it goes on only when
+  the posting really asks for it (not a word of its equal-opportunity notice, like "gender identity"), and only on a
+  skills line it reads true on.
 - Review the PDF (the link on the card) before you apply. If resume-kit says the page target or a fact check
   failed, the card shows what it said.
 - Tailoring ends with [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword): the posting's
