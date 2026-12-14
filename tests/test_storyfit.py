@@ -225,6 +225,32 @@ def env(watchlist, web):
     store.close()
 
 
+def test_what_is_kept_is_judged_by_a_model_and_outlasts_one_that_stops_answering(env, capsys, monkeypatch):
+    cfg, store, _rid, key = env
+    none_fits = json.dumps({"verdicts": [{"requirement": f"R{n}", "verdict": "no"} for n in (1, 2, 3)]})
+    one = json.dumps({"verdicts": [{"requirement": "R1", "verdict": "covered", "story": "design-guild",
+                                    "reason": "the model's pick"}]})
+    monkeypatch.setattr(storyfit, "_ask_local", lambda system, messages: one)
+    cli.main(["-c", str(cfg.path), "scores", "--story-check", "--apply", "--all"])
+    assert store.story_evidence(key)["by"] == "local"
+    assert store.story_evidence(key)["items"][0]["story"] == "design-guild"
+
+    def gone(system, messages):
+        raise chat.ChatUnavailable("stopped")
+    monkeypatch.setattr(storyfit, "_ask_local", gone)
+    store.db.execute("DELETE FROM drafts")  # or the kept reply answers again
+    store.db.commit()
+    cli.main(["-c", str(cfg.path), "scores", "--story-check", "--apply", "--all"])
+    assert "left as they were" in capsys.readouterr().out
+    assert store.story_evidence(key)["items"][0]["story"] == "design-guild"
+
+    monkeypatch.setattr(storyfit, "_ask_local", lambda system, messages: none_fits)  # a model's "no" does clear it
+    store.db.execute("DELETE FROM drafts")
+    store.db.commit()
+    cli.main(["-c", str(cfg.path), "scores", "--story-check", "--apply", "--all"])
+    assert store.story_evidence(key) is None
+
+
 def test_dry_run_keeps_nothing_and_apply_keeps_evidence_without_touching_the_score(env, capsys):
     cfg, store, rid, key = env
     before = store.db.execute("SELECT result FROM scores WHERE key=?", (key,)).fetchone()["result"]

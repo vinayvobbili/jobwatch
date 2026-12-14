@@ -6,7 +6,8 @@ checks each requirement a score judged missing or partly met against your storie
 the score, as story evidence: the requirement, covered or partly, the story and a one-line reason. The fit score, its
 verdicts and its quotes are never changed, and nothing is scored again.
 
-Two passes, neither of them in the cloud (unless `llm.order` is set: its steps then stand in for the local model):
+Two passes, neither of them in the cloud (unless `llm.order` is set: its steps then stand in for the local model).
+The words pass picks wrong stories, so whatever is kept (--apply) is judged by a model whenever one answers:
 - by tags: the story's skills, title and words against the requirement's (stemmed, common job-ad words left out).
   Covered needs one of the story's skills named whole in the requirement and most of the requirement's words in
   the story.
@@ -40,7 +41,7 @@ import re
 import sqlite3
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -85,6 +86,7 @@ PARTLY_SHARE = 0.6   # partly by words alone: this share, and at least PARTLY_WO
 PARTLY_WORDS = 3
 CANDIDATES = 3       # the local model reads this many closest stories per gap...
 MOST_STORIES = 8     # ...and at most this many in all for one job
+ORDER_STORIES = 30   # a model of llm.order takes the whole bank up to this many
 MOST_GAPS = 16
 MAX_TOKENS = 1200
 LOCAL_HOSTS = ("localhost",)
@@ -314,12 +316,14 @@ def by_model(store, key: str, items: list[dict], bank: list[Story], ask: Ask | N
     template: the edited story_fit prompt (promptbook.template), "" for PROMPT."""
     model = "local model" if who == "local" else "model of llm.order"
     from . import chat, drafts, promptbook
+    # A model of llm.order reads the whole bank: choosing by shared words hides a story told in other words.
+    most = ORDER_STORIES if who == "order" else MOST_STORIES
     picked: list[Story] = []
     for it in items:
         for s in closest(it["requirement"], bank):
             if s not in picked:
                 picked.append(s)
-    picked = picked[:MOST_STORIES] if len(bank) > MOST_STORIES else bank
+    picked = picked[:most] if len(bank) > most else bank
     if not picked:
         return {}, ""
     system = promptbook.fill("story_fit", template or PROMPT,
@@ -514,6 +518,7 @@ class Run:
     stories, the score before and with them), and how many were checked."""
     checked: int
     found: list[tuple[str, dict, int, int, float, float | None]]
+    unanswered: set[str] = field(default_factory=set)  # jobs a model was to judge and didn't
 
 
 def run(store, keys: list[str], fits: dict[str, dict], bank: list[Story], model: bool = True,
@@ -521,12 +526,14 @@ def run(store, keys: list[str], fits: dict[str, dict], bank: list[Story], model:
         template: str = "") -> Run:
     """Check each job's fit against the stories (see check). Nothing is saved here: --apply saves (store).
     template: the edited story_fit prompt, "" for PROMPT."""
-    found = []
+    found, unanswered = [], set()
     for n, key in enumerate(keys, 1):
         fit = fits.get(key)
         if progress and n % 50 == 0:
             progress(f"checked {n} of {len(keys)}")
         ev = check(fit, bank, store, key, model, ask, who, template)
+        if model and ev and ev["note"]:
+            unanswered.add(key)
         if not ev or not ev["items"]:
             continue
         shown = annotate(fit, ev, count=True)
@@ -535,4 +542,4 @@ def run(store, keys: list[str], fits: dict[str, dict], bank: list[Story], model:
             continue
         found.append((key, ev, fit.get("must_haves_met") or 0, s["must_met"], float(fit.get("score") or 0),
                       s.get("score")))
-    return Run(len(keys), found)
+    return Run(len(keys), found, unanswered)

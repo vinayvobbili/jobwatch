@@ -5,6 +5,9 @@
 - Fix: a gap line that trips a guardrail is no longer hard just for naming the word. A model reads it, so "Alpha, Beta
   or Gamma" isn't a hard gap over the one you never claim; with no AI the pattern still decides. New scores are checked
   as they are made, and `jobwatch scores --judge-gaps` checks the ones you have.
+- Fix: `jobwatch scores --story-check --apply` judges with a model whenever one answers (also with `--all`, which used
+  words alone and picked wrong stories), shows a model of your `llm.order` up to 30 stories, and leaves earlier
+  model-judged evidence alone when none answers.
 - Changed: **one queued role holds the rest of that company.** Its other cards say "Hold off" with Snooze instead of
   "Queue it", as soon as you queue it. The queued role itself still says to go ahead.
 - Fix: an Avature board whose sitemap lists no postings was read from its feed, which stops at 20 roles, and every

@@ -471,9 +471,10 @@ or a security clearance is not something a story shows, so no story is offered f
 
 **Try it first.** `jobwatch scores --story-check` is a dry run over every scored job, by tags: how many jobs your
 stories would cover gaps for, how many must-haves they'd gain, and the ten that change most ("+2 must-haves 7/10 ->
-9/10 fit 68 -> 74 Globex: Staff Engineer"). Nothing is kept. Name jobs (`jobwatch scores --story-check KEY ...`)
-to have the local model look too; `--by local` asks it for every job (slow: one call per job, each kept so it's
-asked once), `--by tags` never.
+9/10 fit 68 -> 74 Globex: Staff Engineer"). Nothing is kept. Tags match words, so they can pick the wrong story: a
+model judges too when you name jobs (`jobwatch scores --story-check KEY ...`) and whenever you keep the result
+(`--apply`). `--by local` asks it on a dry run too (one call per job, each kept so it's asked once); `--by tags`
+never does, and tags are also what's left when no model answers.
 
 **Keep it.** `jobwatch scores --story-check --apply KEY ...` (or `--all`) keeps what it found beside each score, as
 story evidence: the requirement, covered or partly, the story and the reason. The fit score, its verdicts and its

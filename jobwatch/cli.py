@@ -1413,7 +1413,8 @@ def _story_check(args, cfg, store):
         raise ValueError("--apply keeps the evidence for the jobs you name: give KEY ... or --all")
     fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id))
     keys = [store.find(k)[0].key for k in args.keys] if args.keys else sorted(fits)
-    model = args.by == "local" or (args.by == "auto" and bool(args.keys))
+    # what is kept is never judged by words alone while a model can answer: they pick the wrong story
+    model = args.by == "local" or (args.by == "auto" and bool(args.keys or args.apply))
     ask, who, judge = None, "local", "the local model"
     if cfg.llm.order:
         who, judge = "order", f"a model of your llm.order ({llmorder.describe(cfg)})"
@@ -1445,10 +1446,16 @@ def _story_check(args, cfg, store):
               "page, `show` and the digest; fit scores are never changed.")
         return
     found = {key: ev for key, ev, *_ in run.found}
+    # with no answer from a model, evidence one judged earlier is better than what the words say now
+    kept = {k for k in run.unanswered if (store.story_evidence(k) or {}).get("by", "tags") != "tags"}
     for key in keys:
-        store.save_story_evidence(key, found.get(key))
-    print(f"Kept story evidence for {plural(len(found), 'job')} (and cleared it for "
-          f"{plural(len(keys) - len(found), 'other')} checked). Fit scores weren't changed"
+        if key not in kept:
+            store.save_story_evidence(key, found.get(key))
+    if kept:
+        print(f"No model answered for {plural(len(kept), 'job')} one had judged before: left as they were.")
+    saved = len(set(found) - kept)
+    print(f"Kept story evidence for {plural(saved, 'job')} (and cleared it for "
+          f"{plural(len(keys) - len(kept) - saved, 'other')} checked). Fit scores weren't changed"
           + ("; Settings > Display counts it toward the fit minimum." if not cfg.story_fit else "."))
 
 
@@ -4391,8 +4398,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --recompute: remove the scores it saved, so each job shows the one it was worked out "
                    "from (a dry run unless --apply)")
     p.add_argument("--by", choices=("auto", "tags", "claude", "agy", "local"), default="auto",
-                   help="with --story-check: tags (skills and words, fast), local (also the local model: slow, one "
-                   "call per job) or auto (the local model for jobs named, tags for every job); with --stale: only "
+                   help="with --story-check: tags (skills and words, fast), local (also a model: llm.order, else the "
+                   "local one; one call per job) or auto (a model for jobs named or kept with --apply, tags for a dry "
+                   "run over every job); with --stale: only "
                    "the scores this backend made (claude, agy or local), a dry run with the cost of scoring them "
                    "again unless --apply")
     p.add_argument("--min", type=float, default=None, metavar="SCORE",
