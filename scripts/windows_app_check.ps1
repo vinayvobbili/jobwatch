@@ -90,7 +90,7 @@ if ($Msix) {
         Start-Process "shell:AppsFolder\$pfn!App"
         $up = Wait-Page 120
         Check 'clicking the Start menu entry starts the page (it answers on 8765)' $up
-        $procs = App-Processes $loc
+        $procs = @(App-Processes $loc)  # @(): a function's one result comes back as itself, with no Count
         Block 'the page processes' ($procs | Format-List ProcessId, ExecutablePath, CommandLine)
         Check 'the page runs from the package, as pythonw (no console)' ($procs.Count -eq 1)
         Check 'the page writes the person''s data outside the package' (Test-Path $state) $state
@@ -100,7 +100,7 @@ if ($Msix) {
         # a second click while it runs: a tab, not a second page
         Start-Process "shell:AppsFolder\$pfn!App"
         Start-Sleep -Seconds 15
-        Check 'a second click leaves one page running' ((App-Processes $loc).Count -eq 1)
+        Check 'a second click leaves one page running' (@(App-Processes $loc).Count -eq 1)
 
         # the startup task's program, in the package, with no page running: starts it (no tab)
         Stop-App $loc
@@ -115,7 +115,7 @@ if ($Msix) {
         $removed = $true
         try { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop } catch { $removed = $false; Block 'Remove-AppxPackage' $_ }
         Check 'the package uninstalls (Remove-AppxPackage)' $removed
-        $left = App-Processes $loc
+        $left = @(App-Processes $loc)
         if ($left.Count) { Say "- NOTE the page was still running after Remove-AppxPackage: stopping it"; Stop-App $loc }
         Check 'after uninstall, the page no longer answers' (Wait-NoPage 60)
         Check 'after uninstall, Windows no longer lists the package' ($null -eq (Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq $pfn }))
@@ -139,11 +139,12 @@ if ($Installer) {
 
     Start-Process (Join-Path $app 'jobwatch.exe')
     Check 'the shortcut''s program starts the page (it answers on 8765)' (Wait-Page 120)
-    Check 'the page runs from the installed folder, as pythonw' ((App-Processes $app).Count -eq 1)
+    Check 'the page runs from the installed folder, as pythonw' (@(App-Processes $app).Count -eq 1)
 
     $un = Join-Path $app 'unins000.exe'
     $u = Start-Process -FilePath $un -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-    Check 'the uninstaller exits 0' ($u.ExitCode -eq 0) "exit $($u.ExitCode)"
+    # it hands over to a copy of itself in TEMP and exits, so its code says little: what it removed is checked below
+    Say "- NOTE the uninstaller's first process exited $($u.ExitCode)"
     # the uninstaller finishes from a copy of itself in TEMP: wait for its folder to go
     $deadline = (Get-Date).AddSeconds(90)
     while ((Test-Path $app) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
