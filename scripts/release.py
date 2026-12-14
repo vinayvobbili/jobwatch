@@ -210,6 +210,20 @@ def merge_back(root: Path, tag: str, tries: int = 3) -> None:
     raise SystemExit(f"release: {tag} is pushed, but main doesn't have it yet; merge it into main and push")
 
 
+# A project's own script that writes files derived from the version (taxtrace's installs for other agents); its
+# checks fail while they are out of date, so it runs between the bump and the checks.
+GENERATOR = "scripts/agent_manifests.py"
+
+
+def regenerate(root: Path) -> list[str]:
+    """Run the project's generator, if it has one, and name the other tracked files it rewrote."""
+    if not (root / GENERATOR).exists():
+        return []
+    bumped = set(git(root, "ls-files", "--modified").splitlines())
+    subprocess.run([sys.executable, str(root / GENERATOR)], cwd=root, check=True)
+    return [f for f in git(root, "ls-files", "--modified").splitlines() if f not in bumped]
+
+
 def run_checks(root: Path) -> None:
     """The project's scripts/check, or else its tests with its own virtualenv's Python (another project's
     dependencies aren't installed in the Python running this script)."""
@@ -344,9 +358,14 @@ def main(argv=None) -> int:
     before = {f: f.read_text() for f in bumped}
     for f, text in bumped.items():
         f.write_text(text)
+    generated: list[str] = []
     try:
+        if bumped:
+            generated = regenerate(root)
         run_checks(root)
     except subprocess.CalledProcessError:
+        if generated:
+            git(root, "checkout", "--", *generated)
         for f, text in before.items():  # leave the tree as it was, so a fix-and-retry starts clean
             f.write_text(text)
         raise SystemExit("release: the checks failed; the version bump was undone") from None

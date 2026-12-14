@@ -240,6 +240,42 @@ def test_failed_checks_undo_the_bump(release, tmp_path, monkeypatch):
     assert {p: p.read_text() for p in root.rglob("*") if p.is_file()} == before
 
 
+@pytest.mark.parametrize("passes", [True, False])
+def test_files_generated_from_the_version_go_out_with_the_bump(release, tmp_path, monkeypatch, passes):
+    """A project's generator runs before its checks, which compare its files to the new version."""
+    root = make_project(tmp_path, server=False)
+    (root / "scripts").mkdir()
+    (root / release.GENERATOR).write_text(
+        "from pathlib import Path\n"
+        "version = Path('pyproject.toml').read_text().split('version = \"')[1].split('\"')[0]\n"
+        "Path('manifest.txt').write_text(version)\n")
+    (root / "manifest.txt").write_text("1.2.3")
+    for args in (("init", "-q", "-b", "main"), ("config", "user.name", "Pat"),
+                 ("config", "user.email", "pat@example.com"), ("config", "core.hooksPath", "/dev/null"),
+                 ("config", "commit.gpgsign", "false"), ("config", "tag.gpgsign", "false"),
+                 ("add", "."), ("commit", "-qm", "first")):
+        release.git(root, *args)
+    monkeypatch.setattr(release, "preflight", lambda *a: None)
+
+    def checks(root):
+        assert (root / "manifest.txt").read_text() == "1.3.0"
+        if not passes:
+            raise release.subprocess.CalledProcessError(1, ["pytest"])
+
+    monkeypatch.setattr(release, "run_checks", checks)
+    run = release.subprocess.run
+    monkeypatch.setattr(release.subprocess, "run",
+                        lambda cmd, **kw: None if cmd[:2] == ["git", "push"] else run(cmd, **kw))
+    if passes:
+        assert release.main(["1.3.0", "--root", str(root), "--no-wait"]) == 0
+        assert release.git(root, "show", "v1.3.0:manifest.txt") == "1.3.0"
+    else:
+        with pytest.raises(SystemExit, match="bump was undone"):
+            release.main(["1.3.0", "--root", str(root), "--no-wait"])
+        assert (root / "manifest.txt").read_text() == "1.2.3"
+    assert not release.git(root, "status", "--porcelain")
+
+
 def test_a_pinned_release_tags_an_older_commit_and_merges_it_into_main(release, tmp_path, monkeypatch):
     """Others push while a release is cut: it goes out from the pinned commit, without what came after, and main
     still ends up with both."""
