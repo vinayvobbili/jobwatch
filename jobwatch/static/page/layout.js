@@ -103,7 +103,8 @@ const PIP_TABS = {
     : !s.companies ? "No overlaps yet. Add someone you know."
     : s.companies === 1 ? "1 company with a friendly face!" : `You know people at ${s.companies} companies!`] },
   // section: resume (resume: one is set, fix: checks to fix, total), profile (done, total) or skills (jobs (matching),
-  // resume (one is set), gaps (skills it doesn't show))
+  // resume (one is set), gaps (skills it doesn't show)) or roles (jobs (scored), best (the best-fitting kind), strong
+  // (its average is a strong fit))
   coaching: { mood: "bookish", loading: "Opening your coaching notes…", what: "your coaching", says: s =>
     s.section === "profile" ? (s.total && s.done >= s.total ? ["celebrating", "Profile checklist done. Bravo!", "done"]
       : s.done ? ["watering", `${s.done} of ${s.total} done. Keep growing!`]
@@ -112,6 +113,9 @@ const PIP_TABS = {
       : !s.resume ? ["studying", "Add your resume and I'll compare."]
       : s.gaps ? ["studying", `${pipCount(s.gaps, "skill")} worth a look. Let's learn!`]
       : ["cheering", "Your resume covers them. Nice!"])
+    : s.section === "roles" ? (!s.jobs ? ["studying", "Score a few jobs and I'll compare roles."]
+      : s.strong ? ["cheering", `${s.best} fits you best. Nice!`]
+      : ["studying", `${s.best} fits you best so far.`])
     : !s.resume ? ["bookish", "Add your resume and I'll read it."]
     : s.fix ? ["bookish", s.fix === 1 ? "1 thing to polish. You've got this!" : `${s.fix} things to polish. One at a time!`]
     : s.total ? ["trophy", "Your resume looks sharp. Nice!", "done"]

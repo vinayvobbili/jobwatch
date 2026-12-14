@@ -61,7 +61,7 @@ SIZES = {"ultrawide": (2560, 1440), "monitor": (2400, 1300),
          "narrow": (860, 900),  # a desktop window dragged narrow
          "phone": (390, 844)}
 TABS = ("today", "interviews", "queue", "applied", "comps", "coaching/resume", "coaching/profile", "coaching/skills",
-        "settings")
+        "coaching/roles", "settings")
 ALL_TABS = (*TABS, "referrals", "company", "insights", "activity", "settings/ui")
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
 

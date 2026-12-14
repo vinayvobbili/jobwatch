@@ -1,4 +1,5 @@
-"""The page's side of the Coaching tab: the Resume section's checks (coaching.py) and the Profile section's checklist.
+"""The page's side of the Coaching tab: the Resume section's checks (coaching.py), the Profile section's checklist, the
+Roles section (rolefit.py) and the Skills section's practice projects (practice.py).
 
 The checklist's items are in data/coaching/profile.yaml; what you tick is kept beside the store (coaching/profile.json,
 the day each was ticked), on this computer only. jobwatch never opens LinkedIn or GitHub to see for itself. The Skills
@@ -11,7 +12,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from . import coaching
+from . import coaching, practice, rolefit
 from .config import Config
 
 TICKS = "profile.json"
@@ -91,7 +92,42 @@ def post_profile(app, body) -> dict:
     return profile(cfg)
 
 
+def get_roles(app, q) -> dict:
+    """The Roles section: fit, pay and main gaps by kind of role, from the stored scores (rolefit.py)."""
+    return app._with_store(lambda cfg, store: rolefit.report(cfg, store))
+
+
+def post_roles(app, body) -> dict:
+    """Group again: the kinds of role named afresh."""
+    return app._with_store(lambda cfg, store: rolefit.report(cfg, store, fresh=True))
+
+
+def post_practice(app, body) -> dict:
+    """{gaps: [{id, name}], fresh: a gap id to write again}: a practice project for each (practice.py)."""
+    from .web import ApiError
+    gaps = body.get("gaps")
+    if not isinstance(gaps, list) or len(gaps) > 200:
+        raise ApiError("gaps must be a list of up to 200 {id, name}")
+    return practice.projects(app._cfg(), gaps, str(body.get("fresh") or ""))
+
+
+def post_practice_done(app, body) -> dict:
+    """{id, done: bool} ticks a gap's project; the resume is never touched."""
+    from .web import ApiError
+    try:
+        day = practice.tick(app._cfg(), str(body.get("id") or ""), bool(body.get("done")))
+    except ValueError as e:
+        raise ApiError(str(e)) from None
+    except OSError as e:
+        raise ApiError(f"Couldn't save the tick: {e.strerror or e}") from None
+    return {"id": body.get("id"), "done": day}
+
+
 ROUTES = {
+    ("GET", "/api/coaching/roles"): get_roles,
+    ("POST", "/api/coaching/roles"): post_roles,
+    ("POST", "/api/coaching/practice"): post_practice,
+    ("POST", "/api/coaching/practice/done"): post_practice_done,
     ("GET", "/api/coaching/resume"): get_resume,
     ("POST", "/api/coaching/resume"): post_resume,
     ("GET", "/api/coaching/profile"): get_profile,
