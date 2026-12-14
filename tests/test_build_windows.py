@@ -60,6 +60,13 @@ def test_unpackable_names_what_makeappx_refuses(tmp_path):
     assert bw.unpackable(tmp_path) == [] and (site / "pkg" / "ok_file.py").exists()
 
 
+@pytest.mark.parametrize("bad", [0, 6, 12])
+def test_first_refused_halves_down_to_the_one_file_that_fails(bad):
+    items = list(range(13))
+    assert bw.first_refused(items, lambda subset: bad not in subset) == bad
+    assert bw.first_refused(items, lambda subset: True) is None
+
+
 def test_pth_gains_site_packages_once_and_keeps_the_rest():
     embedded = "python313.zip\n.\n\n# Uncomment to run site.main() automatically\n#import site\n"
     once = bw.with_site_packages(embedded)

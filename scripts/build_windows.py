@@ -278,12 +278,49 @@ def drop_unpackable(stage: Path):
             shutil.rmtree(target) if target.is_dir() else target.unlink()
 
 
-def mapping_file(stage: Path) -> str:
-    """MakeAppx's mapping file: every file under stage, by its full path, to its place in the package."""
+def mapping_file(stage: Path, files: list[Path] | None = None) -> str:
+    """MakeAppx's mapping file: every file under stage (or these of them), by its full path, to its place in the
+    package."""
     lines = ["[Files]"]
-    for path in sorted(p for p in stage.rglob("*") if p.is_file()):
+    for path in files if files is not None else sorted(p for p in stage.rglob("*") if p.is_file()):
         lines.append(f'"{path}" "{path.relative_to(stage).as_posix().replace("/", chr(92))}"')
     return "\n".join(lines) + "\n"
+
+
+def first_refused(items: list, packs) -> object | None:
+    """The item that makes `packs(subset)` fail, by halving (MakeAppx says only that a name is wrong, not which):
+    None when all of them pack. Assumes one culprit, or finds the first of several."""
+    if packs(items):
+        return None
+    while len(items) > 1:
+        half = items[: len(items) // 2]
+        items = items[len(items) // 2:] if packs(half) else half
+    return items[0]
+
+
+def makeappx(mapping: Path, msix: Path) -> subprocess.CompletedProcess:
+    return subprocess.run([str(sdk_tool("makeappx.exe")), "pack", "/o", "/h", "SHA256", "/f", str(mapping),
+                           "/p", str(msix)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def name_the_refused(stage: Path, out: Path) -> str:
+    """After a failed pack: which of the bundled files MakeAppx refuses, found by packing halves of them, each time
+    with the app's own files (the manifest names them)."""
+    everything = sorted(p for p in stage.rglob("*") if p.is_file())
+    site = stage / "python" / "Lib" / "site-packages"
+    own = [p for p in everything if site not in p.parents]
+    trial, probe = out / "probe-files.txt", out / "probe.msix"
+
+    def packs(subset):
+        trial.write_text(mapping_file(stage, own + subset), encoding="utf-8")
+        ok = makeappx(trial, probe).returncode == 0
+        probe.unlink(missing_ok=True)
+        return ok
+
+    if not packs([]):
+        return "the app's own files (outside site-packages) already fail"
+    bad = first_refused([p for p in everything if site in p.parents], packs)
+    return f"MakeAppx refuses {bad.relative_to(stage)}" if bad else "every half packs alone"
 
 
 def pack_msix(stage: Path, out: Path, version: str, identity: tuple[str, str, str]) -> Path:
@@ -295,12 +332,12 @@ def pack_msix(stage: Path, out: Path, version: str, identity: tuple[str, str, st
     mapping = out / "makeappx-files.txt"
     mapping.write_text(mapping_file(stage), encoding="utf-8")
     log = out / "makeappx.log"
-    done = subprocess.run([str(sdk_tool("makeappx.exe")), "pack", "/o", "/h", "SHA256", "/f", str(mapping),
-                           "/p", str(msix)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    done = makeappx(mapping, msix)
     log.write_text(done.stdout + done.stderr, encoding="utf-8")
     if done.returncode:
         said = [line for line in (done.stdout + done.stderr).splitlines() if "error" in line.lower()]
-        raise SystemExit("build_windows: makeappx failed (all of it in " + str(log) + ")\n" + "\n".join(said[-20:]))
+        raise SystemExit(f"build_windows: makeappx failed (all of it in {log})\n" + "\n".join(said[-20:])
+                         + f"\n{name_the_refused(stage, out)}")
     (stage / "AppxManifest.xml").unlink()  # the installer's copy of the folder doesn't need it
     return msix
 
