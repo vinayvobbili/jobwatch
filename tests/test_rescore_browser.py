@@ -94,6 +94,8 @@ def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_deta
     expect(sonnet).to_have_count(1)
     expect(sonnet).to_be_disabled()
     expect(sonnet.locator(".paused-why")).to_contain_text("out of quota")
+    # the first of the chain that can score is picked, though it made this score; agy's effort level is in its name
+    expect(dialog.locator(".rescore-pick.on")).to_contain_text("3.8 Flash (Medium) · agy")
     name = "light"
     snap(page, f"rescore-{name}-1-paused")
 
@@ -128,7 +130,7 @@ def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_deta
     note = page.locator("#dialog .fallback-note")
     tag = page.locator("#dialog .scorer").first.inner_text()  # the tag under the ring: "<model> · agy"
     assert tag.endswith(" · agy")
-    expect(note).to_contain_text(f"{tag} stood in. The scorer before it couldn't:")  # in the same words
+    expect(note).to_contain_text("3.8 Flash (Medium) · agy stood in. The scorer before it couldn't:")
     expect(note).to_contain_text("agy out of quota (agy_claude_gpt), paused until Tue Dec 1 9:50 PM")
     snap(page, f"rescore-{name}-4-details")
     note.locator(".note-x").click()

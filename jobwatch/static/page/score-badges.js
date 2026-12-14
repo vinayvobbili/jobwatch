@@ -297,8 +297,15 @@ const RESCORING = new Set();  // jobs being scored again: their ring spins until
 const RESCORE_HEARD = new Map();  // key -> the open dialog's ear for that job's score event, ({ kind, data })
 const RESCORE_WHERE = { claude: "Claude API", agy: "agy", local: "this Mac" };
 const RESCORE_EXPECT = { claude: 60, agy: 90, local: 120 };  // a run's seconds on the first visit, by backend
-const rescoreName = c => c.model ? `${shortModel(c.model)} · ${RESCORE_WHERE[c.backend] || c.backend}` : RESCORE_WHERE[c.backend] || c.backend;
-// a "backend:model" scored_by in the same words: "Gemini 3.8 Flash · agy"
+// A model in the dialog's words. agy lists a model once per effort level, so the level is kept ("Sonnet 5.5
+// (Medium)"): shortModel alone would name four rows alike. An id shortModel leaves as it is goes by agy's own name.
+const rescoreModel = c => {
+  const short = shortModel(c.model), effort = c.model.match(/-(low|medium|high|xhigh)$/i)?.[1].toLowerCase();
+  if (short === c.model) return c.name || c.model;
+  return effort ? `${short} (${effort === "xhigh" ? "XHigh" : effort[0].toUpperCase() + effort.slice(1)})` : short;
+};
+const rescoreName = c => c.model ? `${rescoreModel(c)} · ${RESCORE_WHERE[c.backend] || c.backend}` : RESCORE_WHERE[c.backend] || c.backend;
+// a "backend:model" scored_by in the same words: "Sonnet 5.5 (Medium) · agy"
 const scorerName = by => { const [backend, ...rest] = (by || "").split(":"); return rescoreName({ backend, model: rest.join(":") }); };
 function rescoreButton(key) {
   const b = h("button", { type: "button", class: "rescore-btn", title: "Score again with a model you pick",
@@ -325,7 +332,7 @@ async function openRescore(key) {
   try { d = await api(`/api/rescore?key=${encodeURIComponent(key)}`); }
   catch (e) { fill(box, h("p", { class: "small error" }, e.message)); return; }
   const usable = c => c.ready && !c.paused;
-  let picked = d.choices.find(c => usable(c) && `${c.backend}:${c.model}` !== d.scored_by) || d.choices.find(usable);
+  let picked = d.choices.find(usable);  // the chain's order: the main scorer, even when it made this score
   const list = h("div", { class: "rescore-list", role: "radiogroup", "aria-label": "Model" });
   const draw = () => fill(list, d.choices.map(c => {
     const on = picked === c, now = `${c.backend}:${c.model}` === d.scored_by;
@@ -333,7 +340,7 @@ async function openRescore(key) {
       "aria-checked": String(on), disabled: !usable(c),
       title: !c.ready ? `${c.backend} isn't set up here` : c.paused ? `Can't score now: ${c.paused}` : c.model },
       h("span", { class: "dot" }),
-      h("span", { class: "pick-who" }, h("b", {}, shortModel(c.model)), h("span", { class: "muted small" }, ` · ${RESCORE_WHERE[c.backend] || c.backend}`),
+      h("span", { class: "pick-who" }, h("b", {}, rescoreModel(c)), h("span", { class: "muted small" }, ` · ${RESCORE_WHERE[c.backend] || c.backend}`),
         c.paused ? h("span", { class: "paused-why" }, icon("pause", 11), `Can't score now: ${c.paused}`) : null),
       h("span", { class: "tags" },
         c.role ? h("span", { class: "chip" }, c.role) : null,
@@ -350,7 +357,7 @@ async function openRescore(key) {
   const msg = h("span", { class: "small muted", role: "status" });
   go.disabled = d.running || !picked;
   const showList = () => fill(box, head,
-    h("p", { class: "small muted" }, d.scored_by ? `Scored now by ${scorerLabel(d.scored_by)}${d.stale ? ` (stale: ${d.stale_note})` : ""}. ` +
+    h("p", { class: "small muted" }, d.scored_by ? `Scored now by ${scorerName(d.scored_by)}${d.stale ? ` (stale: ${d.stale_note})` : ""}. ` +
       "Pick the model to score it again with; the new score replaces it." : "Pick the model to score it with."),
     failed, list,
     h("div", { class: "row", style: "margin-top:14px;align-items:center" }, go, msg));
