@@ -4,7 +4,7 @@ import json
 import pytest
 import yaml
 
-from jobwatch import autofill, chat, cli, config
+from jobwatch import autofill, chat, cli, config, sources
 from jobwatch.models import Job
 from jobwatch.store import Store
 from jobwatch.web import App
@@ -95,6 +95,13 @@ def test_a_job_added_by_hand_is_found_by_its_link(app):
                   "url": "https://careers.umbrella.example/jobs/42"})
     for page in ("https://careers.umbrella.example/jobs/42/apply", "https://careers.umbrella.example/jobs/42?src=x"):
         assert app.ext_context(page)["job"]["company"] == "Umbrella"
+
+
+def test_a_workday_application_form_names_the_same_posting_as_the_posting_does():
+    job = "https://initech.wd5.myworkdayjobs.com{}/Careers/job/Remote/Platform-Engineer_JR-2041-1{}"
+    for page in (job.format("", ""), job.format("/en-US", "/apply"), job.format("/en-US", "/apply/applyManually"),
+                 job.format("", "/apply/autofillWithResume?source=x")):
+        assert sources.posting_ref(page) == ("workday", "initech.wd5/Careers", "JR-2041-1"), page
 
 
 def test_submitted_records_the_application(app):

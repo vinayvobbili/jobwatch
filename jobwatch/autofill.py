@@ -264,11 +264,11 @@ def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[J
     careers site, where the application of a job found on LinkedIn or Indeed goes). A name matches only when exactly
     one open job has that company and title, and never for a page on a supported board (another posting id there is
     another opening) or on LinkedIn or Indeed (the page's title is theirs). None when jobwatch doesn't have the job."""
-    found = sources.detect(url)
-    pid = sources._posting_id(found[0], url) if found else None
+    ref = sources.posting_ref(url)
+    pid = ref[2] if ref and ref[1] else None  # board "": a careers page that doesn't say which board
     if pid:
         try:
-            return *store.find(f"{found[0]}:{found[1]}:{pid}"), "board"
+            return *store.find(":".join(ref)), "board"
         except KeyError:
             pass
     if got := store.with_url(_links(url)):

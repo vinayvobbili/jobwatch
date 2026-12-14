@@ -3807,8 +3807,10 @@ def posting_ref(url: str) -> tuple[str, str, str] | None:
                 return _EMBEDDED[name][0], "", value
         return None
     source, board = found
-    if source == "workday":  # .../job/<place>/<title>_R0123456
-        pid = parsed.path.rstrip("/").rsplit("_", 1)[-1] if "/job/" in parsed.path and "_" in parsed.path else None
+    if source == "workday":  # .../job/<place>/<title>_R0123456, then /apply/applyManually and the like on the form
+        parts = [p for p in parsed.path.split("/") if p]
+        parts = parts[:parts.index("apply")] if "apply" in parts else parts
+        pid = parts[-1].rsplit("_", 1)[-1] if "job" in parts[:-1] and "_" in parts[-1] else None
     else:
         pid = _posting_id(source, url)
     return (source, board, pid) if pid else None
