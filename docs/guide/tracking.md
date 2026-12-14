@@ -2,10 +2,10 @@
 
 [← jobwatch guide](README.md)
 
-**Tutorial: tracking applications** (2 minutes): stages and follow-ups, applications that go quiet, the
+**Tutorial: tracking applications** (1¼ minutes): stages and follow-ups, applications that go quiet, the
 calendar feed, Interviews, looking up a company, what you sent.
 
-https://github.com/user-attachments/assets/e2e43a54-83d2-4154-9229-a063fafefe44
+https://github.com/user-attachments/assets/ce8cc9aa-dd96-4001-aaf4-07ea4d158698
 
 An application moves through stages: `applied`, `screening`, `interviewing`, `offer`, and then `rejected`,
 `withdrawn` or `closed` ("Closed by company": they took the posting down; `jobwatch mark closed c1`). Each can have a next step and a day to follow up. Jobs you found somewhere jobwatch doesn't

@@ -42,6 +42,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `install_card.py` | The two ways to install, as worded on the getting-started card and the tour's closing card |
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
+| `github_copies.py` | Copies under GitHub's 10 MB attachment limit (`python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 ...`); after changing the README, `python scripts/check_videos.py --play --ours OUTDIR` |
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
 | `apply_demo.py` | The demo the applying scenes run on: the job whose Apply button is pressed is the one whose page opens |
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |

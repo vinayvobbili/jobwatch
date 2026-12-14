@@ -11,9 +11,9 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 ![jobwatch: watch boards, rank by fit, ask about your jobs, track applications, prep for interviews](https://vinayvobbili.github.io/jobwatch/demo.gif)
 
-With sound (1½ minutes, made from made-up data):
+With sound (2½ minutes, made from made-up data):
 
-https://github.com/user-attachments/assets/71b048d0-d372-42fd-a247-c4a59c3ffd71
+https://github.com/user-attachments/assets/832f9394-63fb-4ede-8159-a41b4b19432a
 
 ## Get started
 
@@ -155,15 +155,35 @@ Files stay on your computer. Fit scores and chat on the Claude API or Antigravit
 
 ## Tutorials
 
-Seven videos of two minutes or less, made from made-up data. If one stops early, reload the page.
+Seven videos of one to two and a half minutes, made from made-up data.
 
-- [Getting started](https://github.com/user-attachments/assets/f95f85df-406f-4ede-b84c-59569d1a586a): install, the four onboarding steps, Today.
-- [Your daily routine](https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6): 30 minutes a day, 15 on Today and 15 on Queue.
-- [Where the AI runs](https://github.com/user-attachments/assets/40e6f2cb-c201-4da9-ba21-77bdacc464b8): what leaves your computer.
-- [Applying](https://github.com/user-attachments/assets/9d021676-85da-4ce1-8d42-f3808b4ae03b): the queue, job-alert emails, status emails, companies to watch.
-- [Tracking applications](https://github.com/user-attachments/assets/e2e43a54-83d2-4154-9229-a063fafefe44): stages, follow-ups, the calendar feed, Interviews.
-- [Interview prep](https://github.com/user-attachments/assets/c8ac1030-700f-4cdd-823d-4b92cd411bf3): prep sheets, drafted answers, a mock interview, a drill video.
-- [Comps and who you know](https://github.com/user-attachments/assets/42eb0edb-945e-4caf-95c0-3eeae6fdada6): pay and company health side by side.
+**Getting started**: install, the four onboarding steps, Today.
+
+https://github.com/user-attachments/assets/005c835d-9cd4-4e80-98f3-dd5c297e5d70
+
+**Your daily routine**: 30 minutes a day, 15 on Today and 15 on Queue.
+
+https://github.com/user-attachments/assets/babe6e7b-970c-4290-8b0b-0dc69faa34f6
+
+**Where the AI runs**: what leaves your computer.
+
+https://github.com/user-attachments/assets/70858fce-2493-455b-90c6-81d615689e02
+
+**Applying**: the queue, job-alert emails, status emails, companies to watch.
+
+https://github.com/user-attachments/assets/8ab4c217-25e7-41f1-8846-6d56f78bbf3c
+
+**Tracking applications**: stages, follow-ups, the calendar feed, Interviews.
+
+https://github.com/user-attachments/assets/ce8cc9aa-dd96-4001-aaf4-07ea4d158698
+
+**Interview prep**: prep sheets, drafted answers, a mock interview, a drill video.
+
+https://github.com/user-attachments/assets/59c212db-b4ae-41ee-8065-ca4da221f1df
+
+**Comps and who you know**: pay and company health side by side.
+
+https://github.com/user-attachments/assets/0c227e1e-f447-4c2b-b44a-11ec39d4e3b5
 
 ## Why it doesn't auto-apply
 

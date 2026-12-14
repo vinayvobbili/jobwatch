@@ -1,7 +1,8 @@
 """Check every video the README shows on GitHub: it downloads, plays to the end, and is the file we made.
 
     python scripts/check_videos.py                        # the repo page, logged out
-    python scripts/check_videos.py --page URL             # another page (a guide page on github.com)
+    python scripts/check_videos.py --page URL             # another page (a guide page, or the README on a branch)
+    python scripts/check_videos.py --play                 # and play each one in a fresh, signed-out Chrome
 
 GitHub renders each user-attachments link as a <video> whose src is a short-lived signed URL, so the page is
 fetched fresh and each video downloaded at once. Each is probed with ffprobe (duration of the container and of
@@ -15,6 +16,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -71,21 +73,58 @@ def probe(path: Path) -> dict:
     return {"duration": float(info["format"]["duration"]), **streams}
 
 
-def local_files() -> dict[str, str]:
-    """sha256 → path, for the videos we made."""
-    files = [*sorted((ROOT / "site" / "tutorials").glob("*.mp4")), ROOT / "site" / "jobwatch-demo.mp4"]
-    return {hashlib.sha256(f.read_bytes()).hexdigest(): str(f.relative_to(ROOT)) for f in files if f.exists()}
+def local_files(extra: Path | None = None) -> dict[str, str]:
+    """sha256 → path, for the videos we made (plus the MP4s of `extra`, such as the copies attached on GitHub)."""
+    files = [*sorted((ROOT / "site" / "tutorials").glob("*.mp4")), ROOT / "site" / "jobwatch-demo.mp4",
+             *(sorted(extra.glob("*.mp4")) if extra else [])]
+    return {hashlib.sha256(f.read_bytes()).hexdigest(): os.path.relpath(f, ROOT) for f in files if f.exists()}
+
+
+PLAY = """async v => {
+  v.muted = true;
+  for (let p = v.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+  try { await v.play(); } catch (e) { return {error: String(e)}; }
+  for (let i = 0; i < 150 && v.currentTime < 1; i++) await new Promise(r => setTimeout(r, 100));
+  v.pause();
+  return {at: v.currentTime, seconds: v.duration, width: v.videoWidth};
+}"""
+
+
+def play(page_url: str) -> int:
+    """Play each video in a new headless Chrome with no cookies, as a signed-out visitor. Returns how many failed."""
+    from playwright.sync_api import sync_playwright
+
+    bad = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome")  # Playwright's own Chromium has no H.264
+        page = browser.new_context().new_page()
+        page.goto(page_url, wait_until="load")
+        videos = page.query_selector_all("video")
+        if not videos:
+            print(f"no videos on {page_url}")
+            bad = 1
+        for n, video in enumerate(videos, 1):
+            got = video.evaluate(PLAY)
+            ok = got.get("at", 0) >= 1
+            bad += not ok
+            asset = (ASSET.search(video.get_attribute("src") or "") or ["?"])[0]
+            detail = f"played to {got['at']:.1f}s of {got['seconds']:.1f}s, {got['width']} wide" if ok else got
+            print(f"{n}. {asset}  {'PLAYS' if ok else 'FAILED'} signed out: {detail}")
+        browser.close()
+    return bad
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--page", default=PAGE)
+    ap.add_argument("--ours", type=Path, help="another folder of MP4s to match the downloads against")
+    ap.add_argument("--play", action="store_true", help="also play each one in a fresh, signed-out Chrome")
     args = ap.parse_args(argv)
     urls = video_urls(fetch(args.page).decode("utf-8", "replace"))
     if not urls:
         print(f"no videos on {args.page}")
         return 1
-    ours, bad = local_files(), 0
+    ours, bad = local_files(args.ours), 0
     with tempfile.TemporaryDirectory() as tmp:
         for n, url in enumerate(urls, 1):
             asset = (ASSET.search(url) or ["?"])[0]
@@ -102,6 +141,8 @@ def main(argv=None) -> int:
             streams = "  ".join(f"{k} {v:.1f}s" for k, v in p.items() if k != "duration")
             start = "moov first" if faststart(data) else "moov at the end"
             print(f"{n}. {asset}  {len(data) / 1e6:.1f} MB  {p['duration']:.1f}s ({streams})  {start}  = {match}")
+    if args.play:
+        bad += play(args.page)
     return 1 if bad else 0
 
 
