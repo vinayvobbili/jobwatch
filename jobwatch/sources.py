@@ -207,8 +207,9 @@ class Listed(list):
     whose results were cut ("" is the whole board), for a board read by searching. `stopped`: why a paged search
     ended before its last page (a Meter's limit), else None."""
 
-    def __init__(self, jobs, also=(), cut=False, cut_terms=(), stopped=None):
+    def __init__(self, jobs, also=(), cut=False, cut_terms=(), stopped=None, quiet=False):
         super().__init__(jobs)
+        self.quiet = quiet  # cut by how the board is always read: nothing for a check to tell (searchwords.cut_line)
         self.also = frozenset(also)
         self.cut_terms = tuple(cut_terms)
         self.stopped = stopped
@@ -1615,6 +1616,8 @@ def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP, pages: int
         if m := _AVATURE_TOTAL.search(text):
             total = m.group(1)
         if not titles:
+            if total.isdigit() and int(total) > len(found):  # it says there are more than its pages gave
+                stopped = "a page with nothing new"
             break
         if len(found) >= cap:
             stopped = f"the {cap:,}-role limit" if cap >= SEARCH_CAP else ""
@@ -1637,19 +1640,25 @@ def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=
     the person's location filters) are what the feed and the search page are asked for, and any title they list
     stays: the portal's own keyword search matches a posting's place. A search page is read `max_pages` pages deep
     (AVATURE_PAGES without it); a list that stops at that limit, or at `cap` roles, short of the portal's own
-    total is raised as Partial, so it is kept but never taken as the whole board."""
+    total is raised as Partial, so it is kept but never taken as the whole board. So is a feed that is full
+    (AVATURE_FEED_MAX roles) when the search page doesn't list everything. A list asked for by place is cut: a role
+    elsewhere is missing from it, not closed."""
     get = get or get_text
     base = _avature_base(board)
     asked = list(search) or list(places) or [""]
     limits: list[dict] = []
     note("avature", board=board, terms=list(search), places=list(places), max_pages=max_pages)
     links = _avature_sitemap(base, get)
-    via = "sitemap"
+    via, found = "sitemap", []
     if links:
         found = [(link, _avature_slug_title(link), None) for link in links]
     else:
         via = "feed"
-        found = [f for term in asked for f in _avature_feed(base, term, get)]
+        for term in asked:
+            feed = _avature_feed(base, term, get)
+            found += feed
+            if len(feed) >= AVATURE_FEED_MAX and cap >= SEARCH_CAP:  # the feed stops there: there may be more
+                found += _avature_past_feed(base, term, feed, get, cap, max_pages, limits)
     if not found:
         via = "search page"
         found = [f for term in asked for f in _avature_search(base, term, get, cap, max_pages, limits)]
@@ -1677,7 +1686,23 @@ def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=
         of = f" of {first['of']}" if first["of"] else ""
         raise Partial(f"read {first['read']:,}{of} results ({first['why']} stopped it); raise this board's max_pages "
                       "in the watchlist, or narrow its location filter", jobs)
+    if places and not search and via != "sitemap":
+        return Listed(jobs, cut=True, quiet=True)
     return jobs
+
+
+def _avature_past_feed(base: str, term: str, feed: list, get, cap: int, max_pages: int, limits: list) -> list:
+    """What a term's search page lists, for a feed that is full. Unless the page lists all of the feed's roles and
+    reads to its end, the read is noted in `limits`: it isn't the whole list."""
+    try:
+        pages = _avature_search(base, term, get, cap, max_pages, limits)
+    except SourceError as e:  # the feed did answer: keep it
+        note("search page", term=term, error=str(e))
+        pages = []
+    if not {_avature_id(link) for link, _, _ in feed} <= {_avature_id(link) for link, _, _ in pages}:
+        limits.append({"why": f"the feed's {AVATURE_FEED_MAX}-role limit, with a search page that lists no more,",
+                       "read": len(feed), "of": ""})
+    return pages
 
 
 def _inner_div(page: str, start: int, tag: re.Pattern = _DIV) -> str:

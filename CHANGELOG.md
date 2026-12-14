@@ -4,6 +4,11 @@
 
 - Changed: **one queued role holds the rest of that company.** Its other cards say "Hold off" with Snooze instead of
   "Queue it", as soon as you queue it. The queued role itself still says to go ahead.
+- Fix: an Avature board whose sitemap lists no postings was read from its feed, which stops at 20 roles, and every
+  other role was marked closed. The search page is now read too, and a read that isn't the whole board closes
+  nothing. `jobwatch check --closed-on BOARD` checks the roles marked that way and reopens the ones still up.
+- Fix: a posting text of only pay, benefits and legal notices is no longer scored (a model made requirements up from
+  the title); the posting is read again first.
 - Fix: a resume version you wrote by hand under a company's short name ("Initech — Data Engineer" for Initech Financial
   Group) is now the job's own, so no second draft is made beside it. `jobwatch resume-score` never scores another
   resume than the one kept with the job, and says which file it read.

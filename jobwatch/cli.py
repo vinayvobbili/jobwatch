@@ -111,6 +111,7 @@ from . import (
     relink,
     reminders,
     remove,
+    reopen,
     reply,
     report,
     resolve,
@@ -3495,6 +3496,9 @@ def cmd_comps(args, cfg, store):
 def cmd_check(args, cfg, store):
     if args.keys:  # these jobs only, whatever their status (one closed by mistake reopens if it's up)
         checks = check_postings(store, watched=cfg.boards, jobs=[store.find(k) for k in args.keys])
+    elif args.closed_on:  # no search for a repost: that's another read or more for each job still closed
+        checks = check_postings(store, watched=cfg.boards, jobs=reopen.marked_closed(cfg, store, args.closed_on),
+                                settle=False, reposts=False)
     elif args.daily:  # what the scheduled check does: Today's alert jobs too, a day's cap, none twice in a day
         checks = check_daily(store, watched=cfg.boards)
     else:
@@ -5239,6 +5243,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="also list the ones still open")
     p.add_argument("--daily", action="store_true", help="what each scheduled check does: also the alert and "
                    "hand-added jobs on Today, up to a day's share, none checked twice in a day")
+    p.add_argument("--closed-on", action="append", metavar="BOARD", help="check again every job of this board that "
+                   "is marked closed (except by its own page's word), and reopen those still up: for a board whose "
+                   "list left roles out (repeatable)")
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("ui", help="open jobwatch in your browser (setup, digest, queue, applied)")

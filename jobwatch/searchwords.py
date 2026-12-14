@@ -51,7 +51,7 @@ def judge(cfg, job):
 def cut_line(b, listed) -> str | None:
     """What a check says of a board whose read was cut; None when there is nothing to say: the read wasn't cut, or
     the board has search words and each of them was read whole (the cut of the rest is what they are there for)."""
-    if not getattr(listed, "cut", False):
+    if not getattr(listed, "cut", False) or listed.quiet:
         return None
     cap = f"{sources.SEARCH_CAP:,}"
     terms = getattr(listed, "cut_terms", ())

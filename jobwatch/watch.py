@@ -1026,7 +1026,8 @@ def _seen_closed_before(stamp: str | None, after: timedelta = CONFIRM_AFTER) -> 
 
 def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
                    get=None, page=None, watched: list[Board] = (),
-                   jobs: list[tuple[Job, dict]] | None = None, settle: bool = True) -> list[Check]:
+                   jobs: list[tuple[Job, dict]] | None = None, settle: bool = True,
+                   reposts: bool = True) -> list[Check]:
     """Check that the postings of queued jobs and open applications are still up, and record the ones that
     closed (or came back). Jobs from watched boards are checked by every fetch too; this also covers jobs added
     by hand from a link, and boards that aren't watched. For a closed one, its board is searched for the same
@@ -1076,8 +1077,8 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
             if not up and _seen_closed_before(rec["closed"]):  # the second look: one blip never notifies
                 read_whole = job.source in sources.SOURCES and job.source not in (*BY_PAGE, "vc")
                 store.confirm_closed([job.key], how="listing" if read_whole else "page")
-        if out[-1].result == "closed" and (new := find_repost(store, job, rec["note"] or "", get, boards,
-                                                                rec["closed"])):
+        if reposts and out[-1].result == "closed" and (new := find_repost(store, job, rec["note"] or "", get, boards,
+                                                                        rec["closed"])):
             said = (f"reposted as {new[0].id}: {new[0].url}" if len(new) == 1 else
                     "same title posted again as " + ", ".join(f"{j.id}: {j.url}" for j in new)
                     + ": check which, if any, is the one you applied to")

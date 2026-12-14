@@ -88,6 +88,23 @@ def _split(description: str) -> tuple[str, list[str]]:
     return "\n".join(kept), gone
 
 
+# Sentences on pay, benefits and belonging: not boilerplate to the ATS check, but they say nothing of the work either.
+_PERKS = re.compile(
+    r"\bbase (?:salary|pay)\b|\btotal rewards\b|\bcompensation (?:offered|package)\b|\bbenefits package\b|"
+    r"\b(?:comprehensive|offers?)\b[^.]{0,80}\bbenefits\b|\bannual bonus\b|\bfeel valued\b", re.I)
+_FEW_WORDS = 40  # fewer than this left beside the notices says nothing a fit score could be made from
+
+
+def only_notices(description: str) -> bool:
+    """Whether a posting's text is just what goes on every posting (pay, benefits, legal notices), with nothing of the
+    work or what it asks: a page that was only partly served. A short text with no notices in it is not one."""
+    kept, gone = _split(description)
+    sentences = [s for line in kept.splitlines() for s in _END.split(line) if s.strip()]
+    work = [s for s in sentences if not _PERKS.search(s)]
+    notices = bool(gone) or len(work) < len(sentences)
+    return notices and sum(len(s.split()) for s in work) < _FEW_WORDS
+
+
 def strip(description: str) -> str:
     """The posting without its boilerplate; its other lines as they were."""
     return _split(description)[0]

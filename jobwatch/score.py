@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import aireading, softtraits
+from . import aireading, boilerplate, softtraits
 from .ai import INSTALL_SCORE
 from .fitbrief import SOFT_GAPS, STRENGTHS, brief, soft_gaps, strengths  # noqa: F401 (their old home)
 from .models import Job
@@ -427,6 +427,11 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
         job = by_name[name]
         if out_of:
             return name, None, out_of[0]
+        # A model handed only notices makes requirements up from the title, and the job then reads as a perfect fit.
+        # watch.reread_texts takes this error as its cue to read the posting again.
+        if boilerplate.only_notices(getattr(job, "description", "")):
+            return name, None, ("the posting text holds only pay, benefits and legal notices, so it produced no "
+                                "requirements")
         progress(f"requirements  {job.display_company}: {job.title}")
         try:  # the jw_ items (aireading.py) come out before the resume is matched: read, never scored
             spec, readings[name] = aireading.split(extract_job(postings / f"{name}.md", model, cache, **edits))

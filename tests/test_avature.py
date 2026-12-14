@@ -245,6 +245,38 @@ def test_a_portal_whose_sitemap_and_feed_are_empty_is_read_from_its_search_page_
     assert web.calls[-3:] == [search_url(0), search_url(2), search_url(3)]  # on until a page brings nothing new
 
 
+def test_a_full_feed_is_not_the_whole_board(tmp_path, capsys):
+    """A sitemap with no postings in it left the feed, which stops at 20 roles: every other role read as closed."""
+    from jobwatch import cli, config
+    from jobwatch.store import Store
+    from jobwatch.watch import fetch_all
+
+    def link(n):
+        return f"https://{BOARD}/JobDetail/Platform-Engineer/{n}"
+
+    feed = "<rss><channel>" + "".join(f"<item><title>Platform Engineer {n}</title><link>{link(n)}</link></item>"
+                                      for n in range(1, sources.AVATURE_FEED_MAX + 1)) + "</channel></rss>"
+    web = FakeWeb({**EMPTY_LISTS, FEED_SEARCH: feed, link(99): PAGE})  # and a search page that shows nothing
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies:\n  - {{source: avature, board: {BOARD}, name: Initech}}\n"
+                    "filters:\n  titles: [platform]\nstate: state.db\ncache: cache\n")
+    cfg = config.load(path)
+    store = Store(cfg.state)
+    older = Job(source="avature", company=BOARD, id="99", title="Platform Engineer 99", url=link(99),
+                description="Build the platform.")
+    store.sync("avature", BOARD, [older])
+    report = fetch_all(cfg, store, get=web)
+    assert "20-role limit" in report.warnings[f"avature:{BOARD}"]
+    assert not store.find(older.key)[1]["closed"]
+    # one that was closed that way is read at its own link and comes back
+    store.set_closed(older.key, True)
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(sources, "get_text", web)
+        cli.main(["-c", str(path), "check", "--closed-on", "initech"])
+    assert f"reopened  {older.key}" in capsys.readouterr().out
+    assert not Store(cfg.state).find(older.key)[1]["closed"]
+
+
 def test_the_search_page_stops_at_the_cap_and_at_a_page_with_nothing_new():
     one = search_page((FDE, "Senior Platform Engineer"))
     web = FakeWeb({**EMPTY_LISTS, search_url(0): one, search_url(1): one})  # a portal that ignores jobOffset

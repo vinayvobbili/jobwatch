@@ -61,6 +61,22 @@ def test_a_score_says_which_backend_and_model_made_it(shortlist, tmp_path):
     assert results["greenhouse:acme:1"]["scored_by"] == "local:mlx-community/Other-4bit"
 
 
+def test_a_text_of_only_pay_and_legal_notices_is_not_given_to_a_model(shortlist, tmp_path):
+    """A model handed one makes requirements up from the title, and the job reads as a perfect fit."""
+    cv = tmp_path / "cv.md"
+    cv.write_text("Dana")
+    stub = _job("greenhouse:acme:2")
+    stub.description = (
+        "Base Salary Range: $110000 - $130000\n\nAt Initech, we want people of every background to feel valued and "
+        "supported to do their best work. Initech considers all applicants without regard to race, color or religion."
+        "\n\nIn addition to the base salary, this role may be eligible for an annual bonus and equity. Initech offers "
+        "comprehensive health and wellness benefits as part of a competitive total rewards package.")
+    short = _job()
+    short.description = "Write C++ routing code. Six years required."
+    results, errors = score_jobs([stub, short], cv, "local", tmp_path)
+    assert list(results) == [short.key] and watch.NO_REQUIREMENTS in errors[stub.key]  # the cue to read it again
+
+
 class BadRequestError(Exception):
     """Named like the anthropic SDK's: what the API answers a whole batch with when the account has no credit."""
 

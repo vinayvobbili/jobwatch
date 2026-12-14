@@ -50,7 +50,8 @@ def _listing(cfg, board, job, get) -> dict:
     return {"searched": searched, "terms": terms, "read": len(listed), "totals": totals,
             "has_it": bool(place) or job.key.lower() in {k.lower() for k in getattr(listed, "also", ())},
             "place": place, "oldest": f"{min(posted):%Y-%m-%d}" if posted else "",
-            "cut": getattr(listed, "cut", False), "cut_terms": list(getattr(listed, "cut_terms", ())),
+            "cut": getattr(listed, "cut", False) and not getattr(listed, "quiet", False),
+            "cut_terms": list(getattr(listed, "cut_terms", ())),
             "search_words": list(board.search_words),
             "words_help": searchwords.command(board.entry) if sources.SOURCES[board.source].word_search else None,
             "partial": partial}
