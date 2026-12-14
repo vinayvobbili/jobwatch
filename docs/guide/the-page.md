@@ -6,8 +6,8 @@
 
 https://github.com/user-attachments/assets/f95f85df-406f-4ede-b84c-59569d1a586a
 
-**Tutorial: your daily routine** (1½ minutes): today's picks, a job's details, the queue, "I applied",
-Applications, the prep sheet.
+**Tutorial: your daily routine** (2 minutes): 30 minutes a day, 15 on Today (read the best fits, queue or skip, Quick
+triage) and 15 on Queue (referral, Prepare, Apply).
 
 https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6
 

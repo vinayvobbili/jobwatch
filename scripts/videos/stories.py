@@ -90,13 +90,13 @@ def today_chips(rec, demo):
     rec.click(seg("No pay clue", "Show"), after=0.5)
 
 
-def triage(rec, demo):
+def triage(rec, demo, keys=("q", "s")):
     """Quick triage: one job at a time, Q queues it and S skips it."""
     rec.hold(0.3)
     ring(rec, btn(rec, "Quick triage", exact=False), hold=1.0)
     rec.click(btn(rec, "Quick triage", exact=False), after=1.6)
-    rec.press("q", after=1.4)
-    rec.press("s", after=1.4)
+    for key in keys:
+        rec.press(key, after=1.4)
     close(rec)
 
 
@@ -105,23 +105,6 @@ def triage_then_queue(rec, demo):
     rec.click(tab(rec, "queue"), after=0.8)
     rec.point_at(".card:has(.prepare-go)")
     rec.hold(0.8)
-
-
-def why_score(rec, demo):
-    """Open Details: why it scored what it did."""
-    ring(rec, in_card(rec, "Senior Data Platform Engineer", "Details"), hold=1.2)
-    rec.click(in_card(rec, "Senior Data Platform Engineer", "Details"), after=1.8)
-    rec.wheel(380, at=(520, 520))
-    rec.hold(0.6)
-    close(rec)
-
-
-def queue_one(rec, demo):
-    ring(rec, in_card(rec, "Senior Data Platform Engineer", "Queue"), hold=0.8)
-    rec.click(in_card(rec, "Senior Data Platform Engineer", "Queue"), after=1.6)
-    ring(rec, tab(rec, "queue"), hold=0.6)
-    rec.click(tab(rec, "queue"), after=1.0)
-    rec.point_at(".card:has(.prepare-go)")
 
 
 def applied_card(rec):
@@ -153,12 +136,6 @@ def referral_first(rec, demo):
     card = applied_card(rec)
     ring(rec, card.get_by_text("You know 2 people there").first, hold=1.6)
     ring(rec, card.get_by_text("Maya Okafor").first.locator("xpath=.."), hold=1.8)  # the whole line: who, how well
-
-
-def recorded(rec, demo):
-    """From the Queue to Applications, where a submitted application lands."""
-    rec.hold(2.5)
-    rec.click(tab(rec, "applied"), after=1.0)
 
 
 def open_queue(rec, demo):

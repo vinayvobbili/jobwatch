@@ -4,23 +4,27 @@ picture per part of the problem), bridges every change of place, and ends on wha
 
 from __future__ import annotations
 
+from cards import bridge_card
 from common import Scene, Video
 from extension import form_url, list_url
 from realpages import posting_scene
 from stories import (
     APPLY_SAY,
     INSTALL,
+    PREPARE_SAY,
     ai_chain,
     ai_tiles,
     ai_usage,
     ai_writers,
     apply_bridge,
+    apply_button,
     calendar_button,
     company_page,
     comps,
     edits_scene,
     ext_apply,
     ext_list,
+    in_card,
     interviews,
     mock_interview,
     onboard_about,
@@ -32,11 +36,11 @@ from stories import (
     open_settings_ai,
     practised,
     prep_asks,
-    queue_one,
+    prepare_job,
     quiet,
-    recorded,
     referral_first,
     referrals,
+    ring,
     settings_alerts,
     sub,
     to_watch,
@@ -45,8 +49,19 @@ from stories import (
     tracking,
     triage,
     what_you_sent,
-    why_score,
 )
+
+
+def queue_press(rec, demo):
+    """Today: Queue pressed on a card, staying on Today (the Queue has its own quarter hour next)."""
+    button = in_card(rec, "Senior Data Platform Engineer", "Queue")
+    ring(rec, button, hold=1.2)
+    rec.click(button, after=1.6)
+
+
+def triage_skip_first(rec, demo):
+    """The first job up is at a company with one already queued, and its card says to hold off: so it is skipped."""
+    triage(rec, demo, keys=("s", "q"))
 
 
 def settings_people(rec, demo):
@@ -107,27 +122,33 @@ TUTORIALS: dict[str, Video] = {
         closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
         closing_say="You are set up. Next, watch Your daily routine."),
     "jobwatch-02-daily-routine": Video(
-        "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
+        "jobwatch-02-daily-routine", "Your daily routine: 30 minutes a day.",
         [("tabs", "Many tabs"), ("spreadsheet", "Old sheet")],
         "A job search goes better with a daily rhythm. "
         "Without one, jobs spread across a dozen tabs, and a spreadsheet falls behind.",
-        [Scene("Each morning, open jobwatch. Today is where it starts. The best fits come first, each with why it "
-               "fits and what's missing.", today_ranked, name="today"),
-         Scene("Open Details to see why a job scored what it did.", why_score, name="why"),
-         Scene("Press Queue on the ones worth applying to. The Queue tab is your short list, and Prepare on a card "
-               "gets your resume and cover letter ready.", queue_one, name="queue"),
-         Scene("Or use Quick triage, one job at a time. Press Q to queue, or S to skip.", triage, name="triage"),
-         posting_scene("When you are ready, press Apply. It opens the posting on the company's own job board."),
-         Scene("Apply there, and press Submit yourself. With the jobwatch extension, it's recorded for you.",
-               recorded, start="queue", name="applied"),
-         Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
-               start="applied", name="track"),
-         Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
-        demo="more", extension=True,  # for the demo's job posting page
+        [Scene("First, 15 minutes on Today.", html=bridge_card("15 minutes on Today"), seconds=2.5,
+               name="today-bridge"),
+         Scene("The best fits come first. Read why each fits and what's missing. Details has more.", today_ranked,
+               name="today"),
+         Scene("Press Queue on the ones worth applying to. Skip the rest; every skip has an Undo.", queue_press,
+               name="queue"),
+         Scene("Or use Quick triage, one job at a time. Press S to skip, or Q to queue.", triage_skip_first,
+               name="triage"),
+         Scene("Now give your Queue tab the other 15 minutes.", html=bridge_card("Then 15 minutes on Queue"),
+               seconds=2.5, name="queue-bridge"),
+         Scene("Your short list, in the order to apply. The steps on the left are for each job.", open_queue,
+               name="open-queue"),
+         Scene("Know someone there? Ask them for a referral first.", referral_first, start="queue", name="referral"),
+         Scene(PREPARE_SAY, prepare_job, start="queue", name="prepare"),
+         Scene("To apply, press Apply.", apply_button, start="queue", name="apply-button"),
+         posting_scene("It opens the company's own job board. You press Submit there, and the jobwatch extension "
+                       "records it."),
+         Scene("Applications keeps each one's stage and next step.", tracking, start="applied", name="track")],
+        demo="apply", extension=True,  # the job applied to is queued, and its posting is the page that opens
         problem_cues=("a dozen tabs", "a spreadsheet"),
-        turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. Here is a ten-minute routine.",
-        closing=("Tomorrow morning, give it ten minutes.", "Next: Where the AI runs"),
-        closing_say="Tomorrow, give it ten minutes. Next, watch Where the AI runs."),
+        turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. Here is a 30-minute routine.",
+        closing=("Tomorrow morning, give it 30 minutes.", "Next: Where the AI runs"),
+        closing_say="Tomorrow: 15 minutes on Today, 15 on Queue. Next, watch Where the AI runs."),
     "jobwatch-03-where-the-ai-runs": Video(
         "jobwatch-03-where-the-ai-runs", "Where the AI runs, and what leaves your computer.",
         [("laptop", "Your computer"), ("cloud", "Cloud AI")],

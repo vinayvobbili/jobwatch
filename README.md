@@ -158,7 +158,7 @@ Files stay on your computer. Fit scores and chat on the Claude API or Antigravit
 Seven videos of two minutes or less, made from made-up data. If one stops early, reload the page.
 
 - [Getting started](https://github.com/user-attachments/assets/f95f85df-406f-4ede-b84c-59569d1a586a): install, the four onboarding steps, Today.
-- [Your daily routine](https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6): picks, a job's details, the queue, "I applied", the prep sheet.
+- [Your daily routine](https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6): 30 minutes a day, 15 on Today and 15 on Queue.
 - [Where the AI runs](https://github.com/user-attachments/assets/40e6f2cb-c201-4da9-ba21-77bdacc464b8): what leaves your computer.
 - [Applying](https://github.com/user-attachments/assets/9d021676-85da-4ce1-8d42-f3808b4ae03b): the queue, job-alert emails, status emails, companies to watch.
 - [Tracking applications](https://github.com/user-attachments/assets/e2e43a54-83d2-4154-9229-a063fafefe44): stages, follow-ups, the calendar feed, Interviews.

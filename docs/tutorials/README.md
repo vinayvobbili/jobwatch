@@ -7,7 +7,7 @@ the [home page](https://vinayvobbili.github.io/jobwatch/); this folder only list
 | Video | Length | What it covers |
 |---|---|---|
 | `jobwatch-01-getting-started.mp4` | 1:11 | Install, the onboarding steps, Today |
-| `jobwatch-02-daily-routine.mp4` | 1:12 | Today's picks and chips, details, the queue, I applied, applications, prep sheet |
+| `jobwatch-02-daily-routine.mp4` | 1:57 | 30 minutes a day: 15 on Today (best fits, queue or skip, Quick triage), 15 on Queue (referral, Prepare, Apply) |
 | `jobwatch-03-where-the-ai-runs.mp4` | 0:59 | Claude API, Antigravity or this Mac; the fallback chain; what leaves your computer |
 | `jobwatch-04-applying.mp4` | 1:11 | The apply queue, jobs found elsewhere, the extension filling a form, importing a LinkedIn list, companies to watch |
 | `jobwatch-05-tracking.mp4` | 0:56 | Stages, follow-ups, applications that go quiet, Interviews, looking up a company, what you sent |
