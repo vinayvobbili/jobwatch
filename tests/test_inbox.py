@@ -297,7 +297,14 @@ def test_cli_apply_asks_about_each_proposal(mine, capsys, monkeypatch):
     assert status(mine, "manual:initech:data-engineer-482913")["status"] == "applied"  # said no: nothing changed
 
 
-def test_cli_yes_records_every_proposal(mine, capsys):
+def test_cli_yes_records_what_the_model_and_patterns_agree_on(mine, capsys, monkeypatch):
+    from jobwatch import mailstatus
+
+    def agrees(cfg, text):  # tests/test_mailstatus.py has the cases where it doesn't
+        said = ("rejected", "decided to move forward with other candidates") if "other candidates" in text \
+            else ("interview", "invite you to a video interview")
+        return json.dumps({"status": said[0], "company": None, "role": None, "quote": said[1]}), "Fake model"
+    monkeypatch.setattr(mailstatus, "ask", agrees)
     run(capsys, mine, str(FIXTURES / "rejection_lever.eml"), str(FIXTURES / "interview_scheduling.eml"), "--yes")
     assert status(mine, "manual:globex:machine-learning-engineer")["status"] == "rejected"
     rec = status(mine, "manual:acme-robotics:senior-platform-engineer")

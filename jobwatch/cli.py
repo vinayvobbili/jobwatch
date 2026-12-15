@@ -2342,17 +2342,20 @@ def cmd_inbox(args, cfg, store):
     asking = args.apply and not args.yes
     if asking and "-" in args.emails:
         raise ValueError("stdin has the emails, so there's nowhere to ask: save them to files, or give --yes")
-    r = inbox.propose(store, alerts.read(args.emails, sys.stdin))
+    r = inbox.propose(store, alerts.read(args.emails, sys.stdin), cfg)
     if args.format == "json":
         print(json.dumps(inbox.to_dict(r), indent=2, ensure_ascii=False))
     else:
         print(inbox.summary(r))
     if not (args.apply or args.yes):
         if r.proposals and args.format == "text":
-            print("\nNothing is recorded. --apply asks about each one; --yes records them all.")
+            print("\nNothing is recorded. --apply asks about each one; --yes records those the model and the "
+                  "patterns agree on.")
         return
     for p in r.proposals:
-        if args.yes or input(f"\nRecord this for {p.key}? [y/N] ").strip().lower() in ("y", "yes"):
+        if args.yes and not inbox.unattended(p):
+            print(f"  {p.key}: not recorded without asking ({p.check}); --apply asks")
+        elif args.yes or input(f"\nRecord this for {p.key}? [y/N] ").strip().lower() in ("y", "yes"):
             print(f"  {inbox.apply(store, p)}")
 
 
@@ -4616,11 +4619,14 @@ def build_parser() -> argparse.ArgumentParser:
                        "the next step. Give saved emails (.eml), an mbox export, a folder of them, or - to read one "
                        "email (or an mbox) from stdin. Each is matched to an application by its sender, company, "
                        "req id and title; the ones that match none are listed so you can add the application. "
-                       "Nothing is recorded unless you give --apply (asks about each proposal) or --yes.")
+                       "A model reads each of those emails too (llm.order, else chat.backend; with no model the "
+                       "patterns stand alone). Nothing is recorded unless you give --apply (asks about each "
+                       "proposal) or --yes (only where the model and the patterns agree).")
     p.add_argument("emails", nargs="*", metavar="FILE | FOLDER | -", help=".eml or .mbox files, folders of them, "
                    "or - for stdin")
     p.add_argument("--apply", action="store_true", help="ask y/n about each proposal and record the ones you accept")
-    p.add_argument("--yes", action="store_true", help="record every proposal without asking")
+    p.add_argument("--yes", action="store_true", help="record the proposals without asking, but only a status the "
+                   "model and the patterns agree on (a note alone too); any other waits for --apply")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_inbox)
 

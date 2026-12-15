@@ -113,6 +113,7 @@ def _own() -> tuple[Entry, ...]:
         essay,
         fitwording,
         followup,
+        mailstatus,
         mock,
         onboard,
         outreach,
@@ -189,6 +190,10 @@ def _own() -> tuple[Entry, ...]:
               "shows in other words, quoting it, for the ATS check's keyword pass.", atsjudge.SYSTEM, (),
               ((GUARD, atsjudge.GUARD), (FORMAT, atsjudge.FORMAT)),
               request="The missing keywords, in <keywords>, and your facts by id, in <facts>."),
+        Entry("mail_status", "Writing", "Application email status", "What an email about an application says "
+              "(rejected, interview, offer, received or other), with the words that show it, to check the pattern "
+              "reading before a status is recorded.", mailstatus.SYSTEM, (),
+              ((GUARD, mailstatus.GUARD), (FORMAT, mailstatus.FORMAT)), request="The email, in <email>."),
         Entry("resume_coach", "Writing", "Resume coach", "The Coaching tab's reading of your resume: which bullets "
               "show impact, one rewrite tip for each that doesn't, and whether your newest role comes first.",
               coaching.SYSTEM, (), ((GUARD, coaching.GUARD), (FORMAT, coaching.FORMAT)),

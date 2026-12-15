@@ -25,12 +25,18 @@ A status only moves forward (queued, applied, screening, interviewing, offer) or
 confirmation for an application already interviewing, or any email about one that ended, is a note at most. An
 email that adds nothing (the confirmation again, the rejection already recorded) is listed as such. A rejection
 clears the next step and follow-up day; an interview, assessment or offer sets a next step when there's none.
+
+The patterns are the fallback: with a watchlist, a model reads each email that matched an application too
+(mailstatus.py). A proposal is `auto` (what `--yes` records) only when the model and the patterns agree on the status
+and the company; on a disagreement, or with no model to ask, it is a proposal for the person to confirm, with the
+reason in `check`. An email the patterns read as none of the kinds but the model reads as a rejection, interview or
+offer is proposed too, never auto.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
@@ -39,7 +45,9 @@ from importlib import resources
 
 import yaml
 
-from . import alerts, company, dupes
+from . import alerts, company, dupes, mailstatus
+from .config import Config
+from .mailstatus import same_company as _same
 from .models import Job
 from .store import ENDED, STAGES, Store
 from .text import html_to_text
@@ -198,11 +206,6 @@ def read(msg: EmailMessage) -> Email:
 
 # -- Matching an email to an application.
 
-def _same(a: str, b: str) -> bool:
-    """The same company's key, or one that starts with the other ("acme" and "acmerobotics")."""
-    return bool(a and b) and (a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a))))
-
-
 def _names(job) -> set[str]:
     return {job.display_company, re.sub(r"[,.]?\s+(?:inc|llc|ltd|corp)\.?$", "", job.display_company, flags=re.I)}
 
@@ -274,6 +277,8 @@ class Proposal:
     email: Email
     confidence: str
     why: str
+    auto: bool = False      # the model and the patterns agree: what `--yes` records without asking
+    check: str = ""         # what the model said of it, or why there is no model's word
 
 
 @dataclass
@@ -310,14 +315,29 @@ def _sender(mail: Email) -> str:
     return mail.sender.split("<")[0].strip() or mail.sender
 
 
-def propose(store: Store, messages: list[EmailMessage]) -> Inbox:
+def _adopt(mail: Email, reading: mailstatus.Reading) -> Email:
+    """The email as the model read it, for one the patterns read as none of the kinds."""
+    kind = next(k for k in rules().kinds if k.name == mailstatus.FROM_STATUS[reading.status])
+    return replace(mail, kind=kind.name, label=kind.label, status=kind.status, phrase=_quote(reading.quote))
+
+
+def _about(reading: mailstatus.Reading | None, job: Job) -> bool | None:
+    """Whether the company the model says the email is about is this job's; None when it names none."""
+    if not reading or not (named := dupes.company_key(reading.company or "")):
+        return None
+    return any(_same(named, k) for k in dupes.companies(job))
+
+
+def propose(store: Store, messages: list[EmailMessage], cfg: Config | None = None) -> Inbox:
     """What the emails say about the applications, as proposals (nothing is changed). Emails go in date order, so
-    a confirmation and the interview invitation after it each see the stage the one before proposed."""
+    a confirmation and the interview invitation after it each see the stage the one before proposed. With `cfg`, a
+    model reads each email that matched an application, and a proposal is `auto` only when it agrees with the
+    patterns (mailstatus.py)."""
     out = Inbox()
     entries = store.jobs(("queued", *STAGES), include_closed=True)
     status = {job.key: rec["status"] for job, rec in entries}
     notes = {job.key: rec.get("note") or "" for job, rec in entries}
-    for mail in sorted((read(m) for m in messages), key=lambda m: m.date):
+    for mail, msg in sorted(((read(m), m) for m in messages), key=lambda p: p[0].date):
         found, why = match(mail, entries)
         if not found:
             if mail.kind == "other":
@@ -328,6 +348,11 @@ def propose(store: Store, messages: list[EmailMessage]) -> Inbox:
         if mail.kind == "other" and found.confidence == "low":
             out.other += 1
             continue
+        stage = mail.status if mail.kind != "other" else None
+        reading, unread = mailstatus.read(cfg, mail.text, msg)
+        agree, check = mailstatus.verdict(stage, reading, unread, _about(reading, found.job))
+        if reading and mail.kind == "other" and reading.status in mailstatus.FROM_STATUS:
+            mail = _adopt(mail, reading)
         job, key, now = found.job, found.job.key, status[found.job.key]
         move = mail.status if mail.kind != "other" and mail.status and forward(now, mail.status) else None
         note = _note(mail, _sender(mail))
@@ -339,10 +364,16 @@ def propose(store: Store, messages: list[EmailMessage]) -> Inbox:
         step = ask if move and (ask == "" or not found.rec.get("next_step")) else None
         why = found.why + (f"; already {now}, so a note only" if now in ENDED else "")
         out.proposals.append(Proposal(key, job.title, job.display_company, now, move, mail.kind, note, step, mail,
-                                      found.confidence, why))
+                                      found.confidence, why, agree, check))
         status[key] = move or now
         notes[key] += f" {note}"
     return out
+
+
+def unattended(p: Proposal) -> bool:
+    """Whether a proposal may be recorded without asking (`--yes`): a note only, or a status the model and the
+    patterns agree on. Any other is the person's to confirm."""
+    return p.auto or not p.suggested
 
 
 def apply(store: Store, p: Proposal) -> str:
@@ -367,6 +398,8 @@ def apply(store: Store, p: Proposal) -> str:
 def proposal_text(p: Proposal) -> str:
     move = f"{p.current} -> {p.suggested}" if p.suggested else f"{p.current} (note only)"
     out = [f"{p.company}: {p.title}", f"  {move}   [{p.confidence}: {p.why}]", f"  Note: {p.note}"]
+    if p.check:
+        out.append(f"  Check: {p.check}" + ("" if p.auto or not p.suggested else " (ask before recording)"))
     if p.next_step is not None:
         out.append("  Clears the next step and follow-up." if p.next_step == "" else f"  Next: {p.next_step}")
     return "\n".join([*out, f"  From {p.email.sender} on {p.email.date}: {p.email.subject}", f"  `{p.key}`"])
@@ -403,7 +436,8 @@ def to_dict(r: Inbox) -> dict:
             args["follow_up"] = ""
         return {"key": p.key, "company": p.company, "title": p.title, "current_status": p.current,
                 "suggested_status": p.suggested, "kind": p.kind, "note": p.note, "next_step": p.next_step,
-                "email": p.email.to_dict(), "confidence": p.confidence, "why": p.why, "mark_job": args}
+                "email": p.email.to_dict(), "confidence": p.confidence, "why": p.why, "check": p.check,
+                "model_and_pattern_agree": p.auto, "mark_job": args}
 
     return {"proposals": [one(p) for p in r.proposals],
             "unmatched": [{"email": m.email.to_dict(), "kind": m.email.kind, "company": m.company,

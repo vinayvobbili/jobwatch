@@ -866,14 +866,16 @@ def read_status_emails(
     from an email is not yet that confirmation: show the change and ask. The same when you read an email differently
     from what is proposed (or nothing is). Returns proposals (key, company,
     title, current_status, suggested_status (null: only a note), kind, note, next_step, email (date, sender,
-    subject), confidence, why, mark_job), unmatched (emails about no tracked application, with the company
+    subject), confidence, why, check (what a model read of the email, to set beside the pattern's reading: a
+    proposal whose model_and_pattern_agree is false is the person's to look at twice), mark_job), unmatched (emails
+    about no tracked application, with the company
     guessed: offer to add it with add_application, or say it's an application it can't tell apart), nothing_new
     (emails that add nothing: already recorded or already past that stage) and other (the count of emails that
     aren't about an application). A status only moves forward: a late confirmation for an application already
     interviewing is not a proposal. For job-alert emails use import_job_alerts."""
-    _, store = _open()
+    cfg, store = _open()
     try:
-        return inbox.to_dict(inbox.propose(store, [alerts.message(e) for e in emails if e.strip()]))
+        return inbox.to_dict(inbox.propose(store, [alerts.message(e) for e in emails if e.strip()], cfg))
     finally:
         store.close()
 

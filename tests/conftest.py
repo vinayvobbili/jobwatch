@@ -358,6 +358,12 @@ def no_model_reads_ats_keywords(monkeypatch):
     def no_gaps(cfg, content):
         raise atsai.NoModel("no model in tests")
     monkeypatch.setattr(gapjudge, "ask", no_gaps)
+    # Nor one reading an application email's status (tests/test_mailstatus.py fakes it).
+    from jobwatch import mailstatus
+
+    def no_mail_read(cfg, mail):
+        raise atsai.NoModel("no model in tests")
+    monkeypatch.setattr(mailstatus, "ask", no_mail_read)
 
 
 @pytest.fixture(autouse=True)
