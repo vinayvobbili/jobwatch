@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **a friendlier first look**. An empty Queue now shows job cards sliding into a tray, the "Nothing to watch yet"
+  card shows job boards under a magnifying glass, and the first job you queue gets a short cheer from Pip. They hold
+  still with reduced motion and go away with the mascot setting.
+
 - Changed: **a scored job's pay, remote states, "no sponsorship", "must relocate" and "on-site" now come from the
   scorer's own reading of the posting** (the model that already reads it for the score; its quote must be in the
   posting), and the patterns answer only for jobs without a score, with an older score, or where the model said

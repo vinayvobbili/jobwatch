@@ -154,8 +154,7 @@ async function renderQueue() {
       fill(heroHost, hero([[n, n === 1 ? "job queued" : "jobs queued", "lead"]]));
       fill(sortHost, n > 1 ? classed(panel(null, segmented([["next", "Apply next"], ["queued", "Oldest first"], ["worth", "Worth it"]], queueView.sort,
         k => { queueView.sort = k; remember("queue.sort", k); remember("sheet.sort.queue", ""); drawQueue(); })), "an-sort") : null);
-      fill(listHost, n ? [list, pager] : livelyEmpty("waiting", "Your queue is ready when you are",
-        "Open Today, press Queue on the jobs worth a shot, and they land here in the order to apply to them.", findJobsButton()));
+      fill(listHost, n ? [list, pager] : queueEmpty());
     }
     if (heads) drawQueue(); else drawLate(list, drawQueue);  // (the second call: the cards again, in place)
     quick.disabled = false;

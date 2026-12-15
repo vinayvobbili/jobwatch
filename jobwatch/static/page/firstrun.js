@@ -27,6 +27,7 @@ function renderWelcome() {
         h("button", { class: "btn", onclick: () => { onboarding.step = 2; renderOnboarding(); } }, "Add companies", icon("arrow", 14)),
         h("button", { class: "btn", onclick: () => go("settings") }, "Open Settings"), demoButton()), live);
     card.classList.add("empty-watch");
+    if (!artOff()) card.append(watchArt());
     return put(card);
   }
   renderOnboarding();
