@@ -126,8 +126,10 @@ def test_the_rule_is_added_to_the_job_prompt_whatever_its_text_and_only_once():
     assert plain["job_system"].startswith(shortlist.PROMPTS["job_system"].default.rstrip())
     assert plain["job_system"].endswith(f"{softtraits.RULE}\n{score.aireading.RULE}")  # (the posting's reading last)
     edited = score.sent_prompts({"job_system": "Pick requirements.", "score_system": "Judge."})
+    # an edit that dropped shortlist-ai's guard line gets it back, whichever lines the installed version has
+    judged = "\n".join(["Judge.", *score.guard_lines(shortlist.PROMPTS["score_system"].default)])
     assert edited == {"job_system": f"Pick requirements.\n{softtraits.RULE}\n{score.aireading.RULE}",
-                      "score_system": "Judge."}
+                      "score_system": judged}
     assert score.sent_prompts(edited)["job_system"] == edited["job_system"]
 
 

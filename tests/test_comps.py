@@ -3,7 +3,7 @@ set_comp and get_comps tools, and the page's API. No network: the jobs are made-
 
 import asyncio
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -694,7 +694,7 @@ def test_set_company_health_tool(tracked, monkeypatch):
     ToolError = pytest.importorskip("mcp.server.mcpserver.exceptions").ToolError
     monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
     got = mcp.set_company_health("globex", listing="private", stage="Series C", layoffs="none",
-                                 sources="https://example.com/globex", as_of="2026-10-01")
+                                 sources="https://example.com/globex", as_of=(date.today() - timedelta(days=5)).isoformat())
     assert got["company"] == "Globex" and got["health"]["stage"] == "Series C" and got["health"]["stale"] is False
     v = mcp.get_comps(companies=["Globex", "Newco"])
     assert [o["company"] for o in v["opportunities"]] == ["Globex", "Newco"]

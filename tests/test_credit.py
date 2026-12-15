@@ -1,7 +1,7 @@
 """A dated, capped Claude step in the scoring chain (an API credit that ends): the date, the caps, an account that
 refuses it, and what the entry looks like in the watchlist."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -144,7 +144,8 @@ def test_the_total_cap_stops_it_for_good(tmp_path, store, calls, monkeypatch):
 
 
 def test_a_model_with_no_list_price_is_skipped_because_its_spend_cant_be_capped(tmp_path, store, calls):
-    cfg = _cfg(tmp_path, backend="agy", fallback=["claude:claude-mystery until 2026-12-20"])
+    until = (credit.today_eastern() + timedelta(days=30)).isoformat()  # a window still open whenever this runs
+    cfg = _cfg(tmp_path, backend="agy", fallback=[f"claude:claude-mystery until {until}"])
     results, _ = watch.score_with_fallback(cfg, store, _jobs(1))
     assert {b for b, _, _ in calls.log} == {"agy"} and results
     assert any("no list price for claude-mystery" in a["text"] for a in store.activity())
