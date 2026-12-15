@@ -3609,6 +3609,11 @@ def cmd_ui(args):
     if log:  # what the Windows service passes: pythonw has no console, so its output goes to a file
         log.parent.mkdir(parents=True, exist_ok=True)
         sys.stdout = sys.stderr = open(log, "a", buffering=1, encoding="utf-8", errors="replace")
+    if getattr(args, "demo", False):  # sample data on a throwaway folder (jobwatch/demo): none of your own is read
+        from .demo import session
+
+        with _killable():
+            return session.run(args)
     if args.copy:  # the page over a copy of the store, with none of the background work (see timing.serve_here)
         from . import timing
 
@@ -5344,6 +5349,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "up): its header offers the updates waiting on origin/main")
     p.add_argument("--no-band", action="store_true", help="leave off the strip that says a page isn't the live one (a "
                    "demo, a copy, or beside a prod page): for public screenshots and recordings")
+    p.add_argument("--demo", action="store_true", help="try jobwatch on sample data: made-up jobs, applications, "
+                   "interviews, pay and prep in a temporary folder, with a guided tour. It never touches your own "
+                   "data, calls no model and sends nothing; its own port (8797) unless you give --port")
+    p.add_argument("--return-to", help=argparse.SUPPRESS)  # the page the demo's Exit demo goes back to
     p.set_defaults(func=cmd_ui, needs_config=False)
 
     p = sub.add_parser("deploy", help="move the prod page (jobwatch.localhost:8765, run from a checkout of its own) "

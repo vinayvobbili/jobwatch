@@ -1,0 +1,33 @@
+/* DEMO MODE (demo.js; docs/guide/demo.md). "Try it with sample data" on the first run, the loading dialog it opens, the
+   strip's Exit demo button on the demo page, and what the demo page leaves out because it can't work there. */
+.btn.demo-try { color: #fff; border-color: transparent; background: var(--gloss-fill), linear-gradient(135deg, #ff8a3d, #e8590c);
+  box-shadow: var(--gloss-edge), 0 6px 16px -8px #e8590c; }
+.btn.demo-try:hover { transform: translateY(-1px); box-shadow: var(--gloss-edge), 0 10px 20px -8px #e8590c; }
+.btn.demo-try .ico { color: #fde047; }
+.welcome .ob-go .btn.demo-try { padding: 11px 20px; font-size: 15px; }
+
+.demo-shade { align-items: center; justify-content: center; }
+.dialog.demo-load { width: min(560px, 92vw); height: auto; padding: 8px 12px 18px; text-align: center; overflow: visible;
+  border: 2px solid transparent; background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box,
+    linear-gradient(135deg, #ff8a3d, #e8590c) border-box; box-shadow: 0 30px 80px -20px rgba(20, 26, 46, .55); }
+.dialog.demo-load .wait-screen { margin-top: 0; box-shadow: none; border: 0; background: none; }
+.dialog.demo-load h2 { margin: 14px 0 6px; }
+.demo-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 30px 0 22px; font-weight: 700;
+  color: var(--good); }
+.demo-error { margin: 0 0 16px; color: var(--bad); font-weight: 600; }
+.dialog.demo-load .row { justify-content: center; gap: 10px; }
+
+/* the strip's button, on the amber */
+.devstrip #exitDemo { flex: none; margin-left: 4px; padding: 3px 14px; border: 0; border-radius: 999px; font: inherit;
+  font-size: 12.5px; font-weight: 800; color: #fff; cursor: pointer; background: linear-gradient(135deg, #c2410c, #9a3412);
+  box-shadow: var(--gloss-edge); transition: transform .15s, filter .15s; }
+.devstrip #exitDemo:hover { transform: translateY(-1px); filter: brightness(1.12); }
+.devstrip #exitDemo:disabled { opacity: .7; cursor: default; transform: none; }
+.devstrip #exitDemo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.demo-ended { display: grid; min-height: 80vh; place-items: center; padding: 24px; }
+
+/* a check of the boards, and the other things that reach the web, have nothing to reach in the demo */
+:root[data-demo="on"] #fetchBtn, :root[data-demo="on"] .check-now { display: none !important; }
+/* Today's "scoring add-on isn't installed" line: the demo's scores are fixed, so the line only confuses */
+:root[data-demo="on"] .status-row .scoring { display: none; }

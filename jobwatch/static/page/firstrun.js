@@ -25,7 +25,7 @@ function renderWelcome() {
         "titles and places, or name your own."),
       h("div", { class: "row" }, find,
         h("button", { class: "btn", onclick: () => { onboarding.step = 2; renderOnboarding(); } }, "Add companies", icon("arrow", 14)),
-        h("button", { class: "btn", onclick: () => go("settings") }, "Open Settings")), live);
+        h("button", { class: "btn", onclick: () => go("settings") }, "Open Settings"), demoButton()), live);
     card.classList.add("empty-watch");
     return put(card);
   }
@@ -65,6 +65,7 @@ function renderOnboarding() {
       "every one can wait." : `Step ${n + 1} of ${steps.length}. Everything is saved as you go, and you can change it later in Settings.`),
     n ? null : h("div", { class: "row ob-go" },
       h("button", { class: "btn primary", type: "button", onclick: start }, "Let's start", icon("arrow", 15)),
+      demoButton(),
       h("span", {}, `${steps.length} short steps. Skip any of them.`)));
   if (!n) { welcome.classList.add("has-sky"); welcome.append(drawn(WELCOME_SKY)); }
   put(h("div", { class: "onboard" }, welcome, n ? null : howItWorks(), onboardTrack(n), form));

@@ -217,13 +217,21 @@ def _loopback(address) -> bool:
         return False
 
 
-def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS, kit: bool = False) -> Callable[[], None]:
+def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS, kit: bool = False, only_port: int | None = None
+            ) -> Callable[[], None]:
     """Refuse every connection off this computer and every program outside `allowed`, process-wide; undo with the
-    function returned. `kit`: resume-kit's content is the snapshot's copy, so its KIT_COMMANDS may run too."""
+    function returned. `kit`: resume-kit's content is the snapshot's copy, so its KIT_COMMANDS may run too.
+    only_port (demo mode): a connection to this computer is refused too, the local model's among them, except to
+    that port (the page itself)."""
     real_connect, real_connect_ex, real_popen = socket.socket.connect, socket.socket.connect_ex, subprocess.Popen
 
     def check(sock, address):
-        if sock.family in (socket.AF_INET, socket.AF_INET6) and not _loopback(address):
+        if sock.family not in (socket.AF_INET, socket.AF_INET6):
+            return
+        if only_port is not None:
+            if address[1] != only_port or not _loopback(address):
+                raise Blocked("the demo makes no outside calls: it never reaches a model, a board or your accounts")
+        elif not _loopback(address):
             raise Blocked(f"jobwatch dev is offline: no connection to {address[0]} (`jobwatch dev --online` allows "
                           "them for a test that needs one)")
 

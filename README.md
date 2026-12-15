@@ -48,8 +48,10 @@ jobwatch ui
 
 Already have Python? `pipx install jobwatch` works too.
 
-The page walks you through four short steps; then press **Check for new jobs**. `jobwatch service install` keeps
-it always running (macOS, Linux or Windows).
+Four short steps, then **Check for new jobs**. `jobwatch service install` keeps
+it always running.
+
+To look around first: `jobwatch ui --demo` ([guide](docs/guide/demo.md)).
 
 Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#readme):
 `uv tool install "jobwatch[score]"` (or pip).

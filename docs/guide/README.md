@@ -2,6 +2,7 @@
 
 The details behind the [README](../../README.md), one topic a page.
 
+- [Try it with sample data](demo.md) - the demo and its guided tour: every tab on made-up data, nothing of yours touched
 - [jobwatch in Claude Desktop](claude-desktop.md) - for people who don't write software: install one file, then chat
 - [The page and the command line](the-page.md) - onboarding, each tab, running it as a service, the CLI
 - [Why company boards](boards.md) - which boards it reads, how politely, and within which rules

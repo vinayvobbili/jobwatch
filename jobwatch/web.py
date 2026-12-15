@@ -930,6 +930,7 @@ class App:
 
     QUEUE_KEPT_FOR = 30 * 60  # seconds the queue's last answer may stand in for a new one during a check
     copy = False    # the page over a temporary copy of the store (timing.copy_app)
+    demo = None     # demo mode (jobwatch/demo/session.py: Demo), set only on the page `jobwatch ui --demo` runs
     banded = True   # False only when asked: public screenshots and recordings (`jobwatch ui --no-band`)
 
     def __init__(self, config_path: Path, background: bool = False, role: str = "", note: str = ""):
@@ -2609,6 +2610,25 @@ class App:
             return {"restored": done}
         return self._with_store(run)
 
+    def post_demo_start(self, body) -> dict:
+        """"Try it with sample data": start demo mode (jobwatch/demo) beside this page: {url} of the demo page."""
+        from .demo import launch
+
+        if self.demo:
+            raise ApiError("this is the demo already")
+        try:
+            return launch.start(self)
+        except (OSError, RuntimeError) as e:
+            raise ApiError(f"The sample data page didn't start: {e}", HTTPStatus.SERVICE_UNAVAILABLE) from None
+
+    def post_demo_exit(self, body) -> dict:
+        """"Exit demo", on the demo page: {url} of the page you use ("" when none is running); the demo ends."""
+        from .demo import session
+
+        if not self.demo:
+            raise ApiError("this is not the demo", HTTPStatus.CONFLICT)
+        return session.leave(self)
+
     def get_interviews(self, q) -> dict:
         """The Interviews tab: the interviews and calls coming up (see interviews.py)."""
         def run(cfg, store):
@@ -4181,6 +4201,8 @@ ROUTES = {
     ("POST", "/api/closed/dismiss"): App.post_closed_dismiss,
     ("POST", "/api/closed/act"): App.post_closed_act,
     ("POST", "/api/closed/undo"): App.post_closed_undo,
+    ("POST", "/api/demo/start"): App.post_demo_start,
+    ("POST", "/api/demo/exit"): App.post_demo_exit,
     ("POST", "/api/pay"): App.post_pay,
     ("POST", "/api/advice"): App.post_advice,
     ("GET", "/api/scoring"): App.get_scoring,
@@ -4285,10 +4307,11 @@ def page_part(name: str) -> tuple[bytes, str, str] | None:
     return body, hashlib.sha256(body).hexdigest()[:16], PAGE_PARTS[Path(name).suffix]
 
 
-def page(token: str, role: str = "", strip: tuple[str, str] | None = None) -> bytes:
+def page(token: str, role: str = "", strip: tuple[str, str] | None = None, demo: bool = False) -> bytes:
     """The page, with its token and role. With `strip` (name, words: see App.strip) it is dressed so it is never taken
     for the live one: "jobwatch (dev)" in the tab, say, an amber icon, and a strip across the top with the name and
-    the words (where its data is from, its port)."""
+    the words (where its data is from, its port). demo: the demo page (App.demo): the page turns its tour on
+    (data-demo), and its strip has the Exit demo button."""
     html = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     html = html.replace("__JOBWATCH_TOKEN__", token).replace("__JOBWATCH_ROLE__", role)
     # Each part's link names its version: an updated server's page links new addresses, which no browser has
@@ -4303,7 +4326,11 @@ def page(token: str, role: str = "", strip: tuple[str, str] | None = None) -> by
                 .replace('name="theme-color" content="#5a5cf2"', 'name="theme-color" content="#e8590c"', 1)
                 .replace("<html lang=\"en\">", '<html lang="en" data-role="dev">', 1)
                 .replace("<body>\n", f'<body>\n<div class="devstrip" role="note"><b>{html_mod.escape(name)}</b><span>'
-                         f"{html_mod.escape(words)}</span></div>\n", 1))
+                         f"{html_mod.escape(words)}</span>"
+                         + ('<button type="button" id="exitDemo">Exit demo</button>' if demo else "")
+                         + "</div>\n", 1))
+    if demo:
+        html = html.replace('<html lang="en"', '<html lang="en" data-demo="on"', 1)
     return html.encode()
 
 
@@ -4617,7 +4644,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host"})
             url = urlparse(self.path)
             if method == "GET" and url.path in ("/", "/index.html"):
-                return self._send(HTTPStatus.OK, page(token, app.role, app.strip(port_ref[0])),
+                return self._send(HTTPStatus.OK, page(token, app.role, app.strip(port_ref[0]), bool(app.demo)),
                                   "text/html; charset=utf-8", policy=PAGE_POLICY)
             if method == "GET" and url.path.startswith("/calendar/") and url.path.endswith(".ics"):
                 # A calendar app can't send the token header: the secret in the address stands in for it.

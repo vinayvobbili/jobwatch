@@ -7,6 +7,11 @@
   posting), and the patterns answer only for jobs without a score, with an older score, or where the model said
   nothing. It fixes "we sponsor visas for employees" read as no sponsorship and "relocation assistance is offered"
   read as must relocate. No extra model call; installs with no AI work as before.
+- New: **demo mode with a guided tour**. Press **Try it with sample data** on the first screen, or run `jobwatch ui
+  --demo`: made-up jobs, applications, rounds, pay, stories and prep on a temporary folder, with Pip's "what to try
+  here" list on every tab and an **Exit demo** button in the DEMO strip. It never touches your data, calls no model
+  (fixed sample scores and answers) and sends nothing. The seed moved into the package
+  (`jobwatch/demo/seed.py`; `scripts/demo/seed.py` still runs it). See [Try it with sample data](docs/guide/demo.md).
 
 - Changed: **Today and Queue no longer show the "about 15 min" chip**; the 15 + 15 minute routine stays in the routine
   video only.

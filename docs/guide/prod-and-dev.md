@@ -44,7 +44,8 @@ Dev never touches your real data or accounts:
   with its port.
 
 Every other page that isn't the live one is dressed the same way, under its own name: **TEST COPY** (`jobwatch ui
---copy`, `jobwatch timing`), **DEMO** (a demo watchlist from `scripts/demo/seed.py`) and **NOT LIVE** (a plain
+--copy`, `jobwatch timing`), **DEMO** (demo mode, `jobwatch ui --demo`: see [Try it with sample data](demo.md); or a demo watchlist from
+`scripts/demo/seed.py`) and **NOT LIVE** (a plain
 `jobwatch ui`, without `--prod`, on a computer where prod is set up). Where there is no prod, a plain `jobwatch ui` is
 your only page and has no strip. `jobwatch ui --no-band` leaves it off, for public screenshots and recordings.
 The NOT LIVE strip says whether the page is on your real data or on a new watchlist's own database (see
