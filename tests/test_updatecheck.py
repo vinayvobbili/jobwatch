@@ -145,7 +145,8 @@ def test_the_git_deployed_pages_never_check(watchlist, monkeypatch, role, enable
 
 def test_the_setting_is_on_by_default_and_checked(watchlist, tmp_path):
     assert config.load(watchlist).updates.check is True
-    for text, ok in (("updates: {check: false}", False), ("updates: {check: maybe}", None), ("updates: {often: 1}", None)):
+    cases = (("updates: {check: false}", False), ("updates: {check: maybe}", None), ("updates: {often: 1}", None))
+    for text, ok in cases:
         path = tmp_path / "off.yaml"
         path.write_text(watchlist.read_text() + "\n" + text + "\n")
         if ok is None:

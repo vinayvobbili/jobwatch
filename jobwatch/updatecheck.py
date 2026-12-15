@@ -114,8 +114,8 @@ def status(cache: Path, enabled: bool = True, installed: str = __version__, now:
     out = {"enabled": enabled, "installed": installed, "latest": "", "newer": False, "notes": [], "upgrade": UPGRADE}
     if fake := _fake(cache):
         notes = fake.get("notes") if isinstance(fake.get("notes"), list) else []
-        return {**out, "enabled": True, "latest": str(fake["latest"]), "newer": is_newer(str(fake["latest"]), installed),
-                "notes": notes}
+        latest = str(fake["latest"])
+        return {**out, "enabled": True, "latest": latest, "newer": is_newer(latest, installed), "notes": notes}
     if not enabled:
         return out
     now = time.time() if now is None else now
@@ -134,7 +134,7 @@ def _look(kept: dict, installed: str, now: float, fetch: Callable[[str], object]
     """The cache after a new look: the failure of either request leaves what was known (and counts as a try)."""
     try:
         latest = latest_version(fetch(PYPI_URL))
-    except Exception:  # noqa: BLE001 - offline, blocked, a bad answer: silent by design
+    except Exception:
         return {**kept, "at": now}
     if not latest:
         return {**kept, "at": now}
@@ -146,7 +146,7 @@ def _look(kept: dict, installed: str, now: float, fetch: Callable[[str], object]
     try:
         out["notes"] = release_notes(fetch(RELEASES_URL), installed, latest)
         out["notes_for"] = latest
-    except Exception:  # noqa: BLE001 - the notice still shows, without notes
+    except Exception:
         pass
     return out
 
