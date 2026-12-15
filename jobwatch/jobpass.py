@@ -51,13 +51,17 @@ class Pass(NamedTuple):
 
 
 def _rejection(job: Job, f: Filters, fits: dict[str, dict], first_seen: str) -> tuple[str, str] | None:
-    """filters.rejection with the job's stored fit score, read only when it can matter: min_fit is the last rule, so
-    a job turned away by another is judged without it, and reading a score (its gaps, tiers and story fit worked
-    out) costs about a millisecond a job, most of the table's time when only a few hundred jobs get that far."""
+    """filters.rejection with the job's stored fit score, read only when a rule asks: the place rule takes its
+    stored reading of the posting (a remote job with a home state), min_fit is the last rule and takes the score, so
+    a job turned away by another rule is judged without either, and reading a score (its gaps, tiers and story fit
+    worked out) costs about a millisecond a job, most of the table's time when only a few hundred jobs get that far.
+    Scores gives a fit that parses on first use (just what those two rules read); any other mapping is read whole,
+    and only for a job that gets as far as min_fit."""
+    if hasattr(fits, "lazy_min_fit"):
+        return rejection(job, f, fits.lazy_min_fit(job.key), first_seen=first_seen)
     r = rejection(job, f, None, first_seen=first_seen)
     if r is None and f.min_fit:
-        fit = getattr(fits, "for_min_fit", fits.get)(job.key)   # Scores: just what min_fit reads
-        r = rejection(job, f, fit, first_seen=first_seen)
+        r = rejection(job, f, fits.get(job.key), first_seen=first_seen)
     return r
 
 

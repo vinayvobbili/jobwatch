@@ -430,7 +430,8 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
               "covered_n": sum(m["sort"] in _SHOWN for m in missing), "facts_by": facts_by,
               "found": [{k: r[k] for k in plain} for r in real if r["found"]], "missing": missing,
               "ignored": [{k: r[k] for k in plain} for r in rows if r.get("sort") == atsterms.IGNORED],
-              "hard": hardreqs.for_job(cfg, posting), "checks": format_checks(text, posting.title)}
+              "hard": hardreqs.for_job(cfg, posting, store.reading_of(job.key)),
+              "checks": format_checks(text, posting.title)}
     if not resume:  # a check of some other file isn't the job's: only the job's own resume is kept for the page
         last = prepare.saved_ats(cfg, store, job, raw=True)
         same_posting = bool(last) and last.get("posting") == prepare.posting_digest(posting)

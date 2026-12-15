@@ -307,7 +307,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool =
     recent = _recent(people, cfg.apply_next, now.astimezone().date())
     if referral := _referral(people, recent):
         reasons.append(referral)
-    wrong_place = bool(place_problem(job, cfg.filters_for(job)))
+    wrong_place = bool(place_problem(job, cfg.filters_for(job), e.reading))
     if wrong_place:
         reasons.append(Reason("location", "location needs an exception"))
     kind = cfg.staffing(job)

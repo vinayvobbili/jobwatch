@@ -614,6 +614,7 @@ class Entry:
     relevance: float
     keywords: list[str]
     fit: dict | None = None
+    reading: dict | None = None  # the fit score's stored reading of the posting ({"reading": ...}, Store.reading_of)
     same_title: list[Job] = field(default_factory=list)  # the company's other postings with this title
     contacts: list[dict] = field(default_factory=list)  # people you know there
     warnings: list[str] = field(default_factory=list)  # reasons to look twice before applying (queue)
@@ -731,8 +732,9 @@ def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_bud
     for job, rec in rows:
         rel, hits = relevance(job, cfg.keywords)
         e = Entry(job, rec, rel, hits, fit=brief(store.score(job.key, rid)) if rid else None)
+        e.reading = store.reading_of(job.key)
         e.contacts = contacts.at(job.display_company, job.company) if contacts else []
-        e.warnings = warnings(job, cfg.filters_for(job))
+        e.warnings = warnings(job, cfg.filters_for(job), e.reading)
         e.staffing = cfg.staffing(job)
         e.duplicate = index.match(job, rec)
         if e.duplicate:  # first: applying twice is the costliest mistake here
@@ -788,22 +790,23 @@ def company_history(job: Job, applications: list[tuple[Job, dict]]) -> str | Non
     return f"at {job.display_company} before: {', '.join(parts)}" if parts else None
 
 
-def place_problem(job: Job, f: Filters) -> str | None:
+def place_problem(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """Why the job's place is not one of the person's (see filters.place_rejection), or None when it is, or when
-    it can't be judged: a job added by hand has its place as typed ("Remote (NC)"), which the rules can't read."""
+    it can't be judged: a job added by hand has its place as typed ("Remote (NC)"), which the rules can't read.
+    `fit`: the job's fit score, or just its stored reading (Store.reading_of), for the states the posting limits to."""
     if job.source == MANUAL or not job.locations:
         return None
-    return place_rejection(job, f)
+    return place_rejection(job, f, fit)
 
 
-def warnings(job: Job, f: Filters) -> list[str]:
+def warnings(job: Job, f: Filters, fit: dict | None = None) -> list[str]:
     """What a person should know before applying: pay below the watchlist's minimum, a location it doesn't
     want, and the posting text's red flags (filters.flags: clearance, on-site...). Not filters: the person
     queued it anyway, maybe for a reason."""
     out = []
     if f.min_salary and job.salary_min is not None and (job.salary_max or job.salary_min) < f.min_salary:
         out.append(f"pay {job.pay()} is below ${f.min_salary / 1000:.0f}K")
-    if why := place_problem(job, f):
+    if why := place_problem(job, f, fit):
         # job.places, as the card's chips say them ("Canada (Remote)" when the board's flag says remote), never a bare
         # "location: Canada" beside a Remote chip
         where = f"location: {'; '.join(job.places[:3])}" + (f" ({why})" if why != "location" else "")

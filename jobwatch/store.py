@@ -20,6 +20,7 @@ from . import (
     copymark,
     gapjudge,
     gaptier,
+    lazyfit,
     linkedin,
     origin,
     quotedrop,
@@ -618,12 +619,18 @@ class Scores(Mapping):
         where there is one. The stored score is changed by the reads above (gaps, tiers, stale flags) only where a
         quote check downgraded a verdict (quotedrop.py), so otherwise it is all there is without story evidence,
         and it costs a JSON parse where the whole read costs about a millisecond; a job with evidence or such a
-        downgrade gets the full read. None for a job with no score, as get() gives."""
+        downgrade gets the full read. None for a job with no score, as get() gives. The score's stored reading of the
+        posting (aireading.py) comes along: the JSON is parsed for the score anyway."""
         if key not in self._raw:
             return None
         if self._evidence.get(key) or "; downgraded " in self._raw[key][0]:
             return self[key]
-        return {"score": json.loads(self._raw[key][0]).get("score")}
+        data = json.loads(self._raw[key][0])
+        return {"score": data.get("score"), "reading": data.get("reading")}
+
+    def lazy_min_fit(self, key: str) -> Mapping | None:
+        """for_min_fit, read only when a filter asks (lazyfit.py); None for a job with no score."""
+        return lazyfit.LazyFit(lambda: self.for_min_fit(key)) if key in self._raw else None
 
     def __iter__(self):
         return iter(self._raw)
