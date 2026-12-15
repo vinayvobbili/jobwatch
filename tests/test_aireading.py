@@ -8,6 +8,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from jobwatch import aireading, knockout, travel
+from jobwatch.filters import Filters, onsite_elsewhere
 from jobwatch.knockout import Truth
 from jobwatch.models import Job
 from jobwatch.score import score_jobs
@@ -196,3 +197,38 @@ def test_a_real_job_spec_splits_into_its_requirements_and_the_reading():
     with pytest.raises(ValueError, match="no requirements"):
         aireading.split(schema.JobSpec(title="X", requirements=[schema.Requirement(
             id="jw_read", description="read", kind="nice_to_have")]))
+
+
+# -- where the work is done (arrangement.py): the model's reading, else the pattern
+
+HYBRID_TEAMS = "Hybrid teams span three time zones at Globex. This role is fully remote.\nPython services.\n"
+ONSITE_SAID = "on-site in Austin, TX, not Boulder or remote"
+BOULDER = Filters(locations=["remote", "Boulder"], home_state="CO")
+
+
+def austin(text):
+    return Job("lever", "globex", "2", "Platform Lead", "https://example.com/2", company_name="Globex",
+               locations=["Austin, TX"], remote=True, description=text)
+
+
+def test_a_stored_remote_reading_overrides_a_pattern_hit():
+    j = austin(HYBRID_TEAMS)
+    assert onsite_elsewhere(j, BOULDER) == ONSITE_SAID  # no score: the pattern's hit
+    fit = reading(item("jw_arrangement_remote", "This role is fully remote."), text=HYBRID_TEAMS)
+    assert onsite_elsewhere(j, BOULDER, fit) is None
+
+
+def test_with_no_stored_reading_the_pattern_decides():
+    j = austin("Hybrid: 3 days a week in our Austin office.\nPython services.\n")
+    assert onsite_elsewhere(j, BOULDER) == onsite_elsewhere(j, BOULDER, {"score": 80}) == ONSITE_SAID  # old score
+    fit = reading(item("jw_travel_50", "Travel to client sites about 50% of the time."))
+    assert onsite_elsewhere(j, BOULDER, fit) == ONSITE_SAID  # a reading that left the arrangement out
+
+
+def test_an_arrangement_quote_not_in_the_posting_is_ignored():
+    j = austin(HYBRID_TEAMS)
+    fit = reading(item("jw_arrangement_remote", "Work from anywhere, fully distributed."), text=HYBRID_TEAMS)
+    assert "arrangement" not in fit["reading"]["read"]
+    assert onsite_elsewhere(j, BOULDER, fit) == ONSITE_SAID  # the pattern again
+    unclear = reading(item("jw_arrangement_unclear", "This role is fully remote."), text=HYBRID_TEAMS)
+    assert "arrangement" not in unclear["reading"]["read"]

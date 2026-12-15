@@ -443,7 +443,7 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
     if t.location and t.relocate == "no":
         if m := hardreqs._RELOCATE.search(text):
             out.append(Hit("location", "Relocation", _quote(_sentence(text, m)), "you won't relocate"))
-        elif not job.remote and filters is not None and (there := onsite_elsewhere(job, filters)) and \
+        elif not job.remote and filters is not None and (there := onsite_elsewhere(job, filters, fit)) and \
                 (m := hardreqs._ON_SITE.search(text)) and not _COUNTRY.search(m.group(0)):
             out.append(Hit("location", "On-site", _quote(_sentence(text, m)), f"{there}, and you won't relocate"))
     if asked := travel.over(job, filters, fit):

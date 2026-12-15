@@ -3,9 +3,9 @@
 When fit scoring is on, the model that turns a posting into requirements (shortlist-ai's job_system step) is also
 asked (RULE, added to that prompt by score.sent_prompts) to add a few requirements jobwatch reads itself, with ids
 starting jw_: the travel the posting asks for, the years of experience, people management, degree and security
-clearance it requires, each quoting the posting's own sentence. No extra call, and no change to shortlist-ai: they
-ride in its own JobSpec, and split() takes them out before the resume is matched, so a fit score is never made from
-them.
+clearance it requires, and whether the work is remote, hybrid or on-site, each quoting the posting's own sentence.
+No extra call, and no change to shortlist-ai: they ride in its own JobSpec, and split() takes them out before the
+resume is matched, so a fit score is never made from them.
 
 A model's claim is kept only when it can be shown: its quote must be in the posting the model read (a paraphrase, or
 words the posting doesn't have, are dropped) and a figure it gives must be in its quote. A kind with a claim dropped
@@ -20,7 +20,8 @@ import re
 import unicodedata
 
 PREFIX = "jw_"
-KINDS = ("travel", "years", "managing", "degree", "clearance")  # what a reading can stand in for
+KINDS = ("travel", "years", "managing", "degree", "clearance", "arrangement")  # what a reading can stand in for
+ARRANGEMENTS = ("remote", "hybrid", "onsite")  # how the work is done; "unclear" is no claim (the pattern reads it)
 QUOTE = 220  # the most of a quote kept (the check reads it whole)
 DEGREES = {"bachelor": 1, "master": 2, "doctorate": 3, "phd": 3}
 MOST = {"travel": 100, "years": 40, "managing": 30}  # a figure above these is no reading
@@ -38,7 +39,10 @@ RULE = (
     "jw_managing_0 when it names no years;\n"
     "  - a degree with no other way in (no \"or equivalent experience\"): jw_degree_bachelor, jw_degree_master or "
     "jw_degree_doctorate;\n"
-    "  - a security clearance the candidate must already hold: jw_clearance.\n"
+    "  - a security clearance the candidate must already hold: jw_clearance;\n"
+    "  - where the work is done, when the posting says: jw_arrangement_remote (no office time asked), "
+    "jw_arrangement_hybrid (some days in an office) or jw_arrangement_onsite (in an office); the sentence that says "
+    "it, never a word like \"hybrid\" before a technology (\"hybrid cloud\") or a place the company is in.\n"
     "  Add one only when the posting states it; leave it out when it doesn't. Its description is the posting's own "
     "sentence that states it, copied exactly, never reworded. Its kind is must_have only when the posting requires it "
     "outright (for travel: a stated figure, \"at least\" or \"or more\"); nice_to_have when it is preferred, a plus, "
@@ -47,7 +51,8 @@ RULE = (
     "what the jw_ items say."
 )
 
-_ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance)(?:_(?P<value>[a-z]+|\d{1,3}))?"
+_ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance|arrangement)"
+                 r"(?:_(?P<value>[a-z]+|\d{1,3}))?"
                  r"(?:_\d+)?$")
 _PIECES = re.compile(r"\.{3,}|…")
 
@@ -117,6 +122,8 @@ def _ask(item, posting: str) -> tuple[str, dict | None] | None:
     if kind == "degree":
         level = next((n for name, n in DEGREES.items() if (value or "").startswith(name[:4])), None)
         return kind, {**claim, "level": level} if level else None
+    if kind == "arrangement":
+        return kind, {**claim, "value": value} if value in ARRANGEMENTS else None
     if kind in MOST:
         n = _figure(kind, value, quote)
         if n is None:

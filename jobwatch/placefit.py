@@ -8,6 +8,7 @@ import re
 from typing import TYPE_CHECKING
 
 from . import homecountry, money, otherpay
+from .arrangement import office_time
 from .countries import countries_in
 from .dupes import excluded_company
 from .models import Job
@@ -18,7 +19,6 @@ from .text import (
     is_remote,
     names_a_region,
     office_tie,
-    office_time,
     offices_named,
     remote_abroad,
     remote_in_listed_countries,
@@ -204,19 +204,20 @@ def remote_offered(job: Job, f: Filters) -> str | None:
     return remote_offer(job.description) if _in_home(job, f) else None
 
 
-def onsite_elsewhere(job: Job, f: Filters) -> str | None:
+def onsite_elsewhere(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """Why a job is a place to go to somewhere that isn't the person's ("on-site in Austin; Chicago, not Denver or
     remote"); None when it is in one of their places, says remote in words, or is a company's nearby office (see
     office_shown).
     place_rejection lets a job through on the board's remote flag alone, and queued or added jobs skip it: this
     is the second look the advice takes. The flag over one place is taken as remote from there (often the office
-    of a remote job); over two or more places, or with a posting that asks for office time, it's not."""
-    if not (there := _elsewhere(job, f)) or _office_company(job, f):
+    of a remote job); over two or more places, or with a posting that asks for office time, it's not. `fit`: the job's
+    fit score, whose reading of the posting says whether it asks for office time (see arrangement.py)."""
+    if not (there := _elsewhere(job, f, fit)) or _office_company(job, f):
         return None  # a nearby office: office_shown says so, as a reason to ask
     if remote_offer(job.description) and any(w.lower() == "remote" for w in f.locations):
         return None  # remote by arrangement: the queue says to ask
     places, home = there
-    if _flagged(job):  # the card's own chip says (Remote): don't say on-site beside it
+    if _flagged(job, fit):  # the card's own chip says (Remote): don't say on-site beside it
         return f"marked remote by its board, but listed in {places}, not {home}"
     return f"on-site in {places}, not {home}{' or remote' if len(f.locations) > len(_wanted(f)) else ''}"
 
@@ -242,34 +243,34 @@ def remote_tied(job: Job, f: Filters) -> str | None:
     return f"tagged remote, but its text ties it to {said}: confirm {home} works first"
 
 
-def office_shown(job: Job, f: Filters) -> str | None:
+def office_shown(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """For a job that passes the place rules only because its company is in nearby_offices, yet is on-site somewhere
     else: a short note on why it shows ("Initech has an office near Denver; role is on-site Austin, TX: ask if the
     Denver office is an option"). None for any other job."""
-    if not (name := _office_company(job, f)) or not (there := _elsewhere(job, f)):
+    if not (name := _office_company(job, f)) or not (there := _elsewhere(job, f, fit)):
         return None
     places, home = there
-    how = f"marked remote by its board, but listed in {places}" if _flagged(job) else f"role is on-site {places}"
+    how = f"marked remote by its board, but listed in {places}" if _flagged(job, fit) else f"role is on-site {places}"
     return f"{name} has an office near {home}; {how}: ask if the {home} office is an option"
 
 
-def office_city(job: Job, f: Filters) -> str | None:
+def office_city(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """The place office_shown calls home ("Denver"), as the location filter writes it: the city its note can link to.
     None when there is no note, or it says "your area" for want of a place."""
-    return _wanted(f)[0] if office_shown(job, f) and _wanted(f) else None
+    return _wanted(f)[0] if office_shown(job, f, fit) and _wanted(f) else None
 
 
 def _wanted(f: Filters) -> list[str]:
     return [w for w in f.locations if w.lower() != "remote"]
 
 
-def _flagged(job: Job) -> bool:
+def _flagged(job: Job, fit: dict | None = None) -> bool:
     """Whether the board's remote flag is what makes the card say "(Remote)" (job.places) for the job's places, and
     the posting's own text asks for no office time: the one case where "on-site" would sit beside a Remote chip."""
-    return bool(job.remote) and not office_time(job.description)
+    return bool(job.remote) and not office_time(job.description, fit)
 
 
-def _elsewhere(job: Job, f: Filters) -> tuple[str, str] | None:
+def _elsewhere(job: Job, f: Filters, fit: dict | None = None) -> tuple[str, str] | None:
     """(the job's places, as a short list; the person's first place) for a job to go to somewhere that isn't the
     person's and says nothing of remote; None otherwise. The shared first look of onsite_elsewhere and office_shown."""
     if not f.locations or not job.locations:
@@ -282,7 +283,7 @@ def _elsewhere(job: Job, f: Filters) -> tuple[str, str] | None:
     # The board's remote flag (the card's chips say "(Remote)" for it) over one place is remote from there (often the
     # office of a remote job), and over several it is when one of them is the whole US ("United States; Canada"). With
     # office time in the text, or several places none of them the whole US, it isn't taken for remote.
-    if job.remote and not office_time(job.description) and \
+    if job.remote and not office_time(job.description, fit) and \
             (len(job.locations) < 2 or any(in_us(loc) and not names_a_region(loc) for loc in job.locations)):
         return None
     places ="; ".join(job.locations[:3]) + (f" and {len(job.locations) - 3} more" if len(job.locations) > 3 else "")

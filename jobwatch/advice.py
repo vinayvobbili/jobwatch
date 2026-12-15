@@ -272,12 +272,12 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
         skip.append(("must_haves", "most of its must-haves are missing"))  # (the card has the count)
     places = cfg.filters_for(job)
-    if there := onsite_elsewhere(job, places):
+    if there := onsite_elsewhere(job, places, fit):
         skip.append(("place", there))
-    shown = office_shown(job, places)  # passes the place rules through its company's nearby office: ask first
+    shown = office_shown(job, places, fit)  # passes the place rules through its company's nearby office: ask first
     if shown and (seen := history.office_proof(cfg, job)) is not None and seen < OFFICE_PROOF:
         shown += f" (unconfirmed: {'one tech job' if seen else 'no tech job'} seen there)"
-    city = office_city(job, places) if shown else None  # the city in that note links to the company's jobs there
+    city = office_city(job, places, fit) if shown else None  # the city in that note links to the company's jobs there
     link = {"city": city, "url": office_jobs_url(cfg, job, search_place(city, places.home_state))} if city else {}
 
     target, high = cfg.pay.target, cfg.pay.target_max or cfg.pay.target
