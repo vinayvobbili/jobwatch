@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **Today and Queue no longer show the "about 15 min" chip**; the 15 + 15 minute routine stays in the routine
+  video only.
+- Fixed: **in the Stats funnel, "Rejected after the final" now sits in its own column right of Offer**, so it no longer
+  reads as if the rejected jobs were under Offer.
+
 - Fixed: **one application in progress at a company holds its other cards**, like one queued role does: they say
   "Hold off: you have 1 application in progress at …" with Snooze, instead of "Queue it". Before, it took two.
 

@@ -67,7 +67,8 @@ def flow(rows: list[dict]) -> dict:
                       for side, label in FIRST if side in SHOWN or count.get(side)]
         else:
             outs = [(f"{before}-{how}", how) for how in EXITS if count.get(f"{before}-{how}")]
-            nodes += [{"id": node, "label": _label(node), "col": col, "kind": how, "parent": before, "n": count[node]}
+            at = col + 1 if col == len(SPINE) - 1 else col  # past the offer's column, so it never reads as under Offer
+            nodes += [{"id": node, "label": _label(node), "col": at, "kind": how, "parent": before, "n": count[node]}
                       for node, how in outs]
     for n in nodes:
         n["who"] = who([r for r, p in zip(rows, paths, strict=True) if n["id"] in p])

@@ -1,6 +1,0 @@
-/* The daily routine's time budget, a small chip after the subtitle of Today and Queue. Generated content, so the
-   subtitle's text can be rewritten as the list changes without losing it. */
-.pip-head:is([data-pip="today"], [data-pip="queue"]) .sub::after { content: "⏱ about 15 min"; display: inline-block;
-  margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
-  color: var(--text); border: 1px solid color-mix(in srgb, var(--title-bar) 45%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--title-bar) 8%, transparent), color-mix(in srgb, var(--title-bar) 20%, transparent)); }

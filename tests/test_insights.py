@@ -71,6 +71,9 @@ def test_the_flow_splits_applied_by_outcome_and_each_step_by_how_the_ones_that_s
     assert nodes == {"applied": (0, 8), "screen": (1, 5), "unseen": (1, 2), "open": (1, 1),  # none withdrawn unseen
                      "interview": (2, 3), "screen-rejected": (2, 1), "screen-withdrawn": (2, 1),
                      "final": (3, 1), "interview-rejected": (3, 1), "interview-waiting": (3, 1), "offer": (4, 1)}
+    after_final = {n["id"]: n["col"] for n in insightsflow.flow(insights.mark([
+        row("lost", group=TALKING, reached=True, status="rejected", stage="panel")]))["nodes"]}
+    assert after_final["final-rejected"] > after_final["offer"]  # rejected after the final sits right of Offer
     # one way into each step, and a step's count is the sum of the branches out of it
     assert len(f["links"]) == len(f["nodes"]) - 1
     for n in f["nodes"]:
