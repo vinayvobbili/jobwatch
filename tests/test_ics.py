@@ -1,7 +1,7 @@
 """The follow-up and interview calendar feed: the file, the times read from next steps, the command, the page."""
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -217,8 +217,9 @@ def test_remind_setting(tmp_path):
 @pytest.fixture
 def tracked(watchlist):
     store = Store(config.load(watchlist).state)
+    soon = date.today() + timedelta(days=3)  # the command reads the real clock: a fixed date goes stale
     store.add("Acme Robotics", "Staff Engineer", url="https://acme.example/jobs/1", status="interviewing",
-              next_step="Panel interview Thu 10/15 10:00 AM ET", follow_up="2026-10-14")
+              next_step=f"Panel interview {soon.isoformat()} 10:00 AM ET", follow_up="2026-10-14")
     store.add("Globex", "Engineer", status="rejected", follow_up="2026-10-14")
     store.close()
     return watchlist
