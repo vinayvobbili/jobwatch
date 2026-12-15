@@ -693,8 +693,9 @@ def test_set_company_health_tool(tracked, monkeypatch):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     ToolError = pytest.importorskip("mcp.server.mcpserver.exceptions").ToolError
     monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
+    recent = (date.today() - timedelta(days=5)).isoformat()
     got = mcp.set_company_health("globex", listing="private", stage="Series C", layoffs="none",
-                                 sources="https://example.com/globex", as_of=(date.today() - timedelta(days=5)).isoformat())
+                                 sources="https://example.com/globex", as_of=recent)
     assert got["company"] == "Globex" and got["health"]["stage"] == "Series C" and got["health"]["stale"] is False
     v = mcp.get_comps(companies=["Globex", "Newco"])
     assert [o["company"] for o in v["opportunities"]] == ["Globex", "Newco"]
