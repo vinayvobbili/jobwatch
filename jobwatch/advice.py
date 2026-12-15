@@ -322,7 +322,8 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
     reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves missing, not a close match,
     or an opening you applied to that was posted again); hold off (the card offers Snooze) when
-    another role at the company is queued and this one isn't, when BUSY or more are queued or in progress, or one is
+    another role at the company is queued or has an application in progress and this one isn't queued, when BUSY
+    or more are queued or in progress, or one is
     at screening or past it (ask the recruiter there instead, and earlier rejections there don't count as turned
     down); go ahead (queue it from
     Today, apply once queued), or go ahead as a stretch when must-haves are missing or the fit is only fair. None
@@ -360,9 +361,13 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
                                         f"there about this one instead of applying cold, or {later}"}
     # nothing speaks for it: on-site elsewhere, no score, nobody there to ask
     nowhere = "place" in why and said.action == "skip" and score is None and not entry.contacts
-    # one role queued there is enough to hold the rest; the queued ones themselves go ahead
-    if not nowhere and (entry.record or {}).get("status") != "queued" and (n := history.queued(entry)):
-        return {"call": "hold", "text": f"Hold off: you have {plural(n, 'role')} queued at {company}; {later}"}
+    # one role queued, or one application in progress, there is enough to hold the rest; the queued ones go ahead
+    if not nowhere and (entry.record or {}).get("status") != "queued":
+        if n := history.queued(entry):
+            return {"call": "hold", "text": f"Hold off: you have {plural(n, 'role')} queued at {company}; {later}"}
+        if n := len(history.in_flight(entry)):
+            return {"call": "hold", "text": f"Hold off: you have {plural(n, 'application')} in progress at "
+                                            f"{company}; {later}"}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
         if nowhere:
             return {"call": "skip", "text": f"Skip it: {why['place']}."}

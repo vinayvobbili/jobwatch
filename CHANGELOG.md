@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **one application in progress at a company holds its other cards**, like one queued role does: they say
+  "Hold off: you have 1 application in progress at …" with Snooze, instead of "Queue it". Before, it took two.
+
 - Fixed: **a form that scrolls inside its own box** (the page itself doesn't scroll) no longer hides every question
   below the first screen from the extension, which read only the first few fields and called the rest out of sight.
 - New: **custom dropdowns (Material UI autocompletes) get suggestions too**, and a question of **years** ("Years of

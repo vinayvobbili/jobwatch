@@ -194,6 +194,26 @@ def test_one_queued_role_holds_the_others_at_that_company(watchlist):
     store.close()
 
 
+def test_one_application_in_progress_holds_the_others_at_that_company(watchlist):
+    """One application sent to Umbrella left its other cards saying "Queue it": they hold off, with something to
+    snooze for. A role queued there still goes ahead, and a rejection holds nothing."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    sent = save_job(store, company="Umbrella", title="Engineer 1", status="applied")[0]
+
+    def call(status="new"):
+        e, history = entry(job(company="Umbrella", high=260000), fit(90, 4, 4), status=status), History(store)
+        return verdict(e, history, advise(cfg, e, history))
+
+    assert call() == {
+        "call": "hold", "text": "Hold off: you have 1 application in progress at Umbrella; snooze it, don't skip: "
+                                "it comes back to your queue once those are settled, or in 3 weeks."}
+    assert call("queued")["call"] == "apply"
+    store.set_status([sent.key], "rejected")
+    assert call()["call"] == "apply"
+    store.close()
+
+
 def test_pay_alone_is_no_reason_to_queue_a_poor_fit(watchlist):
     """The posted pay (or Levels.fyi's ask) counts only with a fit score of 60 or more, or none yet."""
     cfg = cfg_with(watchlist)
