@@ -8,6 +8,7 @@ import re
 from typing import TYPE_CHECKING
 
 from . import homecountry, money, otherpay
+from .aifields import remote_states_in_text
 from .arrangement import office_time
 from .countries import countries_in
 from .dupes import excluded_company
@@ -23,7 +24,6 @@ from .text import (
     remote_abroad,
     remote_in_listed_countries,
     remote_offer,
-    remote_states_in_text,
     remote_title,
     remote_us_wide,
     state_list,
@@ -98,7 +98,7 @@ def _in_home(job: Job, f: Filters) -> bool:
     return "here" in found or "elsewhere" not in found
 
 
-def remote_states(job: Job) -> list[str]:
+def remote_states(job: Job, fit: dict | None = None) -> list[str]:
     """The US states a remote job is open in, when it's open only in some (as codes); [] when it's open across the
     US or doesn't say. From its places ("Remote - Texas"; or, with the remote flag, a list of states alone:
     "California, USA; Nevada, USA") and its text ("Remote locations: ...", "must reside in ...").
@@ -111,11 +111,11 @@ def remote_states(job: Job) -> list[str]:
         lists = [state_list(loc) for loc in job.locations if not is_remote(loc)]
         if job.remote and len(lists) >= 2 and all(lists):
             out += [s for states in lists for s in states]
-    out += remote_states_in_text(job.description)
+    out += remote_states_in_text(job.description, fit)  # (the fit's stored reading, when it has one)
     return list(dict.fromkeys(out))
 
 
-def place_rejection(job: Job, f: Filters) -> str | None:
+def place_rejection(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """Why the job's place isn't one of the person's ("location", "remote only in CA, NV"); None if it is.
     Says nothing of nearby_offices: rejection() lets those through."""
     if not f.locations:
@@ -126,7 +126,7 @@ def place_rejection(job: Job, f: Filters) -> str | None:
         return None
     remote = remote_wanted and (job.remote or remote_title(job.listed_title)
                                 or any(is_remote(loc) for loc in job.locations))
-    states = remote_states(job) if remote and f.home_state else []
+    states = remote_states(job, fit) if remote and f.home_state else []
     # Remote only in the home state ("Remote - Colorado") is remote for this person.
     if not ((remote_wanted and _remote_ok(job, f.remote_country)) or f.home_state in states):
         return "location"

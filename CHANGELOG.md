@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **a scored job's pay, remote states, "no sponsorship", "must relocate" and "on-site" now come from the
+  scorer's own reading of the posting** (the model that already reads it for the score; its quote must be in the
+  posting), and the patterns answer only for jobs without a score, with an older score, or where the model said
+  nothing. It fixes "we sponsor visas for employees" read as no sponsorship and "relocation assistance is offered"
+  read as must relocate. No extra model call; installs with no AI work as before.
+
 - Changed: **Today and Queue no longer show the "about 15 min" chip**; the 15 + 15 minute routine stays in the routine
   video only.
 - Fixed: **in the Stats funnel, "Rejected after the final" now sits in its own column right of Offer**, so it no longer

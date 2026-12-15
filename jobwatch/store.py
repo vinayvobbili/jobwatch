@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import (
     actjobs,
+    aifields,
     copymark,
     gapjudge,
     gaptier,
@@ -1920,7 +1921,10 @@ class Store:
         changed: it may be a board's, or set by hand). `text`: read it from this instead (the posting's page read
         again, with the pay its header shows), leaving the saved text as it is. True when one was found and kept."""
         job, rec = self.find(key)
-        if job.salary_min is not None or not (pay := parse_pay(job.description if text is None else text)):
+        # (the saved text has the fit scorer's reading of it, when it has one: aifields.py)
+        fit = self.reading_of(key) if text is None else None
+        posting = job.description if text is None else text
+        if job.salary_min is not None or not (pay := aifields.parse_pay(posting, fit)):
             return False
         job.set_pay(*pay[:2], "USD", pay[2])
         with self.db:
@@ -2282,6 +2286,14 @@ class Store:
                               scorestate.marks(self.db, [key]).get(key))
         ev = self._story_evidence([key]).get(key)
         return storyfit.annotate(fit, json.loads(ev), self.story_fit) if ev else fit
+
+    def reading_of(self, key: str) -> dict | None:
+        """The job's newest fit score with only its stored reading of the posting (aireading.py): what the places
+        that read a posting's pay, place or must-haves take the model's answer from, with no resume to name."""
+        row = self.db.execute(f"SELECT result FROM scores WHERE key=? AND {_SCORED} "
+                              "ORDER BY scored_at DESC, rowid DESC LIMIT 1", (key,)).fetchone()
+        reading = json.loads(row["result"]).get("reading") if row else None
+        return {"reading": reading} if reading else None
 
     def scores(self, resume: str) -> Scores:
         """Every job's newest fit score by job key, one query for a whole list of jobs (see score)."""

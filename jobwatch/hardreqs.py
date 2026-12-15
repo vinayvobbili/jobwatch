@@ -24,7 +24,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from . import candidatefacts, degrees, prep, workhistory
+from . import aifields, candidatefacts, degrees, prep, workhistory
 
 MEETS, SHORT, CHECK = "meets", "short", "check"
 
@@ -55,11 +55,13 @@ def _phrase(m: re.Match | None) -> str:
     return " ".join(m.group(0).split()) if m else ""
 
 
-def asked(description: str, locations: list[str] | None = None, remote: bool | None = None) -> dict:
+def asked(description: str, locations: list[str] | None = None, remote: bool | None = None,
+          fit: dict | None = None) -> dict:
     """What the posting asks that a form screens on: {years (the most any requirement line asks, else None), degree
     (the lowest level a requirement line names: 1 bachelor's, 2 master's, 3 doctorate; else None), or_equivalent,
     managing (the most years managing people a requirement line asks, else None), clearance, citizenship,
-    no_sponsorship, on_site, relocate (each the posting's words, else ""), places}."""
+    no_sponsorship, on_site, relocate (each the posting's words, else ""), places}. `fit`: the job's fit score, whose
+    stored reading answers no_sponsorship, on_site and relocate (aifields.py) when it has a claim."""
     lines = [line for line, kind in prep.asks(description, most=80) if kind == "need"]
     stated = [int(m.group(1)) for line in lines for m in _YEARS.finditer(line) if 0 < int(m.group(1)) <= 25]
     managing = [int(m.group(1) or m.group(2)) for line in lines for m in _MANAGING.finditer(line)
@@ -72,9 +74,9 @@ def asked(description: str, locations: list[str] | None = None, remote: bool | N
     return {"years": max(stated, default=None), "degree": level, "or_equivalent": equivalent,
             "managing": max(managing, default=None),
             "clearance": _phrase(_CLEARANCE.search(description)), "citizenship": _phrase(_CITIZEN.search(description)),
-            "no_sponsorship": _phrase(_NO_SPONSOR.search(description)),
-            "on_site": "" if remote else _phrase(_ON_SITE.search(description)),
-            "relocate": _phrase(_RELOCATE.search(description)), "places": list(locations or [])[:3]}
+            "no_sponsorship": aifields.sponsorship_refused(description, fit)[0],
+            "on_site": "" if remote else aifields.on_site_asked(description, fit)[0],
+            "relocate": aifields.relocation_asked(description, fit)[0], "places": list(locations or [])[:3]}
 
 
 def career_years(roles: list[dict], today: date | None = None) -> int | None:
@@ -139,9 +141,9 @@ def rows(ask: dict, profile: Path | None, answers: dict, today: date | None = No
     return out
 
 
-def for_job(cfg, posting) -> list[dict]:
+def for_job(cfg, posting, fit: dict | None = None) -> list[dict]:
     """The hard requirements of a posting (a Job) against the person's files beside the watchlist."""
     profile = degrees.profile_file(Path(cfg.path))
     answers = candidatefacts.load(candidatefacts.answers_file(Path(cfg.path)))
-    return rows(asked(posting.description, posting.locations, posting.remote), profile, answers,
+    return rows(asked(posting.description, posting.locations, posting.remote, fit), profile, answers,
                 relocate=cfg.applicant.relocate)

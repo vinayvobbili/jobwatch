@@ -43,7 +43,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import aireading, candidatefacts, degrees, hardreqs, prep, travel, workhistory
+from . import aifields, aireading, candidatefacts, degrees, hardreqs, prep, travel, workhistory
 from .filters import onsite_elsewhere
 from .gaplist import gap_items
 from .scorecontext import Rule, guardrails
@@ -437,15 +437,16 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
                     out.append(Hit("clearance", "An active clearance", _quote(sentence),
                                    "your answers say you hold none"))
                     break
-    if t.sponsorship is True and (m := hardreqs._NO_SPONSOR.search(text)):
-        out.append(Hit("sponsorship", "No visa sponsorship", _quote(_sentence(text, m)),
-                       "your answers say you need sponsorship"))
+    def said(found: tuple[str, re.Match | None]) -> str:  # the model's quote is a sentence; a pattern's match is not
+        return _quote(_sentence(text, found[1]) if found[1] else found[0])
+    if t.sponsorship is True and (no := aifields.sponsorship_refused(text, fit))[0]:
+        out.append(Hit("sponsorship", "No visa sponsorship", said(no), "your answers say you need sponsorship"))
     if t.location and t.relocate == "no":
-        if m := hardreqs._RELOCATE.search(text):
-            out.append(Hit("location", "Relocation", _quote(_sentence(text, m)), "you won't relocate"))
+        if (move := aifields.relocation_asked(text, fit))[0]:
+            out.append(Hit("location", "Relocation", said(move), "you won't relocate"))
         elif not job.remote and filters is not None and (there := onsite_elsewhere(job, filters, fit)) and \
-                (m := hardreqs._ON_SITE.search(text)) and not _COUNTRY.search(m.group(0)):
-            out.append(Hit("location", "On-site", _quote(_sentence(text, m)), f"{there}, and you won't relocate"))
+                (office := aifields.on_site_asked(text, fit))[0] and not _COUNTRY.search(office[0]):
+            out.append(Hit("location", "On-site", said(office), f"{there}, and you won't relocate"))
     if asked := travel.over(job, filters, fit):
         out.append(Hit("travel", asked.label, asked.quote, f"your limit is {filters.max_travel}%", asked.by))
     seen, kept = set(), []

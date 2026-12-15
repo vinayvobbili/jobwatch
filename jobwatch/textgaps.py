@@ -21,11 +21,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import origin
+from . import aifields, origin
 from .filters import rejection, remote_tied
 from .models import Job
 from .store import MANUAL, Store
-from .text import cities, is_remote, parse_pay, remote_title
+from .text import cities, is_remote, remote_title
 
 STATUSES = ("new", "shown", "queued")  # the jobs still to decide on or apply to
 SHOWN = 20  # lines listed per gap in the text report
@@ -66,7 +66,7 @@ def scan(cfg, store: Store, statuses: tuple[str, ...] = STATUSES, every: bool = 
         if not every and rec["status"] != "queued" and rejection(job, f, first_seen=rec.get("first_seen")):
             continue
         out.looked += 1
-        if job.salary_min is None and (pay := parse_pay(job.description)):
+        if job.salary_min is None and (pay := aifields.parse_pay(job.description, store.reading_of(job.key))):
             out.pay.append((job, _pay_words(pay)))
             if apply and store.read_pay(job.key):
                 out.applied += 1

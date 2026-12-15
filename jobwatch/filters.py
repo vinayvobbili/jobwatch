@@ -389,7 +389,7 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
         return "excluded", f"text matches {p!r}"
     if job.department and (p := _any(f.exclude_departments, job.department)):
         return "department", f"department matches {p!r}"
-    if (why := place_rejection(job, f)) and not _office_company(job, f) and not remote_offered(job, f):
+    if (why := place_rejection(job, f, fit)) and not _office_company(job, f) and not remote_offered(job, f):
         return "place", why
     if job.salary_min is None:
         if f.require_salary:

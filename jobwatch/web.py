@@ -2944,7 +2944,7 @@ class App:
                     "ats": prepare.saved_ats(cfg, store, job),
                     # what a form could screen on (office days, relocating, years managing...): read from the posting
                     # with patterns, no model; the triage view shows it beside the fit
-                    "must": hardreqs.for_job(cfg, job),
+                    "must": hardreqs.for_job(cfg, job, fit),
                     "skills": learn.job_gaps(cfg, store, job),
                     "fit": {**fit, "soft_gaps": extra} if fit and (extra := soft_gaps(fit)) else fit,
                     "can_score": resume and scorable(job) and bool(job.description.strip()),
