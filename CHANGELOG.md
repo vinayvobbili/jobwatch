@@ -5,6 +5,8 @@
 - New: **a friendlier first look**. An empty Queue now shows job cards sliding into a tray, the "Nothing to watch yet"
   card shows job boards under a magnifying glass, and the first job you queue gets a short cheer from Pip. They hold
   still with reduced motion and go away with the mascot setting.
+- Changed: in a card's "Hold off" note, "1 application in progress" is now a link: one application opens its
+  details, several open that company's page. (The "queued role" note stays plain text.)
 
 - Changed: **a scored job's pay, remote states, "no sponsorship", "must relocate" and "on-site" now come from the
   scorer's own reading of the posting** (the model that already reads it for the score; its quote must be in the

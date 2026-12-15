@@ -365,9 +365,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if not nowhere and (entry.record or {}).get("status") != "queued":
         if n := history.queued(entry):
             return {"call": "hold", "text": f"Hold off: you have {plural(n, 'role')} queued at {company}; {later}"}
-        if n := len(history.in_flight(entry)):
-            return {"call": "hold", "text": f"Hold off: you have {plural(n, 'application')} in progress at "
-                                            f"{company}; {later}"}
+        if keys := history.in_flight_keys(entry):  # "keys": the jobs its count names, so the page can link them
+            return {"call": "hold", "text": f"Hold off: you have {plural(len(keys), 'application')} in progress at "
+                                            f"{company}; {later}", "keys": keys}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
         if nowhere:
             return {"call": "skip", "text": f"Skip it: {why['place']}."}

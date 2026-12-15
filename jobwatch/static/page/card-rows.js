@@ -15,12 +15,17 @@ const noAdvice = job => h("span", { class: "kv-none", "data-advice": job.key }, 
 // The card's bottom line, in plain words (advice.verdict): apply, apply as a stretch, hold off, skip it, score it
 // first (a job never scored, with only its pay to go on), or applied (your application already has this opening).
 const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge", applied: "check" };
+// The verdict's words; a verdict that counts applications (`keys`) has "N application(s)" as a link to them (countLink).
+function verdictNodes(job, v) {
+  const m = v.keys?.length && /^([\s\S]*?)(\d+ applications?)( in progress[\s\S]*)$/.exec(v.text);
+  return m ? [m[1], countLink(job, v.keys, m[2]), m[3]] : cityLinked(v.text, v.link);
+}
 function verdictLine(job) {
   const v = job.verdict, held = heldVerdict(job);
   if (held) return held;
   if (!v || NO_BOTTOM_LINE.includes(job.status)) return h("span", { "data-verdict": job.key, hidden: true });  // already decided
   return h("div", { class: `verdict ${v.call}`, "data-verdict": job.key, title: v.text },
-    h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, cityLinked(v.text, v.link)));
+    h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, verdictNodes(job, v)));
 }
 // Who you know there, one person to a line (a card's three, then "+N more", which opens Details; the Company tab's panel
 // passes more), or the way to find an introduction (see peopleList).

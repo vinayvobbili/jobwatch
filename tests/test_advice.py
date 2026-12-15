@@ -207,7 +207,8 @@ def test_one_application_in_progress_holds_the_others_at_that_company(watchlist)
 
     assert call() == {
         "call": "hold", "text": "Hold off: you have 1 application in progress at Umbrella; snooze it, don't skip: "
-                                "it comes back to your queue once those are settled, or in 3 weeks."}
+                                "it comes back to your queue once those are settled, or in 3 weeks.",
+        "keys": [sent.key]}  # the page links the count to it
     assert call("queued")["call"] == "apply"
     store.set_status([sent.key], "rejected")
     assert call()["call"] == "apply"
