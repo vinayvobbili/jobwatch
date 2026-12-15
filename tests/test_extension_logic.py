@@ -889,6 +889,15 @@ console.log(JSON.stringify({{ kinds, none: plan.map((i) => [i.value, i.noDraft, 
 
 
 @needs_node
+def test_a_custom_dropdown_with_its_choices_read_is_drafted_and_years_counted_from_dates_are_tagged_check(tmp_path):
+    got = run_js(tmp_path, """const field = (question, options) => ({ id: question, kind: 'combobox', question, options });
+const plan = JW.buildPlan([field('Years of professional experience with LangGraph?', ['0', '1', '10+']), field('Have you led a call?', ['Yes', 'No']), field('Unread dropdown', [])], {}, []);
+console.log(JSON.stringify({ drafted: plan.map((i) => JW.autoDraftable(i, true)), without: JW.autoDraftable(plan[0], false),
+  tone: [JW.markTone({ source: 'draft', fact: 'Built pipelines with LangGraph', derived: true }), JW.markTone({ source: 'draft', fact: 'Led calls' })] }));""")
+    assert got == {"drafted": [True, True, False], "without": False, "tone": ["amber", "green"]}
+
+
+@needs_node
 def test_fields_in_a_frame_the_person_cannot_see_are_left_out(tmp_path):
     """The security review of 12/7: a frame its parent hides (see-through, a dot, off the page), any frame inside it, and
     a frame no parent owns to (its page kept jobwatch's messages from it, or replayed its key from another frame)."""

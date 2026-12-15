@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a form that scrolls inside its own box** (the page itself doesn't scroll) no longer hides every question
+  below the first screen from the extension, which read only the first few fields and called the rest out of sight.
+- New: **custom dropdowns (Material UI autocompletes) get suggestions too**, and a question of **years** ("Years of
+  professional experience with …?") with choices of years is answered with the choice that holds the years counted
+  from your resume's dated roles that show the thing: marked Check on the page, only when the model names the dated
+  line it counted from (never a guess), with no model counted from the resume's own dates, and with the reason in the
+  panel when nothing shows it. A yes/no question gets Yes or No only when a quoted line supports it.
 - New: **Score it** on Today's Add a job: the job is saved without being queued, scored at once, and kept at the top of
   Today (whatever the filters would hide) with its score, must-haves and gaps until you press Queue or Skip. "Add to the
   queue" is still there, second.

@@ -718,11 +718,12 @@
 
   /** A question the panel may draft by itself (when the person turned that on): empty, with no answer from anywhere,
    * never a legal one, a cover letter, a self-identification one or a work entry. Essay boxes always; with `facts` (a
-   * jobwatch that proposes from your resume), one-line questions and choices too. */
+   * jobwatch that proposes from your resume), one-line questions and choices too (a custom dropdown once its choices
+   * were read). */
   function autoDraftable(item, facts) {
-    const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
+    const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select', 'combobox'] : ['textarea'];
     const question = normalize(item.question);
-    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
+    return kinds.includes(item.kind) && (item.kind !== 'combobox' || !!(item.options && item.options.length)) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
       !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !(OFF_LIMITS.test(question) || PAY_ASKED.test(question)));
   }
 
@@ -1039,6 +1040,7 @@
   function markTone(item) {
     if (item.source === 'pay') return 'amber';
     if (item.source !== 'draft') return 'green';
+    if (item.derived) return 'amber'; // years counted from dates: a quoted line shows the thing, the count is jobwatch's
     return item.fact && !item.fact.startsWith('Nothing in your resume') ? 'green' : 'amber';
   }
 

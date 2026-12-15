@@ -387,7 +387,7 @@ async function fetchResume(url, tabId, general) {
 
 async function draft(tabId, question, words, others, facts) {
   const r = await api('/ext/draft', { method: 'POST', body: { ...(await where(tabId)), question, words: words || 150, others: others || [], ...(facts || {}) } });
-  return { answer: r.answer, fact: r.fact || '', cites: r.cites || [], model: r.model, note: r.note || '', blocked: r.blocked || '', cues: r.cues || [] };
+  return { answer: r.answer, fact: r.fact || '', cites: r.cites || [], model: r.model, note: r.note || '', blocked: r.blocked || '', cues: r.cues || [], derived: r.derived === true, reason: r.reason || '' };
 }
 
 // --- the job on this page: ATS check and cover letter --------------------------------------------------

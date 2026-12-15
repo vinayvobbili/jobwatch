@@ -131,7 +131,9 @@
   }
 
   /** Whether a box is kept from the person's eyes: too small, off the page where no scrolling reaches (above, to the
-   * left, or past the right edge), see-through, or clipped to nothing by its own clip or a box around it. */
+   * left, or past the right edge), see-through, or clipped to nothing by its own clip or a box around it. A box that sits
+   * further down a scrolling box (overflow auto or scroll: a form in a <main> that scrolls by itself, the page itself
+   * not) is only out of view, not concealed: scrolling brings it, so it counts as seen where that box is. */
   function concealed(box) {
     if (!box || !box.isConnected) return true;
     const r = box.getBoundingClientRect();
@@ -139,6 +141,7 @@
     const x = r.left + window.scrollX, y = r.top + window.scrollY;
     if (x + r.width <= 0 || y + r.height <= 0 || x >= document.documentElement.clientWidth) return true;
     const seen = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    let anchored = false;
     for (let n = box; n && n.nodeType === 1; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (Number(s.opacity) < 0.1 || /opacity\(\s*0*(\.0\d*)?%?\s*\)/.test(s.filter || '') || clippedAway(s)) return true;
@@ -146,10 +149,20 @@
         const b = n.getBoundingClientRect();
         Object.assign(seen, { left: Math.max(seen.left, b.left), top: Math.max(seen.top, b.top), right: Math.min(seen.right, b.right), bottom: Math.min(seen.bottom, b.bottom) });
         if (seen.right - seen.left < SMALLEST || seen.bottom - seen.top < SMALLEST) return true;
+      } else if (n !== box && scrolls(n, s)) {
+        const b = n.getBoundingClientRect();
+        // the first such box: scrolling brings the field to where that box shows; any further out is clipped as usual
+        if (anchored) Object.assign(seen, { left: Math.max(seen.left, b.left), top: Math.max(seen.top, b.top), right: Math.min(seen.right, b.right), bottom: Math.min(seen.bottom, b.bottom) });
+        else Object.assign(seen, { left: b.left, top: b.top, right: b.right, bottom: b.bottom });
+        anchored = true;
+        if (seen.right - seen.left < SMALLEST || seen.bottom - seen.top < SMALLEST) return true;
       }
     }
     return false;
   }
+
+  /** A box the person scrolls (overflow auto or scroll, with more inside than it shows). */
+  const scrolls = (n, s) => /auto|scroll/.test(`${s.overflowX} ${s.overflowY}`) && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1);
 
   const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 

@@ -38,6 +38,7 @@ from . import (
     sources,
     stories,
     tailor,
+    yearspick,
 )
 from .config import Applicant, Config
 from .drafts import _clip, _fence
@@ -71,13 +72,21 @@ Pick a choice only when the resume or a story below shows it, and quote the word
 Never pick on a guess, on what the posting asks for, or because it sounds likely. A choice like "None of these" is
 right only when nothing below shows any of the others. With nothing to go on, pick nothing.
 
+A yes or no question: pick Yes only when a quoted line shows the applicant has done it, or says they are willing; pick
+No only when a line says so. A question of years (of experience with something) with choices of years: count the
+years from the resume's dated roles, only the roles whose lines show that thing, merging overlaps and never counting
+a gap; a role still running ends today. Pick the one choice that holds that count ("10+" holds ten or more). Quote
+in "fact" the exact line that shows the thing, and in "counted" the exact dated line of the role you counted from (the
+earliest). When no line shows the thing, or no dates are given, pick nothing: years are never guessed.
+
 {reply_format}
 
 {guard}
 
 {context}"""
 PICK_FORMAT = ('Answer with JSON only: {{"picks": [{{"option": <number>, '
-               '"fact": "<exact words from the resume or a story>"}}]}}')
+               '"fact": "<exact words from the resume or a story>", '
+               '"counted": "<for a question of years only: the exact dated line of the role counted from>"}}]}}')
 SHORT = """You propose a short factual answer to one job application question, as the applicant.
 
 Answer only what the resume or a story below states, and quote the words that state it, copied exactly. A
@@ -526,16 +535,24 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
         return {"answer": "", "fact": "", "model": ""}
     words = words if isinstance(words, int) and not isinstance(words, bool) and 20 <= words <= 600 else WORDS
     c = cfg.chat
+    if not job:
+        found = job_for(store, url, company, title)
+        job = found[0] if found else None
+
+    def no_model(why: str):
+        """The model can't run: a question of years is still counted from the resume's dated roles (yearspick), else
+        the panel is told what to set up."""
+        if options and (counted := yearspick.pick(question, options, resume_text(resume_for(cfg, store, job)))):
+            return counted
+        raise ValueError(why)
+
     if not cfg.llm.order:  # llm.order finds out step by step
         try:
             chat.check(c.backend, c.keychain, c.key_command)
         except chat.NoLocalServer:  # the panel's words: no addresses or variable names
-            raise ValueError(NO_MODEL) from None
+            return no_model(NO_MODEL)
         except chat.ChatUnavailable as e:
-            raise ValueError(str(e)) from None
-    if not job:
-        found = job_for(store, url, company, title)
-        job = found[0] if found else None
+            return no_model(str(e))
     parts, aimed_at_ai = [], []
     if job:
         text, aimed_at_ai = aimed.split(job.to_text())
@@ -574,8 +591,9 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
         note = " ".join(x for x in (told.get("note", ""), got["note"]) if x)
         return {"answer": got["answer"], "model": got["model"], "note": note, "first_draft": got["first_draft"]}
     if options:
-        system = promptbook.render(cfg, "form_pick", how="Several may be picked." if many else "Pick one at most.",
-                                   context=context)
+        system = promptbook.render(cfg, "form_pick", context=context,
+                                   how=("Several may be picked." if many else "Pick one at most.")
+                                   + f" Today is {datetime.now():%B %Y}.")
         asked += "\n<choices>\n" + "\n".join(f"{n}. {tagless(o)}" for n, o in enumerate(options, 1)) + "\n</choices>"
     else:
         system = promptbook.render(cfg, "form_short", context=context)
@@ -589,22 +607,28 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
             text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=most)
                            if isinstance(p, str))
     except chat.ChatUnavailable as e:
-        raise ValueError(str(e)) from None
+        return no_model(str(e))
     except Exception as e:  # the model or its API failed
-        raise ValueError(f"The model couldn't answer: {type(e).__name__}: {str(e).rstrip('.')}.") from None
+        return no_model(f"The model couldn't answer: {type(e).__name__}: {str(e).rstrip('.')}.")
     if not text.strip():
         raise ValueError("The model gave no answer. Try again, or another model.")
     model = llmorder.who(got) if cfg.llm.order else chat.where(c.backend, c.model).get("model")
     # a detail a story keeps out ("Don't say") never reaches the form, whatever the question asked for: it goes to a
     # third-party page, often before the person reads it
-    answer, fact = _supported(text, "\n".join([resume or "", *bank, pastfacts.text(past)]), options, many)
+    facts = "\n".join([resume or "", *bank, pastfacts.text(past)])
+    answer, fact = _supported(text, facts, options, many)
+    derived, why = False, {}
+    if yearspick.asks_years(question, options):  # a count of years stands on the dates it was counted from
+        derived = bool(answer) and yearspick.counted_from_dates(text, facts, options, answer)
+        if not derived:
+            answer, fact, why = "", "", {"reason": yearspick.NOT_SHOWN}
     if stories.said(f"{answer}\n{fact}", loaded):
         return {"answer": "", "fact": "", "model": model, **told}
     cites = _cites(fact, many, job.key if job else "", resume or "", loaded, past)
     # a fact found only in an earlier answer is named as that answer, so the person sees where it came from
     fact = pastfacts.named(fact, "\n".join([resume or "", *bank]), past, many)
     return {"answer": no_placeholders(answer) if not options else answer, "fact": fact, "model": model,
-            **({"cites": cites} if cites else {}), **told}
+            **({"cites": cites} if cites else {}), **({"derived": True} if derived else {}), **why, **told}
 
 
 def submitted(cfg: Config, store: Store, body: dict) -> dict:

@@ -1149,10 +1149,11 @@
   };
 
   const ON_PAGE = 'Drafted by jobwatch and put in the form, marked there: read it on the page and change what is wrong.';
-  const drafted = (item, answer, fact, cites) => Object.assign(item, { value: answer, fact: fact || '', cites: cites || [], source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
-    tier: 'drafted', why: ON_PAGE, draftError: '', seen: false, mine: false });
+  // derived: years counted from the resume's dates (jobwatch/yearspick.py), shown as Check on the page, never as sure
+  const drafted = (item, answer, fact, cites, derived) => Object.assign(item, { value: answer, fact: fact || '', cites: cites || [], derived: !!derived, source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
+    tier: 'drafted', why: derived ? `${ON_PAGE} The years are counted from the dates on your resume.` : ON_PAGE, draftError: '', seen: false, mine: false });
   const NOTHING = 'Nothing in your resume, stories or past answers supports an answer: yours to give.';
-  const unsupported = (item) => Object.assign(item, { tier: 'need', why: NOTHING });
+  const unsupported = (item, reason) => Object.assign(item, { tier: 'need', why: reason || NOTHING });
   const askedAt = () => `suggest:${writtenAt}`; // "Just this form" or "Not now", for this tab's form
 
   /** Before the rows are drawn: fields still marked on the page are shown as suggestions, and the questions to draft
@@ -1165,7 +1166,7 @@
     for (const it of items.filter((x) => x.suggested && !x.noDraft)) {
       if (it.key === 'salary') { Object.assign(it, { source: 'pay', onPage: true, value: it.current, result: { ok: true } }); continue; }
       const had = written[it.question];
-      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', cites: (had && had.cites) || [], why: ON_PAGE, result: { ok: true } });
+      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', cites: (had && had.cites) || [], derived: !!(had && had.derived), why: ON_PAGE, result: { ok: true } });
     }
     const can = items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')));
     const pay = items.filter(payToPlace);
@@ -1276,7 +1277,7 @@
     for (const item of queue) {
       if (state !== mine) return;
       if (!run.failure && !item.value && !item.skipped) {
-        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact, cites: item.kept.cites } : null;
+        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact, cites: item.kept.cites, derived: item.kept.derived } : null;
         if (!r) {
           item.drafting = { since: Date.now() };
           redraw(item);
@@ -1288,9 +1289,9 @@
         }
         if (!r.ok) run.failure = r.error || 'jobwatch gave no answer';
         else if (!item.value && !item.skipped) {
-          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '', cites: r.cites });
-          if (r.answer) { drafted(item, r.answer, r.fact, r.cites);await place(item); if (state !== mine) return; }
-          else { unsupported(item); run.unsupported += 1; moved = true; }
+          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '', cites: r.cites, derived: !!r.derived });
+          if (r.answer) { drafted(item, r.answer, r.fact, r.cites, r.derived);await place(item); if (state !== mine) return; }
+          else { unsupported(item, r.reason); run.unsupported += 1; moved = true; }
         }
       }
       delete item.drafting;
@@ -1366,12 +1367,12 @@
     delete item.drafting;
     if (state !== mine) return;
     if (!r.ok || !r.answer) {
-      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
+      item.draftError = r.ok ? r.reason || NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact, r.cites);
-    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
+    drafted(item, r.answer, r.fact, r.cites, r.derived);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites, derived: !!r.derived });
     await place(item, wasOn);
     if (state === mine) render();
   }
@@ -1565,13 +1566,13 @@
     done(was);
     if (state !== mine) return;
     if (!r.ok || !r.answer) { // said on the row, not only in a toast that goes
-      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
+      item.draftError = r.ok ? r.reason || NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     // straight into the form, marked there for the person to check
     const wasOn = item.onPage;
-    drafted(item, r.answer, r.fact, r.cites);
-    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites });
+    drafted(item, r.answer, r.fact, r.cites, r.derived);
+    keepWritten(item, { value: r.answer, fact: r.fact || '', cites: r.cites, derived: !!r.derived });
     await place(item, wasOn);
     if (state === mine) render();
   }

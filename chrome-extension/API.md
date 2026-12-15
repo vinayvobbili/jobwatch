@@ -188,6 +188,12 @@ A `fact` found in your own material also comes with `"cites": [{"kind": "resume"
 "quote": "…", "at": "…"}]` (at most three), which the tag turns into links to `/#cite/<kind>/<id>/<quote>/<at>` on
 your jobwatch page.
 
+A question of years ("Years of professional experience with …?") whose choices are numbers or ranges is answered with
+the choice holding the years counted from the resume's dated roles that show the thing (the model also names the dated
+line it counted from; without it the answer is dropped). Such an answer comes back with `"derived": true` (the page
+tags it Check, never "From you"), and an empty one with `"reason": "…"` for the panel's note. With no model that can
+run, jobwatch counts them itself from the resume (`yearspick.py`) when the question names technologies.
+
 Every draft also gets up to three answers from earlier applications whose questions read like this one (`pastfacts.py`):
 each cut short, with the employer it was written for taken out, marked as weaker than the resume and stories. Never
 one about pay, the right to work, sponsorship, self-identification, a consent or a background check, a "why us"
