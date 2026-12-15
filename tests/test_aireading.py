@@ -225,6 +225,44 @@ def test_with_no_stored_reading_the_pattern_decides():
     assert onsite_elsewhere(j, BOULDER, fit) == ONSITE_SAID  # a reading that left the arrangement out
 
 
+REMOTE_POSTING = ("Globex is hiring in Boulder, CO.\n"
+                  "This remote role may be worked from anywhere in the US.\n"
+                  "You must be authorized to work in the US; we do not sponsor visas.\n"
+                  "Relocation assistance is offered.\nPay range: $120,000 - $160,000 a year.\n")
+
+
+def test_eligibility_authorization_sponsorship_relocation_and_pay_are_stored_with_their_quotes():
+    fit = reading(
+        item("jw_eligibility_us", "This remote role may be worked from anywhere in the US."),
+        item("jw_authorization_required", "You must be authorized to work in the US"),
+        item("jw_sponsorship_notoffered", "we do not sponsor visas."),
+        item("jw_relocation_offered", "Relocation assistance is offered."),
+        item("jw_pay_120000_160000_usd_year", "Pay range: $120,000 - $160,000 a year."), text=REMOTE_POSTING)
+    asks = {a["kind"]: a for a in fit["reading"]["asks"]}
+    assert [asks[k]["value"] for k in ("eligibility", "authorization", "sponsorship", "relocation")] == [
+        "us", "required", "notoffered", "offered"]
+    assert (asks["pay"]["low"], asks["pay"]["high"], asks["pay"]["currency"], asks["pay"]["period"]) == (
+        120000, 160000, "USD", "year")
+
+
+@pytest.mark.parametrize("bad, kind", [
+    (item("jw_pay_120000_160000_usd_year", "Pay range: $90,000 - $110,000 a year."), "pay"),   # figures not in quote
+    (item("jw_pay_120000_160000_usd_year", "Salary is between 120k and 160k at Globex."), "pay"),  # not the posting's
+    (item("jw_pay_160000_120000_usd_year", "Pay range: $120,000 - $160,000 a year."), "pay"),      # out of order
+    (item("jw_sponsorship_offered", "We will sponsor every visa, always."), "sponsorship"),        # not its words
+    (item("jw_relocation_unclear", "Relocation assistance is offered."), "relocation"),            # no such value
+])
+def test_a_new_field_that_cannot_be_shown_is_ignored(bad, kind):
+    fit = reading(bad, text=REMOTE_POSTING)
+    assert kind not in fit["reading"]["read"] and aireading.asks(fit, kind) == []
+
+
+def test_a_score_made_before_the_new_fields_has_none():
+    for kind in ("arrangement", "eligibility", "authorization", "sponsorship", "relocation", "pay"):
+        assert aireading.asks(None, kind) == [] == aireading.asks({"score": 80, "reading": {"read": ["travel"],
+                                                                                           "asks": []}}, kind)
+
+
 def test_an_arrangement_quote_not_in_the_posting_is_ignored():
     j = austin(HYBRID_TEAMS)
     fit = reading(item("jw_arrangement_remote", "Work from anywhere, fully distributed."), text=HYBRID_TEAMS)

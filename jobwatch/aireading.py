@@ -20,8 +20,15 @@ import re
 import unicodedata
 
 PREFIX = "jw_"
-KINDS = ("travel", "years", "managing", "degree", "clearance", "arrangement")  # what a reading can stand in for
-ARRANGEMENTS = ("remote", "hybrid", "onsite")  # how the work is done; "unclear" is no claim (the pattern reads it)
+KINDS = ("travel", "years", "managing", "degree", "clearance", "arrangement", "eligibility", "authorization",
+         "sponsorship", "relocation", "pay")  # what a reading can stand in for
+# The kinds whose id ends in one of a few words (anything else, "unclear" included, is no claim: the pattern reads it)
+STANCES = ("required", "notoffered", "offered")  # what the posting says of work authorization, sponsorship, relocation
+WORDS = {"arrangement": ("remote", "hybrid", "onsite"),  # how the work is done
+         "eligibility": ("us", "anywhere", "places"),  # where a remote job is open (places: its quote names them)
+         "authorization": STANCES, "sponsorship": STANCES, "relocation": STANCES}
+ARRANGEMENTS = WORDS["arrangement"]
+PERIODS = ("year", "month", "week", "day", "hour")
 QUOTE = 220  # the most of a quote kept (the check reads it whole)
 DEGREES = {"bachelor": 1, "master": 2, "doctorate": 3, "phd": 3}
 MOST = {"travel": 100, "years": 40, "managing": 30}  # a figure above these is no reading
@@ -42,7 +49,17 @@ RULE = (
     "  - a security clearance the candidate must already hold: jw_clearance;\n"
     "  - where the work is done, when the posting says: jw_arrangement_remote (no office time asked), "
     "jw_arrangement_hybrid (some days in an office) or jw_arrangement_onsite (in an office); the sentence that says "
-    "it, never a word like \"hybrid\" before a technology (\"hybrid cloud\") or a place the company is in.\n"
+    "it, never a word like \"hybrid\" before a technology (\"hybrid cloud\") or a place the company is in;\n"
+    "  - where a remote job may be worked from: jw_eligibility_us (anywhere in the US), jw_eligibility_anywhere "
+    "(worldwide) or jw_eligibility_places (only the states or countries the sentence names);\n"
+    "  - work authorization the candidate must already have (citizenship, a right to work): "
+    "jw_authorization_required;\n"
+    "  - visa sponsorship: jw_sponsorship_offered, or jw_sponsorship_notoffered (\"no sponsorship\");\n"
+    "  - relocation: jw_relocation_required (the candidate must move), jw_relocation_offered (help is given) or "
+    "jw_relocation_notoffered;\n"
+    "  - the pay range the posting states: jw_pay_<low>_<high>_<currency>_<period> with whole numbers, a three-letter "
+    "currency and year, month, week, day or hour, e.g. jw_pay_120000_160000_usd_year; both figures must be in the "
+    "sentence.\n"
     "  Add one only when the posting states it; leave it out when it doesn't. Its description is the posting's own "
     "sentence that states it, copied exactly, never reworded. Its kind is must_have only when the posting requires it "
     "outright (for travel: a stated figure, \"at least\" or \"or more\"); nice_to_have when it is preferred, a plus, "
@@ -51,9 +68,11 @@ RULE = (
     "what the jw_ items say."
 )
 
-_ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance|arrangement)"
-                 r"(?:_(?P<value>[a-z]+|\d{1,3}))?"
+_ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance|arrangement|eligibility|authorization"
+                 r"|sponsorship|relocation)(?:_(?P<value>[a-z]+|\d{1,3}))?"
                  r"(?:_\d+)?$")
+_PAY = re.compile(r"^jw_pay(?:_(?P<low>\d{1,7})_(?P<high>\d{1,7})_(?P<cur>[a-z]{3})_(?P<per>[a-z]+))?$")
+_FIGURE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*([kK])?\b")
 _PIECES = re.compile(r"\.{3,}|…")
 
 
@@ -107,9 +126,30 @@ def _figure(kind: str, value: str | None, quote: str) -> int | None:
     return n
 
 
+def _figures(quote: str) -> set[int]:
+    """The whole numbers a quote shows: "$120,000" and "120k" are both 120000."""
+    return {int(m[1].replace(",", "")) * (1000 if m[2] else 1) for m in _FIGURE.finditer(quote)}
+
+
+def _pay(m: re.Match, claim: dict) -> dict | None:
+    """A pay claim ({low, high, currency, period} added), when both figures are in its quote and in order."""
+    if not m["low"]:
+        return None
+    low, high = int(m["low"]), int(m["high"])
+    shown = _figures(claim["quote"])
+    if not 0 < low <= high or m["per"] not in PERIODS or not {low, high} <= shown:
+        return None
+    return {**claim, "low": low, "high": high, "currency": m["cur"].upper(), "period": m["per"]}
+
+
 def _ask(item, posting: str) -> tuple[str, dict | None] | None:
     """(kind, the claim) for one jw_ item; (kind, None) for one that can't be shown; None for an id not ours."""
-    m = _ID.match(str(getattr(item, "id", "")).lower())
+    ident = str(getattr(item, "id", "")).lower()
+    if pay := _PAY.match(ident):
+        quote = " ".join(str(getattr(item, "description", "") or "").split())
+        claim = {"kind": "pay", "required": False, "quote": quote[:QUOTE]}
+        return "pay", _pay(pay, claim) if quoted(quote, posting) else None
+    m = _ID.match(ident)
     if not m:
         return None
     kind, value = m["kind"], m["value"]
@@ -122,8 +162,8 @@ def _ask(item, posting: str) -> tuple[str, dict | None] | None:
     if kind == "degree":
         level = next((n for name, n in DEGREES.items() if (value or "").startswith(name[:4])), None)
         return kind, {**claim, "level": level} if level else None
-    if kind == "arrangement":
-        return kind, {**claim, "value": value} if value in ARRANGEMENTS else None
+    if kind in WORDS:
+        return kind, {**claim, "value": value} if value in WORDS[kind] else None
     if kind in MOST:
         n = _figure(kind, value, quote)
         if n is None:
