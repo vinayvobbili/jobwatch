@@ -12,6 +12,12 @@
   video only.
 - Fixed: **in the Stats funnel, "Rejected after the final" now sits in its own column right of Offer**, so it no longer
   reads as if the rejected jobs were under Offer.
+- New: **a "New version" chip** in the page's header when a newer jobwatch is on PyPI. It opens a large window with the
+  release notes since the version you have and the upgrade command (`uv tool upgrade jobwatch`, or the pip form), each
+  with a Copy button. jobwatch looks once a day, anonymously (nothing about you is sent, a failure is silent), and
+  `updates: {check: false}` in the watchlist turns it off; `jobwatch doctor` gains a line with the installed and latest
+  versions. The author's prod and dev pages keep their own update chip. See Privacy in
+  [how the agents work](docs/guide/how-the-agents-work.md#privacy).
 
 - Fixed: **one application in progress at a company holds its other cards**, like one queued role does: they say
   "Hold off: you have 1 application in progress at …" with Snooze, instead of "Queue it". Before, it took two.

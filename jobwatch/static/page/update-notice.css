@@ -1,0 +1,25 @@
+/* The "new version" chip and its window (update-notice.js). It borrows the deploy window's head, body and foot; only its
+   size, the release notes and the copy rows are its own. */
+.update-what { background: var(--gloss-fill), linear-gradient(135deg, #0ea5e9, #6366f1); }
+:root .dialog.deploy-dialog.update-dialog, :root[data-width] .dialog.deploy-dialog.update-dialog { width: 88vw; max-width: none; height: 86vh; max-height: none; }
+.up-body { display: grid; gap: 14px; align-content: start; }
+.up-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+:root:is([data-width="wide"], [data-width="full"]) .up-notes { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
+.up-release { padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-solid);
+  box-shadow: var(--gloss-edge); }
+.up-release h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.up-release h4 .ico { color: var(--accent); }
+.up-release p { margin: 0 0 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.up-list { margin: 0; padding-left: 20px; display: grid; gap: 5px; line-height: 1.5; overflow-wrap: anywhere; }
+.up-opt { margin: 0; }
+.up-foot { display: grid; gap: 8px; }
+.up-foot p { margin: 0; }
+.up-cmds { display: grid; gap: 8px; }
+.up-cmd { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel-solid); }
+.up-label { flex: none; width: 3ch; font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.up-cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.up-copy { flex: none; display: inline-flex; align-items: center; gap: 6px; min-width: 92px; justify-content: center;
+  font-variant-numeric: tabular-nums; }
+.up-copy.copied { color: #fff; background: var(--gloss-fill), linear-gradient(135deg, #10b981, #0d9488); border-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .update-what, .up-copy { transition: none; } }

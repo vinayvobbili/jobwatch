@@ -142,6 +142,7 @@ from . import (
     timeline,
     travel,
     uilog,
+    updatecheck,
     videos,
     watchfile,
     writers,
@@ -3672,6 +3673,17 @@ class App:
             return {**last[2].as_dict(), "reading": True}
         return {"mode": "checking", "changes": []}
 
+    def get_update(self, q) -> dict:
+        """A newer jobwatch on PyPI, for the header's notice (updatecheck.py): once a day, anonymous, silent when it
+        fails. Off with `updates: {check: false}`, and never asked by the prod and dev pages (they have the deploy
+        chip), except through the test hook file in the cache folder."""
+        try:
+            cfg = self._cfg()
+            cache, on = cfg.cache, cfg.updates.check
+        except (ApiError, ConfigError):
+            cache, on = config.DEFAULT_CACHE, True
+        return updatecheck.status(cache, enabled=on and self.role not in ("prod", "dev"))
+
     def get_deploy(self, q) -> dict:
         """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, their test
         state (`tests`, from GitHub, read behind the answer), and the deploy the page started (running, its exit code
@@ -4076,6 +4088,7 @@ ROUTES = {
     ("POST", "/api/rules/add"): App.post_rules_add,
     ("POST", "/api/rules/examples"): App.post_rules_examples,
     ("POST", "/api/rules/try"): App.post_rules_try,
+    ("GET", "/api/update"): App.get_update,
     ("GET", "/api/deploy"): App.get_deploy,
     ("POST", "/api/deploy"): App.post_deploy,
     ("POST", "/api/used"): App.post_used,

@@ -222,6 +222,11 @@ llm:
 
 - **Files stay on your computer.** The extension talks only to jobwatch on this computer, with a token you paste once.
   jobwatch never fetches linkedin.com and never needs a mail password. It has no usage tracking.
+- **One anonymous look for a newer version, once a day.** The page asks PyPI's public page for jobwatch what the latest
+  version is (and, only when there is a newer one, GitHub's public release notes), keeps the answer in the cache folder
+  and shows a "New version" chip with the notes and the upgrade command. The request carries no id, no version and none
+  of your data; a failure is silent. Turn it off with `updates: {check: false}` in the watchlist, and nothing is fetched.
+  `jobwatch doctor` prints the installed and latest versions.
 - **What a model sees depends on the setting.** With `llm.order` unset, each draft has its own limit: a follow-up is written
   from an allowlist (company, title, stage, the day applied, a first name, and dated note lines with nothing about pay,
   the employer, immigration, health or contact details), a cover letter and its resume go only to the local model, and your

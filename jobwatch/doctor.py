@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import chat, credit, localmodel, logtail, service, uilog
+from . import chat, credit, localmodel, logtail, service, uilog, updatecheck
 from .config import fallback_entry
 from .watch import chain_steps, paused_steps
 
@@ -272,7 +272,8 @@ def likely_cause(errors: list[dict], drafts: list[dict], model: dict | None, sco
 
 def run(cfg, store, since: str = "", drafts: int = 10, log: Path | None = None,
         probe: Callable[[str], dict] | None = probe_model, now: datetime | None = None,
-        launchd: Callable[[str], dict | None] = launchd_of) -> dict:
+        launchd: Callable[[str], dict | None] = launchd_of,
+        updates: Callable[..., dict] = updatecheck.status) -> dict:
     """The whole report, as data (`render` makes it text): the last `drafts` draft requests of the window, slowest
     first. `probe`: None skips the model's completion."""
     path = log or service._mac_log()
@@ -286,6 +287,7 @@ def run(cfg, store, since: str = "", drafts: int = 10, log: Path | None = None,
     shown = sorted(window[-drafts:], key=lambda d: -d["ms"]) if drafts > 0 else []
     return {"log": str(path), "since": since, "found": path.is_file(), "dated": read["dated"], "errors": errors,
             "drafts": shown, "draft_total": len(window), "model": model, "scoring": scoring,
+            "update": {k: v for k, v in updates(cfg.cache, cfg.updates.check).items() if k != "notes"},
             "likely_cause": likely_cause(errors, window, model, scoring)}
 
 
@@ -322,6 +324,7 @@ def render(rep: dict, now: datetime | None = None) -> list[str]:
     out.append("Backends: drafts on " + s["chat"] + "; scoring " + " > ".join(
         x["step"] + (f" (paused: {x['paused'][:50]})" if x["paused"] else "") for x in s["steps"])
         + "".join(f"; credit {c['entry']}: {c['skipped'] or 'in use'}" for c in s["credit"]))
+    out.append(updatecheck.doctor_line(rep["update"]))
     out.append("likely cause: " + (rep["likely_cause"] or "none found in the log or the probe."))
     return out
 

@@ -521,4 +521,5 @@ async function deployWait(stop, failed, done) {
   openCite(location.hash);
   watchNotices();
   checkDeploy();
+  checkUpdateNotice();
 })();

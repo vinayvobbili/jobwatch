@@ -875,6 +875,27 @@ def _knockouts(raw, path: Path) -> Knockouts:
 
 
 @dataclass(frozen=True)
+class Updates:
+    """updates in the watchlist (see updatecheck.py). `check`: look at PyPI once a day for a newer jobwatch and show a
+    notice (on by default; off fetches nothing)."""
+    check: bool = True
+
+
+def _updates(raw, path: Path) -> Updates:
+    if raw is None:
+        return Updates()
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path}: updates looks like {{check: false}}, got {raw!r}")
+    unknown = set(raw) - set(Updates.__dataclass_fields__)
+    if unknown:
+        raise ConfigError(f"{path}: unknown updates setting(s): {', '.join(sorted(unknown))}")
+    check = raw.get("check", Updates.check)
+    if not isinstance(check, bool):
+        raise ConfigError(f"{path}: updates.check must be on or off, got {check!r}")
+    return Updates(check)
+
+
+@dataclass(frozen=True)
 class Quiet:
     """quiet in the watchlist: days without news (a stage change or a note) before an application counts as
     gone quiet, by stage; 0 never counts that stage. `long`: days after which a quiet one stops crowding the
@@ -1257,6 +1278,7 @@ class Config:
     quiet: Quiet = field(default_factory=Quiet)
     apply_next: ApplyNext = field(default_factory=ApplyNext)
     knockouts: Knockouts = field(default_factory=Knockouts)
+    updates: Updates = field(default_factory=Updates)  # the once-a-day look at PyPI for a newer jobwatch
     autoread: AutoRead = field(default_factory=AutoRead)  # the extension reads postings by itself, slowly (off)
     follow_ups: str = "off"   # follow_ups: reminders puts each follow-up day in Apple Reminders (see reminders.py)
     speech: Speech = field(default_factory=Speech)
@@ -1584,7 +1606,7 @@ SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "key
             "chat", "prep", "reply", "llm",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
-            "apply_next", "knockouts")
+            "apply_next", "knockouts", "updates")
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
@@ -2060,7 +2082,7 @@ def load(explicit: str | Path | None = None) -> Config:
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
         quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
-        knockouts=_knockouts(raw.get("knockouts"), path),
+        knockouts=_knockouts(raw.get("knockouts"), path), updates=_updates(raw.get("updates"), path),
         autoread=_autoread(raw.get("autoread"), path),
         follow_ups=_follow_ups(raw.get("follow_ups"), path),
         speech=_speech(raw.get("speech"), path),
@@ -2092,6 +2114,7 @@ def defaults() -> dict:
             "calendar": asdict(Calendar()),
             "morning": asdict(Morning()),
             "knockouts": asdict(Knockouts()),
+            "updates": asdict(Updates()),
             "speech": asdict(Speech()),
             "incoming": {"sources": dict.fromkeys(INCOMING_SOURCES, True), "gmail_account": ""},
             "pay": {k: v for k, v in asdict(Pay()).items()
