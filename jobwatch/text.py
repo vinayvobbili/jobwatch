@@ -572,8 +572,11 @@ def remote_offer(text: str) -> str | None:
 
 
 # A posting that asks for time in an office: "our office in Denver 2/week", "hybrid", "on-site 3 days a week".
+# "hybrid" before a technology word ("hybrid, multi-cloud and on-prem environments") is not work arrangement.
 _OFFICE_TIME = re.compile(
-    r"\bhybrid\b|\bin[- ]office\b|\bon-?site\b[^.\n]{0,40}\b(?:days?\b|/\s*(?:wk|week)\b)"
+    r"\bhybrid\b(?!\s*[,/&-]?\s*(?:(?:and|or)\s+)?(?:multi[- ]?)?(?:clouds?|on-?prem\w*|infrastructure|environments?"
+    r"|deployments?|architectures?|networks?|storage|data)\b)"
+    r"|\bin[- ]office\b|\bon-?site\b[^.\n]{0,40}\b(?:days?\b|/\s*(?:wk|week)\b)"
     r"|\boffice\b[^.\n]{0,60}\b(?:\d|two|three|four|five)\s*(?:x\b|days?\b|times\b|/\s*(?:wk|week)\b)", re.I)
 
 

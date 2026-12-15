@@ -213,6 +213,10 @@ def test_remote_offered_in_the_text_passes_the_place_rules(text, offer):
     ("No in-office days. Python services.", None),
     ("Python services. We are hybrid.", "hybrid"),
     ("Not hiring in Austin. This is a hybrid role.", "hybrid"),                  # the "not" belongs to another sentence
+    # "hybrid" as in hybrid cloud is no office time (a remote job was told "skip it: on-site" for this)
+    ("Detection across hybrid, multi-clouds and security data lakes.", None),
+    ("We secure hybrid cloud and on-prem environments.", None),
+    ("A hybrid work model, three days in the office a week.", "hybrid"),
 ])
 def test_office_time_in_the_text(text, said):
     assert office_time(text) == said
