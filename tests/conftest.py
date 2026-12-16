@@ -216,6 +216,18 @@ def no_network(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def logo_thread_ends_with_its_test(no_network):
+    """The page looks for a company's logo in a thread of its own (web.Logos). A test that asks for a logo and ends
+    first leaves that thread running: its last line (uilog.say, "logo lookup stopped") then lands in whichever test
+    runs next on the worker, and test_scan's stderr check failed in CI on it. It ends here, in the test that started
+    it. (`no_network` is asked for so this one is torn down first.)"""
+    yield
+    for t in threading.enumerate():
+        if t.name == "jobwatch-logos":
+            t.join(30)
+
+
+@pytest.fixture(autouse=True)
 def no_real_browser_window(monkeypatch):
     """jobwatch's own browser (challenge.Browser) never opens a window in a test, and never reaches a real site: it is
     headless, and every request it makes that a test didn't route to a made-up site is aborted."""
