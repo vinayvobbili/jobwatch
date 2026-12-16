@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two half windows (demo)</title>
+<!-- Made-up page for the docs picture of two lists imported at once (tools/two_lists.py): two browser half windows, each
+     a list on the left and jobwatch's own side panel (a screenshot of the real one) on the right. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px; font: 14px/1.4 system-ui, sans-serif; color: #1f2937;
+         background: radial-gradient(900px 500px at 10% 0%, #e0e7ff, transparent), radial-gradient(900px 500px at 100% 100%, #ccfbf1, transparent), #f8fafc; }
+  .wins { display: flex; gap: 20px; }
+  .win { flex: 1; min-width: 0; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1;
+         box-shadow: 0 12px 30px rgba(79, 70, 229, .18); }
+  .bar { display: flex; align-items: center; gap: 7px; padding: 9px 12px; background: linear-gradient(#f1f5f9, #e2e8f0); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .url { flex: 1; margin-left: 10px; padding: 3px 12px; border-radius: 99px; background: #fff; color: #64748b; font-size: 12px; }
+  .body { display: flex; height: 560px; }
+  .list { flex: 1; min-width: 0; padding: 14px; overflow: hidden; background: #f1f5f9; }
+  .list h1 { margin: 0 0 4px; font-size: 16px; }
+  .list .sub { color: #64748b; font-size: 12px; margin-bottom: 10px; }
+  .card { display: flex; gap: 10px; align-items: center; padding: 9px 10px; margin-bottom: 8px; background: #fff;
+          border: 1px solid #e2e8f0; border-radius: 10px; }
+  .logo { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .t { font-weight: 600; font-size: 13px; }
+  .m { color: #64748b; font-size: 12px; }
+  img.panel { flex: none; width: 340px; height: 560px; display: block; border-left: 1px solid #cbd5e1; }
+  .tag { margin: 10px 4px 0; text-align: center; font-weight: 600; color: #4338ca; }
+</style>
+</head>
+<body>
+<div class="wins" id="wins"></div>
+<script>
+  // [window title, address, [company, title, place, colour]...]
+  const WINDOWS = [
+    ["Recommended jobs", "example-jobs.test/recommended", [
+      ["Initech", "Platform Engineer", "Boulder, CO", "#4f46e5"],
+      ["Globex", "Senior Site Reliability Engineer", "US Remote", "#0f766e"],
+      ["Umbrella", "Staff Software Engineer", "Denver, CO", "#be123c"],
+      ["Hooli", "DevOps Engineer", "US Remote", "#d97706"],
+      ["Soylent", "Cloud Security Engineer", "Boulder, CO", "#0369a1"],
+      ["Vandelay", "Engineering Manager", "US Remote", "#7c3aed"],
+      ["Wonka Labs", "Release Engineer", "US Remote", "#db2777"]]],
+    ["Search: platform engineer", "example-jobs.test/search?q=platform", [
+      ["Stark Logistics", "Platform Engineer", "US Remote", "#0f766e"],
+      ["Acme", "Developer Tools Engineer", "Boulder, CO", "#d97706"],
+      ["Initech", "Infrastructure Engineer", "Boulder, CO", "#4f46e5"],
+      ["Globex", "Staff Engineer, Platform", "US Remote", "#be123c"],
+      ["Hooli", "Site Reliability Engineer", "Denver, CO", "#0369a1"],
+      ["Umbrella", "Cloud Platform Engineer", "US Remote", "#7c3aed"],
+      ["Soylent", "Automation Engineer", "Boulder, CO", "#db2777"]]],
+  ];
+  const root = document.getElementById("wins");
+  WINDOWS.forEach(([title, address, cards], i) => {
+    const win = document.createElement("div");
+    win.className = "win";
+    win.innerHTML = `<div class="bar"><span class="dot" style="background:#f87171"></span><span class="dot" style="background:#fbbf24"></span>
+      <span class="dot" style="background:#34d399"></span><span class="url">${address}</span></div>
+      <div class="body"><div class="list"><h1>Example Jobs: ${title}</h1><div class="sub">250 jobs</div>
+      ${cards.map(([c, t, p, k]) => `<div class="card"><span class="logo" style="background:${k}">${c[0]}</span>
+        <span><div class="t">${t}</div><div class="m">${c} · ${p}</div></span></div>`).join("")}</div>
+      <img class="panel" alt="" src="" data-slot="${i}"></div>`;
+    root.append(win);
+  });
+</script>
+</body>
+</html>

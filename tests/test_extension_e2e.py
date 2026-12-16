@@ -28,6 +28,7 @@ import harness  # noqa: E402
 import hostile_check  # noqa: E402
 import panel_states  # noqa: E402
 import store_assets  # noqa: E402
+import two_lists  # noqa: E402
 from fake_server import State  # noqa: E402
 
 FEATURES = State().features  # what the fake jobwatch's /ext/ping says, put back after a test changes it
@@ -1524,6 +1525,14 @@ def test_panel_states_are_captured_for_every_kind_of_page(tmp_path, pw):
     assert all((tmp_path / name).stat().st_size > 2000 for name in written)
     shots = {p.name for p in panel_states.suggestions(tmp_path, playwright=pw)}
     assert shots == {"after-panel-ask-light.png", "after-panel-light.png", "after-panel-dark.png", "after-form.png"}
+
+
+def test_two_lists_picture_is_captured(tmp_path, pw):
+    try:
+        shot = two_lists.capture(tmp_path / "two-lists.png", playwright=pw)
+    except harness.BrowserUnavailable as exc:
+        pytest.skip(str(exc))
+    assert shot.stat().st_size > 20000
 
 
 def test_demo_video_is_a_narrated_1280x800_mp4(tmp_path, pw):

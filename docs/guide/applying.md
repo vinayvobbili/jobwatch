@@ -735,6 +735,14 @@ The list is read by the extractor, a script that runs on the page you have open:
   long read can trigger the site's bot check; a larger number is brought back to 30 with a note under the box. For
   more, run it again from the last page), and shows what jobwatch made of them. On Ladders, the extension reads only the tab you clicked its icon on
   (it has no script of its own there), and "Note jobs while I browse" isn't offered.
+- **Several lists at once:** put each list in its own half window, side by side, each with its own jobwatch panel open.
+  Chrome pauses the work of a window it sees is not in view (covered, minimised or in the background), so an import
+  running in a hidden window stalls; two half windows keep both in view, and both imports keep running. Each panel
+  shows its own progress. If another list is going first, the second panel says "jobwatch has the list. Waiting to
+  start: another list may be going in first." and carries on by itself.
+
+  ![Two browser half windows side by side, each with a made-up list of jobs and its own jobwatch panel: the left one reads "Checking the jobs: 82 of 250" with a progress bar and a timer, the right one says jobwatch has the list and is waiting to start](images/two-lists.png)
+  *Two lists in two half windows. The left one is being checked; the right one is waiting its turn.*
 - **An assistant driving Chrome:** `jobwatch import-list --script` prints the extractor. Run its text followed by
   `await JWList.readAll()` on the list's tab (every page of a LinkedIn list in one call; on Indeed and Ladders, where each
   page loads anew, `await JWList.readPage()` a page at a time, going to the link `JWList.next()` gives), then pass the

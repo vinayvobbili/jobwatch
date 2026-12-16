@@ -134,6 +134,7 @@ class State:
         self.imported: set[tuple[str, str]] = set()  # (site, id) of the jobs an earlier import added
         self.import_runs: dict[str, dict] = {}  # a background import's result, for /ext/import-status
         self.import_hold = False  # /ext/import-status: still running, to see the panel follow it
+        self.import_stages: dict[str, dict] = {}  # /ext/import-status per run: still running, at this stage and count
         self.requests: list[tuple[str, str]] = []
         self.token = TOKEN
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
@@ -208,6 +209,8 @@ def _handler(state: State):
             known = state.know_every_page or "initech" in page or page in state.saved_pages
             if url.path == "/ext/import-status":
                 run = parse_qs(url.query).get("run", [""])[0]
+                if run in state.import_stages:
+                    return self._json(200, {"run": run, "state": "running", **state.import_stages[run]})
                 if state.import_hold:  # as jobwatch says it while it is still looking for the companies' boards
                     return self._json(200, {"run": run, "state": "running", "stage": "boards", "done": 3, "total": 12})
                 self._json(200, {"run": run, "state": "done", "result": state.import_runs[run]})
