@@ -245,7 +245,6 @@ function drawApplied(d) {
       : moving ? moves : overview ? [...moves, ...verdict, ...recent] : LEAVES.flatMap(([id]) => leaf(id));
     const pg = paged(ordered, appView, JSON.stringify([appView.top, appView.chip, appView.sub, appView.status, q, appView.view, appView.sort, appView.dir, appView.order]), draw);
     const page = pg.items;
-    noteShown = ordered.filter(a => a.note);  // the arrows of a card's Notes dialog step through these
     const inPage = list => page.filter(a => list.includes(a));
     const closed = apps.filter(a => a.place.top === "closed"), gone = rest("awaiting/quiet");
     // A fold opens by itself when what you searched for is inside it.

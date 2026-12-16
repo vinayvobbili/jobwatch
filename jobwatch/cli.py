@@ -1734,7 +1734,7 @@ def cmd_mark(args, cfg, store):
             kept = f"posted as {job.posted_as}" if job.posted_as else "as posted"
             print(f"  {k}: title: {before} -> {job.title} ({kept})")
         if getattr(args, "add_note", None):
-            store.add_note(k, args.add_note)
+            store.add_note(k, args.add_note, source="you")
         print(f"{k}: {args.status or store.find(k)[1]['status']}")
         if getattr(args, "follow_up", None) and (heads_up := appstatus.follow_warning(store, k)):
             print(heads_up)
@@ -1854,9 +1854,9 @@ def cmd_add(args, cfg, store):
                          location=args.location or "", boards=cfg.boards)
     store.track(job.key, next_step=args.next, follow_up=args.follow_up, round=args.round, length=args.length)
     if args.add_note:
-        store.add_note(job.key, args.add_note)
+        store.add_note(job.key, args.add_note, source="you")
     reminders.refresh(cfg, store, [job.key])
-    how = "read from the link" if read else "with the posting's text" if text.strip() else ""
+    how ="read from the link" if read else "with the posting's text" if text.strip() else ""
     print(f"{job.key}: {args.status}" + (f" ({job.display_company}, {job.title}; {how})" if how else ""))
     if same := dupes.check(store, job.key):
         print(f"  Check: {same.line}")

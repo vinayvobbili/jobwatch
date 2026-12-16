@@ -656,7 +656,7 @@ def mark_all(store: Store, name: str, status: str, only: tuple[str, ...] = (), i
         for k in keys:
             store.track(k, next_step=next_step, follow_up=follow_up, round=round, length=length)
             if add_note:
-                store.add_note(k, add_note)
+                store.add_note(k, add_note, source="you")
     return {"company": found[0]["name"], "status": status, "dry_run": dry_run,
             "changed": [{"key": j.key, "title": j.title, "was": rec["status"]} for j, rec in change],
             "left_alone": [_brief(j, rec) for j, rec in left],

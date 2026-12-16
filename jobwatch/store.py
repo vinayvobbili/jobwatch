@@ -22,6 +22,7 @@ from . import (
     gaptier,
     lazyfit,
     linkedin,
+    notestore,
     origin,
     quotedrop,
     rounds,
@@ -32,6 +33,7 @@ from . import (
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
 from .models import Job, shown_company
+from .notestore import NoteEntries
 from .package import POSTING, Package
 from .score import resume_family, unjudged
 from .sources import SOURCES, candidate_home, detect
@@ -701,7 +703,7 @@ def refuse_prod_state(path: Path):
                          "copies it instead")
 
 
-class Store:
+class Store(NoteEntries):
     def __init__(self, path: Path | str, read_only: bool = False, education: tuple = (), story_fit: bool = False,
                  gap_rules: tuple = ()):
         """read_only opens an existing state file without changing it, not even to add a newer version's columns
@@ -748,7 +750,7 @@ class Store:
             pass
         copymark.register(path, self.db)  # a copy made by jobwatch's helpers: nothing may be shown from this process
         older =not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
-        self.db.executescript(_SCHEMA + scorestate.SCHEMA)
+        self.db.executescript(_SCHEMA + scorestate.SCHEMA + notestore.SCHEMA)
         have = {r["name"] for r in self.db.execute("PRAGMA table_info(jobs)")}
         with self.db:
             for column, backfill in _ADDED.items():
@@ -805,6 +807,11 @@ class Store:
                 self.db.execute("PRAGMA user_version=3")
             except Exception as e:  # a wrong suggestion left standing is no reason to stop
                 print(f"jobwatch: guessed boards not forgotten: {type(e).__name__}: {e}", file=sys.stderr)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < notestore.NOTES_VERSION:  # notes were one text
+            try:
+                self.migrate_notes()
+            except Exception as e:  # the notes stay as text, which every reader still reads; the next open tries again
+                print(f"jobwatch: notes not split into entries yet: {type(e).__name__}: {e}", file=sys.stderr)
 
     def forget_guessed_boards(self, source: str) -> int:
         """Forget the boards of one source that were only found under a company's name, so each is looked for again
@@ -1411,6 +1418,7 @@ class Store:
                 duplicate_of=next((r["duplicate_of"] for r in (br, ar) if r["duplicate_of"] not in (None, old, new)),
                                   None))
             self.db.execute(f"UPDATE jobs SET {', '.join(f'{k}=?' for k in kept)} WHERE key=?", (*kept.values(), new))
+            self._note_sync(new, kept["note"], "jobwatch", also=self._note_rows(old) if old != new else None)
             if br["source"] == MANUAL:  # a place set by hand goes along; a board's job takes its board's
                 self.db.execute("UPDATE OR IGNORE place_by_hand SET key=? WHERE key=?", (new, old))
                 self.db.execute("UPDATE jobs SET data=data WHERE key=?", (new,))  # its triggers apply it
@@ -1432,7 +1440,8 @@ class Store:
         for table in moved:  # OR IGNORE: where `new` has its own, that one stands
             db.execute(f"UPDATE OR IGNORE {table} SET key=? WHERE key=?", (new, old))
         for table in ("scores", "score_stale", *moved, "backfill_tried", "read_tried", "list_unplaced",
-                      "posting_checked", "posting_open", "closed_notices", "closed_confirmed", "unwatched_jobs"):
+                      "posting_checked", "posting_open", "closed_notices", "closed_confirmed", "unwatched_jobs",
+                      "job_notes"):
             db.execute(f"DELETE FROM {table} WHERE key=?", (old,))
         db.execute("UPDATE activity SET job_keys=replace(job_keys, ?, ?) WHERE instr(job_keys, ?)>0",
                    (json.dumps(old), json.dumps(new), json.dumps(old)))
@@ -1676,6 +1685,8 @@ class Store:
                                 "CASE WHEN ? THEN COALESCE(?, applied_at, ?) END WHERE key=?",
                                 (status == "snoozed", day(f"+{SNOOZE_DAYS}"), status, at, note, status in STAGES,
                                  day(on), date.today().isoformat(), key))
+                if note is not None:
+                    self._note_sync(key, note, "you")
                 self._record_status(key, status, at)
                 if status in OVER:
                     self._clear_live_items(key)
@@ -1785,10 +1796,11 @@ class Store:
 
     def track(self, key: str, *, note: str | None = None, next_step: str | None = None,
               follow_up: str | None = None, applied: str | None = None, round: str | None = None,
-              length: str | int | None = None):
+              length: str | int | None = None, note_source: str = "you"):
         """Update an application's note, next step, follow-up day, day applied, interview round (an id in
         rounds.ROUNDS) or the meeting's length ("15m", whole minutes: rounds.check_length). None leaves a field as
-        it is; an empty string clears it."""
+        it is; an empty string clears it. A note given is the whole text: the entries in it that are new are
+        written by `note_source` (see notelog.SOURCES), the ones already there stay as they are."""
         fields = {"note": note, "next_step": next_step, "round": None if round is None else rounds.check(round),
                   "length": None if length is None else rounds.check_length(length)}
         fields = {k: v.strip() or None for k, v in fields.items() if v is not None}
@@ -1805,6 +1817,8 @@ class Store:
                     self._keep_replaced(key, note)
                 self.db.execute(f"UPDATE jobs SET {', '.join(f'{k}=?' for k in fields)} WHERE key=?",
                                 (*fields.values(), key))
+                if note is not None:
+                    self._note_sync(key, fields.get("note"), note_source)
             if moves:
                 self.sync_rounds(key)
 
@@ -2015,17 +2029,20 @@ class Store:
                 self.db.execute("INSERT INTO note_history (key, note, replaced_at) VALUES (?, ?, ?)",
                                 (job.key, before, _now()))
                 self.db.execute("UPDATE jobs SET note=? WHERE key=?", (after, job.key))
+                self._note_sync(job.key, after, "you")
         return before, after
 
-    def add_note(self, key: str, text: str):
-        """Add a dated line to the note, keeping what's there (the recruiter's name, what was said before). A line
-        that starts with its own date keeps that one: news recorded a few days late."""
+    def add_note(self, key: str, text: str, source: str = "jobwatch"):
+        """Add a dated entry to the note, keeping what's there (the recruiter's name, what was said before). A line
+        that starts with its own date keeps that one: news recorded a few days late. `source` says who wrote it
+        (notelog.SOURCES): "jobwatch" for what jobwatch records by itself; "you" for the person's own (the page, the
+        CLI, an agent acting for them), "email" for a status email's, "round" for an interview round's."""
         text = text.strip()
         if not text:
             return
         _, rec = self.find(key)
         line = text if re.match(r"\d{4}-\d{2}-\d{2}\b", text) else f"{date.today().isoformat()}: {text}"
-        self.track(key, note=f"{rec['note']} {line}" if rec.get("note") else line)
+        self.track(key, note=f"{rec['note']} {line}" if rec.get("note") else line, note_source=source)
 
     # -- interview rounds (timeline.py): structured records, one row for each round of an application
 

@@ -232,7 +232,7 @@ function appRow(a, d, cols = appColumns([a]), redraw = render) {
   };
   const view = () => fill(tr, cols.map(([k, label]) => cells[k ?? label]()));
   const edit = () => {
-    const f = trackFields(a);
+    const f = trackFields(a, d);
     fill(tr, h("td", { colspan: cols.length, class: "editing" },
       h("h3", {}, `${a.company}: ${a.title}`), f.el,
       h("div", { class: "row actions" },

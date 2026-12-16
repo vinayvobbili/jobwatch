@@ -385,7 +385,7 @@ def apply(store: Store, p: Proposal) -> str:
     if move:
         store.set_status([job.key], move, on=p.email.date if move == "applied" else None)
     if p.note not in (rec.get("note") or ""):
-        store.add_note(job.key, p.note)
+        store.add_note(job.key, p.note, source="email")
     if move and p.next_step == "":
         store.track(job.key, next_step="", follow_up="")
     elif move and p.next_step and not rec.get("next_step"):
@@ -427,7 +427,7 @@ def summary(r: Inbox) -> str:
 def to_dict(r: Inbox) -> dict:
     """The proposals for an assistant: each with the mark_job arguments that would record it."""
     def one(p: Proposal) -> dict:
-        args = {"key": p.key, "add_note": p.note}
+        args = {"key": p.key, "add_note": p.note, "note_from": "email"}
         if p.suggested:
             args["status"] = p.suggested
         if p.next_step is not None and (p.suggested or p.next_step):

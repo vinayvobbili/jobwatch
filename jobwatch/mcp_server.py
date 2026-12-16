@@ -566,6 +566,9 @@ def mark_job(
         "A line to add to the note, dated today, keeping what's there (\"recruiter replied: onsite only\"). The "
         "normal way to record news."))]
     = None,
+    note_from: Annotated[Literal["you", "email"], Field(description=(
+        "Where add_note's news came from: \"email\" when it is from a status email (read_status_emails' proposals "
+        "say so), else \"you\" (what the person told you). It tags the entry on the page's notes timeline."))] = "you",
     replace_note: Annotated[bool, Field(description=(
         "Lets note replace a note that's there (the old one is kept; `jobwatch notes KEY --undo` brings it back). "
         "Set it true only when the person asked to replace or rewrite the note. Never set it yourself to record "
@@ -644,9 +647,9 @@ def mark_job(
         if url is not None:
             said = f" ({set_link(store, job.key, url)})"
         if add_note:
-            store.add_note(job.key, add_note)
+            store.add_note(job.key, add_note, source=note_from)
         if proof_note:
-            store.add_note(job.key, proof_note)
+            store.add_note(job.key, proof_note, source="jobwatch")
         reminders.refresh(cfg, store, [job.key])
         same = dupes.check(store, job.key) if status == "queued" else None
         kept = (f" Replaced a {lost:,}-character note; `jobwatch notes {job.key} --undo` brings it back." if lost

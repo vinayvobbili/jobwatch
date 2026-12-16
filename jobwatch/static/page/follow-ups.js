@@ -49,7 +49,7 @@ function reachedBlock(a, d) {
 // -- The fields of an application card (cardfields.py builds them on the server from the structured rounds): the NEXT EVENT
 // block (what, when, how, and a live "tomorrow" chip), then a grid of labelled fields (With, Prep, Previous round, Follow up, Pay,
 // Progress), each with its own icon and colour and left out when it has no data. The notes are not on the card: a Notes button
-// opens them as a dated timeline in a large dialog (openNotes).
+// opens them as a dated timeline in a large dialog (notes-dialog.js).
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function weekdayOf(day) { const [y, m, d] = day.split("-").map(Number); return WEEKDAYS[new Date(y, m - 1, d).getDay()]; }
 // 15:00 as "3:00 PM"; meridiem false leaves the AM/PM off ("3:00").
@@ -214,37 +214,8 @@ function fieldGrid(a, d, { finish = false } = {}) {
       roundsChip(a.rounds, { when: false, open: () => openDetails(a.key), hint: "Click for the details and timeline" }))));
   return boxes.length ? h("div", { class: "cfields" }, boxes) : null;
 }
-// Notes: hidden on the card. The button (with the number of dated entries) opens a large dialog with the note as a dated timeline,
-// newest first; the arrows step to the next application with a note ("3 of 12"), Esc closes and focus returns to the button.
-const noteButtons = new Map();
-let noteShown = [];  // the applications with notes in the list now: what the dialog's arrows step through
-function notesButton(a, d) {
-  if (!a.note) return null;
-  const b = h("button", { class: "btn ghost notes-btn", type: "button", "aria-haspopup": "dialog",
-    title: "Read the notes as a timeline, newest first", onclick: () => openNotes(a, d) }, icon("note", 14), "Notes",
-    a.note_count ? h("span", { class: "nb", "aria-label": `${a.note_count} dated entries` }, String(a.note_count)) : null);
-  noteButtons.set(a.key, b);
-  return b;
-}
-function notesTimeline(a, d) {
-  const entries = a.note_entries || [];
-  return entries.length ? h("ol", { class: "note-tl" }, entries.map(e => h("li", { class: "nt" },
-    h("span", { class: "nd" + (e.label ? "" : " undated"), title: e.day ? relDay(e.day, d.today) : "" }, e.day ? fmtDay(e.day, d.today) : e.label || "Undated"),
-    h("div", { class: "nt-text" }, e.text))))
-    : h("p", { class: "muted" }, "No notes yet.");
-}
-function openNotes(a, d) {
-  const list = noteShown.some(x => x.key === a.key) ? noteShown : [a];
-  refFrame(list.length, list.findIndex(x => x.key === a.key), { noun: "application", back: i => noteButtons.get(list[i].key),
-    draw: (i, put, head) => {
-      const x = list[i], ev = eventBlock(x, d), fl = fieldGrid(x, d);
-      put(`Notes: ${x.company}, ${x.title}`, head(monogram(x.company), x.company, `${x.title} · ${stageLabel(x.status)}`),
-        h("div", { class: "rk-body notes-body" },
-          h("div", { class: "rk-col" }, h("div", { class: "rk-card" }, h("h4", { class: "rk-h" }, "Where it stands"),
-            ev, fl, ev || fl ? null : h("p", { class: "muted small" }, "Nothing scheduled."))),
-          h("div", { class: "rk-col" }, h("div", { class: "rk-card" }, h("h4", { class: "rk-h" }, "Notes, newest first"), notesTimeline(x, d)))));
-    } });
-}
+// Notes: hidden on the card. Its Notes button (notes-dialog.js) opens them as a timeline in a large dialog, and the Edit form's
+// Notes field is the same timeline (notes-timeline.js).
 function appCard(a, d, i = 0) {
   const card = h("div", { class: "card app" + (isEndedStatus(a.status) ? " ended" : "") + (showsReach() ? " reached-card" : ""), "data-key": a.key,
     style: `--sc:var(--s-${a.status});--i:${Math.min(i, 12)}` });
@@ -284,7 +255,7 @@ function appCard(a, d, i = 0) {
           detailsButton(a))),
       draftBox)); };
   const edit = () => {
-    const f = trackFields(a);
+    const f = trackFields(a, d);
     fill(card, h("div", { class: "full" },
       h("h3", {}, `${a.company}: ${a.title}`), f.el,
       h("div", { class: "row actions" },
@@ -383,8 +354,9 @@ function sentChip(a) {
 }
 
 // Next step, follow-up day, day applied and note: shared by the edit and add forms. Editing a saved job (one with a
-// key) has its title too, sent only when changed, so a save never retitles by itself.
-function trackFields(a) {
+// key) has its title too, sent only when changed, so a save never retitles by itself. Its notes are the timeline (notes-timeline.js:
+// each change is saved at once, with an Undo); a job not saved yet has one box for its first note. d: the Applications data.
+function trackFields(a, d) {
   const title = a.key ? h("input", { type: "text", class: "own-title", "aria-label": "Title" }) : null;
   if (title) { title.value = a.title; title.placeholder = a.posted_as || a.title; }
   const nextStep = h("input", { type: "text", placeholder: "e.g. check in with the recruiter" }); nextStep.value = a.next_step || "";
@@ -393,7 +365,9 @@ function trackFields(a) {
   round.value = a.round || "";
   const followUp = h("input", { type: "date" }); followUp.value = a.follow_up || "";
   const applied = h("input", { type: "date" }); applied.value = a.applied_at || "";
-  const note = h("textarea", { placeholder: "Recruiter, referral, pay range, what you answered…" }); note.value = a.note || "";
+  const timeline = a.key && d ? notesTimeline(a, d) : null;
+  const note = timeline ? null : h("textarea", { placeholder: "Recruiter, referral, pay range, what you answered…" });
+  if (note) note.value = a.note || "";
   return {
     el: h("div", {},
       title ? h("div", {}, h("label", {}, "Title ", h("span", { class: "hint" }, a.posted_as
@@ -404,8 +378,9 @@ function trackFields(a) {
       h("div", {}, h("label", {}, "Round ", h("span", { class: "hint" }, "makes the next step a meeting")), round),
       h("div", {}, h("label", {}, "Follow up by ", h("span", { class: "hint" }, "shows under Your move on that day")), followUp),
       h("div", {}, h("label", {}, "Applied on"), applied)),
-      h("label", {}, "Notes"), note),
-    values: () => ({ next_step: nextStep.value, round: round.value, follow_up: followUp.value, applied_at: applied.value, note: note.value,
+      timeline ? timeline.el : [h("label", {}, "Notes"), note]),
+    values: () => ({ next_step: nextStep.value, round: round.value, follow_up: followUp.value, applied_at: applied.value,
+      note: timeline ? timeline.value() : note.value,
       ...(title && title.value.trim() !== a.title ? { title: title.value } : {}) }),
   };
 }

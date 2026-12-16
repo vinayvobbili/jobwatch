@@ -315,7 +315,8 @@ def test_cli_yes_records_what_the_model_and_patterns_agree_on(mine, capsys, monk
 def test_cli_json(mine, capsys):
     out = json.loads(run(capsys, mine, str(FIXTURES / "offer.eml"), "--format", "json"))
     assert out["proposals"][0]["mark_job"] == {"key": "manual:globex:machine-learning-engineer",
-                                               "add_note": out["proposals"][0]["note"], "status": "offer",
+                                               "add_note": out["proposals"][0]["note"], "note_from": "email",
+                                               "status": "offer",
                                                "next_step": "Review the offer"}
 
 

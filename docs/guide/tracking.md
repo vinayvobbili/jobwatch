@@ -38,6 +38,27 @@ jobwatch notes c1 c2 --from-backup 2026-11-24 --restore --dry-run   # what would
 jobwatch notes c1 c2 --from-backup 2026-11-24 --restore
 ```
 
+### Notes are entries
+
+An application's notes are a list of entries, each with a date, a source (you, an email, a round, jobwatch) and its
+text. On the page, the card's **Notes** button opens them in a large window: the entries newest first on the left,
+the one you pick in full on the right (long emails keep their paragraphs), and the arrows step through them ("3 of
+12"; Esc closes). The Edit form shows the same entries as a timeline: each has a date chip ("5d ago"), a source tag,
+its text cut to three lines with "Show more", and Edit and Delete (a delete offers Undo for 8 seconds). Type into
+"Add a note" and press Enter to add one; a search box appears once there are five or more. "Edit all as text" is
+still there for rewriting the whole note.
+
+Every writer adds entries: `--add-note`, a round, a status email you accept, the assistant's `mark_job`
+(`note_from` says whether it was you or an email) and the page. The note as plain text is kept in step, so
+`jobwatch show`, exports and the chat read it as before.
+
+The first time this version opens your state file it splits each existing note into entries, once, by its dated
+lines, and keeps every character: the entries joined back give exactly the old note. Before that it copies the whole
+state file next to it as `state.db.before-note-entries-<time>` and keeps the old notes in a `notes_backup` table.
+To go back, stop jobwatch and copy that file over the state file; an older jobwatch also works as it is, since it
+only reads the plain-text note. Once you are happy with the result, the backup table can be dropped
+(`Store.forget_note_backup()`).
+
 The day you applied is kept as an application moves through the stages. `--next ""` or `--follow-up ""`
 clears a field.
 

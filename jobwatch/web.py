@@ -102,7 +102,7 @@ from . import (
     morning,
     mygreenhouse,
     newerbuild,
-    notelog,
+    notesapi,
     offices,
     officewatch,
     onboard,
@@ -2541,6 +2541,7 @@ class App:
             fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
                 if cfg.resume and cfg.resume.is_file() else {}  # the card's fit chip and the fit sort
             places = appstatus.for_store(store, rows, found, date.today().isoformat(), interviewed)
+            note_lines = store.note_timelines({j.key: rec.get("note") for j, rec in rows})
             return {"stages": STAGES,
                     "reach_stages": reached.stages(), "layout": appstatus.layout(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
@@ -2572,7 +2573,7 @@ class App:
                                           (j.salary_min, j.salary_max, j.pay()), (j.display_company, j.company), known,
                                           links, (healths.get(comps.company_key(j.display_company)) or {}).get(
                                               "listing")),
-                 "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
+                 "note_entries": note_lines[j.key], "note_count": sum(1 for e in note_lines[j.key] if e["label"]),
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
@@ -2817,9 +2818,19 @@ class App:
             if title is not None:  # your own title for the job; "" goes back to the posting's
                 store.set_title(key, title)
             if body.get("add_note"):
-                store.add_note(key, body["add_note"])
+                store.add_note(key, body["add_note"], source="you")
             reminders.refresh(cfg, store, [key])
             return {"key": key}
+        return self._with_store(run)
+
+    def post_note(self, body) -> dict:
+        """One entry of an application's note: `action` add (`text`), edit (`id`, `text`, and a new `day` if it
+        moves), delete (`id`) or restore (`entry`, what delete returned as `removed`). Returns the note's entries."""
+        def run(cfg, store):
+            try:
+                return notesapi.change(store, body.get("key") or "", body.get("action") or "", body)
+            except (ValueError, KeyError) as e:
+                raise ApiError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
         return self._with_store(run)
 
     def post_rounds(self, body) -> dict:
@@ -4196,6 +4207,7 @@ ROUTES = {
     ("GET", "/api/interviews"): App.get_interviews,
     ("POST", "/api/add"): App.post_add,
     ("POST", "/api/track"): App.post_track,
+    ("POST", "/api/note"): App.post_note,
     ("POST", "/api/rounds"): App.post_rounds,
     ("GET", "/api/rounds/found"): App.get_rounds_found,
     ("POST", "/api/rounds/found"): App.post_rounds_found,

@@ -9,6 +9,13 @@
   level), dates in see-through and single MM/YYYY boxes, and dropdowns drawn as buttons. A ticked "I currently work here"
   no longer counts as still to fill, what the page refused is listed with why, and the side panel has a **Copy what
   jobwatch sees** button (the form's structure with every value and name removed, to the clipboard only).
+- New: **notes are entries, not one text.** Each note on an application is now stored with its date, source (you,
+  email, round, jobwatch) and text, in a `job_notes` table; the plain-text note stays in step for the CLI, exports and
+  the chat. The first start splits your existing notes once, losslessly, after copying the state file to
+  `<state>.before-note-entries-<time>` (and keeping the old text in a `notes_backup` table). The page's Notes button
+  opens a large two-column window (list, entry in full, arrows "3 of 12"), and the Edit form shows a timeline with
+  date chips, source tags, "Show more", Edit, Delete with Undo, search and "Add a note" (`POST /api/note`).
+  `mark_job` takes `note_from` ("you" or "email").
 - New: **the extension learns from what you type by hand.** An answer you type or choose yourself in a field the
   extension left to you (or changed after it filled it) is kept with that application a moment later, without waiting
   for Submit, and found by the next form's same question like any past answer (`POST /ext/learn`; Settings >

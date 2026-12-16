@@ -282,11 +282,10 @@ def test_a_card_with_only_free_text_says_next_step(watchlist, page):
     expect(c.locator("[data-field=event]")).to_have_count(0)
 
 
-def test_notes_open_in_a_large_dialog_that_esc_closes_and_arrows_step(cards, page):
+def test_notes_open_in_a_large_dialog_that_esc_closes_and_arrows_step_through_the_entries(cards, page):
     open_applications(page)
-    button = page.locator(".card.app .notes-btn").first
+    button = card(page, "Initech").locator(".notes-btn")
     key = button.evaluate("b => b.closest('.card').dataset.key")
-    total = page.locator(".card.app .notes-btn").count()
     button.focus()
     button.click()
     dialog = page.locator(".dialog.ref-dialog")
@@ -294,25 +293,55 @@ def test_notes_open_in_a_large_dialog_that_esc_closes_and_arrows_step(cards, pag
     settle(page)
     box, view = dialog.bounding_box(), page.viewport_size
     assert box["height"] >= 0.8 * view["height"] and box["width"] >= min(0.8 * view["width"], 1200)
-    expect(dialog.locator(".rk-count")).to_have_text(f"1 of {total}")
+    expect(dialog.locator(".rk-count")).to_have_text("1 of 3")
+    expect(dialog.locator(".nd-view")).to_contain_text("Panel went well")  # the newest, in full on the right
     page.keyboard.press("ArrowRight")
-    expect(dialog.locator(".rk-count")).to_have_text(f"2 of {total}")
+    expect(dialog.locator(".rk-count")).to_have_text("2 of 3")
+    expect(dialog.locator(".nd-view")).to_contain_text("Sent the take-home")
     page.keyboard.press("ArrowLeft")
-    expect(dialog.locator(".rk-count")).to_have_text(f"1 of {total}")
+    expect(dialog.locator(".rk-count")).to_have_text("1 of 3")
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     expect(page.locator(f".card.app[data-key='{key}'] .notes-btn")).to_be_focused()
     assert page.errors == []
 
 
-def test_the_timeline_keeps_every_entry_newest_first(cards, page):
+def test_the_dialog_lists_every_entry_newest_first(cards, page):
     open_applications(page)
     card(page, "Initech").locator(".notes-btn").click()
     dialog = page.locator(".dialog.ref-dialog")
-    expect(dialog.locator(".note-tl .nt")).to_have_count(3)
-    texts = dialog.locator(".note-tl .nt-text").all_inner_texts()
+    expect(dialog.locator(".nd-list li")).to_have_count(3)
+    texts = dialog.locator(".nd-list .nd-snip").all_inner_texts()
     assert texts[0].startswith("Panel went well")
     assert texts[1].startswith("Sent the take-home")
     assert texts[2].startswith("Recruiter screen booked")
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
+
+
+def test_the_edit_forms_notes_timeline_adds_edits_deletes_with_undo_and_searches(cards, page):
+    open_applications(page)
+    card(page, "Initech").get_by_role("button", name="Edit", exact=True).click()
+    field = page.locator(".notes-field")
+    rows = field.locator(".nt")
+    expect(rows).to_have_count(3)
+    for text in ("Dana Reyes sent the agenda", "Asked about on-call"):  # Enter adds a note, dated today
+        field.get_by_label("Add a note").fill(text)
+        field.get_by_label("Add a note").press("Enter")
+    expect(rows).to_have_count(5)
+    expect(rows.first).to_contain_text("Asked about on-call")
+    expect(rows.first.locator(".nt-when")).to_contain_text("today")
+    expect(rows.first.locator(".nt-src")).to_have_text("You")
+    rows.first.get_by_role("button", name="Edit").click()  # edit its words
+    field.get_by_label("The note's words").fill("Asked about on-call and the team size")
+    field.get_by_role("button", name="Save").click()
+    expect(rows.first).to_contain_text("and the team size")
+    rows.first.get_by_role("button", name="Delete").click()  # delete, then Undo brings it back in place
+    expect(rows).to_have_count(4)
+    page.locator("#toastUndo").click()
+    expect(rows).to_have_count(5)
+    expect(rows.first).to_contain_text("and the team size")
+    field.get_by_label("Search the notes").fill("agenda")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Dana Reyes sent the agenda")
+    assert page.errors == []

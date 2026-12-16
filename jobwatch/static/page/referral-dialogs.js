@@ -4,11 +4,13 @@
 // Tab stays inside, and focus goes back to o.back(i), the button it was opened from. o.noun names the siblings ("company").
 // o.draw(i, put, head, close) builds one: head(lead, title, sub) is its header (with "3 of 12" and the arrows) and
 // put(label, ...kids) puts the header and the rest in the dialog. A job's details open above it, and a dialog opened from
-// another one takes the keys while it is on top. Returns { close, redraw }.
+// another one takes the keys while it is on top. o.count() (when given) says how many siblings there are now, for a list that
+// changes while the dialog is open. Returns { close, redraw, show(i) }.
 function refFrame(n, at, o) {
   const shade = h("div", { class: "overlay rank-shade ref-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
   const box = h("div", { class: "dialog rank-dialog ref-dialog", role: "dialog", "aria-modal": "true", tabindex: "-1" });
   let cur = at;
+  const size = () => (o.count ? o.count() : n);
   const close = () => {
     shade.remove(); document.removeEventListener("keydown", keys, true); refClosers.delete(close);
     const back = o.back && o.back(cur);
@@ -16,15 +18,15 @@ function refFrame(n, at, o) {
   };
   refClosers.add(close);
   const step = (label, to, text) => h("button", { class: "btn ghost rk-arrow", type: "button", "aria-label": label,
-    title: label + " (arrow key)", disabled: to < 0 || to >= n, onclick: () => show(to) }, text);
+    title: label + " (arrow key)", disabled: to < 0 || to >= size(), onclick: () => show(to) }, text);
   const head = (lead, title, sub) => h("div", { class: "rk-head" }, lead,
     h("div", { class: "rk-title" }, h("h2", {}, title), h("div", { class: "muted small" }, sub)),
     h("div", { class: "rk-step" }, step(`Previous ${o.noun}`, cur - 1, "‹"),
-      h("span", { class: "rk-count", "aria-live": "polite" }, `${cur + 1} of ${n}`), step(`Next ${o.noun}`, cur + 1, "›")),
+      h("span", { class: "rk-count", "aria-live": "polite" }, `${size() ? cur + 1 : 0} of ${size()}`), step(`Next ${o.noun}`, cur + 1, "›")),
     closeButton(close));
   const show = i => {
-    cur = i;
-    o.draw(i, (label, ...kids) => { fill(box, ...kids); box.setAttribute("aria-label", label); }, head, close);
+    cur = Math.max(0, Math.min(i, size() - 1));
+    o.draw(cur, (label, ...kids) => { fill(box, ...kids); box.setAttribute("aria-label", label); }, head, close);
     box.focus();
   };
   const keys = e => {
@@ -34,7 +36,7 @@ function refFrame(n, at, o) {
       const box2 = [...box.querySelectorAll(".ref-jq")].find(i => !i.hidden);
       if (box2) { e.preventDefault(); e.stopImmediatePropagation(); box2.focus(); }
     } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest?.("input, textarea, select, .ref-seg")) {  // the choice's own keys
-      const to = rankStep(cur, n, e.key);
+      const to = rankStep(cur, size(), e.key);
       if (to !== cur) { e.preventDefault(); show(to); }
     } else if (e.key === "Tab") trapTab(box, e);
   };
@@ -42,7 +44,7 @@ function refFrame(n, at, o) {
   shade.append(box);
   document.body.append(shade);
   show(at);
-  return { close, redraw: () => show(cur) };
+  return { close, redraw: () => show(cur), show };
 }
 // -- people added by hand: someone who isn't a LinkedIn connection (a friend, an ex-colleague, someone met in person). They are kept
 // in jobwatch's own state (never in the LinkedIn file, which a fresh export overwrites) and listed like any connection: the same
