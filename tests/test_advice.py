@@ -157,7 +157,9 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
     # turns back once one of those is settled.
     queued = save_job(store, company="Globex", title="Engineer 1", status="queued")[0]
     settles = save_job(store, company="Globex", title="Engineer 2", status="screening")[0]
-    assert call(entry(job(**paid), fit(90, 4, 4))) == {
+    said = call(entry(job(**paid), fit(90, 4, 4)))
+    assert sorted(said.pop("keys")) == sorted([queued.key, settles.key])  # the jobs its "2" names
+    assert said == {
         "call": "hold", "text": "Hold off: 2 other roles at Globex already queued or applied to; snooze it, don't "
                                 "skip: it comes back to your queue once those are settled, or in 3 weeks."}
     # Many never answer: one with no news for quiet.long days (45) is likely closed and no longer holds it.
@@ -186,7 +188,7 @@ def test_one_queued_role_holds_the_others_at_that_company(watchlist):
 
     assert call() == {
         "call": "hold", "text": "Hold off: you have 1 role queued at Initech; snooze it, don't skip: it comes back "
-                                "to your queue once those are settled, or in 3 weeks."}
+                                "to your queue once those are settled, or in 3 weeks.", "keys": [queued.key]}
     assert call("queued")["call"] == "apply"
     assert [a["key"] for a in store.waiting_on(job(company="Initech"))] == [queued.key]
     store.set_closed(queued.key, True)

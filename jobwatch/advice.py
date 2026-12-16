@@ -181,6 +181,19 @@ class History:
         """The job keys of those applications (in_flight), so a page can link them."""
         return [key for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
 
+    def in_play_keys(self, entry: Entry) -> list[str]:
+        """The job keys behind in_play's count."""
+        return [key for key, _, status in self._at(entry) if status in IN_PLAY and key not in self.gone]
+
+    def queued_keys(self, entry: Entry) -> list[str]:
+        """The job keys behind queued's count."""
+        return [key for key, _, status in self._at(entry) if status == "queued" and key not in self.gone]
+
+    def applied_lately_keys(self, entry: Entry) -> list[str]:
+        """The job keys behind applied_lately's count."""
+        since = (self.today - WEEK).isoformat()
+        return [key for key, applied, status in self._at(entry) if status in STAGES and applied >= since]
+
     def turned_down(self, entry: Entry) -> int:
         """Other roles at the company that ended in a rejection, whenever."""
         return sum(1 for _, _, status in self._at(entry) if status == "rejected")
@@ -353,9 +366,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     later = "snooze it, don't skip: it comes back to your queue once those are settled, or in 3 weeks."
     if (n := history.in_play(entry)) >= BUSY:
         return {"call": "hold", "text": f"Hold off: {plural(n, 'other role')} at {company} already queued or "
-                                        f"applied to; {later}"}
+                                        f"applied to; {later}", "keys": history.in_play_keys(entry)}
     if "busy" in why and history.in_play(entry):  # with nothing left unsettled there is nothing to wait for
-        return {"call": "hold", "text": f"Hold off: {why['busy']}; {later}"}
+        return {"call": "hold", "text": f"Hold off: {why['busy']}; {later}", "keys": history.applied_lately_keys(entry)}
     if stage := history.talking(entry):  # a live process there: ask about this role in it, not cold
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
                                         f"there about this one instead of applying cold, or {later}"}
@@ -363,8 +376,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     nowhere = "place" in why and said.action == "skip" and score is None and not entry.contacts
     # one role queued, or one application in progress, there is enough to hold the rest; the queued ones go ahead
     if not nowhere and (entry.record or {}).get("status") != "queued":
-        if n := history.queued(entry):
-            return {"call": "hold", "text": f"Hold off: you have {plural(n, 'role')} queued at {company}; {later}"}
+        if keys := history.queued_keys(entry):
+            return {"call": "hold", "text": f"Hold off: you have {plural(len(keys), 'role')} queued at {company}; "
+                                            f"{later}", "keys": keys}
         if keys := history.in_flight_keys(entry):  # "keys": the jobs its count names, so the page can link them
             return {"call": "hold", "text": f"Hold off: you have {plural(len(keys), 'application')} in progress at "
                                             f"{company}; {later}", "keys": keys}
