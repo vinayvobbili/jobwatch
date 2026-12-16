@@ -205,7 +205,8 @@
     const on = h('input', { id: 'passive-on', type: 'checkbox', checked: false });
     const refresh = async () => {
       await load();
-      on.checked = (await chrome.storage.local.get('passiveOn')).passiveOn === true; // off by default; the person opts in
+      const s = await chrome.storage.local.get('passiveOn');
+      on.checked = s.passiveOn === true; // off by default; the person opts in
     };
     on.addEventListener('change', () => chrome.storage.local.set({ passiveOn: on.checked }));
     refresh();
