@@ -250,6 +250,7 @@ options.*           the options page (server, token, theme and width)
 add-entry.js        injected for one press only: the page's Add Another under Work Experience (the only button the extension presses)
 grow-entries.js     after Fill: how many entries to add (one press per missing role, at most 10) and filling each new entry
 panel-entries.js    the panel's "Added N entries" card
+list-pages.js       the "Pages to read" box for list imports, shared by the side panel's list card and the options page
 workday.js          Workday's search boxes (School, Field of Study): three letters, Enter, the one matching entry
 structure.js        "Copy what jobwatch sees": the form's structure with every value and name removed
 demo/               fixture forms imitating Greenhouse, Lever and Ashby, and a generic one

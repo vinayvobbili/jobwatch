@@ -26,7 +26,7 @@ def run_js(tmp_path, body: str):
 @needs_node
 def test_every_script_parses():
     """A syntax error in a content script gives a panel that never opens, with no test failing elsewhere."""
-    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "workday.js", "structure.js"):
+    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "list-pages.js", "workday.js", "structure.js"):
         r = subprocess.run(["node", "--check", str(EXT / name)], capture_output=True, text=True)
         assert r.returncode == 0, f"{name}: {r.stderr}"
 
@@ -985,6 +985,16 @@ console.log(JSON.stringify([[25, 99, 0, 'x', 7.6, undefined].map((v) => JW.clamp
     assert notes[0]["note"] == "30 is the most pages it reads at once. Run it again from the last page for more."
     assert notes[1]["note"] == ""
     assert "back to 4" in notes[2]["note"] and notes[2]["note"] == notes[3]["note"]
+
+
+@needs_node
+def test_a_stored_pages_value_is_shown_clamped_and_the_result_says_how_many_were_read(tmp_path):
+    """The box shows what is stored (a 10 from before the cap rose stays 10; a stored 99 shows 30), and a finished
+    import says "Read N of M pages" so the number in force is never a secret."""
+    got = run_js(tmp_path, """console.log(JSON.stringify([
+  [10, '12', 99, -3, null].map((v) => JW.clampListPages(v)),
+  [JW.listPagesLine(4, 30), JW.listPagesLine(1, 1), JW.listPagesLine(0, 30), JW.listPagesLine(undefined, undefined)]]));""")
+    assert got == [[10, 12, 30, 4, 4], ["Read 4 of 30 pages", "Read 1 of 1 page", "", ""]]
 
 
 @needs_node

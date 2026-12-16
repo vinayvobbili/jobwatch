@@ -910,6 +910,7 @@ async function readAndImport(tabId, source, settings, maxPages) {
     return r.result;
   };
   let stopped = '';
+  let read = 0; // pages read: the result says "read N of M pages"
   for (let page = 1; page <= maxPages; page += 1) {
     let records;
     try {
@@ -920,6 +921,7 @@ async function readAndImport(tabId, source, settings, maxPages) {
       break;
     }
     for (const r of records || []) if (!byId.has(r.id)) byId.set(r.id, r);
+    read = page;
     listProgress(tabId, `Read page ${page} of ${maxPages}: ${byId.size} job${byId.size === 1 ? '' : 's'} so far.`);
     if (page === maxPages) break;
     let moved;
@@ -943,7 +945,7 @@ async function readAndImport(tabId, source, settings, maxPages) {
   const applications = [...byId.values()].every((r) => r.kind === 'application');
   listProgress(tabId, applications ? `Comparing the ${byId.size} applications with jobwatch.`
     : `Looking for the ${byId.size} jobs on their companies' own boards. This can take a few minutes.`);
-  return sendList([...byId.values()], settings, { tabId, source, started, stopped, passive: null });
+  return sendList([...byId.values()], settings, { tabId, source, started, stopped, pages: read, asked: maxPages, passive: null });
 }
 
 // jobwatch looks for each new job on its company's board, which for a long list is many minutes: it answers at once
@@ -955,7 +957,7 @@ async function sendList(records, settings, about) {
   const r = await api('/ext/import-list', { method: 'POST', body: { records, background: true }, settings, timeout: LIST_IMPORT_TIMEOUT_MS, slow: LIST_IMPORT_SLOW });
   if (!r.state) {
     if (about.passive) await forgetSeen(about.passive);
-    return { ...r, stopped: about.stopped, link: `${settings.serverUrl}/#today` };
+    return { ...r, stopped: about.stopped, pages: about.pages, asked: about.asked, link: `${settings.serverUrl}/#today` };
   }
   await chrome.storage.session.set({ [LIST_RUN_KEY + r.run]: { ...about, run: r.run } });
   return { run: r.run, state: r.state, started: about.started };
@@ -981,7 +983,7 @@ async function importStatus(run) {
   const r = await api(`/ext/import-status?run=${encodeURIComponent(run)}`, { settings });
   if (r.state !== 'done') return r;
   if (kept.passive) await forgetSeen(kept.passive);
-  return { ...r, result: { ...r.result, stopped: kept.stopped || '', link: `${settings.serverUrl}/#today` } };
+  return { ...r, result: { ...r.result, stopped: kept.stopped || '', pages: kept.pages, asked: kept.asked, link: `${settings.serverUrl}/#today` } };
 }
 
 /** The panel has shown how a run ended. */

@@ -35,6 +35,7 @@
       .look { display: flex; gap: 8px; } .look select { width: auto; }
       label.inline { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
       label.inline input { width: auto; accent-color: var(--accent); }
+      .list-pages-note { flex: 1 0 100%; font-size: 13px; }
       #auto-read { border-left: 4px solid var(--accent-2); }
       #auto-read p { margin: 6px 0 0; }
     </style>
@@ -124,6 +125,16 @@
         </div>
       </section>
 
+      <section class="card" id="job-lists">
+        <h2>Reading job lists</h2>
+        <p class="hint">
+          "Read the jobs on this list" in the side panel reads this many pages of a LinkedIn, Indeed, Ladders or
+          MyGreenhouse list, then sends them to your jobwatch. Lists are sorted by relevance, so later pages matter less,
+          and a long read can trigger a site's bot check.
+        </p>
+        <div class="actions" id="list-pages-box"></div>
+      </section>
+
       <section class="card" id="auto-read">
         <h2>Reading postings by itself</h2>
         <p class="hint">
@@ -159,6 +170,7 @@
       </section>
     </main>
     <script src="logic.js"></script>
+    <script src="list-pages.js"></script>
     <script src="auto-read.js"></script>
     <script src="look.js"></script>
     <script src="pip.js"></script>

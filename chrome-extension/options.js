@@ -42,6 +42,13 @@ for (const box of [holdPay, holdSelfId]) {
   box.addEventListener('change', () => chrome.storage.local.set({ hold: { pay: holdPay.checked, selfId: holdSelfId.checked } }));
 }
 
+// Pages to read from a job list (the side panel's list card has the same box)
+const listPages = globalThis.JWListPages.field('list-pages');
+const listPagesLabel = Object.assign(document.createElement('label'), { className: 'inline', htmlFor: 'list-pages', textContent: `Pages to read (1 to ${globalThis.JW.LIST_PAGES_MAX}) ` });
+listPages.input.style.width = '72px';
+document.getElementById('list-pages-box').append(listPagesLabel, listPages.input, listPages.note);
+listPages.load().catch(() => {});
+
 // Text size, for the side panel, this page (look.js) and the tags on a form (page.js)
 const textSize = document.getElementById('text-size');
 chrome.storage.local.get('textSize').then(({ textSize: kept }) => {

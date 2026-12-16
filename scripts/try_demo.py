@@ -28,7 +28,7 @@ EXT = ROOT / "chrome-extension"
 SITE = ROOT / "site" / "try"
 COPIED = ("logic.js", "page.js", "pip.js", "pip.css", "style.css",                 # the form's scripts, Pip
           "sidepanel.html", "sidepanel.js", "auto-read.js", "look.js",
-          "panel-unsure.js", "panel-unsure.css", "panel-entries.js")
+          "panel-unsure.js", "panel-unsure.css", "panel-entries.js", "list-pages.js")
 HOST = "jobwatch-try.localhost"
 # The side panel page as the extension has it, with two changes for the demo: the page's policy forbids requests,
 # and panel-bg.js (the stand-in for the extension's service worker and jobwatch) comes in before the panel's scripts.

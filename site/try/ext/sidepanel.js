@@ -201,22 +201,12 @@
   // Import-list settings: how many pages the button reads, and passive mode (jobs seen while browsing, imported
   // on request). Both are kept in chrome.storage.local; passive.js and background.js read them from there.
   const listOptions = (site) => {
-    const pages = h('input', { id: 'list-pages', type: 'number', min: '1', max: String(JW.LIST_PAGES_MAX), step: '1', value: String(JW.LIST_PAGES_DEFAULT), title: `Pages read from a list: 1 to ${JW.LIST_PAGES_MAX}. Lists are sorted by relevance, and a long read can trigger the site's bot check.` });
+    const { input: pages, note, load } = JWListPages.field('list-pages'); // the box the options page has too
     const on = h('input', { id: 'passive-on', type: 'checkbox', checked: false });
     const refresh = async () => {
-      const s = await chrome.storage.local.get(['listPages', 'passiveOn']);
-      if (document.activeElement !== pages) pages.value = String(JW.clampListPages(s.listPages));
-      on.checked = s.passiveOn === true; // off by default; the person opts in
+      await load();
+      on.checked = (await chrome.storage.local.get('passiveOn')).passiveOn === true; // off by default; the person opts in
     };
-    const note = h('div', { id: 'list-pages-note', class: 'list-pages-note', role: 'status', hidden: true });
-    pages.addEventListener('input', () => { note.hidden = true; }); // the next edit clears it
-    pages.addEventListener('change', () => {
-      const { pages: n, note: why } = JW.checkListPages(pages.value);
-      pages.value = String(n);
-      note.textContent = why;
-      note.hidden = !why;
-      chrome.storage.local.set({ listPages: n });
-    });
     on.addEventListener('change', () => chrome.storage.local.set({ passiveOn: on.checked }));
     refresh();
     return h('div', { class: 'list-options' },
@@ -1454,9 +1444,13 @@
       h('div', { class: 'q', textContent: `${b.company}: ${b.jobs} job${b.jobs === 1 ? '' : 's'}` }),
       h('div', { class: 'meta', textContent: `Board ${b.entry} isn't on your watchlist.` })));
     const added = (r.added || []).length;
+    const pagesText = JW.listPagesLine(r.pages, r.asked); // "Read 4 of 30 pages", with the way to change how many
+    const pagesLine = pagesText ? h('div', { class: 'meta', id: 'list-pages-read' }, `${pagesText}. `,
+      h('a', { href: '#', textContent: 'Change how many pages', onclick: (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); } })) : null;
     view(h('div', { class: 'scroll' },
       r.stopped ? h('div', { class: 'note', textContent: r.stopped }) : pipNote(added ? 'celebrating' : 'relaxed',
         added ? `${added} new job${added === 1 ? '' : 's'} in jobwatch!` : 'All read. Here is how it compares with jobwatch.'),
+      pagesLine,
       h('div', { class: 'rows' }, sites),
       unplaced.length ? h('div', { class: 'note', textContent: "Couldn't place these on their company's board. They're tracked from the list; watch the company's board in jobwatch and they're filled in." }) : null,
       unplaced.length ? h('div', { class: 'rows' }, unplaced) : null,
