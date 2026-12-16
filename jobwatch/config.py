@@ -122,7 +122,8 @@ class Board:
         return f"{self.source}:{self.board}"
 
 
-ALERT_SENDERS = ("jobalerts-noreply@linkedin.com", "builtin.com", "jobalert.indeed.com", "match.indeed.com")
+ALERT_SENDERS = ("jobalerts-noreply@linkedin.com", "builtin.com", "jobalert.indeed.com", "match.indeed.com",
+                 "noreply@jobright.ai")
 
 
 @dataclass(frozen=True)

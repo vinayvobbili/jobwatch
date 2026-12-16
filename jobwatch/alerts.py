@@ -1,4 +1,4 @@
-"""Job-alert emails (LinkedIn, Built In, Indeed and others) turned into tracked jobs.
+"""Job-alert emails (LinkedIn, Built In, Indeed, Jobright and others) turned into tracked jobs.
 
 The emails are handed to jobwatch: files (.eml, an .mbox, a folder of them), stdin, or raw messages from an
 assistant that read them with its mail connector. jobwatch never asks for, keeps or logs a mail password; the
@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
-from . import boardmatch, dupes, linkedin, pagecard, sources, suggest
+from . import boardmatch, dupes, jobright, linkedin, pagecard, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
 from .localday import local_day
 from .models import Job
@@ -99,6 +99,8 @@ def clean_link(url: str) -> str:
         return f"https://www.indeed.com/viewjob?jk={jk}"
     if host == "builtin.com" and p.path.startswith("/job/"):
         return f"https://builtin.com{p.path.rstrip('/')}"
+    if host == jobright.HOST and (page := jobright.job_path(url)):
+        return page
     query = urlencode([(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True) if not _TRACKING.fullmatch(k)])
     return p._replace(query=query, fragment="").geturl()
 
@@ -171,6 +173,8 @@ def job_link(url: str) -> tuple[str, str] | None:
             else None
     if host == "builtin.com":
         return ("builtin", clean) if re.fullmatch(r"/job/[^/]+/\d+", p.path) else None
+    if host == jobright.HOST:  # only a job's own page: its recommendations, preferences and app links aren't jobs
+        return ("jobright", clean) if jobright.job_path(clean) else None
     if _ats_posting(clean):
         return "ats", clean
     if _JOB_PATH.search(p.path) and not re.search(r"search|alert|unsubscribe|preferences|settings", clean, re.I):
@@ -451,8 +455,8 @@ class Alert:
     location: str = ""
     pay: str = ""
     url: str = ""
-    site: str = ""     # the link's site: linkedin, indeed, builtin, ats (a supported board) or other
-    via: str = ""      # where it was found: linkedin-alert, builtin-alert, indeed-alert, <site>-alert
+    site: str = ""     # the link's site: linkedin, indeed, builtin, jobright, ats (a supported board) or other
+    via: str = ""      # where it was found: linkedin-alert, builtin-alert, indeed-alert, jobright-alert, <site>-alert
     remote: bool = False  # the alert's search was for remote jobs only, whatever each card says
     reference: bool = False  # the link is an aggregator's page (Ladders): kept in a note, never as where to apply
     aside: str = ""    # what else the aggregator said (its own pay estimate), kept in that note
@@ -523,6 +527,13 @@ def parse_builtin(card: Card) -> Alert | None:
     return Alert(title, company, place, _pay(rest), card.link, card.site)
 
 
+def parse_jobright(card: Card) -> Alert | None:
+    """Jobright: the company, its industry and stage, the match, the title, then chips for the pay, the place and the
+    referrals, the age and the Apply button (see jobright.py)."""
+    found = jobright.fields(card.lines)
+    return Alert(found.title, found.company, found.place, found.pay, card.link, card.site) if found else None
+
+
 def parse_indeed(card: Card) -> Alert | None:
     """Indeed: the title, then the company and the place on lines of their own (HTML) or as "Company - Place"
     (plain text), then the pay when listed."""
@@ -560,8 +571,10 @@ PARSERS = {  # sender's domain -> (via, parser)
     "linkedin.com": ("linkedin-alert", parse_linkedin),
     "builtin.com": ("builtin-alert", parse_builtin),
     "indeed.com": ("indeed-alert", parse_indeed),
+    "jobright.ai": ("jobright-alert", parse_jobright),
 }
-SITE_DOMAIN = {"linkedin": "linkedin.com", "builtin": "builtin.com", "indeed": "indeed.com"}
+SITE_DOMAIN = {"linkedin": "linkedin.com", "builtin": "builtin.com", "indeed": "indeed.com",
+               "jobright": "jobright.ai"}
 
 
 def sender(msg: EmailMessage) -> str:

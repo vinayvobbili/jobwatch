@@ -646,7 +646,7 @@ watched without your adding it (see [Companies to watch](#companies-to-watch)).
 
 ## Job-alert emails
 
-The job alerts LinkedIn, Built In, Indeed and other job sites email you can go straight in. Save them from
+The job alerts LinkedIn, Built In, Indeed, Jobright and other job sites email you can go straight in. Save them from
 your mail app (a `.eml` file each, a folder of them, or an `.mbox` export) and give them to `jobwatch alerts`:
 
 ```
@@ -656,7 +656,9 @@ pbpaste | jobwatch alerts -                        # one message's source, from 
 ```
 
 Each job's title, company, place, pay and link are read from the email, with the tracking taken off the link.
-LinkedIn, Built In and Indeed alerts each have their own reader; any other sender's is read by its job links.
+LinkedIn, Built In, Indeed and Jobright alerts each have their own reader (a Jobright email, an Instant Alert or a
+digest, holds a card for each of up to ten jobs: its match percentage and referral count aren't kept); any other
+sender's is read by its job links.
 A job that fails your filters on what the email says is kept as it is, so it's known next time, and nothing
 more is read for it. For the rest, jobwatch looks for the job where the application goes:
 
@@ -689,7 +691,7 @@ alerts:
     # folder: INBOX
     # days: 3                      # alerts from the last 3 days
     # every: 2h                    # the page reads it this often too, between checks for new jobs
-    # senders: [jobalerts-noreply@linkedin.com, builtin.com, jobalert.indeed.com]
+    # senders: [jobalerts-noreply@linkedin.com, builtin.com, jobalert.indeed.com, noreply@jobright.ai]
     # mark_read: true              # mark the alerts it read as read, so they don't sit unread
 ```
 

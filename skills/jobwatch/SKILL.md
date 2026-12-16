@@ -51,7 +51,7 @@ the person, in the file or in Settings in `jobwatch ui`) set it.
    careers page), then `add_board` with the entry it found. `list_suggested_boards` names companies whose jobs
    keep arriving while their board isn't watched.
 2. **Check for new jobs.** `fetch_jobs` reads every board. If the user gets job-alert emails (LinkedIn,
-   Indeed, Built In), fetch them with a mail connector and pass them to `import_job_alerts`. A LinkedIn or
+   Indeed, Built In, Jobright), fetch them with a mail connector and pass them to `import_job_alerts`. A LinkedIn or
    Indeed or Ladders job list the user has open in Chrome ("Jobs based on your preferences", "Jobs for you",
    "Recommended Jobs", a search) goes to `import_job_list`: run the extractor (`jobwatch import-list --script`) on
    the tab with the browser's JavaScript tool, then pass its records; it reports how many jobwatch already had and

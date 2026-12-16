@@ -6,6 +6,12 @@
   your state.** "Remote - California; Remote - Virginia" with "candidates in other (US) locations will be considered"
   was hidden as "remote only in CA, VA". The scorer's reading gains `jw_eligibility_open` for it (the model's field of
   the call the score already makes), and a pattern reads the same sentence until a score exists.
+- New: **Jobright job-alert emails are read** (noreply@jobright.ai: the Instant Alert, "<Company> just posted a 88%
+  match <Title> role 53 minutes ago", and the daily digests). Each card's company, title, place and pay become a job
+  like any alert's (the usual filters, the company's own board looked for, jobs already tracked left alone), with `via
+  jobright-alert`; the link is the job's page on jobright.ai without its tracking, and Jobright's other links
+  (recommendations, autofill, preferences) are not jobs. A pay in another currency (CA$) is not read as dollars.
+  `noreply@jobright.ai` joins the default `alerts.imap.senders`; a watchlist that lists its own senders adds it.
 - New: **Workday's My Experience step, further.** The extension fills a role's Role Description from that role's own
   profile bullets (`work_history[].description`, empty when there are none), the Education entry from the profile's
   `education:` (`GET /ext/context` gains `education`; School and Field of Study are search boxes it types three letters

@@ -214,6 +214,22 @@ def test_builtin_alert():
     assert found[0].via == "builtin-alert"
 
 
+def test_jobright_alert():
+    """An Instant Alert: three jobs, then "More Great Matches" (three more), every card inside a link to the job's page.
+    The page's other links (recommendations, autofill, preferences, unsubscribe) aren't jobs."""
+    found = alerts.parse(emails("jobright.eml")[0])
+    page = "https://jobright.ai/jobs/info/6a0b1c2d3e0"
+    assert [(a.title, a.company, a.location, a.pay, a.url) for a in found] == [
+        ("Staff Platform Engineer", "Initech", "Remote", "$140K - $180K", page + "1"),
+        ("Senior Engineering Manager, Data", "Globex", "Remote", "", page + "2"),
+        ("Lead Security Research Engineer - Red Team", "Umbrella", "Boulder, CO", "", page + "3"),
+        ("Cyber Operate SOC L2 Analyst - Senior Consultant", "Hooli", "Denver, CO (Hybrid)", "", page + "4"),
+    ]  # the last one's pay is in CA$: not read as dollars
+    assert {a.via for a in found} == {"jobright-alert"} and {a.site for a in found} == {"jobright"}
+    assert found[0].posted == "53 minutes ago" and not PLACEHOLDERS.search(found[0].url)
+    assert alerts.job_link("https://jobright.ai/jobs/recommend?utm_source=1") is None
+
+
 def test_indeed_alert_html_and_text():
     found = alerts.parse(emails("indeed.eml")[0])
     assert [(a.title, a.company, a.location, a.pay) for a in found] == [
@@ -332,7 +348,7 @@ def test_a_body_without_headers_is_read_by_its_links():
 
 
 def test_reading_files_folders_mbox_and_stdin(tmp_path):
-    assert len(alerts.read([str(FIXTURES)])) == 8
+    assert len(alerts.read([str(FIXTURES)])) == len(list(FIXTURES.glob("*.eml")))
     mbox = b"".join(b"From MAILER-DAEMON Thu Oct  8 00:00:00 2026\n" + (FIXTURES / n).read_bytes() + b"\n"
                     for n in ("linkedin.eml", "indeed.eml"))
     (tmp_path / "alerts.mbox").write_bytes(mbox)
@@ -871,7 +887,8 @@ def test_fixtures_hold_no_personal_data():
                              "donotreply@jobalert.indeed.com", "digest@jobs.example.org", "alert-0001@example.com",
                              "alert-0002@example.com", "alert-0003@example.com", "alert-0004@example.com",
                              "alert-0005@example.com", "alert-0006@example.com", "alert-0007@example.com",
-                             "alert-0008@example.com", "donotreply@match.indeed.com",
+                             "alert-0008@example.com", "alert-0009@example.com", "noreply@jobright.ai",
+                             "donotreply@match.indeed.com",
                              "no-reply@us.greenhouse-jobs.com"}, f
         # No real tracking tokens: long opaque runs of letters and digits
         assert not re.search(r"(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{20,}", text), f

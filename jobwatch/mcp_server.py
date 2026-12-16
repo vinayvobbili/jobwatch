@@ -763,9 +763,10 @@ def import_job_alerts(
         "allows. False tracks each job as the email has it, with no requests."))] = True,
     dry_run: Annotated[bool, Field(description="Say what would be tracked, and record nothing.")] = False,
 ) -> dict:
-    """Track the jobs in job-alert emails (LinkedIn, Built In, Indeed; other senders with a generic reader).
+    """Track the jobs in job-alert emails (LinkedIn, Built In, Indeed, Jobright; other senders with a generic reader).
     Search the person's mail for them first, e.g. from:jobalerts-noreply@linkedin.com, from:builtin.com,
-    from:jobalert.indeed.com, from:match.indeed.com (Indeed's job matches, as its app notifies them), and pass
+    from:jobalert.indeed.com, from:match.indeed.com (Indeed's job matches, as its app notifies them),
+    from:noreply@jobright.ai (Jobright's instant alerts and daily digests), and pass
     each message in; jobwatch never needs a mail password. Links lose their
     tracking parameters. Each job whose title, place and pay pass the watchlist's filters is looked for on the
     company's own board (a link to a supported board is read from there); job sites' pages are read only when
