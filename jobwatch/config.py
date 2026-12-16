@@ -1160,6 +1160,8 @@ class Applicant:
     preferred_name: str = ""
     email: str = ""
     phone: str = ""
+    address_line_1: str = ""    # street address: filled into forms only, never sent to a scorer or model
+    address_line_2: str = ""
     city: str = ""
     state: str = ""
     country: str = ""

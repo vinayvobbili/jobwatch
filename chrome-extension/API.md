@@ -29,7 +29,8 @@ One flat object, as the watchlist's `applicant:` section keeps it. Every field i
 | `first_name`, `last_name` | `Jordan`, `Rivera` | |
 | `preferred_name` | `Jo` | |
 | `email` | `jordan@example.com` | |
-| `phone` | `+1 555 0100` | |
+| `phone` | `+1 555 0100` | Typed with its country code, except beside a page's own country-code box ("Country Phone Code"): there only the national number goes in, so the code isn't doubled. |
+| `address_line_1`, `address_line_2` | `100 Main St`, `Apt 4` | Street address; filled only into a street-address field (never "Email address"), left to you when empty. Used only for filling forms: never sent to a scorer or model. |
 | `city`, `state`, `country` | `Boulder`, `CO`, `United States` | |
 | `postal_code` | `80301` | |
 | `linkedin`, `github`, `website` | full links | |

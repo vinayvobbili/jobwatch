@@ -593,6 +593,7 @@ applicant:
   first_name: Jordan
   last_name: Rivera
   email: jordan@example.com
+  address_line_1: 100 Main St   # optional; only ever typed into a form's street-address box, never sent to a model
   work_authorized: yes
   needs_sponsorship: no
   # salary: left out, your pay target is used

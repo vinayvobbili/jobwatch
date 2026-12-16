@@ -8,6 +8,10 @@
   "Remember what I type by hand", on by default). A date of birth joins the fields that are never read, kept or
   offered (passwords, codes, security answers, social security, national ID, passport, driver's license, bank and
   card numbers); one an earlier version saved is masked until `jobwatch secret-answers --remove`.
+- Fixed: the extension no longer types "+1 (555) ..." into a Phone Number box that sits beside the page's own
+  Country Phone Code (Workday said "Enter a valid format"): there it types the national number only.
+- New: `applicant.address_line_1` and `address_line_2` fill a form's street-address boxes (Workday Address Line 1 and 2,
+  an "Address" box, `address-line1` and `street-address`). Left empty they are never filled; they are never sent to a model.
 
 - New: **a friendlier first look**. An empty Queue now shows job cards sliding into a tray, the "Nothing to watch yet"
   card shows job boards under a magnifying glass, and the first job you queue gets a short cheer from Pip. They hold

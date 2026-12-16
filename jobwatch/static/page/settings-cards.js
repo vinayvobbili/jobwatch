@@ -313,7 +313,8 @@ function incomingCard(s) {
 
 // -- applying: your details as application forms ask for them (applicant), for the browser extension to fill.
 const APPLICANT_TEXT = [["first_name", "First name"], ["last_name", "Last name"], ["preferred_name", "Preferred name"],
-  ["email", "Email"], ["phone", "Phone"], ["city", "City"], ["state", "State or region"], ["country", "Country"],
+  ["email", "Email"], ["phone", "Phone"], ["address_line_1", "Address line 1"],
+  ["address_line_2", "Address line 2"], ["city", "City"], ["state", "State or region"], ["country", "Country"],
   ["postal_code", "Postal code"], ["linkedin", "LinkedIn"], ["github", "GitHub"], ["website", "Website"],
   ["notice_period", "Notice period"]];
 const APPLICANT_YES_NO = [["work_authorized", "Allowed to work in your country"],

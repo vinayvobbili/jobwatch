@@ -15,6 +15,7 @@
   const DETAIL_FIELDS = [
     ['first_name', 'First name', 'text'], ['last_name', 'Last name', 'text'], ['preferred_name', 'Preferred name', 'text'],
     ['email', 'Email', 'text'], ['phone', 'Phone', 'text'],
+    ['address_line_1', 'Address line 1', 'text'], ['address_line_2', 'Address line 2', 'text'],
     ['city', 'City', 'text'], ['state', 'State', 'text'], ['country', 'Country', 'text'], ['postal_code', 'Postal code', 'text'],
     ['linkedin', 'LinkedIn', 'text'], ['github', 'GitHub', 'text'], ['website', 'Website', 'text'],
     ['work_authorized', 'Legally allowed to work in your country', 'yesno'],
@@ -30,7 +31,7 @@
   // Who you are. A recorded application keeps these answers too (all but the voluntary ones), but an earlier one is
   // offered back only to the very same question: "Reference email" is not "Email".
   const IDENTITY = new Set(['first_name', 'last_name', 'preferred_name', 'full_name', 'email', 'phone', 'city', 'state',
-    'country', 'postal_code', 'location', 'place', 'linkedin', 'github', 'website']);
+    'address_line_1', 'address_line_2', 'country', 'postal_code', 'location', 'place', 'linkedin', 'github', 'website']);
   // Answered with the person's own legal standing, so never read off a guess.
   const LEGAL_KEYS = new Set(['work_authorized', 'needs_sponsorship']);
 
@@ -82,6 +83,9 @@
   ];
   const PAY_ASKED = new RegExp(PAY_ASKED_WORDS.join('|'));
 
+  // A page's own box for the phone's country (Workday's "Country Phone Code"): its phone box then takes the national number.
+  const PHONE_CODE = /\b(phone|mobile|cell|telephone) (country )?code\b|\bcountry (phone |dialing |dialling |calling )?code\b|\b(dialing|dialling|calling) code\b/;
+
   // First hit wins, so the narrow ones come first. A null key is a question to leave alone.
   const RULES = [
     { key: 'hispanic', re: /\b(hispanic|latino|latina|latinx)\b/ },
@@ -100,11 +104,15 @@
     { key: 'full_name', re: /^(your |full |legal |candidate )*name$/ },
     { key: 'email', re: /\be ?mail\b/ },
     { key: null, re: /\b(phone|telephone) ext(ension)?\b|^ext(ension)?( number)?$/ }, // never the whole number
+    { key: null, re: PHONE_CODE }, // the page's own country-code box beside the phone: the number goes in the other one
     { key: 'phone', re: /\b(phone|mobile|cell|telephone)\b/ },
     { key: 'linkedin', re: /\blinkedin\b/ },
     { key: 'github', re: /\bgithub\b/ },
     { key: 'website', re: /\b(website|portfolio|personal (site|url)|blog)\b|\bother (url|link)s?\b/ },
     { key: 'postal_code', re: /\b(zip|postal|postcode)\b/ },
+    // a street line, never "email address" (the email rule is above) or "IP address"; "current address" stays a location
+    { key: 'address_line_2', re: /\baddress (line )?(2|two)\b/ },
+    { key: 'address_line_1', re: /\baddress (line )?(1|one)\b|^((street|mailing|home|residential) )?address$|\bstreet address\b/ },
     // one box for the whole place ("Which city and country will you work from?"): never the country alone
     { key: 'place', re: /\b(city|town)\b.*\bcountry\b|\bcountry\b.*\b(city|town)\b/ },
     { key: 'location', re: /\b(city|town)\b.*\b(state|province)\b|\b(state|province)\b.*\b(city|town)\b/ },
@@ -115,7 +123,8 @@
   ];
 
   const AUTOCOMPLETE = { 'given-name': 'first_name', 'family-name': 'last_name', name: 'full_name', email: 'email',
-    tel: 'phone', 'postal-code': 'postal_code', 'address-level2': 'city', 'address-level1': 'state', 'country-name': 'country' };
+    tel: 'phone', 'address-line1': 'address_line_1', 'street-address': 'address_line_1', 'address-line2': 'address_line_2',
+    'postal-code': 'postal_code', 'address-level2': 'city', 'address-level1': 'state', 'country-name': 'country' };
 
   // --- work authorization and sponsorship ---------------------------------------------------
 
@@ -325,6 +334,21 @@
     if (YESNO.has(key)) return /^y/i.test(v) ? 'Yes' : /^n/i.test(v) ? 'No' : '';
     if (EEO.has(key) && /^decline/i.test(v)) return 'Decline to answer';
     return v;
+  }
+
+  /** Whether a field is the page's own phone country box. */
+  const isPhoneCode = (f) => PHONE_CODE.test(normalize(f && f.question));
+
+  /** The phone without its country code (digits only), for a form with a country-code box of its own: that box shows
+   * "United States of America (+1)", so a full "+1 ..." number typed beside it is a wrong format and a doubled code. */
+  function nationalPhone(phone, codeField) {
+    const raw = String(phone || '').trim();
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return raw;
+    const shown = String((codeField && codeField.current) || '').match(/\+\s*(\d{1,3})/);
+    const code = shown ? shown[1] : raw.startsWith('+') && /^\+\s*1\b/.test(raw) ? '1' : '';
+    if (code && digits.startsWith(code) && (raw.startsWith('+') || (code === '1' && digits.length === 11))) return digits.slice(code.length);
+    return raw.startsWith('+') ? raw : digits;
   }
 
   // --- options ---------------------------------------------------------------------------
@@ -838,6 +862,7 @@
   function planRows(fields, details, answers, opts) {
     const history = (opts && opts.workHistory) || [];
     const roles = entryRoles(fields, history);
+    const codeField = fields.find(isPhoneCode);
     return fields.map((f) => {
       const rule = aiRule(f.question, f.help, f.options);
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
@@ -894,7 +919,8 @@
       const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry, opts && opts.jobCountries) : '';
       // a lone box takes only a yes or no: a box named "LinkedIn" (one choice of "How did you hear about us?") or a
       // phone consent never gets your profile link or number, and Fill would say done with nothing ticked
-      const given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
+      let given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
+      if (given && key === 'phone' && codeField) given = nationalPhone(given, codeField);
       // a date picker asking when you can start gets no notice period ("2 weeks"): the page would empty it
       const value = given && fitsShape(f.datebox ? 'datebox' : '', given) ? given : '';
       if (given && !value) item.note = 'A date box: pick the date yourself.';
