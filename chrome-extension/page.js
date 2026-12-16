@@ -457,11 +457,24 @@
    * question is read with the entry it belongs to. */
   function sectionsOf(el) {
     const out = [];
-    for (let box = el.parentElement; box && box !== document.body && out.length < 6; box = box.parentElement) {
-      const t = boxHeading(box, el);
-      if (t && t.length < 120 && !out.includes(t)) out.push(t);
+    const add = (t) => { if (t && t.length < 120 && !out.includes(t)) out.push(t); };
+    for (let node = el, box = el.parentElement; box && box !== document.body && out.length < 6; node = box, box = box.parentElement) {
+      add(headingBeside(node));
+      add(boxHeading(box, el));
     }
     return out;
+  }
+
+  /** The heading just before `node` among its siblings ("Work Experience 1" over the box that holds that job's fields,
+   * Workday's way), '' when another field's box comes first: the heading beside a section's fields, not around them. */
+  function headingBeside(node) {
+    for (let n = node.previousElementSibling, i = 0; n && i < 8; n = n.previousElementSibling, i++) {
+      if (n.matches(HEADINGS.join(', '))) {
+        const t = textOf(n);
+        if (t) return t;
+      } else if (n.querySelector('input, select, textarea')) return '';
+    }
+    return '';
   }
 
   /** The boxes of one split date (Month / Day / Year) that `el` is part of, in page order, with the box that holds them
@@ -483,7 +496,7 @@
     if (own && !JW.datePart(own)) return own;
     for (const el of els) { // a <label for> on one of its boxes that is not "Month"
       const q = questionOf(el);
-      if (q && !JW.datePart(q) && (!JW.GENERIC.test(JW.normalize(q)) || /^(from|to|start date|end date)$/i.test(q))) return q;
+      if (q && /[a-z]/i.test(q) && !JW.datePart(q) && (!JW.GENERIC.test(JW.normalize(q)) || /^(from|to|start date|end date)$/i.test(q))) return q; // not the "/" between the boxes
     }
     let level = box;
     for (let i = 0; level && i < 4; i++) {
@@ -729,7 +742,7 @@
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
         required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && ([...(el.labels || [])].some(starred) || !!el.closest('.form-group.form-required'))),
-        sections: sectionsOf(el) };
+        sections: sectionsOf(el), typeahead: !!prompt && !pills.length };
 
       // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
       const partOf = (n) => ((n.tagName === 'INPUT' && !['radio', 'checkbox', 'file'].includes((n.type || '').toLowerCase())) || n.tagName === 'SELECT'
@@ -769,7 +782,7 @@
         // the page's own "Autofill from resume" drop zone (Ashby's) asks nothing of the form: no row for it
         if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
         add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
-          current: el.files && el.files[0] ? el.files[0].name : '' }, { els: [el] });
+          current: el.files && el.files[0] ? el.files[0].name : '', listed: listedFiles(el) }, { els: [el] });
         continue;
       }
       if (pills.length) { // chosen already: shown as it is, its list never opened
@@ -1044,7 +1057,38 @@
     return { ok: true, picked };
   }
 
+  // The rows a page lists its uploaded files in (Workday's file-upload-item, "Successfully Uploaded!" and delete control;
+  // others' chips): there the file is on the page though no input holds it.
+  const UPLOAD_ROWS = '[data-automation-id^="file-upload-item"], [data-automation-id="file-upload-successful"], [class*="uploaded" i], [class*="file-chip" i], [class*="filename" i], [class*="file-name" i]';
+  const sentNow = new Map(); // "name|size" -> when attached by this script: its row may not be drawn yet
+
+  function leafTexts(row) {
+    const out = [];
+    const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (clean(n.textContent)) out.push(clean(n.textContent));
+    return out;
+  }
+
+  /** The files listed as uploaded in the box around an upload input: [{ name, size }]. The climb stops at a box holding
+   * another upload, so one upload's rows are never taken for another's. */
+  function listedFiles(el) {
+    for (let box = el.parentElement, i = 0; box && box !== document.body && i < 6; box = box.parentElement, i++) {
+      if ([...box.querySelectorAll('input[type="file"]')].some((n) => n !== el)) break;
+      const found = JW.uploadedFiles([...box.querySelectorAll(UPLOAD_ROWS)].map(leafTexts));
+      if (found.length) return found;
+    }
+    return [];
+  }
+
+  /** The name the page already shows for this file (or one this script attached a moment ago), else ''. */
+  function alreadyThere(el, file) {
+    const at = sentNow.get(`${file.name}|${file.size}`);
+    if (at && Date.now() - at < 8000) return file.name; // attached just now, its row not yet drawn
+    return JW.uploadedAlready(listedFiles(el), file.name, file.size);
+  }
+
   async function attachFile(el, file) {
+    sentNow.set(`${file.name}|${file.size}`, Date.now());
     const dt = new DataTransfer();
     dt.items.add(file);
     el.files = dt.files;
@@ -1058,7 +1102,9 @@
       if (!box.querySelector('[class*="filename" i]')) props.onChange({ target: { files: [file] } });
     }
     const zone = el.closest('[class*="drop" i], [data-dropzone]') || (el.parentElement && el.parentElement.closest('[class*="drop" i]'));
-    if (zone) {
+    // a page that lists its uploads (Workday) takes the file from the input at once: a drop as well would add a second row
+    const listsRows = el.matches('[data-automation-id^="file-upload"]') && (await waitFor(() => JW.uploadedAlready(listedFiles(el), file.name, file.size), 2000));
+    if (zone && !listsRows) {
       const d = new DataTransfer();
       d.items.add(file);
       for (const t of ['dragenter', 'dragover', 'drop']) zone.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: d }));
@@ -1365,6 +1411,9 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       if (item.kind === 'file') {
         if (!item.resume) return { id: item.id, ok: false, error: 'No file to attach' };
         const bytes = Uint8Array.from(atob(item.resume.b64), (c) => c.charCodeAt(0));
+        // listed on the page already (a Rescan, a second press of Fill): never a second copy, and none is taken off
+        const had = alreadyThere(els[0], { name: item.resume.name, size: bytes.length });
+        if (had) return { id: item.id, ok: true, picked: had, already: true };
         await attachFile(els[0], new File([bytes], item.resume.name, { type: item.resume.type || 'application/octet-stream' }));
         return { id: item.id, ok: true, picked: item.resume.name };
       }
@@ -1449,11 +1498,23 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     return els.some((el) => el.isConnected && (el.type === 'file' || onScreen(el)));
   }
 
+  /** A whole new entry on the step (the person pressed the page's "Add Another"): a heading with fields under it that the
+   * scan never saw. Three or more new boxes, so one follow-up question or a menu's search box doesn't read the step again. */
+  const reported = new WeakSet(); // boxes already said to be new once: a box the scan never takes can't ask for a read again
+  function entryAdded() {
+    const known = new Set(scanned.flat());
+    const fresh = [...document.querySelectorAll('input:not([type=hidden]), textarea, select')]
+      .filter((n) => !known.has(n) && !reported.has(n) && n.type !== 'file' && onScreen(n));
+    if (fresh.length < 3 || !fresh.some((n) => /^(work|employment|education|school|degree|reference|project|language|certification)/i.test(sectionsOf(n)[0] || ''))) return false;
+    fresh.forEach((n) => reported.add(n));
+    return true;
+  }
+
   function checkReplaced() {
     checkTimer = 0;
     if (!alive()) return standDown();
     if (filling) return;
-    if (!JW.formReplaced(scanned.length, scanned.filter(stillThere).length)) return;
+    if (!JW.formReplaced(scanned.length, scanned.filter(stillThere).length) && !entryAdded()) return;
     stopTracking();
     tell({ type: 'formChanged' });
   }

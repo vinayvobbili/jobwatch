@@ -585,7 +585,7 @@
 
   function resultLine(item) {
     if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
-    const done = item.onPage ? `In the form, marked "${CHECK[JW.markTone(item)]}"` : item.seen ? 'In the form: you checked it' : 'Filled';
+    const done = item.result.already ? 'Already on the page' : item.onPage ? `In the form, marked "${CHECK[JW.markTone(item)]}"` : item.seen ? 'In the form: you checked it' : 'Filled';
     return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `${done}${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
   }
 
@@ -681,7 +681,7 @@
         textContent: `From your application to ${item.earlier.company || 'another company'}${item.earlier.title ? ` (${item.earlier.title})` : ''}: "${item.earlier.answer}". Never pasted as it is: a draft rewrites from it, or write your own.` }) : null,
       aiLines(item),
       item.postingNote ? h('div', { class: 'meta warnline own', textContent: item.postingNote }) : null,
-      item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
+      (item.legal || item.typeahead) && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
       resultLine(item),
@@ -721,7 +721,7 @@
     } else if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
     // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
     const held = label.tag === 'auto' && item.which !== 'general' && !item.checked;
-    if (stuck || untracked) { /* its buttons are above */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
+    if (stuck || untracked || item.listed) { /* its buttons are above, or the page has this very file: nothing to attach */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
       const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
       acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
         onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
@@ -751,7 +751,8 @@
         : ats.score == null ? 'ATS check: the posting names no keywords.' : `Keywords: ${ats.found_n ?? ats.found.length} of ${ats.total ?? ats.found.length + ats.missing.length} in the resume${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
       scored && item.which !== 'general' && !building ? h('div', { id: 'resume-score', class: `meta${scored.score ? ' good' : scored.running ? ' working' : ' warnline'}`, 'data-score': '1' },
         scored.running ? h('span', { class: 'spinner', 'aria-hidden': 'true' }) : null, h('span', { class: 'sline', textContent: JW.scoreLine(scored, Date.now()) })) : null,
-      item.filled ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,
+      item.listed ? h('div', { id: 'resume-listed', class: 'meta', textContent: `Already on the page: ${item.listed}` })
+        : item.filled ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,
       item.skipped ? h('div', { class: 'meta', textContent: 'Not attached: skipped.' }) : null,
       resultLine(item),
       acts.length ? h('div', { class: 'acts' }, acts) : null);
@@ -950,7 +951,7 @@
         h('span', { class: 'bq', textContent: short(it.question) }),
         h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
         // why a legal one was left (another country, a country jobwatch doesn't know, a setting not set)
-        it.legal && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
+        (it.legal || it.typeahead || it.entry) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
     ] : []));
   }
 

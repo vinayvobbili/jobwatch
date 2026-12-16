@@ -117,7 +117,10 @@ What jobwatch knows for the application on that page.
   "location": "Boulder, CO", "start": {"month": "04", "year": "2022"}, "end": null, "current": true}]`. `location` is
   that job's own place (the role's `location:`, else the place after the company in `org:`, else `""`); a month the
   profile doesn't give is `""`. `[]` when there is no profile. A form's split Month / Year date is filled from these,
-  never from `answers`.
+  never from `answers`. An optional `"description"` on a role fills the entry's Role Description; without one the box is
+  left to the person, never written from the title. An entry is the form's own heading ("Work Experience 2", also when
+  the heading sits beside the fields' box rather than around it), never the site's id counter; the person's "Add Another"
+  is never pressed, and the next entry is read once it is on the page.
 - `pay` is the figure to suggest for a desired-pay question (jobwatch/paysuggest.py, plain rules, no model call):
   `{"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within
   your target.", "panel": "..."}`. `value` is `null` when there's nothing to suggest (an hourly or monthly posting,

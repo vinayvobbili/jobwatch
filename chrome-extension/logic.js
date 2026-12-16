@@ -488,16 +488,19 @@
   /** The work experience entry a field sits in, from the headings around it (nearest first): { n } (1 for "Work
    * Experience 1" or an entry with no number), else null. */
   function workEntry(sections, hint) {
-    const id = String(hint || '').match(/\bwork\s*experience\s*(\d+)\b/i); // Workday's ids: workExperience-2--jobTitle
-    if (id) return { n: Number(id[1]) };
+    let found = null;
     for (const s of sections || []) {
       const t = normalize(s);
       if (/\b(work|employment|professional|job) (experience|history)\b|^(experience|employment|employer|previous employer|position)( \d+)?$/.test(t)) {
         const n = t.match(/(\d+)$/);
-        return { n: n ? Number(n[1]) : 1 };
+        if (n) return { n: Number(n[1]) }; // the heading's own number: the entry as the person sees it
+        found = found || { n: 1 };
       }
     }
-    return null;
+    // Workday's ids: workExperience-2--jobTitle. Its counter is not the entry's place on the page (it goes on after one is
+    // removed or added), so the heading comes first and the id only numbers an entry whose heading has no number.
+    const id = String(hint || '').match(/\bwork\s*experience\s*(\d+)\b/i);
+    return id ? { n: Number(id[1]) } : found;
   }
 
   /** Whether a field of a work, education or reference entry asks for something that is the entry's, never yours: an
@@ -561,6 +564,44 @@
     return out;
   }
 
+  // --- files the page lists as uploaded ------------------------------------------------------------------
+
+  const FILE_EXT = '(?:pdf|docx?|rtf|txt|odt|pages)';
+
+  /** The files an upload box's page lists as uploaded: [{ name, size }] (size in bytes, 0 when not shown) from the text
+   * pieces of each row ("Resume.pdf", "91.69 KB", "Successfully Uploaded!"), as a site shows the files it holds
+   * (Workday keeps them as rows: no file input holds them). */
+  function uploadedFiles(rows) {
+    const out = [];
+    for (const pieces of rows || []) {
+      let name = '';
+      let size = 0;
+      for (const p of pieces) {
+        const n = String(p).match(new RegExp(`^\\s*(.+?\\.${FILE_EXT})(?=\\s|$)`, 'i'));
+        if (n && !name) name = n[1].trim();
+        const s = String(p).match(/(\d+(?:\.\d+)?)\s*(KB|MB|bytes?)\b/i);
+        if (s && !size) size = Math.round(Number(s[1]) * (/^k/i.test(s[2]) ? 1024 : /^m/i.test(s[2]) ? 1048576 : 1));
+      }
+      if (name && !out.some((o) => o.name === name)) out.push({ name, size });
+    }
+    return out;
+  }
+
+  /** The listed file that is `name` (the one to attach): the same name (any case, a " (2)" copy mark aside), or the same
+   * name stem with sizes that agree within 2% (a site renames an upload, or shows the size only). '' when none is. */
+  function uploadedAlready(listed, name, size) {
+    const bare = (n) => String(n || '').toLowerCase().replace(/\s*\(\d+\)(?=\.\w+$)/, '').trim();
+    const stem = (n) => bare(n).replace(/\.\w+$/, '');
+    for (const l of listed || []) {
+      const item = typeof l === 'string' ? { name: l, size: 0 } : l;
+      if (item.name && bare(item.name) === bare(name)) return item.name;
+      if (item.name && stem(item.name) === stem(name) && size && item.size && Math.abs(item.size - size) / size < 0.02) return item.name;
+    }
+    return '';
+  }
+
+  const SEARCH_PICK =/\b(school|university|college|field of study|major|degree)\b/;
+
   /** {value, note} for a field in a work experience entry, from that entry's role. */
   function workValue(key, role, f) {
     if (key === 'title') return { value: role.title || '' };
@@ -568,6 +609,8 @@
     // a box for the city alone takes "Golden" of "Golden, CO"
     if (key === 'location') return { value: (/^(city|town)$/.test(normalize(f.question)) ? String(role.location || '').split(',')[0] : role.location) || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
     if (key === 'current') return { value: role.current ? 'Yes' : 'No' };
+    // only what the profile wrote for the job: a description is never made up from its title
+    if (key === 'description') return { value: String(role.description || '').trim(), note: role.description ? '' : 'Your profile has no description for this job: yours to write.' };
     if (key === 'start' || key === 'end') {
       if (key === 'end' && role.current) return { value: '', leave: true, note: 'You work here now, so it has no end date.' };
       const point = key === 'start' ? role.start : role.end;
@@ -868,7 +911,7 @@
       const rule = aiRule(f.question, f.help, f.options);
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
-        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, help: f.help || '', aiRule: rule,
+        parts: f.parts || null, note: '', entry: null, typeahead: !!f.typeahead, suggested: !!f.suggested, help: f.help || '', aiRule: rule,
         ownWords: rule === 'own', toModel: rule === 'trap',
         // no draft for it: its own words say so, or the page says no AI and this box takes writing
         noDraft: !!rule || !!(opts && opts.noAi && (f.kind === 'textarea' || f.kind === 'text')) };
@@ -876,6 +919,9 @@
         item.resumeField = isResume(f);
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
         if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
+        // the page lists this very file as uploaded (Workday keeps files as rows, no input holds them): never a second copy
+        const had = item.resumeField && opts && opts.resume ? uploadedAlready(f.listed, opts.resume) : '';
+        if (had) Object.assign(item, { filled: true, current: had, listed: had, checked: false });
         return item;
       }
       if (rule) { item.legal = isLegal(f.question); return item; } // nothing from anywhere goes in it
@@ -900,6 +946,12 @@
         return item;
       }
       if (f.kind === 'date' || entryOwn(f.question, f.sections, f.hint)) return item; // a date outside a work entry, or the entry's own detail: yours to give
+      // Workday's school and field of study are a search box: the name's first letters, then Enter, picks it from the list.
+      // Typed text alone picks nothing, so no answer goes in: it is the person's to do.
+      if (f.typeahead && !f.filled && SEARCH_PICK.test(normalize(f.question))) {
+        item.note = 'A search box: type the first three letters of the name and press Enter to pick it.';
+        return item;
+      }
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
       if (key === 'salary') {
@@ -1579,7 +1631,7 @@
     return bounds;
   }
 
-  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
