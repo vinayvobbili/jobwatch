@@ -261,7 +261,7 @@ JOB_TAB = {"id": 5, "url": "https://www.linkedin.com/jobs/view/4000000001/"}
 def background_case(tmp_path, body: str):
     """background.js (the service worker) loaded in node with a fake chrome and fetch: `send(msg, tab)` delivers a message
     as a content script in `tab` would, and answers its reply; `closed` lists the tabs chrome.tabs.remove was given."""
-    for name in ("background.js", "logic.js", "passive.js", "read-posting.js", "auto-read.js", "auto-reader.js", "learn-keep.js", "lib.js"):
+    for name in ("background.js", "logic.js", "passive.js", "read-posting.js", "auto-read.js", "auto-reader.js", "grow-entries.js", "learn-keep.js", "lib.js"):
         shutil.copy(EXT / name, tmp_path / name)
     (tmp_path / "package.json").write_text('{"type": "module"}', encoding="utf-8")
     (tmp_path / "case.mjs").write_text(f"""const kept = {{}};
