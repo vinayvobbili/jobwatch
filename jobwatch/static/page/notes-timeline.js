@@ -64,12 +64,17 @@ function noteAddBox(a, done) {
   const text = h("textarea", { rows: 2, placeholder: "Add a note: what happened, who said what… (dated today)", "aria-label": "Add a note" });
   const msg = h("span", { class: "small error", role: "alert" });
   const button = h("button", { class: "btn primary", type: "button" }, icon("plus", 13), "Add note");
-  const add = async () => {
-    if (!text.value.trim()) return;
-    button.disabled = true; msg.textContent = "";
-    try { await noteCall(a, { action: "add", text: text.value }); text.value = ""; done(); }
-    catch (x) { msg.textContent = x.message; }
-    button.disabled = false;
+  // The box empties at once, so the next note can be typed while this one is saved; saves go one after another, in
+  // the order typed, so the entries are written in that order.
+  let saving = Promise.resolve();
+  const add = () => {
+    const words = text.value;
+    if (!words.trim()) return;
+    text.value = ""; msg.textContent = "";
+    saving = saving.then(async () => {
+      try { await noteCall(a, { action: "add", text: words }); done(); }
+      catch (x) { msg.textContent = x.message; if (!text.value) text.value = words; }
+    });
   };
   text.onkeydown = ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); add(); } };
   button.onclick = add;
