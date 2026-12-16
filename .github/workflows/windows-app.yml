@@ -1,0 +1,105 @@
+name: Windows app
+
+# Builds the Windows app (scripts/build_windows.py): the MSIX for the Microsoft Store and the plain installer, then
+# installs each on a real Windows machine, starts it, checks the page answers, and uninstalls it, checking the
+# person's data stays (scripts/windows_app_check.ps1, whose results are the job summary). The Windows App
+# Certification Kit, which the Store runs too, then checks the package; its report is kept as an artifact.
+#
+# The Store's package identity comes from three repository variables (Settings > Secrets and variables > Actions >
+# Variables), copied from Partner Center's Product identity page: MSIX_IDENTITY_NAME, MSIX_PUBLISHER and
+# MSIX_PUBLISHER_NAME. Without them it builds with a test identity, which installs and runs the same but which the
+# Store won't take. The artifact jobwatch-windows holds the unsigned .msix to upload (the Store signs it) and the
+# installer. Nothing is published here.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - jobwatch/winapp.py
+      - packaging/windows/**
+      - scripts/build_windows.py
+      - scripts/windows_app_check.ps1
+      - .github/workflows/windows-app.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: build, install, run, uninstall
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv pillow
+      - name: Inno Setup (for the installer), if the image lacks it
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+        run: |
+          $identity = @()
+          if ($env:MSIX_IDENTITY_NAME) {
+            $identity = @('--identity-name', $env:MSIX_IDENTITY_NAME, '--publisher', $env:MSIX_PUBLISHER, '--publisher-name', $env:MSIX_PUBLISHER_NAME)
+          }
+          python scripts/build_windows.py --test-sign @identity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: failure()
+        with:
+          name: build-logs
+          path: |
+            dist/windows/makeappx.log
+            dist/windows/makeappx-files.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: jobwatch-windows
+          path: |
+            dist/windows/*.msix
+            dist/windows/jobwatch-setup-*.exe
+            !dist/windows/*-testsigned.msix
+      - name: Install, start, check, uninstall
+        shell: powershell  # Windows PowerShell: the Appx cmdlets aren't reliable under pwsh 7
+        run: |
+          $msix = Get-ChildItem dist/windows/*-testsigned.msix | Select-Object -First 1
+          $setup = Get-ChildItem dist/windows/jobwatch-setup-*.exe | Select-Object -First 1
+          ./scripts/windows_app_check.ps1 -Msix $msix.FullName -Installer $setup.FullName
+      - name: Windows App Certification Kit
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path $kit)) { "- appcert.exe isn't on this image: skipped" >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+          $msix = Get-ChildItem dist/windows/*-testsigned.msix | Select-Object -First 1
+          $report = Join-Path $env:RUNNER_TEMP 'wack.xml'
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath $msix.FullName -reportoutputpath $report
+          if (-not (Test-Path $report)) { "- WACK wrote no report" >> $env:GITHUB_STEP_SUMMARY; exit 1 }
+          $r = [xml](Get-Content $report -Raw)
+          "### Windows App Certification Kit: $($r.REPORT.OVERALL_RESULT)" >> $env:GITHUB_STEP_SUMMARY
+          $r.SelectNodes('//TEST[RESULT != "PASS"]') | ForEach-Object {
+            "- $($_.RESULT.'#cdata-section' ?? $_.RESULT) $($_.NAME): $($_.DESCRIPTION.'#cdata-section' ?? $_.DESCRIPTION)" >> $env:GITHUB_STEP_SUMMARY
+          }
+          Copy-Item $report dist/windows/wack.xml
+          if ($r.REPORT.OVERALL_RESULT -ne 'PASS') { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: always()
+        with:
+          name: wack-report
+          path: dist/windows/wack.xml
+          if-no-files-found: ignore
