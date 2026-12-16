@@ -70,6 +70,7 @@ from . import (
     ics,
     inbox,
     insights,
+    interviewer,
     joblist,
     knockout,
     lca,
@@ -2789,8 +2790,14 @@ def cmd_rounds(args, cfg, store):
         print(f"{p['name']} at {p['company']}: {p['url']} (a link only, not a contact)")
         if link_keys(name, company) not in named:
             print(f"  note: no round of this application names {p['name']}, so check the spelling against --with")
+    if args.invite is not None:
+        interviewer.read_invite(cfg, store, job, rec, [dict(r) for r in tl["items"]],
+                                sys.stdin.read() if args.invite == "-" else args.invite)
     posted = f", posted as {job.posted_as}" if job.posted_as else ""
     print(timeline.text(f"{company}: {job.title}  ({rec['status']}{posted})", tl))
+    # who each person on the rounds is: the model reads the invite text now if it hasn't (cached by the text)
+    for line in interviewer.lines(interviewer.view(cfg, store, job, rec, tl["items"], ask_model=True)):
+        print(line.replace("KEY", job.key))
     if cfg.prep.sheets:  # which of the sheets you wrote each round ahead opens
         job, rec = store.find(job.key)
         picked = roundsheets.round_sheets(cfg.prep.sheets, job, rec, {"items": [dict(r) for r in tl["items"]]})
@@ -4902,6 +4909,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", dest="people_links", action="append", metavar="NAME=URL", help="keep the "
                    "linkedin.com/in/ link of someone you are meeting at this company, so their name on the card opens "
                    "it; they are not made a contact or suggested for a referral. NAME= forgets it; repeatable")
+    p.add_argument("--invite", metavar="TEXT", help="an invite's text (- reads it from standard input), read for what "
+                   "each person on the rounds does (recruiter, hiring manager...); the text isn't kept")
     p.add_argument("--mode", metavar="WHERE", help="Teams, Zoom, Phone, Onsite...")
     p.add_argument("--outcome", metavar="TEXT", help="how it went, in a few words")
     p.add_argument("--note", metavar="TEXT", help="what you want to remember about it")

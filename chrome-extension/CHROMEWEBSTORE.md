@@ -1,6 +1,6 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-12-15
+> Last Updated: 2026-12-16
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.15.1**, approved and live 2026-12-06)
@@ -266,6 +266,24 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (next submission, added 2026-12-16)
+
+No new permission, host permission, content script match or data type. One new injected file (`profile-read.js`, put in
+only when the user presses the button, with activeTab like Read posting) and two panel files (`panel-profile.js`, and
+`profile-keep.js` in the service worker).
+
+• New: Read this profile (side panel, Interviews group). On the LinkedIn profile of someone who will interview you,
+press it and your own jobwatch learns their current title and what it makes them (recruiter, hiring manager, peer or
+executive), for the interview rounds that name them. It reads the profile only on that tab and only when pressed; the
+name, headline and Experience text go only to the user's own jobwatch on this computer, which keeps the title and kind
+and not the page.
+
+Dashboard blocks that change at that submission: the detailed description (add the Read this profile line), the
+scripting justification (add: "When the user presses Read this profile on a LinkedIn profile, it injects
+profile-read.js, which reads that page's name, headline and Experience section and passes them to the user's own
+jobwatch.") and the "Why" under data types (Website content: also the LinkedIn profile the user asks to read). Data
+types to tick stay the same (Website content and PII are already ticked).
 
 ### What's new (0.16.0, not yet submitted)
 

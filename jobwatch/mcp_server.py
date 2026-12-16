@@ -1368,7 +1368,10 @@ def get_rounds(key: Key) -> dict:
     done and held counts, number (which round the next one is), next (its number), typical (how many rounds the
     posting says there are, a hint, not confirmed), chip (the one-line summary) and said (the same counted out:
     rounds done, the next and whether it is final, how many are left or that this is not recorded; quote it rather
-    than count from the chip). Later rounds that aren't scheduled
+    than count from the chip). interviewers: people (each person the rounds name, with title, team, kind: recruiter,
+    hiring_manager, peer, executive or unknown, and source: invite, profile or search; guessed: read by job words
+    only) and suggestions (a round whose people make it another kind: offer the change, never make it unasked; the
+    person decides, then set_round edit). Later rounds that aren't scheduled
     are never listed, and past rounds that were never recorded are not suggested: don't offer to add them
     unasked. A round is written automatically when mark_job sets a next step with a round; use set_round
     to add one that happened, correct one, record how one went, or delete one."""

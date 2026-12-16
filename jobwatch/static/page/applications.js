@@ -114,7 +114,7 @@ const SET_GROUPS = [
   { id: "today", label: "Today & display", cards: ["today", "display"] },
   { id: "ui", label: "UI", cards: ["ui", "updates"] },
   { id: "ai", label: "AI & fit scores", cards: ["writers", "resume", "stale", "providers", "prompts", "chat"] },
-  { id: "people", label: "People & pay", cards: ["people", "pay"] },
+  { id: "people", label: "People & pay", cards: ["people", "interviewer", "pay"] },
   { id: "alerts", label: "Alerts & skills", cards: ["alerts", "incoming", "suggestions", "skills"] },
   { id: "apply", label: "Applying", cards: ["applicant", "tailor", "extension", "autoread"] },
 ];

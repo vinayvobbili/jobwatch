@@ -258,6 +258,22 @@ def no_model_reads_the_next_step(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_model_reads_the_interviewers(monkeypatch):
+    """Showing rounds asks a model what each interviewer does (interviewer.ask), and may search the web for them
+    (interviewersearch.ask): in a test neither answers unless the test gives a fake reply."""
+    from jobwatch import interviewer, interviewersearch
+
+    def none(*args):
+        raise interviewer.NoModel("no model in tests")
+
+    def no_search(*args):
+        raise interviewersearch.Unavailable("no web search in tests")
+
+    monkeypatch.setattr(interviewer, "ask", none)
+    monkeypatch.setattr(interviewersearch, "ask", no_search)
+
+
+@pytest.fixture(autouse=True)
 def no_real_state(tmp_path, monkeypatch):
     """A watchlist without `state:` uses the default database: in tests, never the real one in $HOME."""
     from jobwatch import config

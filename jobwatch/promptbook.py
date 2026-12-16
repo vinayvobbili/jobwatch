@@ -113,6 +113,7 @@ def _own() -> tuple[Entry, ...]:
         essay,
         fitwording,
         followup,
+        interviewer,
         mailstatus,
         mock,
         onboard,
@@ -144,6 +145,10 @@ def _own() -> tuple[Entry, ...]:
         Entry("story_fit", "Interview prep", "Story fit", "Checks your stories against the requirements your resume "
               "didn't show.", storyfit.PROMPT, ("requirements", "stories"),
               ((GUARD, storyfit.GUARD), (FORMAT, storyfit.FORMAT)), request=storyfit.ASK),
+        Entry("interviewer_role", "Interview prep", "Who's interviewing you", "What each person on an interview "
+              "round does (recruiter, hiring manager, peer, executive), read from the invite and your notes, quoting "
+              "the words that say it.", interviewer.SYSTEM, (),
+              ((GUARD, interviewer.GUARD), (FORMAT, interviewer.FORMAT)), request=interviewer.REQUEST),
         Entry("mock_feedback", "Interview prep", "Mock interviewer", "Feedback on each answer in a mock interview, "
               "with a tightened answer.", mock.PROMPT, ("context",), ((FORMAT, mock.FORMAT), (GUARD, mock.GUARD)),
               request=mock.ASK),

@@ -192,6 +192,10 @@
           disabled: importing || (ctx.kind === 'list' && !JW.listSupported(ctx.list, features)) }),
         tile({ id: 'passive-import', label: 'Seen while browsing', title: `Read the ${seen} job${seen === 1 ? '' : 's'} seen while browsing`, onclick: importSeen,
           lit: lit('passive-import') || seen > 0, count: seen, disabled: !seen })] : []],
+      // Who's interviewing you: what the person on this LinkedIn profile does, for the rounds that name them
+      ['Interviews', 'int-g', features.includes('profile-read') ? [
+        tile({ id: 'read-profile', label: 'Read this profile', title: "Tell jobwatch what this interviewer does, from their profile in this tab",
+          onclick: readProfile, lit: !!tab && globalThis.JWProfilePanel.isProfile(tab.url) })] : []],
     ];
     return groups.map(([name, cls, tiles], i) => {
       const some = tiles.filter(Boolean);
@@ -1423,6 +1427,25 @@
     if (!r.ok) return failed(r.error);
     if (r.stage === 'opened') return opened();
     posted(r);
+  }
+
+  /** Read this profile: the interviewer's profile in this tab goes to jobwatch (profile-keep.js), which says what it kept. */
+  async function readProfile() {
+    if (busy) return;
+    if (!tabId) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      tabId = tab && tab.id;
+    }
+    if (!tabId) return failed('No tab to read. Open their LinkedIn profile and try again.');
+    busy = true;
+    const readId = tabId;
+    showWorking('Reading the profile...');
+    const r = await send({ type: 'readProfile', tabId: readId });
+    busy = false;
+    if (readId !== tabId) return;
+    if (!r.ok) return failed(r.error);
+    $('where').textContent = r.name || 'Interviewer';
+    view(globalThis.JWProfilePanel.result(r, h));
   }
 
   const SITE = JW.LIST_SITES;

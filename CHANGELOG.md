@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New: **Who's interviewing you.** For each person an interview round names, jobwatch works out their title, team and
+  kind (recruiter, hiring manager, peer, executive) and shows it in a card under the rounds, in `jobwatch rounds`, on
+  the prep sheet and in `get_rounds` (`interviewers`). It reads the invite and your notes (a model, once per text,
+  cached by its hash and quoting its words; job words until then), the LinkedIn profile you open and send with the
+  extension's new **Read this profile** (`POST /ext/interviewer-profile`, feature `profile-read`; jobwatch never opens
+  LinkedIn), and, only with the new `prep.interviewer_search` setting on (off by default: the name goes to Anthropic),
+  Claude's web search. When a round's people make it another kind ("looks like a recruiter, not a hiring manager") it
+  suggests the change, with Undo, and never makes it unasked. `jobwatch rounds KEY --invite -` reads a pasted invite.
+  Only title, team, kind, source and time are kept (`interviewer_roles`), never the text.
 - New: **Settings' long cards start folded.** On Your search, Companies you watch and Keywords (more than 12 items) open
   closed, the title is a button with the count ("Companies you watch, 487"), and this browser remembers each choice.
   Alerts & skills: the Senders box now says in plain words that only those senders are read.

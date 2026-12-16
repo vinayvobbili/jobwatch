@@ -730,6 +730,40 @@ name as the round's `--with` spells it; jobwatch says so when no round of the ap
 beside `--add` or `--edit` in one command. Someone you could ask for a referral is [added as a
 contact](contacts.md#people-who-arent-on-linkedin) instead, and their `--url` links the card too.
 
+### Who's interviewing you
+
+A round booked as a hiring-manager interview can turn out to be with someone from Talent Acquisition: a recruiter
+screen, with very different prep. So for each person a round names (`--with`, the round form, or the next step it came
+from), jobwatch works out what they do: their title and team, and whether that makes them a **recruiter**, a **hiring
+manager**, a **peer** or an **executive**. The Details dialog shows it in a small card under the rounds, `jobwatch
+rounds KEY` prints a "Who's interviewing you" line for each, the prep sheet has the same section, and `get_rounds`
+returns it as `interviewers`.
+
+Where it looks, in this order:
+
+1. **The invite and your notes**: who each round is with ("Dana Lee (VP Engineering)"), the rounds' notes, the next
+   step and the application's notes near the name (a signature under it, "Dana Lee, Engineering Manager", "our
+   recruiter Dana"). The model you set under AI reads them, once for the whole text (cached by a hash of the text, so it
+   is asked again only when the text changes), and must quote the words that say each role; until it has, or when no
+   model answers, a short list of job words reads them, and the card says "guessed from its words". A round's own name
+   ("hiring manager interview with...") never counts as what the person does. Paste an invite that isn't in your notes
+   with **Paste the invite** on the card, or `jobwatch rounds KEY --invite -` (reads standard input); the text isn't kept.
+2. **Their LinkedIn profile**, read in your own browser: open it and press **Read this profile** in the extension's side
+   panel (Interviews). jobwatch never opens LinkedIn itself. Their current title is kept for every open application
+   whose rounds name them (or whose saved profile link is theirs), and a profile read on purpose outranks the invite.
+3. **A web search**, only when you turn on Settings → People & pay → **Who's interviewing you** (`prep:
+   interviewer_search: true`). Off by default: the person's name and the company go to Anthropic, whose Claude searches
+   the web for them. It needs a Claude API key, runs once a person, and counts against the credit caps.
+
+Only the title, team, kind, where it came from and when are kept, never the text it was read from.
+
+jobwatch never changes a round's kind on its own. When the people on a round still to come make it another kind, the
+card asks ("Dana Lee looks like a recruiter, not a hiring manager: change the round to Recruiter screen?"):
+**Change** makes it so, with an Undo, and **Keep it** keeps the round as it is and doesn't ask again. Only rounds named
+by who is in them are offered a change (recruiter screen, hiring manager, executive, HR, informal or other), never a
+technical, system design, panel, coding or offer round. In a terminal, the line ends with the command that changes it
+(`jobwatch rounds KEY --edit 3 --kind recruiter_screen`).
+
 ### Rounds from your notes
 
 A round you schedule is kept as your next step changes. For rounds that were never recorded, jobwatch can read your

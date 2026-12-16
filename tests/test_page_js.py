@@ -765,7 +765,7 @@ console.log(JSON.stringify(out));
     out = json.loads(r.stdout)
     # every settings card is in exactly one tab, so hiding the others never loses a field
     assert out["cards"] == sorted(["goals", "companies", "filters", "keywords", "today", "display", "resume",
-                                   "stale", "providers", "prompts", "chat", "people", "pay", "alerts",
+                                   "stale", "providers", "prompts", "chat", "people", "interviewer", "pay", "alerts",
                                    "incoming", "suggestions", "skills", "applicant", "tailor", "extension",
                                    "autoread", "writers", "ui", "updates"])
     assert out["hash"] == {"tab": "settings", "sub": "ai"}

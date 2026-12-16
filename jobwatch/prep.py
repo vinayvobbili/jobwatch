@@ -119,6 +119,8 @@ class Sheet:
     drafted: list[dict] = field(default_factory=list)
     draft_note: str = ""                                 # how the drafts were made, or why there are none
     practised: list[dict] = field(default_factory=list)  # answers kept from mock interviews (see mock.py)
+    # Who's interviewing you (interviewer.py): each person on the rounds to come, with what they do and where it says
+    interviewers: list[dict] = field(default_factory=list)
 
 
 def _stems(text: str) -> dict[str, str]:
@@ -345,6 +347,8 @@ def build(cfg: Config, store: Store, key: str, draft: bool = False, questions: b
     ranked_list, ranked_note = ranking.ranked(cfg, store, job.key, ask_lines, screen, posting.to_text(),
                                               generate=ranked)
     data = pkg.data()
+    from . import interviewer  # here, not at the top: it reaches report, which imports this module
+
     return Sheet(key=job.key, company=job.display_company, title=job.title, status=stage, url=posting.url or job.url,
                  posting_key=posting.key if posting is not job else "",
                  **{k: rec.get(k) for k in ("applied_at", "next_step", "follow_up", "note")}, fit=fit,
@@ -354,7 +358,9 @@ def build(cfg: Config, store: Store, key: str, draft: bool = False, questions: b
                  expect=expect, ask=ask, posting=posting.to_text(), drafted=drafted, draft_note=draft_note,
                  role_questions=written, questions_note=questions_note, pay=pay,
                  ranked_questions=ranked_list, ranked_note=ranked_note,
-                 brief=company_brief(cfg, job, posting, rec), practised=pkg.practised())
+                 brief=company_brief(cfg, job, posting, rec), practised=pkg.practised(),
+                 # the model reads the invite text when the slow parts were asked for anyway; else kept or job words
+                 interviewers=interviewer.for_sheet(cfg, store, job, rec, ask_model=draft or questions or ranked))
 
 
 def to_dict(s: Sheet) -> dict:
@@ -408,6 +414,10 @@ def markdown(s: Sheet) -> str:
     if s.url:
         out.append(f"\n[The posting]({s.url})" + (f" (found on a watched board: `{s.posting_key}`)"
                                                   if s.posting_key else ""))
+    if s.interviewers:
+        from . import interviewer
+
+        out += ["", "## Who's interviewing you"] + [f"- {interviewer.sheet_line(p)}" for p in s.interviewers]
     if s.fit:
         out += ["", "## Fit", f"{s.fit.get('score', 0):.0f}/100, {s.fit.get('must_haves_met', 0)} of "
                 f"{s.fit.get('must_haves_total', 0)} must-haves."]
@@ -605,6 +615,13 @@ def _brief_part(s: Sheet):
         return "Company brief", body
 
 
+def _who_part(s: Sheet):
+    if s.interviewers:
+        from . import interviewer
+
+        return "Who's interviewing you", _ul([_e(interviewer.sheet_line(p)) for p in s.interviewers])
+
+
 def _pay_part(s: Sheet):
     if s.pay:
         return "Pay", _ul([f"<b>{_e(label)}:</b> {_e(value)}" for label, value in _pay_lines(s.pay)])
@@ -721,7 +738,7 @@ def html(s: Sheet, theme: str = "system", width: str = "standard") -> str:
             f' <span class="small">(found on a watched board: <code>{_e(s.posting_key)}</code>)</span>'
             if s.posting_key else "") + "</span>")
     head = [f"<h1>Prep: {_e(s.title)}, {_e(s.company)}</h1>", f'<div class="meta">{"".join(meta)}</div>', _tiles(s)]
-    parts = [p for p in (_notes_part(s), _fit_part(s), _brief_part(s), _matches_part(s), _gaps_part(s),
+    parts = [p for p in (_notes_part(s), _who_part(s), _fit_part(s), _brief_part(s), _matches_part(s), _gaps_part(s),
                          _pay_part(s), _sent_part(s), _expect_part(s), _ranked_part(s), _practised_part(s),
                          _ask_part(s)) if p]
     full = {"Your notes, newest first", "What you sent"}  # long text reads better across the page

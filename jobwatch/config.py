@@ -439,6 +439,9 @@ class Prep:
     # drill_pace.py, round_links.py, prep_blocks.py); unset: none run, whatever sits beside a sheet
     scripts: Path | None = None
     cache_max: str = ""     # slidecast's clip cache cap when an edit re-renders a drill video (12G, 800M)
+    # Who's interviewing you (interviewer.py): when neither the invite nor their profile says what an interviewer
+    # does, look the name and company up with Claude's web search. Off by default: the name leaves this computer.
+    interviewer_search: bool = False
 
 
 def _prep(raw, path: Path) -> Prep:
@@ -453,7 +456,12 @@ def _prep(raw, path: Path) -> Prep:
     cache_max = str(raw.get("cache_max") or "").strip()
     if cache_max and not re.fullmatch(r"\d+[GgMm]?", cache_max):
         raise ConfigError(f"{path}: prep.cache_max is a size like 15G or 800M, got {cache_max!r}")
-    return Prep(max_tokens=_between(raw.get("max_tokens", Prep.max_tokens), "prep.max_tokens", path, 500, 64000,
+    search = raw.get("interviewer_search", False)
+    if not isinstance(search, bool):
+        raise ConfigError(f"{path}: prep.interviewer_search is true (look an interviewer's role up on the web, "
+                          f"through Claude) or false, got {search!r}")
+    return Prep(interviewer_search=search,
+                max_tokens=_between(raw.get("max_tokens", Prep.max_tokens), "prep.max_tokens", path, 500, 64000,
                                     "the longest draft, in tokens"),
                 prompt=_template(prompt, "prep.prompt", PREP_PLACEHOLDERS, path) if prompt.strip() else "",
                 sheets=_path(raw["sheets"], path.parent) if raw.get("sheets") else None,

@@ -87,6 +87,7 @@ from . import (
     importruns,
     insights,
     insightsjobs,
+    interviewerweb,
     interviews,
     joblist,
     jobpass,
@@ -232,7 +233,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                 "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
-                "ai-rules")
+                "ai-rules", "profile-read")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
@@ -1216,6 +1217,8 @@ class App:
                 "applicant": {k: config.applicant_text(k, v) for k, v in (applicant or {}).items()},
                 "suggestions": raw.get("suggestions") or {}, "incoming": raw.get("incoming") or {},
                 "comps": raw.get("comps") or {},
+                # as written: a card that changes one key (interviewer_search) sends the rest back unchanged
+                "prep": raw.get("prep") if isinstance(raw.get("prep"), dict) else {},
                 # where the history is kept: shown, changed only in the file (a new path starts an empty history)
                 "state": raw.get("state"), "cache": raw.get("cache"),
                 "database": str(self._state()),  # the one this page is on, whether or not the file names it
@@ -4279,6 +4282,7 @@ ROUTES = {
     ("POST", "/api/package/remove"): App.post_package_remove,
     **promptweb.ROUTES,  # Settings > Prompts
     **coachweb.ROUTES,  # the Coaching tab's Resume and Profile sections
+    **interviewerweb.ROUTES,  # Who's interviewing you, on the Details dialog's rounds
 }
 
 
@@ -4863,7 +4867,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
-                                                       "/ext/resume-score", "/ext/cover-pdf", "/ext/learn"):
+                                                       "/ext/resume-score", "/ext/cover-pdf", "/ext/learn",
+                                                       "/ext/interviewer-profile"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -4875,7 +4880,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/read-report": app.ext_read_report,
                             "/ext/add-applications": app.ext_add_applications,
                             "/ext/resume-score": app.ext_resume_score,
-                            "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn}[url.path](body)
+                            "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn,
+                            "/ext/interviewer-profile": lambda b: interviewerweb.ext_profile(app, b)}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
                 if call:

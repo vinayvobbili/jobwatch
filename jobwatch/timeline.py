@@ -670,11 +670,15 @@ def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> d
 def payload(store, job, rec: dict) -> dict:
     """The Details dialog's rounds: the timeline (`next` is the number of the next round), what each kind is, and
     whether there are notes to look in for rounds (`from_notes`). Nothing is read from them until the person asks:
-    a round that was never recorded is not offered on its own."""
+    a round that was never recorded is not offered on its own. `interviewers` is what each person on the rounds
+    does and the round changes that suggests (interviewer.view), from what is kept and the job words: no model is
+    asked here."""
+    from . import interviewer  # a function-level import: the model modules it reaches import this one
     store.sync_rounds(job.key)  # the next step's meeting has a row of its own, so it can be edited
     stored = store.rounds_for([job.key]).get(job.key, [])
     tl = build(rec, stored, job.description)
     return {**tl, "next": tl["next"]["number"] if tl["next"] else None,
+            "interviewers": interviewer.view(None, store, job, rec, tl["items"]),
             "kinds": [{"id": k, "label": v[0], "help": KIND_HELP[k]} for k, v in rounds.ROUNDS.items()]
             + [{"id": "", "label": "Other interview or call", "help": KIND_HELP[""]}],
             "from_notes": rec.get("status") in STAGES and bool(rec.get("note"))}

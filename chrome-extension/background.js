@@ -12,6 +12,7 @@ import './auto-read.js';
 import './grow-entries.js';
 import * as autoReader from './auto-reader.js';
 import { keepTyped } from './learn-keep.js';
+import { readProfile } from './profile-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
 
 const JW = globalThis.JW;
@@ -148,6 +149,7 @@ async function handle(msg, tabId, sender) {
     case 'openSource': return openSource(msg.cite); // a tag's "Your story" and the like (page.js)
     case 'fillReply': return fillReply(tabId, msg.text, msg.fingerprint, msg.replace);
     case 'posting': return posting(tabId);
+    case 'readProfile': return readProfile(tabId, await pairedSettings(), Expected); // the panel's Read this profile
     // a page read by itself (auto-reader.js) answers to the auto-reader; one jobwatch's Read posting button opened, as before
     case 'readPosting': return (await autoReader.owns(sender)) ? autoReader.onPosting(msg, sender) : readPosting(msg, sender);
     case 'recheckPage': return (await autoReader.owns(sender)) ? autoReader.onRecheck(msg, sender) : { ok: false }; // from no other tab

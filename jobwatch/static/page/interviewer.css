@@ -1,0 +1,24 @@
+/* Who's interviewing you (interviewer.js): a compact card under the rounds, one line a person, a kind chip in its colour */
+.who-card:empty { display: none; }
+.who-card { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, var(--panel-solid)), var(--panel));
+  animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+.who-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.who-head .busy-note { font-size: 12px; color: var(--muted); }
+.who-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.who-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.who-name { min-width: 0; }
+.who-kind { --kc: var(--muted); display: inline-flex; align-items: center; gap: 4px; align-self: center; font-size: 11px;
+  font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; color: var(--kc);
+  background: color-mix(in srgb, var(--kc) 14%, transparent); }
+.who-kind.k-recruiter { --kc: var(--warn); }
+.who-kind.k-hiring_manager { --kc: var(--accent); }
+.who-kind.k-peer { --kc: var(--good); }
+.who-kind.k-executive { --kc: var(--accent-2); }
+.who-kind.k-unknown { border: 1px dashed var(--line); background: transparent; }
+.who-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding: 8px 12px;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel-solid)); }
+.who-suggest > svg { color: var(--warn); }
+.who-say { flex: 1; min-width: 14em; }
+.who-paste .who-text { width: 100%; box-sizing: border-box; min-height: 14em; font: inherit; resize: vertical; }

@@ -20,6 +20,7 @@ from . import (
     copymark,
     gapjudge,
     gaptier,
+    interviewerdb,
     lazyfit,
     linkedin,
     notestore,
@@ -750,7 +751,7 @@ class Store(NoteEntries):
             pass
         copymark.register(path, self.db)  # a copy made by jobwatch's helpers: nothing may be shown from this process
         older =not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
-        self.db.executescript(_SCHEMA + scorestate.SCHEMA + notestore.SCHEMA)
+        self.db.executescript(_SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA)
         have = {r["name"] for r in self.db.execute("PRAGMA table_info(jobs)")}
         with self.db:
             for column, backfill in _ADDED.items():
@@ -2627,9 +2628,9 @@ class Store(NoteEntries):
             "UNION SELECT company FROM profile_links")]
 
     def rename_company(self, old: str, new: str):
-        """Give every job, suggested board, health note, person added and profile link kept under the company name
-        `old` the name `new`. Job keys stay. Where something is already kept under the new name, that stays and the
-        old one's is left as it is."""
+        """Give every job, suggested board, health note, person added, profile link and interviewer's role kept
+        under the company name `old` the name `new`. Job keys stay. Where something is already kept under the new
+        name, that stays and the old one's is left as it is."""
         self._titles.clear()
         with self.db:
             self._begin_write()
@@ -2643,6 +2644,7 @@ class Store(NoteEntries):
                             (company_key(new), new, old))
             self.db.execute("UPDATE OR IGNORE profile_links SET company_key=?, company=? WHERE company=?",
                             (company_key(new), new, old))
+            interviewerdb.rename_company(self.db, old, new, company_key(new))
 
     # Checks for new jobs: when each ran and what it found, so the page can say when the boards were last checked
     # and the next check can be planned from it, whoever ran the last one (the page, `jobwatch fetch`, MCP).

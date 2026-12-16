@@ -323,6 +323,25 @@ question out of the package. The job's status is not changed. A page jobwatch do
 driver's license, bank account or card number, security answer or date of birth is never kept
 (`secretfields.py`). The values are never sent to a model.
 
+### `POST /ext/interviewer-profile`
+
+Sent when the person presses **Read this profile** in the side panel's Interviews group on someone's LinkedIn profile
+(profile-read.js reads the tab, with the access the toolbar click gave it; profile-keep.js sends it). Only shown when
+`/ext/ping`'s `features` has `profile-read`. jobwatch never opens LinkedIn itself.
+
+```json
+{"name": "Morgan Hale", "headline": "Talent Acquisition Advisor at Globex", "text": "<the Experience part's text>",
+ "url": "https://www.linkedin.com/in/morgan-hale"}
+```
+
+→ `{"name": "Morgan Hale", "title": "Talent Acquisition Advisor", "company": "Globex", "kind": "recruiter",
+"label": "Recruiter", "matched": [{"key": "…", "company": "Globex", "title": "Platform Engineer"}], "message": "…"}`.
+The title is the Experience part's current role (the headline when that isn't on the page); a model judges the kind
+(recruiter, hiring_manager, peer, executive or unknown), the job words when none answers. It is kept for every open
+application whose rounds name the person (by name, or by the profile link kept for them): `matched`, empty when none
+does (`message` says to add them to a round first). Only the title, kind, source and time are kept, never the page's
+text. No name on the page: `400`.
+
 ### `POST /ext/submitted`
 
 Sent after the person submits the form.

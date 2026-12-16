@@ -326,6 +326,7 @@ function renderSettings() {
         "actually talk to first (from how often you've messaged, recommended or endorsed each other). Only those " +
         "counts are kept, never your messages. Connections.csv on its own works too. Everything stays on this " +
         "computer.")),
+    interviewerCard(),
     scoresCard(),
     prompts,
     chatC,

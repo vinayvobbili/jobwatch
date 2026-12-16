@@ -425,6 +425,7 @@ function roundsSection(j, onChange = () => {}) {
     } catch (e) { toast(e.message); throw e; }
   };
   ctx.open = (r, mode) => openRoundDialog(r, j.rounds, ctx, mode);
+  const who = whoCard(j, ctx);  // Who's interviewing you (interviewer.js)
   const draw = () => {
     const rs = j.rounds, n = rs.items.length;
     const addBtn = h("button", { class: "btn primary small radd", type: "button", "aria-expanded": String(adding),
@@ -454,9 +455,10 @@ function roundsSection(j, onChange = () => {}) {
       h("button", { class: "btn ghost small", type: "button", onclick: () => { offer = ""; draw(); } }, "No thanks")) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
       n ? roundsChip(rs) : null,
-      h("span", { style: "flex:1" }), addBtn), form, offerRow, n ? roundsList(rs, ctx) : roundsEmpty(),
+      h("span", { style: "flex:1" }), addBtn), form, offerRow, n ? roundsList(rs, ctx) : roundsEmpty(), who,
       // under the timeline, out of the way: it is for what was never recorded, and only when asked
       fromNotes ? h("div", { class: "rfoot" }, fromNotes, said ? h("span", { class: "muted small rsaid", role: "status" }, said) : null) : null);
+    who.refresh();
     if (form) form.focusFirst();
   };
   draw();
