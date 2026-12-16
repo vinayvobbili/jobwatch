@@ -2702,6 +2702,15 @@ def cmd_notes(args, cfg, store):
             print(f"  replaced {h['replaced_at'][:16]}, {len(h['note']):,} characters: {h['note']}")
 
 
+def _said_next_step(made: dict):
+    """What a round change did to the next step (timeline.change): the new line, or the line it offers."""
+    if made.get("next_step"):
+        print(f"next step is now: {made['next_step']}")
+    elif made.get("next_step_offer"):
+        print(f"The next step may be your own words, so it is left. To use the round: "
+              f"jobwatch mark KEY --next {made['next_step_offer']!r}")
+
+
 def cmd_rounds(args, cfg, store):
     """`rounds KEY`: an application's interview rounds, the done ones and the next; --add, --edit, --done and
     --delete change them; --profile keeps a person's LinkedIn link (not a contact); --backfill proposes done rounds
@@ -2753,13 +2762,16 @@ def cmd_rounds(args, cfg, store):
     if args.add is not None:
         if args.done == "":
             fields["state"] = "done"
-        print(f"added round #{timeline.change(store, job.key, 'add', kind=args.add, **fields)['id']}"
-              + (" (final)" if fields.get("final") else ""))
+        made = timeline.change(store, job.key, 'add', cfg=cfg, kind=args.add, **fields)
+        print(f"added round #{made['id']}" + (" (final)" if fields.get("final") else ""))
+        _said_next_step(made)
     elif args.done or args.edit is not None:
-        timeline.change(store, job.key, "done" if args.done else "edit", int(args.done or args.edit), **fields)
+        made = timeline.change(store, job.key, "done" if args.done else "edit", int(args.done or args.edit), cfg=cfg,
+                               **fields)
         now_final = ", now the final round" if fields.get("final") else ", no longer the final round"
         print(f"round #{args.done or args.edit}: {'done' if args.done else 'changed'}"
               + (now_final if "final" in fields else ""))
+        _said_next_step(made)
     elif args.delete is not None:
         timeline.change(store, job.key, "delete", args.delete)
         print(f"deleted round #{args.delete}")

@@ -414,10 +414,13 @@ function roundsSection(j, onChange = () => {}) {
   const box = h("section", { class: "rounds", "aria-label": "Interview rounds" });
   const ctx = { j, today: todayIso() };
   let adding = false, said = "";  // said: what looking in the notes came to, when there is nothing to show
+  let offer = "";  // a next step built from the round just added, when the one there may be the person's own words
   ctx.act = async body => {
     try {
       const rs = await api("/api/rounds", { key: j.key, ...body });
-      j.rounds = rs; detailsDirty = true; onChange(rs); draw();
+      j.rounds = rs; detailsDirty = true; offer = rs.next_step_offer || "";
+      if (typeof rs.next_step === "string") j.next_step = rs.next_step;  // a waiting line was replaced by the round
+      onChange(rs); draw();
       return rs;
     } catch (e) { toast(e.message); throw e; }
   };
@@ -440,9 +443,18 @@ function roundsSection(j, onChange = () => {}) {
         draw();
         if (found.length) openFoundRounds(j, found, reread);
       }) : null;
+    const offerRow = offer ? h("div", { class: "row actions rnext", role: "status" },
+      h("span", {}, "Update the next step too? ", h("b", {}, offer)),
+      h("button", { class: "btn primary small", type: "button", onclick: async () => {
+        try {
+          await api("/api/track", { key: j.key, next_step: offer });
+          j.next_step = offer; detailsDirty = true; offer = ""; draw(); toast("Next step updated.");
+        } catch (e) { toast(e.message); }
+      } }, "Update"),
+      h("button", { class: "btn ghost small", type: "button", onclick: () => { offer = ""; draw(); } }, "No thanks")) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
       n ? roundsChip(rs) : null,
-      h("span", { style: "flex:1" }), addBtn), form, n ? roundsList(rs, ctx) : roundsEmpty(),
+      h("span", { style: "flex:1" }), addBtn), form, offerRow, n ? roundsList(rs, ctx) : roundsEmpty(),
       // under the timeline, out of the way: it is for what was never recorded, and only when asked
       fromNotes ? h("div", { class: "rfoot" }, fromNotes, said ? h("span", { class: "muted small rsaid", role: "status" }, said) : null) : null);
     if (form) form.focusFirst();

@@ -2843,11 +2843,14 @@ class App:
 
         def run(cfg, store):
             try:
-                timeline.change(store, body.get("key") or "", body.get("action") or "", body.get("id"), **fields)
+                done = timeline.change(store, body.get("key") or "", body.get("action") or "", body.get("id"),
+                                       cfg=cfg, **fields)
             except (ValueError, KeyError, TypeError) as e:
                 raise ApiError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
             job, rec = store.find(body.get("key") or "")
-            return roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec))
+            # next_step: the next step as it is now; next_step_offer: a line for it the page offers ("Update the next step too?")
+            return {**roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
+                    "next_step": rec.get("next_step") or "", **{k: v for k, v in done.items() if k == "next_step_offer"}}
         return self._with_store(run)
 
     def get_rounds_found(self, q) -> dict:

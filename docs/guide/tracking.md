@@ -707,6 +707,13 @@ jobwatch rounds KEY --edit 2 --kind technical --note "Live coding"
 jobwatch rounds KEY --delete 2
 ```
 
+A round with a day, added (or moved) while it is the application's next one, also fixes a next step that only says
+you are waiting ("Wait for a time", "Waiting to hear back"): the step becomes a line built from the round, such as
+"Coding interview Tue 12/22 3:30-5:00 PM". The model you set under AI reads the step to tell a waiting line from
+words you wrote, which are never replaced; when no model answers and the step isn't plainly a waiting line, the
+command prints the new line and the page asks "Update the next step too?". The same goes for the `set_round` tool and
+the round form on the page.
+
 ### An interviewer's profile link
 
 Each name under **With** on an application's card opens that person on LinkedIn. When jobwatch doesn't know their

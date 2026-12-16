@@ -1413,15 +1413,17 @@ def set_round(
     """Add, edit, finish or delete one interview round of an application (see get_rounds for the rounds and
     their ids). Use it to record a round that happened or is booked when the person says so, or how one went.
     A round from the next step can't be moved here: change it with mark_job's next_step; its kind and length
-    can be edited. Only write what the person told you; never invent a round, a person or an outcome. Returns the
-    rounds as get_rounds does."""
-    _, store = _open()
+    can be edited. Only write what the person told you; never invent a round, a person or an outcome. A dated round
+    that is the next one replaces a next step that only says the person is waiting: the answer then has next_step
+    (the new line); next_step_offer instead means the step might be the person's own words, so ask before changing it
+    with mark_job. Returns the rounds as get_rounds does."""
+    cfg, store = _open()
     try:
         fields = {"kind": kind, "day": day, "time": time, "length": length, "who": who, "mode": mode,
                   "outcome": outcome, "note": note, "final": final}
-        timeline.change(store, key, action, round_id, **{k: v for k, v in fields.items() if v is not None})
+        done = timeline.change(store, key, action, round_id, cfg=cfg, **{k: v for k, v in fields.items() if v is not None})
         job, rec = store.find(key)
-        return timeline.payload(store, job, rec)
+        return {**timeline.payload(store, job, rec), **{k: v for k, v in done.items() if k.startswith("next_step")}}
     except (ValueError, KeyError) as e:
         raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
     finally:

@@ -246,6 +246,18 @@ def no_real_browser_window(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_model_reads_the_next_step(monkeypatch):
+    """Adding a round asks a model whether the next step is only a waiting line (nextstep.ask): in a test none answers,
+    unless the test gives it a fake reply, so the local model on this computer is never called."""
+    from jobwatch import nextstep
+
+    def none(cfg, step):
+        raise nextstep.NoModel("no model in tests")
+
+    monkeypatch.setattr(nextstep, "ask", none)
+
+
+@pytest.fixture(autouse=True)
 def no_real_state(tmp_path, monkeypatch):
     """A watchlist without `state:` uses the default database: in tests, never the real one in $HOME."""
     from jobwatch import config

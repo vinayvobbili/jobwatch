@@ -680,15 +680,20 @@ def payload(store, job, rec: dict) -> dict:
             "from_notes": rec.get("status") in STAGES and bool(rec.get("note"))}
 
 
-def change(store, key: str, action: str, round_id: int | None = None, **fields) -> dict:
+def change(store, key: str, action: str, round_id: int | None = None, cfg=None, **fields) -> dict:
     """add, edit, done or delete one round of an application (fields: kind, state, day, time, length, who, mode,
     outcome, note, final). A round the next step names can't be moved from here (its day and time are the step's words),
-    but its kind and length go to the application. Returns {"id": ...} for an add."""
+    but its kind and length go to the application. Returns {"id": ...} for an add. A dated round that is the next one
+    replaces a next step that only says the person is waiting (see nextstep.py; `cfg` gives it a model to judge with):
+    the answer then also holds "next_step" (the new line), or "next_step_offer" when it can't tell the line from one
+    the person wrote."""
+    from . import nextstep  # a function-level import: it reads this module
     job, _ = store.find(key)
     if fields.get("kind") == "other":
         fields["kind"] = ""
     if action == "add":
-        return {"id": store.add_round(job.key, **fields)}
+        made = store.add_round(job.key, **fields)
+        return {"id": made, **nextstep.after_round(store, cfg, job.key, made)}
     if round_id is None:
         raise ValueError(f"{action} needs the round's id")
     old = store.get_round(job.key, round_id)
@@ -707,6 +712,8 @@ def change(store, key: str, action: str, round_id: int | None = None, **fields) 
                 if fields.get(name) is not None:
                     store.track(job.key, **{"round" if name == "kind" else name: fields[name] or ""})
         store.edit_round(job.key, round_id, **fields)
+        if not steps and {"day", "time"} & fields.keys():
+            return nextstep.after_round(store, cfg, job.key, round_id)
     else:
         raise ValueError("action must be add, edit, done or delete")
     return {}
