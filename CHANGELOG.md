@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: **a remote job listed for some states that says other US locations are considered is no longer left out for
+  your state.** "Remote - California; Remote - Virginia" with "candidates in other (US) locations will be considered"
+  was hidden as "remote only in CA, VA". The scorer's reading gains `jw_eligibility_open` for it (the model's field of
+  the call the score already makes), and a pattern reads the same sentence until a score exists.
 - New: **Workday's My Experience step, further.** The extension fills a role's Role Description from that role's own
   profile bullets (`work_history[].description`, empty when there are none), the Education entry from the profile's
   `education:` (`GET /ext/context` gains `education`; School and Field of Study are search boxes it types three letters

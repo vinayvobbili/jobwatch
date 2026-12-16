@@ -95,3 +95,22 @@ def test_a_job_without_a_stored_pay_reads_it_from_its_score_then_its_text(tmp_pa
     assert store.read_pay(jobs[0].key) and store.find(jobs[0].key)[0].salary_min == 120000  # the model's range
     assert store.read_pay(jobs[1].key) and store.find(jobs[1].key)[0].salary_min == 90000  # no score: the pattern
     store.close()
+
+
+OTHERS = ("Initech is hiring a data platform engineer.\n"
+          "While candidates in the listed location(s) are encouraged for this role, candidates in other (US) "
+          "locations will be considered.\n")
+
+
+def test_a_remote_job_listed_for_two_states_that_considers_other_us_locations_passes():
+    def posting(text):
+        return Job("greenhouse", "initech", "9", "Data Platform Engineer", "https://example.com/9",
+                   company_name="Initech", locations=["Remote - California", "Remote - Virginia"], remote=True,
+                   description=text)
+    j, f = posting(OTHERS), Filters(locations=["remote"], home_state="CO")  # a person in Boulder, CO
+    assert place_rejection(j, f) is None and remote_states(j) == []  # the pattern
+    assert place_rejection(posting("Initech is hiring.\n"), f) == "remote only in CA, VA"  # no such sentence
+    said = reading(item("jw_eligibility_open", OTHERS.splitlines()[1]), text=OTHERS)
+    assert place_rejection(j, f, said) is None  # the model's reading
+    stays = reading(item("jw_eligibility_places", "candidates in the listed location(s) are encouraged"), text=OTHERS)
+    assert place_rejection(j, f, stays) == "remote only in CA, VA"  # the model says the list limits it: it wins

@@ -8,7 +8,7 @@ import re
 from typing import TYPE_CHECKING
 
 from . import homecountry, money, otherpay
-from .aifields import remote_states_in_text
+from .aifields import open_to_others, remote_states_in_text
 from .arrangement import office_time
 from .countries import countries_in
 from .dupes import excluded_company
@@ -104,6 +104,8 @@ def remote_states(job: Job, fit: dict | None = None) -> list[str]:
     "California, USA; Nevada, USA") and its text ("Remote locations: ...", "must reside in ...").
     One place alone with the remote flag doesn't count: "New York, United States" is often the office of a
     remote job, and New York and Washington are cities too."""
+    if open_to_others(job.description, fit):  # "other (US) locations will be considered": the listed ones limit nothing
+        return []
     places = [loc for loc in job.locations if is_remote(loc)]
     out: list[str] = []
     if not any(remote_us_wide(loc) or bare_remote(loc) for loc in places):
@@ -128,7 +130,9 @@ def place_rejection(job: Job, f: Filters, fit: dict | None = None) -> str | None
                                 or any(is_remote(loc) for loc in job.locations))
     states = remote_states(job, fit) if remote and f.home_state else []
     # Remote only in the home state ("Remote - Colorado") is remote for this person.
-    if not ((remote_wanted and _remote_ok(job, f.remote_country)) or f.home_state in states):
+    # A remote job listed for some places that says others are considered is open across its country.
+    open_ = remote and f.country == homecountry.US and _in_the_us(job) and open_to_others(job.description, fit)
+    if not ((remote_wanted and (_remote_ok(job, f.remote_country) or open_)) or f.home_state in states):
         return "location"
     if states and f.home_state not in states:
         return f"remote only in {', '.join(states)}"

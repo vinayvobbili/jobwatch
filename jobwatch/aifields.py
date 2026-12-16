@@ -3,7 +3,8 @@ helper per consumer, each taking the model's field when the job's fit score has 
 found in the posting) and the pattern's answer otherwise (no score, an older score, a kind the model left out or
 could not show, or claims that disagree). Same rule as arrangement.py.
 
-  remote_states_in_text  eligibility   "places" gives the states its quote names; "us" and "anywhere" give none
+  remote_states_in_text  eligibility   "places" gives the states its quote names; "us", "anywhere" and "open" give none
+  open_to_others         eligibility   "open": listed places, but other US locations are considered too
   sponsorship_refused    sponsorship   "notoffered" gives the quote; "offered" gives none
   relocation_asked       relocation    "required" gives the quote; an offer or a "no relocation" gives none
   on_site_asked          arrangement   "onsite" or "hybrid" gives the quote; "remote" gives none
@@ -18,6 +19,7 @@ from __future__ import annotations
 import re
 
 from . import aireading
+from .openplaces import others_considered
 from .text import LOWEST, annual, state_list
 from .text import dollar_pay as pattern_pay
 from .text import parse_pay as pattern_parse_pay
@@ -35,12 +37,22 @@ def _only(fit: dict | None, kind: str) -> tuple[list[dict], set]:
     return claims, {c.get("value") for c in claims}
 
 
+def open_to_others(text: str, fit: dict | None = None) -> bool:
+    """Whether a remote posting that lists some places says candidates elsewhere in the US are considered too, so its
+    listed places limit nothing: the model's "open" reading (jw_eligibility_open), else the pattern's
+    (openplaces.others_considered)."""
+    claims, values = _only(fit, "eligibility")
+    if claims:
+        return values == {"open"}
+    return others_considered(text)
+
+
 def remote_states_in_text(text: str, fit: dict | None = None) -> list[str]:
     """The states a posting's text limits a remote job to; [] when it doesn't (text.remote_states_in_text)."""
     claims, values = _only(fit, "eligibility")
     if len(values) == 1:
         value = values.pop()
-        if value in ("us", "anywhere"):
+        if value in ("us", "anywhere", "open"):
             return []
         if value == "places" and len(claims) == 1 and (states := _quoted_states(str(claims[0]["quote"]))):
             return states

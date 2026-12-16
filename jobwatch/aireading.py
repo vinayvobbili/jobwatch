@@ -25,7 +25,8 @@ KINDS = ("travel", "years", "managing", "degree", "clearance", "arrangement", "e
 # The kinds whose id ends in one of a few words (anything else, "unclear" included, is no claim: the pattern reads it)
 STANCES = ("required", "notoffered", "offered")  # what the posting says of work authorization, sponsorship, relocation
 WORDS = {"arrangement": ("remote", "hybrid", "onsite"),  # how the work is done
-         "eligibility": ("us", "anywhere", "places"),  # where a remote job is open (places: its quote names them)
+         # where a remote job is open (places: its quote names them; open: it lists some, others are considered)
+         "eligibility": ("us", "anywhere", "places", "open"),
          "authorization": STANCES, "sponsorship": STANCES, "relocation": STANCES}
 ARRANGEMENTS = WORDS["arrangement"]
 PERIODS = ("year", "month", "week", "day", "hour")
@@ -51,7 +52,9 @@ RULE = (
     "jw_arrangement_hybrid (some days in an office) or jw_arrangement_onsite (in an office); the sentence that says "
     "it, never a word like \"hybrid\" before a technology (\"hybrid cloud\") or a place the company is in;\n"
     "  - where a remote job may be worked from: jw_eligibility_us (anywhere in the US), jw_eligibility_anywhere "
-    "(worldwide) or jw_eligibility_places (only the states or countries the sentence names);\n"
+    "(worldwide), jw_eligibility_places (only the states or countries the sentence names) or jw_eligibility_open "
+    "(the posting lists some locations but says candidates in other locations will be considered; the sentence that "
+    "says so);\n"
     "  - work authorization the candidate must already have (citizenship, a right to work): "
     "jw_authorization_required;\n"
     "  - visa sponsorship: jw_sponsorship_offered, or jw_sponsorship_notoffered (\"no sponsorship\");\n"
