@@ -12,6 +12,12 @@
   jobright-alert`; the link is the job's page on jobright.ai without its tracking, and Jobright's other links
   (recommendations, autofill, preferences) are not jobs. A pay in another currency (CA$) is not read as dollars.
   `noreply@jobright.ai` joins the default `alerts.imap.senders`; a watchlist that lists its own senders adds it.
+- New: **Settings' Job titles card reads long rules at a glance.** The "but none of" words every title rule repeats
+  show once, as **Never show titles with** (× or Add changes every rule, with Undo); each rule is one line, named from
+  its words, opening to its chips; a sentence on top counts rules and words; a box finds a word among the rules; and
+  **Try a job title** takes several titles at once and says which rule lets each through, which word hides it, or which
+  rule came closest and what it lacks (`POST /api/rules/try` takes `titles`; `jobwatch rules --try` says the same).
+  The patterns are unchanged: a save with no edits writes them back as they were.
 - New: **Workday's My Experience step, further.** The extension fills a role's Role Description from that role's own
   profile bullets (`work_history[].description`, empty when there are none), the Education entry from the profile's
   `education:` (`GET /ext/context` gains `education`; School and Field of Study are search boxes it types three letters

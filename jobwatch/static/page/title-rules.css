@@ -1,0 +1,73 @@
+/* The Job titles card (title-rules.js): a heading that folds it, the sentence, "Try a title", the words never shown,
+   and each rule on one line until opened. */
+.tr { display: grid; gap: 10px; min-width: 0; padding: 12px 14px 14px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: var(--gloss-sheen-panel, none), color-mix(in srgb, var(--accent) 3%, var(--panel-solid)); }
+.tr.ro { padding: 0; border: 0; background: none; }
+/* in the Filters dialog: the titles read across the whole dialog, the rules unclipped (the dialog scrolls) */
+.fs-card[data-part=titles]:not(.editing) > .fs-row:has(.tr) { grid-column: 1 / -1; margin-bottom: 10px; }
+.fs-card .tr .rl.ro { max-height: none; overflow: visible; }
+.tr-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; cursor: pointer;
+  color: var(--text); text-align: left; font: inherit; }
+.tr-head > svg { color: var(--accent); transform: rotate(90deg); transition: transform .2s; flex: none; }
+.tr.folded .tr-head > svg { transform: none; }
+.tr-title { font-size: 15px; font-weight: 750; }
+.tr-count { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 650;
+  color: var(--accent); background: var(--gloss-sheen-chip), var(--accent-soft); font-variant-numeric: tabular-nums; }
+.tr-count.warn { color: var(--warn); background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 12%, var(--panel-solid)); }
+.tr-head:hover .tr-title { color: var(--accent); }
+.tr-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.tr-body { display: grid; gap: 12px; min-width: 0; }
+.tr-body[hidden] { display: none; }
+.tr-say { margin: 0; font-size: 14px; line-height: 1.5; }
+.tr-say b { color: var(--accent); font-weight: 700; }
+.tr-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--accent); }
+.tr-sub b { color: var(--text); font-size: 13.5px; }
+.tr-never { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--line)); border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 5%, var(--panel-solid)); }
+.tr-never[hidden] { display: none; }
+.tr-never .tr-sub { color: var(--warn); }
+.tr-never .rchip { border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 9%, var(--panel-solid)); }
+.tr-never .rl-add { color: var(--warn); }
+.tr-find { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.tr-find input { flex: 0 1 340px; min-width: 0; }
+/* "recruit…": the word may go on. A tinted mark, so it doesn't read as text cut short */
+.tr .rs-more { padding: 0 2px; margin: 0 1px; border-radius: 4px; background: var(--accent-soft); line-height: 1.1; }
+.rchip.hit { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--gloss-sheen-chip), var(--accent-soft); }
+
+/* "Try a title": the box, then one line per title tried */
+.tr-try:empty { display: none; }
+.tt-in { flex: 1; min-width: 0; resize: none; min-height: 0; height: 34px; line-height: 1.4; padding: 6px 10px; overflow-y: auto; }
+.tt-out { display: grid; gap: 4px; min-height: 0; }
+.tt-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 4px 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--good) 6%, var(--panel-solid)); }
+.tt-row.no { background: color-mix(in srgb, var(--warn) 7%, var(--panel-solid)); }
+.tt-title { font-weight: 650; font-size: 13.5px; }
+.tt-title mark { border-radius: 4px; padding: 0 2px; color: inherit; }
+.tt-title mark.in { background: color-mix(in srgb, var(--good) 28%, transparent); }
+.tt-title mark.out { background: color-mix(in srgb, var(--warn) 34%, transparent); text-decoration: line-through 2px var(--warn); }
+.tt-why { color: var(--muted); }
+.tt-why b { color: var(--text); font-weight: 650; }
+.tt-rule { border: 0; padding: 0 6px; border-radius: 999px; font: inherit; font-weight: 650; cursor: pointer;
+  color: var(--accent); background: var(--accent-soft); }
+.tt-rule:hover { text-decoration: underline; }
+
+/* the rules: one full-width line each, opening in place to their chips */
+.rl.rfolds .rl-cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.rcard.rfold { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 4px; }
+.rc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; border-radius: 8px;
+  background: none; cursor: pointer; font: inherit; color: var(--text); text-align: left; }
+.rc-open:hover { background: var(--accent-soft); }
+.rc-open > svg { color: var(--accent); flex: none; transition: transform .2s; }
+.rc-open .rc-name { flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.rc-open .rc-name.auto { font-style: italic; }
+.rc-line { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: var(--muted); }
+.tr-need { color: var(--chip-text, var(--text)); }
+.tr-dot { color: var(--accent); font-weight: 800; }
+.tr-own { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); }
+.rcard.open .rc-close > svg { transform: rotate(90deg); }
+.rc-shared { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  color: var(--warn); border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--line)); cursor: help; }
+@media (prefers-reduced-motion: reduce) { .tr-head > svg, .rc-open > svg { transition: none; } }

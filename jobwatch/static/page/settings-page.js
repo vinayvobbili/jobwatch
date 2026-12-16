@@ -254,13 +254,11 @@ function renderSettings() {
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
     h("div", { class: "fields" },
-      field("Job titles", inp.titles.el, "A job shows when its title has one of these. Plain words match in any order; " +
-        "“quotes” keep them in order. A card is a rule with conditions; Advanced shows the rules as patterns.", "wide"),
+      h("div", { class: "field wide tr-field" }, inp.titles.el),  // its own heading (title-rules.js)
       field("Leave out titles with", inp.exclude.el, "Whole words: “intern” leaves out Intern, not Internal Tools. " +
         "End a word with … for its endings (recruit… is recruiter and recruiting).", "wide"),
       field("Leave out postings that mention", inp.excludeText.el,
         "Matched in the whole posting, as whole words; jobs listed without their text still show.", "wide"),
-      field("Try a job title", inp.tryBox, "Whether a job with this title would show, and the rule that decides it.", "wide"),
       field("Leave out companies", inp.excludeCompanies,
         "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),

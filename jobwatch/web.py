@@ -128,6 +128,7 @@ from . import (
     returnship,
     rolekinds,
     roundsheets,
+    ruletry,
     scorecontext,
     scorestate,
     scorestats,
@@ -1299,10 +1300,13 @@ class App:
             raise ApiError(str(e)) from None
 
     def post_rules_try(self, body) -> dict:
-        """{title, filters: {titles, exclude_titles, exclude_text}} -> whether a job with that title shows, and why."""
+        """{title, filters: {titles, exclude_titles, exclude_text}} -> whether a job with that title shows, and why
+        (ruletry.py); {titles: [...], filters} -> {results: [one each, with its title]}."""
         filters = body.get("filters") if isinstance(body.get("filters"), dict) else {}
         try:
-            return plainrules.try_title(filters, str(body.get("title") or ""))
+            if isinstance(body.get("titles"), list):
+                return {"results": ruletry.try_titles(filters, body["titles"])}
+            return ruletry.try_title(filters, str(body.get("title") or ""))
         except (ValueError, re.error) as e:
             raise ApiError(str(e)) from None
 

@@ -121,6 +121,7 @@ from . import (
     returnprograms,
     rolekinds,
     roundsheets,
+    ruletry,
     scan,
     scorecontext,
     scoredrift,
@@ -1184,7 +1185,7 @@ def cmd_rules(args):
     filters = {"titles": f.titles, "exclude_titles": f.exclude_titles, "exclude_text": f.exclude_text,
                "flags": f.flags}
     if args.try_title:
-        r = plainrules.try_title(filters, args.try_title)
+        r = ruletry.try_title(filters, args.try_title)
         print(json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else r["why"])
         return
     if args.counts:

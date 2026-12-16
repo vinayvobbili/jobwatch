@@ -23,7 +23,8 @@ function filterInputs(f) {
   // the title and text filters as words (ruleList), read from the patterns settings.rules has for them
   const rules = settings.rules || {}, list = kind => ruleList(kind, f[kind] || [], rules[kind], { labels: f.labels || {} });
   const inp = {
-    titles: list("titles"), exclude: list("exclude_titles"), excludeText: list("exclude_text"),
+    titles: titleRules(f.titles || [], rules.titles, { labels: f.labels || {} }),  // the Job titles card (title-rules.js)
+    exclude: list("exclude_titles"), excludeText: list("exclude_text"),
     labels0: f.labels || {},
     excludeCompanies: area(f.exclude_companies, "Initech\nGlobex"),
     locations: area(f.locations, "remote\nNew York"),
@@ -45,7 +46,7 @@ function filterInputs(f) {
   inp.requirePay.checked = !!f.require_salary;
   inp.minFit.value = f.min_fit || 0;
   showFit();
-  inp.tryBox = ruleTry(() => ({ titles: inp.titles.values(), exclude_titles: inp.exclude.values(),
+  inp.titles.tryWith(() => ({ titles: inp.titles.values(), exclude_titles: inp.exclude.values(),
     exclude_text: inp.excludeText.values() }), { titles: inp.titles, exclude_titles: inp.exclude, exclude_text: inp.excludeText });
   return inp;
 }
@@ -103,10 +104,9 @@ function fitField(inp) {
 // What each part of the bar edits: [label, hint] and input pairs, and the filter keys it saves.
 const FILTER_GROUPS = {
   titles: { keys: ["titles", "exclude_titles", "exclude_text", "labels"], fields: inp => [
-    filterLabel("Job titles", "a title must have one's words, in any order (in “quotes”: as written)"), inp.titles.el,
+    inp.titles.el,  // its own heading, the "Try a title" box and the rules (title-rules.js)
     filterLabel("Leave out titles with", "whole words; end one with … for its endings"), inp.exclude.el,
-    filterLabel("Leave out postings that mention", "matched in the whole posting"), inp.excludeText.el,
-    filterLabel("Try a job title"), inp.tryBox] },
+    filterLabel("Leave out postings that mention", "matched in the whole posting"), inp.excludeText.el] },
   companies: { keys: ["exclude_companies"], fields: inp => [
     filterLabel("Leave out companies", "one per line, by name: never shown, scored or in digests; delete a line to bring its jobs back"),
     inp.excludeCompanies] },
@@ -175,8 +175,16 @@ function ruleSegs(segs) {
       v[v.length - 1] === " " ? " " : ""];
   });
 }
+// What a chip with "…" finds, in words, for its hover: "Any word starting with recruit: recruiter, recruiting".
+function chipHint(c) {
+  if (c.note) return c.note;
+  const t = String(c.text || ""), stem = t.replace(/^…|…$/g, "");
+  if (!/…/.test(t) || /…/.test(stem)) return null;
+  return t.startsWith("…") && t.endsWith("…") ? `Any word with “${stem}” in it`
+    : t.endsWith("…") ? `Any word starting with “${stem}”` : `Any word ending in “${stem}”`;
+}
 function ruleChip(c, onDrop) {
-  return h("span", { class: "rchip", title: c.note || null }, h("span", { class: "rc-t" }, ruleSegs(c.segments)),
+  return h("span", { class: "rchip", title: chipHint(c) }, h("span", { class: "rc-t" }, ruleSegs(c.segments)),
     onDrop ? h("button", { class: "rc-x", type: "button", "aria-label": `Remove ${c.text}`, title: "Remove", onclick: onDrop },
       icon("x", 11)) : null);
 }
@@ -185,8 +193,12 @@ function ruleChip(c, onDrop) {
 // and a box to add words, matched as written (no escaping). Advanced opens the patterns themselves. kind: a RULE_KINDS
 // key; views: plainrules' readings of the patterns, where the page has them (any missing are asked for). labels: a
 // name for a rule (filters.labels), warnings: a flag's why (filters.flags). Edits report in with a bubbling "change".
-// => {el, values(), labels(), warnings(), add(text), flush(), flash(i)}
-function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly = false, code = true } = {}) {
+// fold (the Job titles card, title-rules.js): each rule that isn't plain words is one line until opened, {name(view),
+// line(view), hidden()}: its name when it has none, its one-line reading, and the "but none of" words shown once
+// above the rules instead of in each. onDraw: called after every draw.
+// => {el, values(), labels(), warnings(), add(text), flush(), flash(i), items(), replace(items), redraw()}
+function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly = false, code = true, fold = null,
+  onDraw = null } = {}) {
   const K = RULE_KINDS[kind];
   const items = (patterns || []).map((p, i) => ({ pattern: p, view: views && views[i] && views[i].pattern === p ? views[i] : null,
     label: labels[p] || "", warning: warnings[p] || "", open: false }));
@@ -237,20 +249,37 @@ function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly 
     });
     return btn;
   };
+  const removeBtn = it => h("button", { class: "rc-act", type: "button", title: "Remove this rule", "aria-label": "Remove this rule",
+    onclick: () => { items.splice(items.indexOf(it), 1); draw(); told(); } }, icon("x", 13));
+  const toggle = (it, i) => { it.expanded = !it.expanded; draw(); el.querySelector(`[data-rule="${i}"] .rc-open`)?.focus(); };
+  // a folded rule: its name and its reading on one line; a click opens its words
+  const row = (it, i) => {
+    const v = it.view, auto = fold.name(v);
+    return h("div", { class: "rcard rfold " + v.kind, "data-rule": i },
+      h("button", { class: "rc-open", type: "button", "aria-expanded": "false", title: "Show this rule's words",
+        onclick: () => toggle(it, i) }, icon("chevron", 14),
+        h("b", { class: "rc-name" + (it.label ? "" : " auto"), title: it.label ? null : "Named from its words: open it to give it a name" },
+          it.label || auto),
+        h("span", { class: "rc-line" }, fold.line(v))),
+      readonly ? null : removeBtn(it));
+  };
   const card = (it, i) => {
     const v = it.view, adv = v && v.kind === "advanced";
-    const c = h("div", { class: "rcard " + (v ? v.kind : "wait") + (v && v.error ? " bad" : ""), "data-rule": i });
+    if (fold && v && !v.error && !it.expanded) return row(it, i);
+    const c = h("div", { class: "rcard " + (v ? v.kind : "wait") + (v && v.error ? " bad" : "") + (fold ? " open" : ""), "data-rule": i });
     const name = K.flag ? "warning" : "label";
-    const head = readonly && !it[name] && !adv ? null : h("div", { class: "rc-head" },
+    const head = readonly && !it[name] && !adv && !fold ? null : h("div", { class: "rc-head" },
+      fold && v ? h("button", { class: "rc-act rc-close", type: "button", "aria-expanded": "true", title: "Fold it to one line",
+        "aria-label": "Fold this rule", onclick: () => toggle(it, i) }, icon("chevron", 14)) : null,
       icon(K.flag ? "flag" : adv ? "sliders" : v && v.kind === "sentence" ? "layers" : "note", 14),
-      readonly ? h("b", { class: "rc-name" }, it[name] || "An advanced rule")
+      readonly ? h("b", { class: "rc-name" }, it[name] || (fold && v ? fold.name(v) : "An advanced rule"))
       : h("input", { class: "rc-name", type: "text", value: it[name], maxlength: 80,
-        placeholder: K.flag ? "Why it matters, e.g. clearance" : adv ? "Name it, e.g. what it's for" : "Name it (optional)",
+        placeholder: K.flag ? "Why it matters, e.g. clearance" : fold && v ? `${fold.name(v)} (name it)`
+          : adv ? "Name it, e.g. what it's for" : "Name it (optional)",
         "aria-label": K.flag ? "Why it matters" : "The rule's name", oninput: e => { it[name] = e.target.value; } }),
       readonly ? null : h("button", { class: "rc-act", type: "button", title: "Examples from your saved jobs", "aria-label": "Examples",
         "aria-pressed": String(it.open), onclick: () => { it.open = !it.open; draw(); } }, icon("eye", 13)),
-      readonly ? null : h("button", { class: "rc-act", type: "button", title: "Remove this rule", "aria-label": "Remove this rule",
-        onclick: () => { items.splice(items.indexOf(it), 1); draw(); told(); } }, icon("x", 13)));
+      readonly ? null : removeBtn(it));
     let body;
     if (!v) body = h("div", { class: "muted small" }, busyNote("Reading…"));
     else if (v.error) body = h("p", { class: "small error" }, `This pattern doesn't work: ${v.error}. Fix it under Advanced.`);
@@ -258,10 +287,19 @@ function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly 
       readonly ? "" : "What it does to your saved jobs is below; change it under Advanced."),
       v.words && v.words.length ? h("div", { class: "rc-about" }, h("span", { class: "muted small" }, "Written with"),
         v.words.slice(0, 10).map(w => h("span", { class: "chip pw" }, w))) : null);
-    else body = v.parts.map(p => h("div", { class: "rc-part " + p.role },
-      v.parts.length > 1 || kind !== "titles" ? h("span", { class: "rc-role" }, K.roles[p.role]) : null,
-      p.chips.map(ch => ruleChip(ch, readonly ? null : () => edit(it, ch.drop))),
-      !readonly && p.add_at !== null && p.add_at !== undefined ? plus(it, p) : null));
+    else {
+      const hidden = fold && fold.hidden ? fold.hidden() : new Set();  // shown once, above the rules
+      body = v.parts.map(p => {
+        const own = p.role === "not" ? p.chips.filter(ch => !hidden.has(ch.text.toLowerCase())) : p.chips;
+        const off = p.chips.length - own.length;
+        return h("div", { class: "rc-part " + p.role },
+          v.parts.length > 1 || kind !== "titles" ? h("span", { class: "rc-role" }, K.roles[p.role]) : null,
+          off ? h("span", { class: "rc-shared", title: "The words in “Never show titles with” above: every rule has them" },
+            icon("eyeoff", 11), `the ${off} never-show words`, own.length ? " and" : "") : null,
+          own.map(ch => ruleChip(ch, readonly ? null : () => edit(it, ch.drop))),
+          !readonly && p.add_at !== null && p.add_at !== undefined ? plus(it, p) : null);
+      });
+    }
     const show = it.open || (adv && !readonly);
     if (show && it.exFor !== it.pattern) {  // asked once a pattern: a redraw shows the same ones
       it.exFor = it.pattern; it.ex = h("div", { class: "rc-ex" });
@@ -280,7 +318,9 @@ function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly 
     })), readonly && !items.length ? h("span", { class: "muted small" }, "none") : null);
     cloud.hidden = !cloud.childElementCount && !readonly;
     fill(cards, other.map(i => card(items[i], i)));
+    if (onDraw) onDraw();
   };
+  if (fold) el.classList.add("rfolds");
   const addBox = quiet(h("input", { type: "text", placeholder: K.eg, "aria-label": K.add }));
   const add = async text => {
     text = String(text || "").trim();
@@ -320,7 +360,9 @@ function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly 
       const out = Object.fromEntries(items.map(it => [it.pattern, it.warning.trim() || "check this"]));
       return Object.keys(out).length ? out : null;
     },
-    add, flash,
+    add, flash, items: () => items, redraw: () => draw(),
+    // the rules all at once (title-rules.js: a word taken out of every rule, and its Undo); views missing are read
+    replace: next => { items.splice(0, items.length, ...next); draw(); told(); reread(items.filter(it => !it.view)); },
     // words typed in the add box but not added yet are added now (a save picks them up)
     flush: async () => { if (addBox.value.trim() && await add(addBox.value)) addBox.value = ""; } };
 }
@@ -387,29 +429,5 @@ function openRuleCode(kind, items, from, apply) {
   shade.append(box);
   document.body.append(shade);
   box.focus();
-}
-
-// "Try a job title": whether a job with that title shows, with the plain reason, and the rule that decides it lit up.
-// getFilters() gives the titles and words to leave out as they stand in the editors, saved or not.
-function ruleTry(getFilters, lists) {
-  const input = h("input", { type: "text", placeholder: "Try a job title, e.g. Senior Data Engineer", "aria-label": "Try a job title" });
-  const out = h("div", { class: "rt-out small", role: "status", "aria-live": "polite" });
-  let timer = 0, seq = 0;
-  const run = async () => {
-    const title = input.value.trim(), n = ++seq;
-    if (!title) return fill(out);
-    try {
-      const r = await api("/api/rules/try", { title, filters: getFilters() });
-      if (n !== seq) return;
-      fill(out, h("span", { class: "rt-v " + (r.shown ? "yes" : "no") }, icon(r.shown ? "check" : "x", 12), r.shown ? "Shown" : "Left out"),
-        h("span", {}, r.why.replace(/^(Shown|Left out): /, "")));
-      if (r.rule && lists[r.rule.list]) lists[r.rule.list].flash(r.rule.index);
-    } catch (e) { if (n === seq) fill(out, h("span", { class: "error" }, e.message)); }
-  };
-  input.addEventListener("input", e => { e.stopPropagation(); clearTimeout(timer); timer = setTimeout(run, 350); });
-  input.addEventListener("change", e => e.stopPropagation());
-  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); clearTimeout(timer); run(); } });
-  return h("div", { class: "rtry" }, h("div", { class: "rt-in" }, icon("search", 14), input), out,
-    h("div", { class: "help" }, "Checks the title alone; on Today a posting's text is checked against what it mustn't mention too."));
 }
 

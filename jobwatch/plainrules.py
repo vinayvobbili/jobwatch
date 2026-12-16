@@ -860,7 +860,7 @@ def insert(pattern: str, kind: str, at: int, phrase: str) -> str:
     return pattern[:at] + "|" + r"\w*".join(_escape(x) for x in p.split(MORE)) + pattern[at:]
 
 
-# -- what the rules do: examples from the saved jobs, and one title tried
+# -- what the rules do: examples from the saved jobs (one title tried: ruletry.py)
 
 def matches(pattern: str, kind: str, title: str, text: str = ""):
     """Whether a rule of this kind finds a posting, as the filters match it (filters.py): a wanted title, a title to
@@ -923,31 +923,6 @@ def saved(store) -> tuple[list[str], list[tuple[str, str]]]:
 def _around(text: str, m: re.Match, side: int = 50) -> str:
     a, b = max(0, m.start() - side), min(len(text), m.end() + side)
     return ("…" if a else "") + " ".join(text[a:b].split()) + ("…" if b < len(text) else "")
-
-
-def try_title(filters: dict, title: str) -> dict:
-    """One title through the title rules and the words to leave out (the title alone: on Today a posting's text is
-    checked too). {shown, why, rule: {list, index} | None}; why in plain words, quoting the title's own words."""
-    title = " ".join((title or "").split())
-    if not title:
-        raise ValueError("type a job title to try")
-    wanted = [p for p in filters.get("titles") or [] if isinstance(p, str)]
-    hit = next((i for i, p in enumerate(wanted) if titlematch.matches(p, title)), None)
-    if wanted and hit is None:
-        return {"shown": False, "why": "Left out: none of your job titles match it.", "rule": None}
-    for key, what in (("exclude_titles", "Leave out titles with"), ("exclude_text", "Leave out postings that mention")):
-        for i, p in enumerate(filters.get(key) or []):
-            if m := re.search(p, title, re.I):
-                said = " ".join(m.group(0).split()) or title
-                return {"shown": False, "why": f"Left out: it has “{said}” ({what}).",
-                        "rule": {"list": key, "index": i}}
-    if hit is None:
-        return {"shown": True, "why": "Shown: you haven't named any job titles, so every title passes.", "rule": None}
-    p = wanted[hit]
-    written = re.search(titlematch.exact(p), title, re.I)
-    why = (f"Shown: it has “{' '.join(written.group(0).split())}” (Job titles)." if written and written.group(0).strip()
-           else f"Shown: it has the words of “{view(p, 'titles')['text']}”, in another order (Job titles).")
-    return {"shown": True, "why": why, "rule": {"list": "titles", "index": hit}}
 
 
 def views(filters: dict) -> dict:

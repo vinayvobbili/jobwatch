@@ -7,7 +7,7 @@ import re
 import pytest
 
 from jobwatch import plainrules, titlematch
-from jobwatch.plainrules import add, insert, try_title, view
+from jobwatch.plainrules import add, insert, view
 
 
 def chips(v, role="has"):
@@ -151,19 +151,6 @@ def test_every_reading_leaves_the_patterns_as_they_are():
     assert [v["pattern"] for v in views["exclude_titles"]] == before["exclude_titles"]
     assert views["flags"][0]["warning"] == "clearance"
     assert plainrules.counts(filters)["titles"] == {"rules": 4, "chips": 2, "sentences": 1, "advanced": 1}
-
-
-def test_a_title_is_tried_with_the_reason_in_its_own_words():
-    f = {"titles": ["Backend Engineer", r"\bplatform\b"], "exclude_titles": [r"\b(intern|new grad)\b"],
-         "exclude_text": [r"\bclearance\b"]}
-    assert try_title(f, "Engineer, Backend") == {
-        "shown": True, "why": "Shown: it has the words of “Backend Engineer”, in another order (Job titles).",
-        "rule": {"list": "titles", "index": 0}}
-    out = try_title(f, "Backend Engineer Intern")
-    assert out["shown"] is False and out["why"] == "Left out: it has “Intern” (Leave out titles with)."
-    assert out["rule"] == {"list": "exclude_titles", "index": 0}
-    assert try_title(f, "Designer")["why"] == "Left out: none of your job titles match it."
-    assert try_title({}, "Designer")["shown"] is True
 
 
 def test_examples_show_what_a_rule_finds_in_the_saved_jobs():

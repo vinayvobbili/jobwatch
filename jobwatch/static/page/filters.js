@@ -89,6 +89,7 @@ function redrawFilterBar() {
 // A title or text filter list as words, for the dialog: the same chips and cards as the editors, without their controls.
 function patternView(kind) {
   const f = settings.filters || {};
+  if (kind === "titles") return titleRules(f.titles || [], (settings.rules || {}).titles, { labels: f.labels || {}, readonly: true }).el;
   return ruleList(kind, f[kind] || [], (settings.rules || {})[kind], { labels: f.labels || {}, readonly: true }).el;
 }
 const listView = items => h("div", { class: "fs-group" }, items.map(w => h("span", { class: "chip pw" }, w)));
@@ -150,7 +151,8 @@ function openFilters(which) {
     const head = h("div", { class: "fs-head" }, icon(ico, 16), h("h3", {}, title));
     if (editing !== group) {
       head.append(h("button", { class: "btn ghost fs-edit", type: "button", "aria-label": `Edit ${title.toLowerCase()}`,
-        onclick: () => { editing = group; draw(); const t = box.querySelector(`[data-part=${group}] textarea, [data-part=${group}] input`); if (t) t.focus(); } },
+        onclick: () => { editing = group; draw(); const t = box.querySelector(`[data-part=${group}] [data-list] > .rl-add input`) ||
+          box.querySelector(`[data-part=${group}] textarea, [data-part=${group}] input`); if (t) t.focus(); } },
         icon("pencil", 13), "Edit"));
       fill(card, head, rows(f).filter(Boolean).map(([k, v]) => h("div", { class: "fs-row" },
         k ? h("div", { class: "fs-k" }, k) : null, v)));

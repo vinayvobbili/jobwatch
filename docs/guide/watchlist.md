@@ -143,8 +143,14 @@ list to add them: they are matched exactly as typed (`C++`, `Sr.` and `(contract
 (`intern` leaves out Intern, not Internal Tools); end one with `…` (or `...`) to take its endings. A pattern that
 can't be put in words faithfully is shown as an advanced rule, by what it finds among your saved jobs, never by a guess
 at what it means; give it a name (`labels` above) so it reads well. **Advanced** under each list opens the patterns
-themselves, and **Try a job title** says whether a title would show and which rule decides it. A rule you don't
-edit is saved exactly as it was written. `jobwatch rules` prints the same reading in the terminal (`--counts` for
+themselves. A rule you don't edit is saved exactly as it was written.
+
+**The Job titles card.** Long title rules ("has engineer, one of these levels, one of these topics, but none of these
+30 words") read on one card: a sentence with the counts on top; **Try a job title**, where a title (or several pasted
+one per line) says Shown or Left out with its deciding words lit, the rule that lets it through, the word that hides
+it, or the rule that came closest and what it still needs; **Never show titles with**, the "but none of" words every
+rule has, shown once (taking one out, or adding one, changes every rule, with Undo); each rule folded to one line,
+named from its words until you name it, opening to its chips; and a box that finds a word among all the rules. `jobwatch rules` prints the same reading in the terminal (`--counts` for
 how each list reads, `--try "Senior Data Engineer"`, `--examples` for what each rule finds in your saved jobs).
 
 Relative paths are resolved from the watchlist's folder. State (which jobs you've seen, applied to or
