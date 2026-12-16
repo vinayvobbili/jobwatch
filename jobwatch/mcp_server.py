@@ -1421,7 +1421,8 @@ def set_round(
     try:
         fields = {"kind": kind, "day": day, "time": time, "length": length, "who": who, "mode": mode,
                   "outcome": outcome, "note": note, "final": final}
-        done = timeline.change(store, key, action, round_id, cfg=cfg, **{k: v for k, v in fields.items() if v is not None})
+        done = timeline.change(store, key, action, round_id, cfg=cfg,
+                               **{k: v for k, v in fields.items() if v is not None})
         job, rec = store.find(key)
         return {**timeline.payload(store, job, rec), **{k: v for k, v in done.items() if k.startswith("next_step")}}
     except (ValueError, KeyError) as e:

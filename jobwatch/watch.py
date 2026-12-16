@@ -1399,8 +1399,8 @@ def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict
                     record: dict | None = None) -> dict | None:
     """Why this job, on Today or not, has no fit score (see unscored_reasons; pass `reasons` when you have them
     already, and `record` (its record) to save a read); None when it has one. A job that's neither queued, an open
-    application nor on Today (an ended one, hidden by the filters) isn't scored in the background, and a closed one (closed_why) isn't
-    scored by anything automatic."""
+    application nor on Today (an ended one, hidden by the filters) isn't scored in the background, and a closed
+    one (closed_why) isn't scored by anything automatic."""
     if (why := (unscored_reasons(cfg, store) if reasons is None else reasons).get(job.key)) is not None:
         return why
     has_resume = bool(cfg.resume and cfg.resume.is_file())

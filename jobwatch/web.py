@@ -2850,9 +2850,10 @@ class App:
             except (ValueError, KeyError, TypeError) as e:
                 raise ApiError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
             job, rec = store.find(body.get("key") or "")
-            # next_step: the next step as it is now; next_step_offer: a line for it the page offers ("Update the next step too?")
+            # next_step: the next step as it is now; next_step_offer: a line the page offers ("Update the next step too?")
             return {**roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
-                    "next_step": rec.get("next_step") or "", **{k: v for k, v in done.items() if k == "next_step_offer"}}
+                    "next_step": rec.get("next_step") or "",
+                    **{k: v for k, v in done.items() if k == "next_step_offer"}}
         return self._with_store(run)
 
     def get_rounds_found(self, q) -> dict:

@@ -76,7 +76,7 @@ def test_queued_jobs_are_scored_first(resume_watchlist, scored):
     job, _ = store.find("greenhouse:acme:101")
     assert watch.unscored_reason(cfg, store, job)["code"] == "queued"
     store.set_status(["greenhouse:acme:101"], "applied")  # applied: still in the line, after the queued ones
-    assert [e.job.key for e in watch.unscored(cfg, store)][0] == "greenhouse:acme:101"
+    assert next(e.job.key for e in watch.unscored(cfg, store)) == "greenhouse:acme:101"
     store.set_status(["greenhouse:acme:101"], "rejected")  # ended: out of the line
     assert "greenhouse:acme:101" not in [e.job.key for e in watch.unscored(cfg, store)]
     assert watch.unscored_reason(cfg, store, job)["text"] == \
