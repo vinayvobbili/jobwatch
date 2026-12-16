@@ -9,6 +9,7 @@ import './logic.js';
 import './passive.js';
 import './read-posting.js';
 import './auto-read.js';
+import './grow-entries.js';
 import * as autoReader from './auto-reader.js';
 import { keepTyped } from './learn-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
@@ -139,6 +140,7 @@ async function handle(msg, tabId, sender) {
     case 'test': return { ...(await ping(msg.settings)) };
     case 'analyze': return analyze(tabId);
     case 'fill': return fill(tabId, msg.items);
+    case 'growEntries': return growEntries(tabId); // the one press the extension makes: Add Another under work experience
     case 'draft': return draft(tabId, msg.question, msg.words, msg.others, msg.facts);
     case 'draftReply': return draftReply(tabId, msg.followup);
     case 'openSource': return openSource(msg.cite); // a tag's "Your story" and the like (page.js)
@@ -285,6 +287,7 @@ async function analyze(tabId) {
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
     canTailor: !!ctx.can_tailor,
+    workCount: (ctx.work_history || []).length, // the roles on file: how many work experience entries the form is given
     kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
 }
@@ -375,6 +378,24 @@ async function fill(tabId, items) {
     for (const res of r.result) done.push({ ...res, id: `${frameId}:${res.id}` });
   }
   return { results: done };
+}
+
+/**
+ * Add Another for each role of the work history the form lacks, and fill each new entry (grow-entries.js), unless
+ * Settings turned it off. The only press the extension makes on a page (add-entry.js).
+ */
+async function growEntries(tabId) {
+  if ((await chrome.storage.local.get('addEntries')).addEntries === false) return { added: [], stopped: '', off: true };
+  return globalThis.JWGrow.grow({
+    read: () => analyze(tabId),
+    press: async (frameId) => {
+      const target = { tabId, frameIds: [frameId] };
+      await chrome.scripting.executeScript({ target, files: ['add-entry.js'] });
+      const [r] = await chrome.scripting.executeScript({ target, func: () => globalThis.JWAdd.press('work') });
+      return (r && r.result) || { ok: false, error: 'The page did not answer.' };
+    },
+    fill: async (items) => (await fill(tabId, items.map(({ id, kind, value, source }) => ({ id, kind, value, source })))).results,
+  });
 }
 
 async function fetchResume(url, tabId, general) {

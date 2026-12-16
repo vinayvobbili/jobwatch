@@ -151,6 +151,10 @@ model it asks, is set in jobwatch, not in the extension. The extension's authors
   Submit, and the copies of the resume and cover letter attached on the form, until the application is recorded; and
   the few lines that say what was recorded, which the side panel shows.
 
+**What it presses:** on an application form, only the page's own Add Another button under Work Experience, once for each
+role in your jobwatch profile that the form doesn't have yet (at most 10), after you press Fill and unless you turn it
+off in the options page. It never presses Save, Continue, Next, Back, Submit, Apply or Delete, and removes nothing.
+
 **What it doesn't do:** it never submits a form for you, has no analytics, no tracking, no advertising, no sale or
 transfer of data, and no reading of any other site (passive mode runs only on linkedin.com and indeed.com).
 

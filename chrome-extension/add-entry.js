@@ -1,0 +1,61 @@
+/**
+ * The one button the extension presses on a form: the page's own "Add Another" under a Work Experience entry, to open the
+ * next entry for a role in the profile's work history. Injected only for that press (background.js growEntries), after the
+ * person's Fill and unless Settings turned it off.
+ *
+ * What may be pressed is narrow on purpose: a visible <button> (never a link or a submit button) whose own name is Add,
+ * Add Another or Add More, and whose nearest heading above it names the work experience section. Anything that reads
+ * Save, Continue, Next, Submit, Back, Apply, Delete, Remove or Trash is refused by name first. One press at a time; it
+ * returns once the new entry's boxes are on the page (polled, with a limit), or says why not.
+ */
+globalThis.JWAdd = (() => {
+  const ADD = /^\+?\s*add(?: another| more| one)?\s*$/i;
+  const NEVER = /\b(save|continue|next|submit|back|apply|delete|remove|trash|cancel|finish|send|upload)\b/i;
+  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i };
+  const HEADINGS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+  const WAIT_MS = 6000;
+
+  const nameOf = (el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+  const shown = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const boxes = () => [...document.querySelectorAll('input:not([type=hidden]), textarea, select')].filter(shown);
+
+  /** The text of the last heading before `el` in the page. */
+  function headingAbove(el) {
+    let found = '';
+    for (const h of document.querySelectorAll(HEADINGS)) {
+      if (!(h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) || h.contains(el)) break;
+      found = (h.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+    return found;
+  }
+
+  /** Whether this very button may be pressed for `kind`: its name and kind, not where it is. */
+  function allowed(el, kind) {
+    if (!el.matches('button, [role="button"]') || el.matches('a, [type="submit"]') || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+    const name = nameOf(el);
+    return ADD.test(name) && !NEVER.test(name) && SECTIONS[kind] && SECTIONS[kind].test(headingAbove(el));
+  }
+
+  /** The add button of the section (the last one: a list ends with its own), or null. */
+  function find(kind) {
+    const all = [...document.querySelectorAll('button, [role="button"]')].filter((el) => shown(el) && allowed(el, kind));
+    return all[all.length - 1] || null;
+  }
+
+  /** Press it once and wait for new boxes: { ok, added } or { ok: false, error }. */
+  async function press(kind) {
+    const button = find(kind);
+    if (!button) return { ok: false, error: "The page shows no Add Another button under work experience." };
+    const before = new Set(boxes());
+    button.click();
+    const end = Date.now() + WAIT_MS;
+    while (Date.now() < end) {
+      const fresh = boxes().filter((n) => !before.has(n));
+      if (fresh.length) return { ok: true, added: fresh.length };
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return { ok: false, error: "Pressed Add Another, but no new boxes showed up." };
+  }
+
+  return { find, press, allowed };
+})();

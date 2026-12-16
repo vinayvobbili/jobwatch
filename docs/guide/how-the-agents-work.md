@@ -152,7 +152,7 @@ These are in code, so they hold when a prompt does not.
 
 ## Approval gates
 
-- **The extension never submits.** It does not click Submit or Next. Pay is held until you press **Put in form** (self-
+- **The extension never submits.** It presses only Add Another, to add Work Experience entries for the roles in your profile (a setting, on by default); never Save, Continue, Next or Submit. Pay is held until you press **Put in form** (self-
   identification can be too). A shaky match waits for **Use**. Required questions it left blank are listed for you.
 - **Applied needs proof.** `mark_job` with `applied` asks you through MCP elicitation: confirmation page seen, confirmation
   email seen, or not yet. "Not yet", declining or cancelling changes nothing. A client that cannot show forms gets the

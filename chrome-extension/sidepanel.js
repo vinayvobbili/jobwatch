@@ -1007,7 +1007,7 @@
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
       marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Suggested:' }),
         marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
-      h('div', { class: 'hint', textContent: 'jobwatch never presses the page\'s buttons: you do.' }),
+      h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; never Save, Continue or Submit.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
     document.querySelectorAll('#waiting .put').forEach((b, i) => { b.className = !toFill && !i ? 'go small put' : 'small put'; });
@@ -1076,6 +1076,7 @@
       h('div', { class: 'scroll' },
         h('section', { id: 'summary', class: 'summary', 'aria-live': 'polite' }),
         waitingCard(),
+        state.addedEntries ? JWEntries.card(state.addedEntries) : null,
         askCard(),
         h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
@@ -1623,9 +1624,28 @@
     const later = state.attachAfter;
     state.attachAfter = null;
     if (later) attachPressed(later);
+    if (!only) await addEntries(mine);
     // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
     const res = resumeItem();
     if (res && res.hold && !state.job && state.kitReady && state.res && !state.res.build) trackThenBuild();
+  }
+
+  /** After Fill: the page's Add Another for each role of the work history the form lacks, each new entry filled (the
+   * background does it, see grow-entries.js; Settings can turn it off). The form is read again so the rows show it. */
+  async function addEntries(mine) {
+    if (state !== mine || !mine.workCount || !mine.items.some((it) => it.entry)) return;
+    busy = true;
+    const go = $('fill');
+    const done = go ? busyButton(go, 'Adding entries...') : () => {};
+    const got = await send({ type: 'growEntries', tabId });
+    busy = false;
+    done('Fill');
+    if (state !== mine || !got.ok || got.off || !(got.added.length || got.stopped)) return;
+    if (got.added.length) await scan();
+    if (state) {
+      state.addedEntries = { added: got.added, stopped: got.stopped };
+      render();
+    }
   }
 
   // --- what was recorded -----------------------------------------------------------------------------

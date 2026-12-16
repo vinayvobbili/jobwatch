@@ -1,7 +1,8 @@
 /**
  * Content script, injected into every frame of the tab when the person clicks "Fill this application".
  * It reads the form (scan), puts values in it (fill), reads company and title off the page (info) and
- * watches for the person's own submit. It never clicks Submit, Next or any button that sends the form.
+ * watches for the person's own submit. It never clicks Submit, Next or any button that sends the form; the only
+ * press the extension makes is Add Another, from add-entry.js (injected for that press, not part of this script).
  *
  * The React fallbacks (reactProps and where it is used) follow job_app_filler's approach to Greenhouse's
  * boards; see THIRD_PARTY_NOTICES. Field names to expect on Greenhouse and Lever (candidate-location,

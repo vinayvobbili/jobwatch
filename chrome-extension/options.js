@@ -59,6 +59,11 @@ const learnTyped = document.getElementById('learn-typed');
 chrome.storage.local.get('learnTyped').then((s) => { learnTyped.checked = s.learnTyped !== false; }, () => {});
 learnTyped.addEventListener('change', () => chrome.storage.local.set({ learnTyped: learnTyped.checked }));
 
+// Add Another for work history entries after Fill: on unless turned off here (background.js growEntries reads it)
+const addEntries = document.getElementById('add-entries');
+chrome.storage.local.get('addEntries').then((s) => { addEntries.checked = s.addEntries !== false; }, () => {});
+addEntries.addEventListener('change', () => chrome.storage.local.set({ addEntries: addEntries.checked }));
+
 {
   const select = document.getElementById('width');
   const apply = (v) => (v === 'standard' ? root.removeAttribute('data-width') : root.setAttribute('data-width', v));

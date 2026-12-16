@@ -39,8 +39,13 @@ It fills only what is still empty. A field Simplify, Chrome or a password manage
 collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary
 self-identification questions) come from the applicant details in jobwatch's Settings, as a fallback for what is left.
 
-It never clicks Submit, Next or any button that sends the form. You press **Fill this application**, which reads the
-form and fills it in one go, check what the side panel points you to, and submit it yourself.
+It presses only Add Another, to add list entries; never Save, Continue, Next or Submit. You press **Fill this
+application**, which reads the form and fills it in one go, check what the side panel points you to, and submit it
+yourself. With a work history in your profile, Fill then presses the page's own **Add Another** under Work Experience
+once for each role the form lacks (at most 10 entries, one press per missing entry, each new entry filled from its role,
+an entry already there never touched) and the panel says "Added N entries" with each entry's row. Delete is never
+pressed: use the page's own trash icon to take one out. Turn it off in the options page ("After Fill, press the page's
+Add Another").
 
 ## Set it up
 
@@ -236,6 +241,9 @@ look.js             the System / Light / Dark theme (set on the options page) fo
                     whether Pip is shown (jobwatch's display.mascot)
 pip.js, pip.css     Pip, jobwatch's mascot: the page's own drawing, written by tools/make_pip.py (don't edit)
 options.*           the options page (server, token, theme and width)
+add-entry.js        injected for one press only: the page's Add Another under Work Experience (the only button the extension presses)
+grow-entries.js     after Fill: how many entries to add (one press per missing role, at most 10) and filling each new entry
+panel-entries.js    the panel's "Added N entries" card
 demo/               fixture forms imitating Greenhouse, Lever and Ashby, and a generic one
 tools/              make_icons.py (Pip as the toolbar icon), icon_sheet.py (the icons on a light and a dark toolbar),
                     make_pip.py, package.py (store zip), store_assets.py (store images), panel_states.py (the panel's
