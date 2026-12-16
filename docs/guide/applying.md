@@ -294,7 +294,8 @@ pbpaste | jobwatch add "Umbrella" "Staff Engineer" --text - --status queued     
 To only track a job, so it shows up in the digest and Today to judge later, add it with `--status new`: it
 goes in as a fresh find, the way a board fetch would, with no applied date. A job already tracked keeps its status.
 
-In the browser, press **Add a job** on the Today page. Many job sites (LinkedIn's "Apply on company
+In the browser, press **Add a job** on the Today page, then **Score it**: the job is saved and scored, and you
+queue or skip it from its card. Many job sites (LinkedIn's "Apply on company
 website", job-alert emails) link through to the company's own board: that link is the one to use.
 
 A job you already have from LinkedIn or Indeed, with the text their page showed, can be given the company's own

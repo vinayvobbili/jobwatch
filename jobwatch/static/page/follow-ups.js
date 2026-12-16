@@ -388,7 +388,7 @@ function trackFields(a, d) {
 // A job found somewhere else. A link to one job on a board jobwatch reads fills in the rest; for anything else
 // (LinkedIn, a company's own site) give the company and title, and paste the posting so it can be scored.
 // d: the Applications data (stages, today), or null to add a job to consider: scored first ("Score it", score-first.js),
-// or straight to the queue.
+// and decided on its card.
 function addForm(d) {
   const queued = !d;
   const url = h("input", { type: "text", placeholder: "https://…" });
@@ -398,8 +398,10 @@ function addForm(d) {
   const stage = queued ? null : stageSelect("applied", d.stages);
   const f = queued ? null : trackFields({ applied_at: d.today });
   const msg = h("span", { class: "small error" });
-  const add = h("button", { class: queued ? "btn" : "btn primary" }, queued ? "Add to the queue" : "Add");
-  const score = queued ? h("button", { class: "btn primary", title: "Save it and score it now, without queueing it: you decide after" },
+  // Today's form has one button, "Score it": the job is saved and scored, and Queue or Skip is decided on its card.
+  // The Applications form has one, "Add", with the stage chosen.
+  const add = queued ? null : h("button", { class: "btn primary" }, "Add");
+  const score = queued ? h("button", { class: "btn primary", title: "Save it and score it now: you decide whether to queue it after" },
     icon("gauge", 14), "Score it") : null;
   const save = async (button, status) => {
     const buttons = [score, add].filter(Boolean), idle = [...button.childNodes];
@@ -418,7 +420,7 @@ function addForm(d) {
         scoreFirst(r.key);
       } else {
         confetti(button, { count: 60, power: .8 });
-        said = `${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${read}`;
+        said = `🎉 Added ${r.company}: ${r.title}${read}`;
         stopDeciding(r.key);
       }
       toast(said);
@@ -433,7 +435,7 @@ function addForm(d) {
     }
   };
   if (score) score.onclick = () => save(score, "new");
-  add.onclick = () => save(add, queued ? "queued" : stage.value);
+  if (add) add.onclick = () => save(add, stage.value);
   const card = h("div", { class: "card" },
     h("h3", {}, queued ? "Add a job " : "Add an application ", h("span", { class: "hint" },
       queued ? "you found somewhere else (LinkedIn, a referral, a recruiter): score it, then decide whether to queue it"
@@ -444,7 +446,7 @@ function addForm(d) {
       stage ? h("div", {}, h("label", {}, "Stage"), stage) : null),
     h("label", {}, "The posting ", h("span", { class: "hint" }, "(optional)")), text,
     f ? f.el : null,
-    h("div", { class: "row actions" }, score, add, h("button", { class: "btn", onclick: () => card.remove() }, "Cancel"), msg));
+    h("div", { class: "row actions" }, score || add, h("button", { class: "btn", onclick: () => card.remove() }, "Cancel"), msg));
   setTimeout(() => url.focus(), 0);
   return card;
 }
