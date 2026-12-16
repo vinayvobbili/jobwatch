@@ -117,7 +117,8 @@ function atsFigures(r) {
   const real = [...(r.found || []), ...(r.missing || [])], musts = real.filter(m => m.kind === "must");
   return { found: r.found_n ?? (r.found || []).length, total: r.total ?? real.length,
     must: [musts.filter(m => (r.found || []).includes(m)).length, musts.length],
-    todo: (r.missing || []).filter(m => ["supported", "judged", "ask"].includes(m.sort) || !m.sort).length,
+    // a keyword your facts say in its own words is no open question: it is added by itself, or by one click
+    todo: (r.missing || []).filter(m => (["supported", "judged", "ask"].includes(m.sort) && !m.literal) || !m.sort).length,
     short: (r.hard || []).filter(x => x.status === "short").length };
 }
 function atsPanel(job, full = false) {
@@ -230,18 +231,29 @@ function atsPanel(job, full = false) {
     const parser = r.checks.length ? h("div", { class: "problems" }, r.checks.join("\n")) : null;
     if (r.score == null) return fill(out, stale, h("span", { class: "badge" }, "no keywords"), file, parser);
     if (!full) {
-      const counts = [[by("supported").length + by("judged").length, "your facts show"], [by("ask").length, "to ask you"],
+      const counts = [[(r.auto_added || []).length, "added from your facts"], [by("supported").length + by("judged").length, "your facts show"], [by("ask").length, "to ask you"],
         [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
       return fill(out, stale, file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null, parser);
     }
-    const sup = by("supported"), judged = by("judged"), asks = by("ask");
+    // same words in a fact: offered with Add all (added by itself when ats.auto_add is on); other words or a model's
+    // reading: one collapsed block that needs a glance; nothing behind it: the questions
+    const sup = by("supported").filter(m => m.literal), glance = [...by("supported").filter(m => !m.literal), ...by("judged")];
+    const judged = glance, asks = by("ask"), auto = r.auto_added || [];
+    const addAll = sup.length > 1 ? (() => {
+      const b = h("button", { class: "btn", type: "button", title: "Add every keyword in this group, each confirmed by the fact " +
+        "shown with it, and rebuild the PDF" }, icon("plus", 13), `Add all ${sup.length}`);
+      b.onclick = () => chooseAll(b, "add", sup.map(m => m.add), "Adding…");
+      return b;
+    })() : null;
     // a check kept from before facts were judged: judge them now (the dialog runs the check again), shown as it comes
     const judging = full && asks.length && !("facts_by" in r) && !r.older;
     const askHead = judging ? "Missing, and no fact uses its words: is it true of you?"
       : r.facts_by ? `Missing, and no fact shows it, in its words or others (as ${r.facts_by} read them): is it true of you?`
       : "Missing, and no fact uses its words: is it true of you?";
     fill(out, stale, h("div", { class: "ats-groups" }, figure(r), file, hard(r),
-      sup.length ? h("div", { class: "ats-group" }, h("h5", {}, "Missing, but your facts show it"), sup.map(supported)) : null,
+      auto.length ? atsAutoGroup(auto, { choose }) : null,
+      sup.length ? h("div", { class: "ats-group" }, h("div", { class: "ats-ghead" },
+        h("h5", {}, "Missing, but your facts say it in the same words"), addAll), sup.map(supported)) : null,
       judged.length ? atsJudgedGroup(judged, r.facts_by, { choose, chooseAll, ignoreBtn, ATS_KIND }) : null,
       asks.length ? h("div", { class: "ats-group" }, h("h5", {}, askHead,
         judging ? h("span", { class: "small" }, " ", busyNote("Checking your facts for these in other words…")) : null),

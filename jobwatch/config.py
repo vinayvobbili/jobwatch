@@ -874,6 +874,23 @@ def _knockouts(raw, path: Path) -> Knockouts:
     return Knockouts(location)
 
 
+ATS_AUTO_ADD = ("off", "facts")
+
+
+def _ats_auto_add(raw, path: Path) -> str:
+    """ats.auto_add in the watchlist: `facts` puts a keyword on a tailored resume by itself when one of your confirmed
+    facts says it in the same words (atsauto.py); `off` (the default) leaves every add to a click."""
+    if raw is None:
+        return "off"
+    if not isinstance(raw, dict) or set(raw) - {"auto_add"}:
+        raise ConfigError(f"{path}: ats looks like {{auto_add: facts}}, got {raw!r}")
+    value = raw.get("auto_add", "off")
+    value = "off" if value is False else "facts" if value is True else value
+    if value not in ATS_AUTO_ADD:
+        raise ConfigError(f"{path}: ats.auto_add must be one of {', '.join(ATS_AUTO_ADD)}, got {value!r}")
+    return value
+
+
 @dataclass(frozen=True)
 class Updates:
     """updates in the watchlist (see updatecheck.py). `check`: look at PyPI once a day for a newer jobwatch and show a
@@ -1280,6 +1297,7 @@ class Config:
     knockouts: Knockouts = field(default_factory=Knockouts)
     updates: Updates = field(default_factory=Updates)  # the once-a-day look at PyPI for a newer jobwatch
     autoread: AutoRead = field(default_factory=AutoRead)  # the extension reads postings by itself, slowly (off)
+    ats_auto_add: str = "off"  # ats.auto_add: facts puts keywords your facts say in the same words on a tailored resume
     follow_ups: str = "off"   # follow_ups: reminders puts each follow-up day in Apple Reminders (see reminders.py)
     speech: Speech = field(default_factory=Speech)
     state: Path = DEFAULT_STATE
@@ -1606,7 +1624,7 @@ SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "key
             "chat", "prep", "reply", "llm",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
-            "apply_next", "knockouts", "updates")
+            "apply_next", "knockouts", "updates", "ats")
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
@@ -2084,6 +2102,7 @@ def load(explicit: str | Path | None = None) -> Config:
         quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
         knockouts=_knockouts(raw.get("knockouts"), path), updates=_updates(raw.get("updates"), path),
         autoread=_autoread(raw.get("autoread"), path),
+        ats_auto_add=_ats_auto_add(raw.get("ats"), path),
         follow_ups=_follow_ups(raw.get("follow_ups"), path),
         speech=_speech(raw.get("speech"), path),
         state=_path(raw["state"], base) if raw.get("state") else DEFAULT_STATE,
@@ -2351,6 +2370,12 @@ scoring:
 # Optional: tailor a resume to a job from its card with resume-kit (https://github.com/vinayvobbili/resume-kit).
 # Its `resume` command is found on PATH; name it here when it isn't.
 # resume_kit: ~/tools/resume-kit/.venv/bin/resume
+
+# The ATS keyword check. auto_add: facts puts a keyword on a tailored resume by itself when one of your confirmed
+# facts says it in the same words (never one in other words, never one with a limit); each is listed in the check,
+# with an Undo. Default off: every add is a click.
+# ats:
+#   auto_add: facts
 
 # Expected pay from Levels.fyi (off unless levels is true). See docs/guide/watchlist.md in jobwatch's repo.
 # pay:

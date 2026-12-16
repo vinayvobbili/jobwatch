@@ -262,6 +262,10 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
         shown = {k: words[k] for k in WORDING_KEYS if k in words} | ({"version": name} if words else {})
         # the same bytes again (a review, a rebuild that changed nothing) keep their entry: say what they are now
         pkg.mark(kept, auto_draft=auto or None, wording=shown or None)
+    said_words: list[dict] = []
+    if write and not sent and not words.get("applied") and not (spill and not keep_good):
+        from . import atsauto
+        said_words = atsauto.run(cfg, store, job.key)  # keywords your facts say in the same words (atsauto.py)
     pages = re.search(r"(\d+) page\(s\)", done.stdout)
     notes = [line.strip() for line in done.stdout.splitlines()[1:] if line.strip()] + \
         ([done.stderr.strip()] if done.stderr.strip() else [])
@@ -272,6 +276,7 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
             "problems": [_trim(n, 300) for n in notes], "added": added,
+            "auto_added": [a["term"] for a in said_words],
             "wording": {**shown, **({"tried": words["tried"]} if words.get("tried") else {})} if words else None,
             "fitted": {k: fitted[k] for k in ("added", "removed", "full", "note") if k in fitted} or None}
 

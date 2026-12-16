@@ -36,6 +36,16 @@
   gap checks, resume coaching, story fit, closed-posting checks, form answers and the rest). Before, a reply like
   `"closed": "true"` or a list where text was asked for could slip through half-read; now it counts as no answer, and
   the pattern or the next model takes over. jobwatch now declares `pydantic` as a dependency.
+- New: **the ATS keyword check stops asking about keywords your facts already say.** With `ats: {auto_add: facts}`
+  in the watchlist, a keyword the posting asks for that one of your confirmed facts says in the same words (or that
+  you confirmed before) goes on the tailored resume by itself when it is built, through the same step as the Add
+  button, within the Key skills line's cap of 8. The keyword pass lists them in one collapsed block, "Added from your
+  facts (N)", with the fact behind each and an Undo (which keeps it off that job). Never added by themselves: a
+  keyword a fact shows only in other words or a model read into a fact, one with a limit (a personal project,
+  coursework), one past the cap. Those wait in one collapsed "Needs a glance (N)" block with Add all, and only a
+  keyword no fact backs stays a question. Off by default, because a public install should choose: with it off, the
+  keywords your facts say in the same words show with Add all instead of a click each. The "to decide" count and the
+  card's warning no longer count fact-backed keywords as open.
 
 - Fixed: **one application in progress at a company holds its other cards**, like one queued role does: they say
   "Hold off: you have 1 application in progress at …" with Snooze, instead of "Queue it". Before, it took two.

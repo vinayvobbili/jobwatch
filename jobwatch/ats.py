@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import atsai, atsjudge, atsterms, boilerplate, hardreqs, newerbuild, prep, prepare, tailor
+from . import atsai, atsauto, atsjudge, atsterms, boilerplate, hardreqs, newerbuild, prep, prepare, tailor
 from .autofill import resume_for
 from .config import Config
 from .learn import catalog
@@ -421,6 +421,8 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
             m["limit"] = limit
     if plans and not resume:
         _plans(cfg, store, job, missing)
+    for m in missing:  # the facts say it in its own words: nothing to judge (atsauto.py)
+        m["literal"] = atsauto.literal(m)
     result = {"key": job.key, "company": job.display_company, "title": job.title, "file": Path(path).name,
               "tailored": bool(kept), "given": bool(resume), "read_with": how, "chars": len(text.strip()),
               "newer_build": bool(took),
@@ -428,6 +430,7 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
               "score": round(100 * got / total) if total else None,
               "found_n": sum(r["found"] for r in real), "total": len(real),
               "covered_n": sum(m["sort"] in _SHOWN for m in missing), "facts_by": facts_by,
+              "auto_added": [] if resume else atsauto.listed(store, job.key, [r for r in real if r["found"]]),
               "found": [{k: r[k] for k in plain} for r in real if r["found"]], "missing": missing,
               "ignored": [{k: r[k] for k in plain} for r in rows if r.get("sort") == atsterms.IGNORED],
               "hard": hardreqs.for_job(cfg, posting, store.reading_of(job.key)),
@@ -490,6 +493,7 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
         said = row["evidence"][0]["text"] if row["sort"] == atsterms.JUDGED else ""
         did.update(term=row["add"], line=tailor.add_term(cfg, store, job.key, row["add"], near=ids[0] if ids else "",
                                                           said=said, backed_by=ids)["line"])
+        atsauto.allow(store, job.key, row["add"])
     elif action == "confirm":
         if len(said.split()) < 3:
             raise ValueError(f"say where and how {term} is true of you, in a few words of your own: only your words "
@@ -497,6 +501,7 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
         did["line"] = tailor.add_term(cfg, store, job.key, term, said=said)["line"]
     elif action == "remove":
         tailor.remove_term(cfg, store, job.key, term)
+        did["undone"] = atsauto.undo(store, job.key, term)  # one added by itself stays off
     elif action in ("ignore", "gap"):
         atsterms.remember(store, job.key, term, atsterms.IGNORED if action == "ignore" else atsterms.GAP)
     else:
@@ -581,6 +586,11 @@ def render(r: dict) -> str:
         out += [f"  {mark[h['status']]} {h['what']}: asks {h['asks']}; you: {h['you']}" for h in r["hard"]]
     label = {"must": "asked for", "nice": "nice to have", "mentioned": "mentioned"}
     sorts = {s: [m for m in r["missing"] if m.get("sort", atsterms.ASK) == s] for s in atsterms.SORTS}
+    if r.get("auto_added"):
+        out += ["", f"Added from your facts ({len(r['auto_added'])}; take one off: `jobwatch ats KEY --remove TERM`):"]
+        for a in r["auto_added"]:
+            out.append(f"  {a['term']}")
+            out += [f"      {e['how']}: {e['where'] + ': ' if e['where'] else ''}{e['text']}" for e in a["evidence"]]
     if sorts[atsterms.SUPPORTED]:
         out += ["", "Missing, but your facts show it (add it: `jobwatch ats KEY --add TERM`):"]
         for m in sorts[atsterms.SUPPORTED]:

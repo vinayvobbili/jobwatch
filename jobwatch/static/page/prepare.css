@@ -181,6 +181,9 @@
 .ats-ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .ats-ghead h5 { margin: 0; }
 .ats-judged .ats-ev q { font-style: italic; }
+.ats-auto > summary, .ats-glance > summary { cursor: pointer; padding: 6px 0; font-size: 13.5px; }
+.ats-auto[open] > summary, .ats-glance[open] > summary { margin-bottom: 6px; }
+.ats-glance .ats-ghead { justify-content: flex-end; }
 .ats-plan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
 .ats-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ats-acts input { flex: 1 1 320px; min-width: 220px; margin: 0; }
