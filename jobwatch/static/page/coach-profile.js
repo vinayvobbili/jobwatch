@@ -10,11 +10,13 @@ async function renderCoachProfile(ctx, head, nav) {
   let skills = memo.get("/api/skills")?.data || null, drawn = null;
   const draw = d => { drawn = d; drawCoachProfile(d, skills, head, nav); };
   // the skills come after, from their own call (slower: it reads every matching job); the checklist doesn't wait
+  // (the checklist as it stands now: a tick made before the skills land is saved in memo, which `drawn` doesn't see)
+  const latest = () => memo.get("/api/coaching/profile")?.data || drawn;
   const more = skills ? null : ctx.get("/api/skills").then(s => {
     skills = s;
     memo.set("/api/skills", { data: s, json: JSON.stringify(s) });
-    if (drawn && ctx.live() && coachView.section === "profile") drawCoachProfile(drawn, skills, head, nav);
-  }, e => { if (!isAbort(e)) skills = { failed: true }; if (drawn && ctx.live()) drawCoachProfile(drawn, skills, head, nav); });
+    if (drawn && ctx.live() && coachView.section === "profile") drawCoachProfile(latest(), skills, head, nav);
+  }, e => { if (!isAbort(e)) skills = { failed: true }; if (drawn && ctx.live()) drawCoachProfile(latest(), skills, head, nav); });
   await dataTab(ctx, "/api/coaching/profile", { what: "your profile checklist", kind: "coaching-profile", head, bar: nav,
     skeleton, draw });
   await more;
