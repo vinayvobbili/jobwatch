@@ -109,8 +109,16 @@ in a hidden frame). The site's own scripts can read a field as soon as it is fil
 suggested answer reaches the page before you check it; the form is sent only when you press its Submit button.
 
 **What it never reads:** password, passcode and one-time-code fields, security answers, social security, national ID,
-passport and driver's license numbers, and bank account and payment card numbers, told by the field's type, autocomplete or label. Their values are not read, sent,
+passport and driver's license numbers, bank account and payment card numbers, and dates of birth, told by the field's type, autocomplete or label. Their values are not read, sent,
 stored or filled.
+
+**What you type by hand:** when you type or choose an answer yourself in a field of a form the panel is open on (the
+browser's own change to a box, not the extension's fills), the extension sends that question and your answer, a moment
+after your last change, to your own jobwatch, which keeps it with that application so the next form's same question can
+be offered from it. It is not a record of keystrokes: only the box's value after you finish with it, and never a
+password, a private number, a date of birth, a voluntary self-identification question, a file, a cover letter or a tick
+box. It goes nowhere else and to no model. **Remember what I type by hand** in the extension's Settings (on by default)
+turns it off; then only the form as it stands when you press Submit is kept.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or
 `localhost`). The extension sends it the page's address, the text of a question you ask it to draft together with your
@@ -127,8 +135,8 @@ that figure, and with Self-identification ticked those answers, are not written 
 jobwatch's model runs on your computer, so nothing leaves it, this happens without asking. Each answer jobwatch
 drafts is put into that empty field on the form and marked there for you to check; it is not submitted), and, when you press the form's Submit (or its
 Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your
-contact details and a pay figure included; never the voluntary self-identification questions, a password or a private
-number), which jobwatch keeps in that job's application package; once the page shows it went through, also the
+contact details and a pay figure included; never the voluntary self-identification questions, a password, a private
+number or a date of birth), which jobwatch keeps in that job's application package; once the page shows it went through, also the
 company and job title, a cover letter you typed or pasted into the form, and a copy of the resume and cover letter
 files attached on it (no other file is read: not a photo or a transcript), so the application is recorded with what
 was sent; and the job cards of a list you import; and, when you press Draft reply, the text of the open LinkedIn conversation and the other person's name; and, when you press Fill this application, ATS check or Cover letter, the company and job title the page shows (so jobwatch can tell which of your jobs the page is). What jobwatch does with a draft request, such as which language
@@ -136,8 +144,8 @@ model it asks, is set in jobwatch, not in the extension. The extension's authors
 
 **What it stores:**
 - **In Chrome, on this computer:** the server address and token you enter in the options page; the number of pages
-  and the passive-mode choice you set in the panel; the automatic-drafting, theme, text size and **Wait for my click**
-  choices; the essay answers drafted or typed in
+  and the passive-mode choice you set in the panel; the automatic-drafting, remember-what-I-type, theme, text size and
+  **Wait for my click** choices; the essay answers drafted or typed in
   the panel (until the browser closes, so a rescan keeps them); and the job cards passive mode noted, until you import them.
 - **In the browser's session memory, until you close the tab or the browser:** the answers captured when you press
   Submit, and the copies of the resume and cover letter attached on the form, until the application is recorded; and

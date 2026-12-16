@@ -294,6 +294,23 @@ for it (here or to `/ext/submitted`) only update the questions they ask: the res
 job's status is **not** changed: only a confirmation page
 (`/ext/submitted`) records an application. A page jobwatch doesn't know gets `{"saved": false, "why": "…"}`.
 
+### `POST /ext/learn`
+
+Sent a moment after the person types or chooses an answer by hand into a field of the form (learn.js: a change the
+browser made, not the extension's own fill), unless Settings > "Remember what I type by hand" is off. Only those
+fields, so unlike `/ext/answers` the answers are **merged** into the job's package by question and nothing else in it
+is touched.
+
+```json
+{"url": "<the page's address>", "answers": [{"question": "Notice period?", "answer": "Two weeks."}]}
+```
+
+→ `{"saved": true, "key": "ashby:initech/4f1c…", "count": 1}`. An empty `answer` (a box the person cleared) takes that
+question out of the package. The job's status is not changed. A page jobwatch doesn't know gets `{"saved": false,
+"why": "…"}` (the whole form is kept at Submit). A password, passcode, social security, national ID, passport,
+driver's license, bank account or card number, security answer or date of birth is never kept
+(`secretfields.py`). The values are never sent to a model.
+
 ### `POST /ext/submitted`
 
 Sent after the person submits the form.

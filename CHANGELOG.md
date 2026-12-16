@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **the extension learns from what you type by hand.** An answer you type or choose yourself in a field the
+  extension left to you (or changed after it filled it) is kept with that application a moment later, without waiting
+  for Submit, and found by the next form's same question like any past answer (`POST /ext/learn`; Settings >
+  "Remember what I type by hand", on by default). A date of birth joins the fields that are never read, kept or
+  offered (passwords, codes, security answers, social security, national ID, passport, driver's license, bank and
+  card numbers); one an earlier version saved is masked until `jobwatch secret-answers --remove`.
+
 - New: **a friendlier first look**. An empty Queue now shows job cards sliding into a tray, the "Nothing to watch yet"
   card shows job boards under a magnifying glass, and the first job you queue gets a short cheer from Pip. They hold
   still with reduced motion and go away with the mascot setting.

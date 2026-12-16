@@ -125,6 +125,7 @@ class State:
         self.cover_delay = 0.0  # /ext/cover: seconds to take before answering, to see the panel's working view
         self.submitted: list[dict] = []
         self.answers: list[dict] = []  # /ext/answers: a snapshot per Submit press
+        self.typed: list[dict] = []  # /ext/learn: the answers typed by hand, per send
         self.drafts: list[dict] = []
         self.draft_delay = 0.0  # /ext/draft: seconds to take before answering, to see the panel's busy button
         self.draft_error = ""  # /ext/draft: answer with this error (HTTP 503) instead of a draft
@@ -369,6 +370,9 @@ def _handler(state: State):
                 state.answers.append(body)
                 self._json(200, {"saved": True, "key": "ashby:initech/4f1c", "status": "queued",
                                  "count": len(body.get("answers", []))})
+            elif self.path == "/ext/learn":
+                state.typed.append(body)
+                self._json(200, {"saved": True, "key": "ashby:initech/4f1c", "count": len(body.get("answers", []))})
             elif self.path == "/ext/submitted":
                 state.submitted.append(body)
                 resume = next((f["name"] for f in body.get("files", []) if f["kind"] == "resume"), "")

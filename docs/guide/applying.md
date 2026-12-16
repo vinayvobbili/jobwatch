@@ -542,7 +542,14 @@ you already use: let Simplify, Chrome's autofill or your password manager fill y
 then the extension fills the rest from what `jobwatch ui` knows:
 
 - **Answers you gave before.** A question asked on an earlier form ("Notice period?", "Why are you leaving?")
-  gets the answer you sent then, with the question it came from beside it.
+  gets the answer you sent then, with the question it came from beside it. They come from what you submit, and also
+  from what you type or choose yourself in a field the extension left to you: a moment after you leave the box,
+  jobwatch keeps it with that application (Settings > **Remember what I type by hand**, on by default, turns it
+  off). The old question must read almost the same for a past answer to be filled; an essay is only shown, and your
+  name, email, phone and address come back only to the very same question. Never kept: passwords, passcodes and
+  one-time codes, security answers, social security, national ID, passport, driver's license, bank account and
+  card numbers, dates of birth, and the voluntary self-identification questions. It stays on your computer and goes
+  to no model.
 - **Drafted answers.** A new question can be drafted by your chat model from your resume, your stories, the
   posting and up to three of your earlier answers to related questions (never pay, work authorization,
   self-identification, consent or background ones). Earlier answers count for less than your resume and stories,

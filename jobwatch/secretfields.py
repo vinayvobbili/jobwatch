@@ -1,6 +1,6 @@
 """Form fields whose value jobwatch never keeps, offers back or prints: passwords, passcodes and one-time codes,
-security answers, social security, national ID, passport and driver's license numbers, and bank account and payment
-card numbers.
+security answers, social security, national ID, passport and driver's license numbers, bank account and payment
+card numbers, and dates of birth.
 
 A field is told by its input type, its autocomplete or its label. The extension reads none of them (isSecretField in
 chrome-extension/logic.js holds the same rules; tests/test_secret_fields.py holds the two to the same answers), what
@@ -30,6 +30,8 @@ _TERMS = re.compile("|".join((
     r"\b(?:bank|checking|savings) account (?:number|no)\b", r"\brouting (?:number|no)\b", r"\biban\b",
     r"\b(?:credit|debit|payment) card (?:number|no|details|info\w*)\b", r"\bcard number\b",
     r"\bcvv2?\b", r"\bcvc2?\b", r"\bcard (?:security|verification)\b", r"\bcard expir\w*",
+    r"\bdate of birth\b", r"\bbirth ?dates?\b", r"\bbirthday\b", r"\bdob\b", r"\b(?:year|month|day) of birth\b",
+    r"\bbirth (?:year|month|day)\b",
 )))
 
 # words that make a label a question about passwords and the like (a security role asks many), not a field for one
@@ -43,7 +45,7 @@ _ASKS = re.compile(r"^(?:(?:new|current|old|confirm|verify|create|choose|set|ent
 
 # in a field's name or id, where the label says nothing
 _HINT = re.compile(r"\b(?:pass ?word\d*|passwd|pwd|pass ?code|ssn|social security|otp|one time code|cvv2?|cvc2?|"
-                   r"card ?number|cc ?number)\b")
+                   r"card ?number|cc ?number|dob|birth ?date|date of birth|bday)\b")
 
 _AUTOCOMPLETE = {"current-password", "new-password", "one-time-code"}
 
@@ -57,7 +59,7 @@ def is_secret(label: str, kind: str = "", autocomplete: str = "", hint: str = ""
     """Whether a field with this label, input type, autocomplete and name or id (hint) holds a value never kept."""
     if str(kind or "").lower() == "password":
         return True
-    if any(t in _AUTOCOMPLETE or t.startswith("cc-") for t in str(autocomplete or "").lower().split()):
+    if any(t in _AUTOCOMPLETE or t.startswith(("cc-", "bday")) for t in str(autocomplete or "").lower().split()):
         return True
     text = _normal(label)
     if _ABOUT.search(text):

@@ -8,6 +8,15 @@ The extension does what those tools don't, because it works with your jobwatch:
   On a new form, the extension finds the question that reads most like each one, shows you which earlier question it
   matched (and the company and date), and puts the answer in a box you can edit. Notice period, why this kind of
   role, a time you handled an incident: write it once.
+- **It learns from what you type.** An answer you type or choose yourself in a field the extension left to you (a
+  **Need you** or **Not found** row), or change after it filled one, is kept in your jobwatch with that application a
+  moment later, without waiting for Submit, and offered on the next form like any past answer: **Sure** only when the
+  old question reads almost the same, an essay shown to start from and never filled, and your name, email, phone and
+  address only to the very same question. Clearing a box takes its answer out again. Never kept: passwords, passcodes
+  and one-time codes, security answers, social security, national ID, passport and driver's license numbers, bank
+  account and card numbers, dates of birth, the voluntary self-identification questions, a cover letter, a file or
+  a lone tick box. It goes only to your own jobwatch, to no model, and Settings > **Remember what I type by hand**
+  (on by default) turns it off. A job jobwatch doesn't track yet keeps nothing until Submit.
 - **It drafts the new ones.** A question nothing matches gets a **Draft with jobwatch** button. The draft comes from
   your resume, your stories, the posting and a few of your earlier answers to related questions (never pay, work
   authorization, self-identification, consent or background ones; another company's name never carries over). It goes

@@ -1,6 +1,6 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-12-12
+> Last Updated: 2026-12-15
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.15.1**, approved and live 2026-12-06)
@@ -56,6 +56,7 @@ How it works
 • The Resume/CV card attaches the resume tailored for that job, or has your jobwatch build one and attaches it when ready (one labeled Auto draft waits for you), and shows its keyword score and resume score before you apply. Open it to read it, swap it or remove it.
 • Read the form and submit it yourself. The extension never clicks Submit, Next or any button that sends the form.
 • When you press the form's own Submit, jobwatch keeps the answers as they stood (your edits included) in that job's application package, and the panel says so. That alone never marks the job applied: only a confirmation page does. Your jobwatch then records the application with the resume and cover letter you attached, and the panel says what was recorded. Your answers are kept for the next form and for interview prep.
+• An answer you type or choose yourself in a field the extension left to you is kept with the application a moment after you leave the box, so the next form's same question is offered from it. It goes only to your own jobwatch, never a password, a private number, a date of birth or a self-identification question, and Settings > "Remember what I type by hand" (on by default) turns it off.
 • On a LinkedIn job, press Open the company's posting and the extension presses LinkedIn's Apply button for you, so the company's own page opens. jobwatch reads the posting there. On a company page it can't read, press Save this posting to jobwatch.
 • On a LinkedIn, Indeed, Ladders or MyGreenhouse list of jobs, press Read the jobs on this list to send the list's job cards to your jobwatch. While you browse LinkedIn and Indeed, the job cards you see are also noted on your computer (not on Ladders or MyGreenhouse), and nothing leaves it until you press Import. A checkbox in the side panel turns this off.
 • On MyGreenhouse's Applications page, the same button sends your applications (job title, company, status and how long ago you applied) to your jobwatch, which shows which ones it is missing or has under another status. Adding the missing ones to jobwatch as applied is a separate button you press.
@@ -272,6 +273,7 @@ Added 2026-12-12 while 0.15.3 is in review; the manifest is already 0.16.0. No n
 
 • A job list can be read up to 30 pages deep (was 10): set "Pages to read" in the side panel's list options (4 by default). The progress line says "Read page 7 of 25". Reading stays paced like a person, about a minute a page, and still stops at a security check.
 • The ATS check's "to decide on" count includes the missing keywords your resume facts show in other words, as jobwatch's keyword pass now finds them.
+• New: an answer you type or choose by hand in a field the extension left to you is kept with the application a moment after you leave the box (new local call `POST /ext/learn`), so the next form's same question is offered from it; Settings > "Remember what I type by hand", on by default, turns it off. A date of birth joins the fields never read (passwords, codes, security answers, social security, national ID, passport, driver's license, bank and card numbers). One new content script file (`learn.js`, injected with `page.js`) but no new permission, host permission, content script match or data type; the listing's detailed description, the "User activity" row of the data table and the privacy policy ("What you type by hand") change.
 
 ### What's new (0.15.3)
 
@@ -628,7 +630,7 @@ Tick **Personally identifiable information**, **Health information**, **Personal
 | Personal communications | Yes (Draft reply) | No (only to the user's own jobwatch; jobwatch's own setting, off by default, can send it to a cloud model, and the panel says so) | Only when the user presses Draft reply: the other person's name and the text and times of the messages in the one open LinkedIn conversation, given to the local jobwatch to write a draft reply. Not kept by the extension. | No |
 | Location | No | | The city and state in the user's details are an address for the form, not the device's location. | |
 | Web history | No | | Only the active tab's address, and the address of the one tab LinkedIn's Apply button opens, are used, only to give to the user's own jobwatch; nothing is kept as a history. | |
-| User activity | No | | No clicks, keystrokes or mouse movement are recorded. After a scan it only notices which questions the user has answered (to update the panel's list) and that the user pressed Submit (or Enter), so it can send the answers as they stood to jobwatch. | |
+| User activity | No | | No clicks, keystrokes or mouse movement are recorded. After a scan it only notices which questions the user has answered (to update the panel's list), that the user pressed Submit (or Enter), so it can send the answers as they stood to jobwatch, and which boxes the user changed by hand (the box's value once the user leaves it, never a password, a private number or a date of birth), so jobwatch can offer that answer on the next form; a setting turns the last one off. | |
 | Website content | Yes | No (only to the user's own jobwatch) | Reads the form's questions, answer options, current values, the page address, and the company and job title shown on the page; on LinkedIn, Indeed, Ladders and MyGreenhouse lists, the job cards, and on MyGreenhouse's Applications page each application's card (title, company, status, how long ago); with Save this posting to jobwatch, the job text a company's page shows; with Read posting, a job page's description, title and company, and on LinkedIn the pay and posted age shown above it. Sent to the local jobwatch to find earlier answers, draft an answer, import jobs, keep the answers when the user presses Submit (or Next or Continue on a form in steps), and record the application, with a cover letter typed into the form and the resume and cover letter files attached on it (no other file is read). With ATS check and Cover letter the page's company and job title go to the local jobwatch to tell which job it is. | No |
 
 ### Data Use Certification

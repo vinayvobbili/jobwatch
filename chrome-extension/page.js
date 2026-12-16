@@ -706,6 +706,7 @@
     const seen = new Set();
     const add = (f, reg) => {
       f.id = `f${++counter}`;
+      Object.defineProperty(f, 'els', { value: reg.els }); // not enumerable: a field is sent as a message, an element can't be
       reg.kind = f.kind;
       into.set(f.id, reg);
       fields.push(f);
@@ -1566,6 +1567,12 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       .some((n) => visible(n) && (n.getAttribute('aria-invalid') === 'true' || textOf(n).length > 0));
   }
 
+  /** A question as it is kept: a job's own box says which job ("Work experience 2: Company"). */
+  function nameOf(f, question) {
+    const job = JW.workEntry(f.sections, f.hint);
+    return job && JW.workKey(question, f.hint) ? `Work experience ${job.n}: ${question}` : question;
+  }
+
   /** The form as it is being sent: { pairs: every answered question (never a password or private number, nor the
    * voluntary ones), cover: a cover letter typed or pasted into it, missing: the required questions still empty }. */
   function sending() {
@@ -1575,8 +1582,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       const question = f.question || clean(f.hint);
       if (!question || JW.isVoluntary(f)) continue;
       if (JW.sentKind(f)) boxes.push(JW.sentKind(f));
-      const job = JW.workEntry(f.sections, f.hint);
-      const named = job && JW.workKey(question, f.hint) ? `Work experience ${job.n}: ${question}` : question;
+      const named = nameOf(f, question);
       asked.push(named);
       const answered = ['checkbox', 'text', 'textarea', 'radio', 'checkboxes', 'buttons'].includes(f.kind) ? !!f.current.trim() : f.filled;
       if (!answered) {
@@ -1708,5 +1714,5 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     if (b) b.click();
     return !!b;
   };
-  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, aiNotice, readPosting, alive, standDown, reveal, unmark, suggested, tags, pressTag };
+  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, aiNotice, readPosting, alive, standDown, nameOf, reveal, unmark, suggested, tags, pressTag };
 })();

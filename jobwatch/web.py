@@ -141,6 +141,7 @@ from . import (
     tailor,
     timeline,
     travel,
+    typed,
     uilog,
     updatecheck,
     videos,
@@ -1591,6 +1592,15 @@ class App:
         def run(cfg, store):
             try:
                 return autofill.keep_answers(store, body)
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
+    def ext_learn(self, body) -> dict:
+        """Answers typed by hand into fields the extension left, merged into the job's package (see typed.py)."""
+        def run(cfg, store):
+            try:
+                return typed.keep_typed(store, body)
             except ValueError as e:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
@@ -4831,7 +4841,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
-                                                       "/ext/resume-score", "/ext/cover-pdf"):
+                                                       "/ext/resume-score", "/ext/cover-pdf", "/ext/learn"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -4843,7 +4853,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/read-report": app.ext_read_report,
                             "/ext/add-applications": app.ext_add_applications,
                             "/ext/resume-score": app.ext_resume_score,
-                            "/ext/cover-pdf": app.ext_cover_pdf}[url.path](body)
+                            "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
                 if call:

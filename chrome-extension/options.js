@@ -54,6 +54,11 @@ const autoDraft = document.getElementById('auto-draft');
 chrome.storage.local.get('autoDraft').then((s) => { autoDraft.checked = s.autoDraft === true; }, () => {});
 autoDraft.addEventListener('change', () => chrome.storage.local.set({ autoDraft: autoDraft.checked }));
 
+// Remembering what is typed by hand (learn.js): on until unticked here (the service worker reads it)
+const learnTyped = document.getElementById('learn-typed');
+chrome.storage.local.get('learnTyped').then((s) => { learnTyped.checked = s.learnTyped !== false; }, () => {});
+learnTyped.addEventListener('change', () => chrome.storage.local.set({ learnTyped: learnTyped.checked }));
+
 {
   const select = document.getElementById('width');
   const apply = (v) => (v === 'standard' ? root.removeAttribute('data-width') : root.setAttribute('data-width', v));

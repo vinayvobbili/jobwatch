@@ -10,6 +10,7 @@ import './passive.js';
 import './read-posting.js';
 import './auto-read.js';
 import * as autoReader from './auto-reader.js';
+import { keepTyped } from './learn-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
 
 const JW = globalThis.JW;
@@ -168,6 +169,7 @@ async function handle(msg, tabId, sender) {
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
     case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
+    case 'typed': return sender.tab ? keepTyped(msg, sender) : {}; // from a form's page (learn.js), nowhere else
     case 'looksSubmitted':
     case 'markSubmitted': return record(tabId); // the panel's "Mark as applied" (panel-unsure.js)
     case 'formChanged': // for the side panel, which hears these straight from the content script
@@ -186,8 +188,8 @@ class Expected extends Error {
 async function open(tabId) {
   const t = { tabId, allFrames: true };
   try {
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
-    await chrome.scripting.executeScript({ target: t, func: () => globalThis.JWPage && globalThis.JWPage.watch() });
+    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js', 'learn.js'] });
+    await chrome.scripting.executeScript({ target: t, func: () => { if (globalThis.JWPage) { globalThis.JWPage.watch(); if (globalThis.JWLearn) globalThis.JWLearn.start(); } } });
   } catch {
     throw new Expected("This page can't be filled. Open the application form, click the jobwatch icon on that tab, and try again.");
   }
