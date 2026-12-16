@@ -9,7 +9,7 @@ Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmp
 permission, host permission, content script or data type. 0.15.2 was a build on branch `ext-0.15.2` (0.15.1 plus two
 security fixes, which 0.15.3 carries) and was never submitted, so the number is not used again.
 
-**Next: 0.16.0** (`dist/jobwatch-extension-0.16.0.zip`, built with `tools/package.py`): the jobwatch 0.16.0 release
+**Next: 0.16.0** (`dist/jobwatch-extension-0.17.0.zip`, built with `tools/package.py`): the jobwatch 0.16.0 release
 moved the manifest to 0.16.0. Nothing is submitted at that number yet; the paste blocks below are unchanged from 0.15.3
 until a change to the extension needs new ones.
 
@@ -154,7 +154,7 @@ lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation 
 card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
 up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.16.0
+## Paste blocks for 0.17.0
 
 The blocks for 0.16.0 are the ones 0.15.3 was submitted with: the manifest moved with the jobwatch release, nothing else.
 

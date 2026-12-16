@@ -4,7 +4,7 @@
     "jobwatch": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "jobwatch==0.16.0", "jobwatch-mcp"]
+      "args": ["--from", "jobwatch==0.17.0", "jobwatch-mcp"]
     }
   }
 }
