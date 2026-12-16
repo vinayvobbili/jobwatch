@@ -13,12 +13,12 @@ nothing passes, the general wording stays and the Prepare dialog asks you to app
 
 from __future__ import annotations
 
-import json
 import os
-import re
 import time
 
-from . import agytext, chat, promptbook, resumechain, writer
+from pydantic import BaseModel, StrictStr
+
+from . import agytext, chat, modeljson, promptbook, resumechain, writer
 from .config import Config, fallback_entry
 from .store import Store
 
@@ -64,14 +64,15 @@ def chain(cfg: Config) -> list[str]:
     return [e for e in entries if fallback_entry(e)[0] in ("agy", "local")]
 
 
+class _Wording(BaseModel):
+    headline: StrictStr
+    summary: StrictStr
+
+
 def _parse(text: str) -> dict | None:
-    m = re.search(r"\{.*\}", text or "", re.S)
-    try:
-        got = json.loads(m.group(0)) if m else None
-    except ValueError:
-        return None
-    if isinstance(got, dict) and str(got.get("headline") or "").strip() and str(got.get("summary") or "").strip():
-        return {"headline": str(got["headline"]).strip(), "summary": str(got["summary"]).strip()}
+    got = modeljson.read(text, _Wording)
+    if got and got.headline.strip() and got.summary.strip():
+        return {"headline": got.headline.strip(), "summary": got.summary.strip()}
     return None
 
 

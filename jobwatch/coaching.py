@@ -26,9 +26,11 @@ from importlib import resources
 from pathlib import Path
 
 import yaml
+from pydantic import BaseModel, StrictBool, StrictInt
 
-from . import ats, chat, learn, promptbook, resumescore
+from . import ats, chat, learn, modeljson, promptbook, resumescore
 from .config import Config
+from .modeljson import Kept, Text
 from .store import Store
 
 FOLDER = "coaching"
@@ -176,28 +178,34 @@ def ask(cfg: Config, resume: str, items: list[str]) -> tuple[str, str]:
         raise NoModel(f"{type(e).__name__}: {e}") from None
 
 
+class _Bullet(BaseModel):
+    n: StrictInt
+    impact: StrictBool
+    fix: Text = ""
+
+
+class _Reading(BaseModel):
+    bullets: Kept(_Bullet) = []
+    recent_first: StrictBool | None = None
+    first_role: Text = ""
+
+
 def parse(reply: str, count: int) -> dict | None:
     """{impact: [bool per bullet], fix: [str per bullet], recent_first, first_role} from a reply; None when it holds no
     usable JSON or judges none of the bullets."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        raw = json.loads(m.group(0)) if m else None
-    except ValueError:
-        return None
-    if not isinstance(raw, dict):
+    raw = modeljson.read(reply, _Reading)
+    if raw is None:
         return None
     impact: list[bool | None] = [None] * count
     fix = [""] * count
-    for item in raw.get("bullets") if isinstance(raw.get("bullets"), list) else []:
-        n = item.get("n") if isinstance(item, dict) else None
-        if isinstance(n, int) and 1 <= n <= count and isinstance(item.get("impact"), bool):
-            impact[n - 1] = item["impact"]
-            fix[n - 1] = "" if item["impact"] else " ".join(str(item.get("fix") or "").split())[:240]
+    for item in raw.bullets:
+        if 1 <= item.n <= count:
+            impact[item.n - 1] = item.impact
+            fix[item.n - 1] = "" if item.impact else " ".join(item.fix.split())[:240]
     if count and all(v is None for v in impact):
         return None
-    recent = raw.get("recent_first")
-    return {"impact": impact, "fix": fix, "recent_first": recent if isinstance(recent, bool) else None,
-            "first_role": " ".join(str(raw.get("first_role") or "").split())[:120]}
+    return {"impact": impact, "fix": fix, "recent_first": raw.recent_first,
+            "first_role": " ".join(raw.first_role.split())[:120]}
 
 
 def _kept_path(cfg: Config) -> Path:

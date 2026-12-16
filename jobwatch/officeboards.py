@@ -17,12 +17,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import careersystem, config, linkedin, officeverify, sources, suggest, variants
+from pydantic import BaseModel
+
+from . import careersystem, config, linkedin, modeljson, officeverify, sources, suggest, variants
 from . import report as report_text
 from .alerts import UNREAD_SITES
 from .config import Config
 from .dupes import companies, company_extends, company_key
 from .filters import rejection, search_terms
+from .modeljson import Kept, Text
 from .officeverify import Company
 from .score import resume_id
 from .store import Store
@@ -169,16 +172,24 @@ class Gentle:
         return get
 
 
+class _Offer(BaseModel):
+    links: Kept(Text) = []
+    system: Text = ""
+
+
 def _offered(cfg: Config, company: Company) -> tuple[list[str], str]:
     """(careers links, system) a model offers for a company; nothing without a model."""
     prompt = (f"<employer>{company.name}</employer>\n<seen>\nTitles: {'; '.join(company.titles[:8]) or 'none'}\n"
               f"Places: {'; '.join(company.places[:8]) or 'none'}\n</seen>")
     try:
-        got = officeverify.reply_json(officeverify.ask(cfg, SYSTEM, prompt, f"Looking for {company.name}'s board", 300))
+        reply = officeverify.ask(cfg, SYSTEM, prompt, f"Looking for {company.name}'s board", 300)
     except officeverify.NoModel:
         return [], ""
-    links = [str(x).strip() for x in got.get("links") or [] if str(x).startswith("http")]
-    return [x if urlparse(x).path else x + "/" for x in links][:GUESSES], str(got.get("system") or "").strip()[:60]
+    got = modeljson.read(reply, _Offer)
+    if not got:
+        return [], ""
+    links = [x.strip() for x in got.links if x.startswith("http")]
+    return [x if urlparse(x).path else x + "/" for x in links][:GUESSES], got.system.strip()[:60]
 
 
 class _Look:

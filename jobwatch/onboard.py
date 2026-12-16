@@ -6,10 +6,11 @@ sent anywhere unless that button is pressed, and the answer says which model it 
 
 from __future__ import annotations
 
-import json
+from pydantic import BaseModel, StrictStr
 
-from . import chat, promptbook
+from . import chat, modeljson, promptbook
 from .config import Config
+from .modeljson import Kept
 from .resume import resume_text
 
 MOST = 12  # titles, and keywords, kept from a reply
@@ -67,19 +68,18 @@ def _words(raw) -> list[str]:
     return list(dict.fromkeys(i.strip() for i in items if isinstance(i, str) and i.strip()))[:MOST]
 
 
+class _Proposal(BaseModel):
+    titles: Kept(StrictStr)
+    keywords: Kept(StrictStr) = []
+
+
 def parse(reply: str) -> dict | None:
     """{"titles", "keywords"} from the model's reply (text around the JSON is let through), or None when it isn't
     the JSON asked for or has no titles."""
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
+    data = modeljson.read(reply, _Proposal)
+    if not data or not (titles := _words(data.titles)):
         return None
-    try:
-        data = json.loads(reply[start:end + 1])
-    except ValueError:
-        return None
-    if not isinstance(data, dict) or not (titles := _words(data.get("titles"))):
-        return None
-    return {"titles": titles, "keywords": _words(data.get("keywords"))}
+    return {"titles": titles, "keywords": _words(data.keywords)}
 
 
 def suggest(cfg: Config) -> dict:

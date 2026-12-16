@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
+from pydantic import BaseModel, StrictBool, StrictInt
+
+from . import modeljson
 from .gaplist import split_gap
+from .modeljson import Kept
 
 FILE = "gap-judgments.json"
 BATCH = 25           # lines asked about in one call
@@ -110,20 +113,19 @@ def question(items: list[tuple[str, str, list]]) -> str:
     return "<items>\n" + "\n".join(out) + "\n</items>"
 
 
+class _Row(BaseModel):
+    item: StrictInt
+    needs: StrictBool
+
+
+class _Verdicts(BaseModel):
+    verdicts: Kept(_Row)
+
+
 def parse(reply: str, items: list[tuple[str, str, list]]) -> dict[str, bool]:
     """{question key: needs} for the items the reply answers with a true or false; the rest are left unasked."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        data = json.loads(m.group(0)) if m else {}
-    except ValueError:
-        return {}
-    rows = data.get("verdicts") if isinstance(data, dict) else None
-    out = {}
-    for row in rows if isinstance(rows, list) else []:
-        n = row.get("item") if isinstance(row, dict) else None
-        if isinstance(n, int) and 0 < n <= len(items) and isinstance(row.get("needs"), bool):
-            out[items[n - 1][0]] = row["needs"]
-    return out
+    data = modeljson.read(reply, _Verdicts)
+    return {items[row.item - 1][0]: row.needs for row in data.verdicts if 0 < row.item <= len(items)} if data else {}
 
 
 def ask(cfg, content: str) -> str:

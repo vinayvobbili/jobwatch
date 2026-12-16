@@ -16,14 +16,16 @@ request does: an entry naming its own model keeps it, and the never-send file ap
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from dataclasses import dataclass, replace
 
-from . import chat, promptbook
+from pydantic import BaseModel, StrictStr
+
+from . import chat, modeljson, promptbook
 from .config import Config
 from .drafts import _fence
+from .modeljson import Kept, Text
 
 REVIEW_BUDGET = 50  # seconds: a draft slower than this isn't reviewed, so the panel's two minutes aren't run out
 SHORTEN_TRIES = 2
@@ -180,22 +182,18 @@ def _ask(cfg: Config, system: str, content: str, most: int) -> tuple[str, str, d
     return text, chat.where(c.backend, c.model).get("model") or "", {}
 
 
+class _Review(BaseModel):
+    answer: StrictStr
+    fixes: Kept(Text) = []
+
+
 def _review_reply(reply: str, draft: str) -> tuple[str, list[str]] | None:
     """(the corrected answer, its fixes) from the reviewer's JSON, or None when it is unusable: not the JSON asked
     for, empty, or cut to under a third of the draft (an answer lost, not checked)."""
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
+    data = modeljson.read(reply, _Review)
+    if not data or not data.answer.strip() or words(data.answer) * 3 < words(draft):
         return None
-    try:
-        data = json.loads(reply[start:end + 1])
-    except ValueError:
-        return None
-    answer = data.get("answer") if isinstance(data, dict) else None
-    if not isinstance(answer, str) or not answer.strip() or words(answer) * 3 < words(draft):
-        return None
-    fixes = data.get("fixes")
-    fixes = [str(f).strip() for f in fixes if str(f).strip()] if isinstance(fixes, list) else []
-    return answer.strip(), fixes
+    return data.answer.strip(), [f.strip() for f in data.fixes if f.strip()]
 
 
 def drop_sentences(text: str, limit: Limit) -> str:

@@ -10,10 +10,13 @@ never guessed."""
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import date
 
+from pydantic import BaseModel, StrictInt
+
+from . import modeljson
+from .modeljson import Kept, Text
 from .workhistory import parse_dates
 
 ASKS_YEARS = re.compile(r"\byears?\b", re.I)
@@ -70,16 +73,28 @@ def _plain(text: str) -> str:
     return " ".join(re.findall(r"\w+", str(text).lower()))
 
 
+class Pick(BaseModel):
+    """One answer of a model's JSON (autofill.PICK): an option picked by number, or a free answer, with the line of the
+    resume it rests on (`fact`) or, for years, the dated line it counted from."""
+    option: StrictInt | None = None
+    answer: Text = ""
+    fact: Text = ""
+    counted: Text = ""
+
+
+class Picks(BaseModel):
+    picks: Kept(Pick)
+
+
 def counted_from_dates(text: str, facts: str, options: list[str], answer: str) -> bool:
     """Whether the model's reply (the JSON of autofill.PICK), picking `answer` as a count of years, names the dated line
     it counted from, copied exactly from `facts`: years with no dates behind them are a guess."""
-    try:
-        picks = json.loads(text[text.index("{"):text.rindex("}") + 1])["picks"]
-        dated = next(p for p in picks if isinstance(p, dict) and isinstance(p.get("option"), int)
-                     and 1 <= p["option"] <= len(options) and options[p["option"] - 1] == answer)
-    except (ValueError, KeyError, TypeError, StopIteration):
+    got = modeljson.read(text, Picks)
+    dated = next((p for p in got.picks if p.option is not None and 1 <= p.option <= len(options)
+                  and options[p.option - 1] == answer), None) if got else None
+    if dated is None:
         return False
-    line = _plain(" ".join(str(dated.get("counted") or "").split()))
+    line = _plain(" ".join(dated.counted.split()))
     return len(line) >= 8 and any(c.isdigit() for c in line) and f" {line} " in f" {_plain(facts)} "
 
 

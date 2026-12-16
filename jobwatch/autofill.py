@@ -8,7 +8,6 @@ Browser extension). The token is kept beside jobwatch's history, so it outlives 
 from __future__ import annotations
 
 import base64
-import json
 import mimetypes
 import re
 import secrets
@@ -30,6 +29,7 @@ from . import (
     filltext,
     legalanswers,
     linkedin,
+    modeljson,
     newerbuild,
     paysuggest,
     promptbook,
@@ -146,24 +146,22 @@ def _plain(text: str) -> str:
 def _supported(text: str, facts: str, options: list[str], many: bool) -> tuple[str, str]:
     """(answer, the facts behind it) of a model's JSON, keeping only what a quote found in `facts` supports. ("", "")
     when nothing is."""
-    try:
-        got = json.loads(text[text.index("{"):text.rindex("}") + 1])
-        picks = got["picks"] if options else [got]
-        picks = [p for p in picks if isinstance(p, dict)]
-    except (ValueError, KeyError, TypeError):
+    got = modeljson.read(text, yearspick.Picks if options else yearspick.Pick)
+    if got is None:
         return "", ""
 
     def quoted(p) -> str:
-        quote = " ".join(str(p.get("fact") or "").split())
+        quote = " ".join(p.fact.split())
         return quote[:200] if len(_plain(quote)) >= 8 and f" {_plain(quote)} " in f" {_plain(facts)} " else ""
 
     if not options:
-        answer, fact = str(got.get("answer") or "").strip(), quoted(got)
+        answer, fact = got.answer.strip(), quoted(got)
         return (answer[:300], fact) if answer and fact else ("", "")
+    picks = got.picks
     kept = {}
     for p in picks:
-        n = p.get("option")
-        if not isinstance(n, int) or not 1 <= n <= len(options):
+        n = p.option
+        if n is None or not 1 <= n <= len(options):
             continue
         option = options[n - 1]
         if NONE_OF.match(_plain(option)):

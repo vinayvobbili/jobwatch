@@ -15,8 +15,11 @@ import json
 import re
 from pathlib import Path
 
-from . import boilerplate, chat, cover, prepare, promptbook
+from pydantic import BaseModel
+
+from . import boilerplate, chat, cover, modeljson, prepare, promptbook
 from .config import Config
+from .modeljson import Kept
 from .models import Job
 from .store import Store
 
@@ -93,18 +96,18 @@ def ask(cfg: Config, posting: str) -> tuple[str, str]:
                     f"<posting>\n{posting[:POSTING_CHARS]}\n</posting>", REPLY_TOKENS, "Reading the posting's keywords")
 
 
+class _Terms(BaseModel):
+    must: Kept(str) = []
+    nice: Kept(str) = []
+
+
 def parse(reply: str, posting: str) -> list[dict]:
     """[{term, kind (must | nice)}] from a reply, each term one the posting has, none twice; [] when the reply holds
     no JSON object."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        raw = json.loads(m.group(0)) if m else {}
-    except ValueError:
+    raw = modeljson.read(reply, _Terms)
+    if raw is None:
         return []
-    items = []
-    for kind in ("must", "nice"):
-        got = raw.get(kind) if isinstance(raw, dict) else None
-        items += [{"term": str(i), "kind": kind} for i in got] if isinstance(got, list) else []
+    items = [{"term": i, "kind": kind} for kind in ("must", "nice") for i in getattr(raw, kind)]
     return clean(items, posting)
 
 

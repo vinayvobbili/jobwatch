@@ -985,12 +985,13 @@ wheels = [
 
 [[package]]
 name = "jobwatch"
-version = "0.15.1"
+version = "0.16.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography", version = "48.0.1", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
     { name = "cryptography", version = "50.0.2", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
     { name = "mcp" },
+    { name = "pydantic" },
     { name = "pyyaml" },
     { name = "ruamel-yaml" },
     { name = "truststore" },
@@ -1033,6 +1034,7 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'video'", specifier = ">=10.1" },
     { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.49" },
     { name = "playwright", marker = "extra == 'dev'", specifier = ">=1.49" },
+    { name = "pydantic", specifier = ">=2.7" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.5" },
     { name = "pyyaml", specifier = ">=6" },

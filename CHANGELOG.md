@@ -26,6 +26,11 @@
   versions. The author's prod and dev pages keep their own update chip. See Privacy in
   [how the agents work](docs/guide/how-the-agents-work.md#privacy).
 
+- Fixed: **a model's reply with a field of the wrong type is refused** wherever jobwatch reads a model's JSON (keywords,
+  gap checks, resume coaching, story fit, closed-posting checks, form answers and the rest). Before, a reply like
+  `"closed": "true"` or a list where text was asked for could slip through half-read; now it counts as no answer, and
+  the pattern or the next model takes over. jobwatch now declares `pydantic` as a dependency.
+
 - Fixed: **one application in progress at a company holds its other cards**, like one queued role does: they say
   "Hold off: you have 1 application in progress at …" with Snooze, instead of "Queue it". Before, it took two.
 

@@ -46,6 +46,11 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel
+
+from . import modeljson
+from .modeljson import Kept, Text
+
 if TYPE_CHECKING:
     from .stories import Story
 
@@ -268,28 +273,32 @@ def _story_text(s: Story) -> str:
     return "\n".join(lines + ([f"Skills: {', '.join(s.skills)}"] if s.skills else []))
 
 
+class _Verdict(BaseModel):
+    requirement: Text = ""
+    verdict: Text = ""
+    story: Text = ""
+    reason: Text = ""
+
+
+class _Verdicts(BaseModel):
+    verdicts: Kept(_Verdict)
+
+
 def parse(reply: str, items: list[dict], bank: list[Story]) -> dict[int, tuple[str, Story | None, str]]:
     """The model's verdicts by gap index: (covered/partly/no, the story, the reason). A verdict that names a story
     not in the bank, an unknown requirement or verdict, is left out (its gap keeps the tags pass's verdict)."""
-    start, end = reply.find("{"), reply.rfind("}")
-    try:
-        data = json.loads(reply[start:end + 1]) if 0 <= start < end else {}
-    except ValueError:
-        data = {}
-    raw = data.get("verdicts") if isinstance(data, dict) else None
+    data = modeljson.read(reply, _Verdicts)
     by_id = {s.id: s for s in bank}
     out: dict[int, tuple[str, Story | None, str]] = {}
-    for v in raw if isinstance(raw, list) else []:
-        if not isinstance(v, dict):
-            continue
-        m = re.fullmatch(r"\s*R?(\d+)\s*", str(v.get("requirement") or ""))
-        verdict = str(v.get("verdict") or "").strip().lower()
+    for v in data.verdicts if data else []:
+        m = re.fullmatch(r"\s*R?(\d+)\s*", v.requirement)
+        verdict = v.verdict.strip().lower()
         if not m or not 0 < int(m[1]) <= len(items) or verdict not in (*VERDICTS, "no"):
             continue
-        story = by_id.get(str(v.get("story") or "").strip())
+        story = by_id.get(v.story.strip())
         if verdict != "no" and story is None:
             continue
-        out.setdefault(int(m[1]) - 1, (verdict, story, " ".join(str(v.get("reason") or "").split())[:200]))
+        out.setdefault(int(m[1]) - 1, (verdict, story, " ".join(v.reason.split())[:200]))
     return out
 
 

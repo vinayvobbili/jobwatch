@@ -8,12 +8,14 @@ company, or every sampled posting names it."""
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 
-from . import dupes, sources
+from pydantic import BaseModel
+
+from . import dupes, modeljson, sources
 from .config import Config
+from .modeljson import Text
 from .models import Job
 
 SAMPLES = 3        # postings read and shown
@@ -70,14 +72,9 @@ def ask(cfg: Config, system: str, prompt: str, say: str, tokens: int = REPLY_TOK
         raise NoModel(f"{type(e).__name__}: {e}") from None
 
 
-def reply_json(reply: str) -> dict:
-    """The JSON object in a model's reply, or {}."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        got = json.loads(m.group(0)) if m else {}
-    except ValueError:
-        return {}
-    return got if isinstance(got, dict) else {}
+class _Judgement(BaseModel):
+    same: Text = ""
+    why: Text = ""
 
 
 def sample(source: str, board: str, jobs: list[Job], get=None) -> list[Job]:
@@ -142,12 +139,12 @@ def verify(cfg: Config, company: Company, source: str, board: str, jobs: list[Jo
     if title and named:
         return Verdict(True, f"lists \"{title}\", seen from them before, and its postings name them")
     try:
-        got = reply_json(ask(cfg, SYSTEM, _prompt(company, source, board, url, read),
-                             f"Checking whose job board {board} is"))
+        got = modeljson.read(ask(cfg, SYSTEM, _prompt(company, source, board, url, read),
+                                 f"Checking whose job board {board} is"), _Judgement)
     except NoModel:
-        got = {}
-    if same := got.get("same"):
-        why = " ".join(str(got.get("why") or "").split())[:160]
+        got = None
+    if got and (same := got.same):
+        why = " ".join(got.why.split())[:160]
         return Verdict(same == "yes", why or f"the model says {same}")
     if len(named) == len(read) and len(read) > 1:
         return Verdict(True, "every posting checked names them (no model to ask)")

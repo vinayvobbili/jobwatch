@@ -12,10 +12,9 @@ matched: the rules' verdict stands. Asked at most once a day for a job (the back
 
 from __future__ import annotations
 
-import json
-import re
+from pydantic import BaseModel, StrictInt
 
-from . import linkedin
+from . import linkedin, modeljson
 from .config import Config
 from .models import Job
 from .store import Store
@@ -79,14 +78,14 @@ def ask(cfg: Config, prompt: str) -> str:
         raise NoModel(f"{type(e).__name__}: {e}") from None
 
 
+class _Match(BaseModel):
+    match: StrictInt | None = None
+
+
 def parse(reply: str, count: int) -> int | None:
     """The 0-based index of the posting a reply names, None for null, a number out of range or no JSON."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        n = (json.loads(m.group(0)) if m else {}).get("match")
-    except (ValueError, AttributeError):
-        return None
-    return n - 1 if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= count else None
+    got = modeljson.read(reply, _Match)
+    return got.match - 1 if got and got.match is not None and 1 <= got.match <= count else None
 
 
 def match(cfg: Config, store: Store, boards: list[tuple[str, str, str]], job: Job) -> Job | None:

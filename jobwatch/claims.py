@@ -18,14 +18,16 @@ local model write each flagged sentence again from its closest line (rewrite), a
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections import Counter
 
-from . import promptbook, stories, writer
+from pydantic import BaseModel
+
+from . import modeljson, promptbook, stories, writer
 from .config import Config
 from .drafts import _clip, _fence, _numbers
+from .modeljson import Text
 
 MAX_TOKENS = 900
 MAX_CLAIMS = 14       # sentences sent to the model in one call; a letter has about 8 to 12
@@ -264,19 +266,13 @@ def verify(cfg: Config, claims: list[dict]) -> bool:
                                   MAX_TOKENS, local=True)
     except Exception:  # chat.ChatUnavailable or the model's own failure: the code's flags still stand
         return False
-    if (got := _array(text)) is None:
+    if (got := modeljson.read_list(text, _Verdict)) is None:
         return False
     seen = False
     for item in got:
-        if not isinstance(item, dict):
-            continue
-        try:
-            n = int(item.get("n"))
-        except (TypeError, ValueError):
-            continue
-        verdict = str(item.get("verdict", "")).strip().lower()
-        if 1 <= n <= len(todo) and verdict in ("ok", "overstated", "merged", "unsupported", "garbled"):
-            todo[n - 1]["model"] = {"verdict": verdict, "why": " ".join(str(item.get("why") or "").split())[:240]}
+        verdict = item.verdict.strip().lower()
+        if 1 <= item.n <= len(todo) and verdict in ("ok", "overstated", "merged", "unsupported", "garbled"):
+            todo[item.n - 1]["model"] = {"verdict": verdict, "why": " ".join(item.why.split())[:240]}
             seen = True
     return seen
 
@@ -294,13 +290,15 @@ REWRITE_FORMAT = """Answer with a JSON array only, one object per \
 sentence: [{{"n": 1, "sentence": "I ..."}}]"""
 
 
-def _array(text: str) -> list | None:
-    start, end = text.find("["), text.rfind("]")
-    try:
-        got = json.loads(text[start:end + 1]) if 0 <= start < end else None
-    except ValueError:
-        return None
-    return got if isinstance(got, list) else None
+class _Verdict(BaseModel):
+    n: int
+    verdict: Text = ""
+    why: Text = ""
+
+
+class _Rewrite(BaseModel):
+    n: int
+    sentence: Text = ""
 
 
 def rewrite(cfg: Config, claims: list[dict]) -> list[str]:
@@ -317,15 +315,9 @@ def rewrite(cfg: Config, claims: list[dict]) -> list[str]:
                                   MAX_TOKENS, local=True)
     except Exception:  # no model: the flagged sentences are cut instead
         return out
-    for item in _array(text) or []:
-        if not isinstance(item, dict):
-            continue
-        try:
-            n = int(item.get("n"))
-        except (TypeError, ValueError):
-            continue
-        if 1 <= n <= len(todo):
-            out[todo[n - 1][0]] = " ".join(str(item.get("sentence") or "").split())
+    for item in modeljson.read_list(text, _Rewrite) or []:
+        if 1 <= item.n <= len(todo):
+            out[todo[item.n - 1][0]] = " ".join(item.sentence.split())
     return out
 
 

@@ -33,7 +33,9 @@ import urllib.parse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from . import drill
+from pydantic import BaseModel, StrictBool
+
+from . import drill, modeljson
 
 SAME_SENTENCE = 0.78   # word-sequence similarity from which two sentences are one, lightly reworded
 IN_RUNS = 0.85         # or this much of its words there in runs of RUN words or more, close together
@@ -449,18 +451,18 @@ def judge_prompt(short: Pair, long: Pair, cfg=None) -> str:
     return promptbook.render(cfg, "drill_judge", short_q=short[0], numbered=numbered, long_q=long[0], long_a=long[1])
 
 
+class _Verdict(BaseModel):
+    same: StrictBool
+    missing: list[int] | None = None
+
+
 def read_verdict(reply: str) -> frozenset[int] | None:
     """The sentences (from 0) a judge's reply says are missing; None for "not the same", or a reply that can't be
     read: a doubt keeps the cards apart."""
-    if not (found := re.search(r"\{.*\}", reply, re.DOTALL)):
+    data = modeljson.read(reply, _Verdict)
+    if not data or not data.same or data.missing is None:
         return None
-    try:
-        data = json.loads(found.group(0))
-        if data.get("same") is not True:
-            return None
-        return frozenset(int(n) - 1 for n in data["missing"])
-    except (ValueError, TypeError, KeyError, AttributeError):
-        return None
+    return frozenset(n - 1 for n in data.missing)
 
 
 def _ask_local(system: str, prompt: str) -> str:

@@ -32,8 +32,11 @@ import hashlib
 import json
 import re
 
-from . import chat, promptbook, stories
+from pydantic import BaseModel
+
+from . import chat, modeljson, promptbook, stories
 from .config import Config, ConfigError
+from .modeljson import Kept
 from .store import Store
 from .stories import Story
 
@@ -143,18 +146,15 @@ def inputs_id(backend: str, model: str, system: str, messages: list[dict]) -> st
     return hashlib.sha256(sent.encode()).hexdigest()[:24]
 
 
+class _Questions(BaseModel):
+    questions: Kept(dict)  # each one's fields are checked, and counted when dropped, by check()
+
+
 def parse(reply: str) -> list | None:
     """The model's questions, or None when the reply isn't the JSON asked for. Text around the JSON object (a
     code fence, a sentence before it) is let through; anything else isn't."""
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        return None
-    try:
-        data = json.loads(reply[start:end + 1])
-    except ValueError:
-        return None
-    questions = data.get("questions") if isinstance(data, dict) else None
-    return questions if isinstance(questions, list) else None
+    data = modeljson.read(reply, _Questions)
+    return data.questions if data else None
 
 
 def check(raw: list, ask_lines: list[tuple[str, str]], resume: str, bank: list[Story]) -> tuple[list[dict], dict]:

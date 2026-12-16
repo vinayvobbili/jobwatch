@@ -14,12 +14,12 @@ says so and lets the person decide.
 
 from __future__ import annotations
 
-import json
-import re
 import threading
 from datetime import UTC, date, datetime, timedelta
 
-from . import alerts, closed_notice, closed_phrases, filltext, sources
+from pydantic import BaseModel, StrictBool
+
+from . import alerts, closed_notice, closed_phrases, filltext, modeljson, sources
 from .config import Config
 from .models import Job
 from .store import MANUAL, STAGES, Store, closed_state
@@ -90,17 +90,20 @@ def _within(seconds: float, work):
     return value
 
 
+class _Said(BaseModel):
+    closed: StrictBool
+
+
 def page_says_closed(cfg: Config, job: Job, text: str) -> bool:
     """Whether a posting page's words say it takes no more applications: a model's judgement, else (no model, none in
     time, an answer that can't be read) a closed notice on a line of its own."""
     prompt = (f"<job>\n{job.title} at {job.display_company}\n</job>\n<page>\n{text[:PAGE_CHARS]}\n</page>")
     try:
         reply = _within(JUDGE_TIMEOUT, lambda: ask(cfg, prompt))
-        found = re.search(r"\{.*\}", reply or "", re.S)  # the JSON of the reply, not the page's words
-        closed = json.loads(found.group(0))["closed"] if found else None
-        if isinstance(closed, bool):
-            return closed
-    except (NoModel, TimedOut, ValueError, KeyError, TypeError):
+        said = modeljson.read(reply, _Said)  # the JSON of the reply, not the page's words
+        if said:
+            return said.closed
+    except (NoModel, TimedOut):
         pass
     return bool(closed_phrases.notice(text))
 

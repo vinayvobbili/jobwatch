@@ -16,7 +16,11 @@ import re
 import subprocess
 import tempfile
 
+from pydantic import BaseModel
+
+from . import modeljson
 from .ai import find_agy
+from .modeljson import Text
 
 TIMEOUT = 90  # seconds for the whole call; agy itself is told a little less
 # Every kind of tool agy's permission rules name, each denied whatever the target.
@@ -25,6 +29,13 @@ SETTINGS = {"permissions": {"allow": [], "deny": [f"{a}(*)" for a in ACTIONS]}, 
 # Never handed on: a key jobwatch loaded for Claude's turn is no business of agy's.
 KEEP_BACK = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 _QUOTA = re.compile(r"quota|rate.?limit|resource_exhausted|usage limit", re.I)
+
+
+class _Envelope(BaseModel):
+    """What `agy` prints: its status, and the model's response (or its error)."""
+    status: Text = ""
+    response: Text = ""
+    error: Text = ""
 
 
 class AgyFailed(RuntimeError):
@@ -53,15 +64,12 @@ def complete(prompt: str, model: str, timeout: float = TIMEOUT, settings: dict |
         except OSError as e:
             raise AgyFailed(f"agy couldn't start ({type(e).__name__})") from None
     out = (done.stdout or "").strip()
-    try:
-        reply = json.loads(out)
-    except ValueError:
-        reply = None
-    if done.returncode != 0 or not isinstance(reply, dict) or reply.get("status") != "SUCCESS":
-        said = reply.get("response") or reply.get("error") if isinstance(reply, dict) else ""
+    reply = modeljson.read(out, _Envelope, whole=True)
+    if done.returncode != 0 or reply is None or reply.status != "SUCCESS":
+        said = (reply.response or reply.error) if reply else ""
         detail = " ".join(str(said or done.stderr or out or "no output").replace(prompt, "(the prompt)").split())[:200]
         kind = "agy's quota or rate limit" if _QUOTA.search(detail) else "agy failed"
         raise AgyFailed(f"{kind} (exit {done.returncode}): {detail}")
-    if not (text := str(reply.get("response") or "").strip()):
+    if not (text := reply.response.strip()):
         raise AgyFailed("agy answered with nothing")
     return text

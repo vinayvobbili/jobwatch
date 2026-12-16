@@ -19,11 +19,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
-from . import atsai, atsterms, cover, promptbook
+from pydantic import BaseModel
+
+from . import atsai, atsterms, cover, modeljson, promptbook
 from .config import Config
+from .modeljson import Kept, Text
 from .models import Job
 from .store import Store
 
@@ -80,26 +82,29 @@ def ask(cfg: Config, terms: list[str], facts: list[dict]) -> tuple[str, str]:
                           "Checking your facts for the missing keywords")
 
 
+class _Item(BaseModel):
+    keyword: Text = ""
+    quote: Text = ""
+    fact: Text = ""
+
+
+class _Shown(BaseModel):
+    shown: Kept(_Item)
+
+
 def parse(reply: str, terms: list[str], facts: list[dict]) -> dict[str, dict]:
     """{keyword: {id, quote}} from a reply: only keywords that were asked about, and only quotes found word for word
     in a fact (the named one first, else any). A quote that isn't there is an invention, and dropped."""
-    m = re.search(r"\{.*\}", reply or "", re.S)
-    try:
-        raw = json.loads(m.group(0)) if m else {}
-    except ValueError:
-        return {}
-    items = raw.get("shown") if isinstance(raw, dict) else None
+    raw = modeljson.read(reply, _Shown)
     asked = {t.lower(): t for t in terms}
     by_id = {f["id"]: f for f in facts}
     out: dict[str, dict] = {}
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
-            continue
-        term = asked.get(" ".join(str(item.get("keyword") or "").split()).lower())
-        quote = " ".join(str(item.get("quote") or "").split()).strip(" \"'")
+    for item in raw.shown if raw else []:
+        term = asked.get(" ".join(item.keyword.split()).lower())
+        quote = " ".join(item.quote.split()).strip(" \"'")
         if not term or term in out or len(_norm(quote).split()) < MIN_QUOTE_WORDS:
             continue
-        named = by_id.get(str(item.get("fact") or ""))
+        named = by_id.get(item.fact)
         fact = next((f for f in ([named] if named else []) + facts if _norm(quote) in _norm(f["text"])), None)
         if fact:
             out[term] = {"id": fact["id"], "quote": quote}
