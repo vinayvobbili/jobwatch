@@ -42,6 +42,7 @@ from . import (
 )
 from .config import Applicant, Config
 from .drafts import _clip, _fence
+from .education import load as load_education
 from .models import Job
 from .resume import resume_text
 from .store import MANUAL, STAGES, Store
@@ -364,7 +365,8 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     # kit_ready: resume-kit is set up, so a job saved from the page could have one tailored (can_tailor needs the job)
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
-            "work_history": load_work_history(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job)}
+            "work_history": load_work_history(degrees.profile_file(cfg.path)),
+            "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job)}
 
 
 NOT_TRACKED = "jobwatch doesn't track this job yet: save the posting to jobwatch first"

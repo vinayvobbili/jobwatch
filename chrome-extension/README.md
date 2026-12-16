@@ -45,7 +45,13 @@ yourself. With a work history in your profile, Fill then presses the page's own 
 once for each role the form lacks (at most 10 entries, one press per missing entry, each new entry filled from its role,
 an entry already there never touched) and the panel says "Added N entries" with each entry's row. Delete is never
 pressed: use the page's own trash icon to take one out. Turn it off in the options page ("After Fill, press the page's
-Add Another").
+Add Another"). On Workday's My Experience step Fill also types each job's From and To month, the Role Description (the first
+bullets of that role in your profile; left empty when the role has none), and the Education entry from your profile's
+`education:` (School or University and Field of Study are search boxes: it types the first three letters, presses Enter and
+picks the one entry that is the name, else leaves it to you; Degree is the one list entry at your degree's level). A second
+Education entry is added with the page's Add Another only when your profile has more than one degree. What the page
+refused is listed in the panel with the reason, and "The form changed? Rescan" sits under the top card beside **Copy what
+jobwatch sees**, which copies the form's structure with every value and name removed, to send when a field isn't filled right.
 
 ## Set it up
 
@@ -244,6 +250,8 @@ options.*           the options page (server, token, theme and width)
 add-entry.js        injected for one press only: the page's Add Another under Work Experience (the only button the extension presses)
 grow-entries.js     after Fill: how many entries to add (one press per missing role, at most 10) and filling each new entry
 panel-entries.js    the panel's "Added N entries" card
+workday.js          Workday's search boxes (School, Field of Study): three letters, Enter, the one matching entry
+structure.js        "Copy what jobwatch sees": the form's structure with every value and name removed
 demo/               fixture forms imitating Greenhouse, Lever and Ashby, and a generic one
 tools/              make_icons.py (Pip as the toolbar icon), icon_sheet.py (the icons on a light and a dark toolbar),
                     make_pip.py, package.py (store zip), store_assets.py (store images), panel_states.py (the panel's

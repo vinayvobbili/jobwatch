@@ -26,7 +26,7 @@ def run_js(tmp_path, body: str):
 @needs_node
 def test_every_script_parses():
     """A syntax error in a content script gives a panel that never opens, with no test failing elsewhere."""
-    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js"):
+    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "workday.js", "structure.js"):
         r = subprocess.run(["node", "--check", str(EXT / name)], capture_output=True, text=True)
         assert r.returncode == 0, f"{name}: {r.stderr}"
 
@@ -997,3 +997,30 @@ const past = [{{ question: {json.dumps(q)}, answer: 'Yes', company: 'Initech', a
 const f = [{{ id: 'f1', kind: 'radio', question: {json.dumps(q)}, options: ['Yes', 'No'] }}];
 console.log(JSON.stringify(['France', '', 'United States'].map((c) => {{ const [it] = JW.buildPlan(f, d, past, {{ jobCountry: c }}); return [it.value, it.checked]; }})));""")
     assert got == [["", False], ["", False], ["Yes", True]]
+
+
+@needs_node
+def test_a_degree_level_picks_the_one_entry_of_a_list_and_an_unclear_list_is_left(tmp_path):
+    got = run_js(tmp_path, """
+const list = ["Select One", "Associate Degree", "Bachelor's Degree", "Bachelor's Degree (In Progress)", "Master's Degree", "Doctorate (Ph.D.)"];
+const arts = ["Bachelor of Arts", "Bachelor of Science", "Master's"];
+console.log(JSON.stringify([JW.degreeOption("Bachelor's", list), JW.degreeOption("Master's", list), JW.degreeOption('Doctorate', list),
+  JW.degreeOption("Bachelor's", arts), JW.degreeOption('', list)]));""")
+    assert got == [2, 4, 5, -1, -1]
+
+
+@needs_node
+def test_education_fields_are_told_apart_and_the_average_is_never_one_of_them(tmp_path):
+    got = run_js(tmp_path, """
+console.log(JSON.stringify([['School or University'], ['Degree'], ['Field of Study'], ['Overall Result (GPA)'], ['School Country'],
+  ['', 'education-1--schoolName']].map(([q, h]) => JW.educationKey(q, h))));""")
+    assert got == ["school", "degree", "field", None, None, "school"]
+
+
+@needs_node
+def test_what_the_page_refused_is_listed_with_why(tmp_path):
+    got = run_js(tmp_path, """
+const items = [{ question: 'School or University', filled: false, result: { ok: false, error: 'No single entry in the list is "X": pick it yourself' } },
+  { question: 'From', filled: false, result: { ok: true } }, { question: 'Degree', filled: true, result: { ok: false, error: 'x' } }, { question: 'Title', filled: false }];
+console.log(JSON.stringify(JW.didntTake(items)));""")
+    assert got == [{"question": "School or University", "error": 'No single entry in the list is "X": pick it yourself'}]

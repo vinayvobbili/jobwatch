@@ -97,7 +97,7 @@ def test_work_experience_is_filled_from_the_work_history_and_the_school_search_i
         "Role Description": ("work", "Ran the deploy pipeline."),
     }
     school = next(r for r in rows if r["question"] == "School or University")
-    assert school["entry"] is None and school["source"] == "none" and "first three letters" in school["note"]
+    assert school["entry"] is None and school["edu"] == 1 and school["source"] == "none" and "first three letters" in school["note"]  # no education on file
 
 
 def test_the_next_entry_is_read_once_the_person_adds_it_and_the_step_is_told_to_read_again(browser):

@@ -1,6 +1,6 @@
 /**
- * The one button the extension presses on a form: the page's own "Add Another" under a Work Experience entry, to open the
- * next entry for a role in the profile's work history. Injected only for that press (background.js growEntries), after the
+ * The one button the extension presses on a form: the page's own "Add Another" under a Work Experience entry (or, for a
+ * person with more than one degree, an Education entry), to open the next entry for a role in the profile's work history. Injected only for that press (background.js growEntries), after the
  * person's Fill and unless Settings turned it off.
  *
  * What may be pressed is narrow on purpose: a visible <button> (never a link or a submit button) whose own name is Add,
@@ -11,7 +11,8 @@
 globalThis.JWAdd = (() => {
   const ADD = /^\+?\s*add(?: another| more| one)?\s*$/i;
   const NEVER = /\b(save|continue|next|submit|back|apply|delete|remove|trash|cancel|finish|send|upload)\b/i;
-  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i };
+  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i, education: /^education(\s+\d+)?$/i };
+  const NAMES = { work: 'work experience', education: 'education' };
   const HEADINGS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
   const WAIT_MS = 6000;
 
@@ -45,7 +46,7 @@ globalThis.JWAdd = (() => {
   /** Press it once and wait for new boxes: { ok, added } or { ok: false, error }. */
   async function press(kind) {
     const button = find(kind);
-    if (!button) return { ok: false, error: "The page shows no Add Another button under work experience." };
+    if (!button) return { ok: false, error: `The page shows no Add Another button under ${NAMES[kind] || kind}.` };
     const before = new Set(boxes());
     button.click();
     const end = Date.now() + WAIT_MS;

@@ -117,10 +117,18 @@ What jobwatch knows for the application on that page.
   "location": "Boulder, CO", "start": {"month": "04", "year": "2022"}, "end": null, "current": true}]`. `location` is
   that job's own place (the role's `location:`, else the place after the company in `org:`, else `""`); a month the
   profile doesn't give is `""`. `[]` when there is no profile. A form's split Month / Year date is filled from these,
-  never from `answers`. An optional `"description"` on a role fills the entry's Role Description; without one the box is
-  left to the person, never written from the title. An entry is the form's own heading ("Work Experience 2", also when
+  never from `answers`. `"description"` on a role fills the entry's Role Description: the role's first four `bullets:`
+  (profile.yaml) as written, one per line starting "- ", at most 1000 characters and never cut mid-bullet; `""` when the
+  role has no bullets, and the box is then left to the person, never written from the title. An entry is the form's own heading ("Work Experience 2", also when
   the heading sits beside the fields' box rather than around it), never the site's id counter; the person's "Add Another"
   is never pressed, and the next entry is read once it is on the page.
+- `education` (new) is the profile's `education:` list (same file as `work_history`), as listed: `[{"school":
+  "Springfield State University", "degree": "BS in Computer Science", "level": "Bachelor's", "field": "Computer Science",
+  "year": "2017"}]`. `level` is Bachelor's, Master's or Doctorate, read from the degree line, `""` when it names none;
+  `field` is the entry's `field:`, else the subject after "in" in the degree line, else `""`; `year` is the last year in
+  `dates:`. `[]` when there is no profile. It fills a form's Education entry (School or University and Field of Study
+  search boxes, the Degree list); it is read from the person's own profile and used only to fill the form, never sent to
+  a model. An older jobwatch sends none, and the boxes are left to the person.
 - `pay` is the figure to suggest for a desired-pay question (jobwatch/paysuggest.py, plain rules, no model call):
   `{"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within
   your target.", "panel": "..."}`. `value` is `null` when there's nothing to suggest (an hourly or monthly posting,

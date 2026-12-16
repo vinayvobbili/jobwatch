@@ -17,6 +17,7 @@ import { ApiError, api, getSettings, toBase64 } from './lib.js';
 const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
 const JWPassive = globalThis.JWPassive;
+const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'page.js']; // what is injected to read and fill a form
 const PENDING_MAX_MS = 30 * 60 * 1000;
 const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits
@@ -141,6 +142,7 @@ async function handle(msg, tabId, sender) {
     case 'analyze': return analyze(tabId);
     case 'fill': return fill(tabId, msg.items);
     case 'growEntries': return growEntries(tabId); // the one press the extension makes: Add Another under work experience
+    case 'structure': return structure(tabId); // the panel's "Copy what jobwatch sees": the form without a single value
     case 'draft': return draft(tabId, msg.question, msg.words, msg.others, msg.facts);
     case 'draftReply': return draftReply(tabId, msg.followup);
     case 'openSource': return openSource(msg.cite); // a tag's "Your story" and the like (page.js)
@@ -190,7 +192,7 @@ class Expected extends Error {
 async function open(tabId) {
   const t = { tabId, allFrames: true };
   try {
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js', 'learn.js'] });
+    await chrome.scripting.executeScript({ target: t, files: [...PAGE_SCRIPTS, 'learn.js'] });
     await chrome.scripting.executeScript({ target: t, func: () => { if (globalThis.JWPage) { globalThis.JWPage.watch(); if (globalThis.JWLearn) globalThis.JWLearn.start(); } } });
   } catch {
     throw new Expected("This page can't be filled. Open the application form, click the jobwatch icon on that tab, and try again.");
@@ -231,7 +233,7 @@ async function pageInfo(tabId) {
   try {
     if (OWN_PAGE.test(new URL(await tabUrl(tabId)).hostname)) return none;
     const t = { tabId, allFrames: true };
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
+    await chrome.scripting.executeScript({ target: t, files: PAGE_SCRIPTS });
     const results = await chrome.scripting.executeScript({ target: t, func: () => (globalThis.JWPage ? globalThis.JWPage.info() : null) });
     return results.reduce((got, r) => ({ company: got.company || (r.result && r.result.company) || '', title: got.title || (r.result && r.result.title) || '' }), none);
   } catch {
@@ -278,7 +280,7 @@ async function analyze(tabId) {
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi });
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi });
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
   return {
@@ -288,6 +290,7 @@ async function analyze(tabId) {
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
     canTailor: !!ctx.can_tailor,
     workCount: (ctx.work_history || []).length, // the roles on file: how many work experience entries the form is given
+    eduCount: (ctx.education || []).length, // the degrees on file: how many education entries (added only when there is more than one)
     kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
 }
@@ -303,7 +306,7 @@ async function track(tabId, any) {
   const { url, company, title } = await where(tabId);
   let page = null;
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['logic.js', 'page.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_SCRIPTS });
     const [read] = await chrome.scripting.executeScript({ target: { tabId }, func: () => (globalThis.JWPage && globalThis.JWPage.readPosting ? globalThis.JWPage.readPosting() : null) });
     page = read && read.result;
   } catch { /* the page can't be read: its address alone may still lead to the posting */ }
@@ -388,14 +391,25 @@ async function growEntries(tabId) {
   if ((await chrome.storage.local.get('addEntries')).addEntries === false) return { added: [], stopped: '', off: true };
   return globalThis.JWGrow.grow({
     read: () => analyze(tabId),
-    press: async (frameId) => {
+    press: async (frameId, kind) => {
       const target = { tabId, frameIds: [frameId] };
       await chrome.scripting.executeScript({ target, files: ['add-entry.js'] });
-      const [r] = await chrome.scripting.executeScript({ target, func: () => globalThis.JWAdd.press('work') });
+      const [r] = await chrome.scripting.executeScript({ target, func: (k) => globalThis.JWAdd.press(k), args: [kind] });
       return (r && r.result) || { ok: false, error: 'The page did not answer.' };
     },
     fill: async (items) => (await fill(tabId, items.map(({ id, kind, value, source }) => ({ id, kind, value, source })))).results,
   });
+}
+
+/** The form's structure with every value and name removed (structure.js), one block per frame that has fields: text for
+ * the panel to put on the clipboard. Reads the page and changes nothing. */
+async function structure(tabId) {
+  const t = { tabId, allFrames: true };
+  await chrome.scripting.executeScript({ target: t, files: ['structure.js'] });
+  const got = await chrome.scripting.executeScript({ target: t, func: () => (globalThis.JWStructure ? globalThis.JWStructure.snapshot() : '') });
+  const blocks = got.filter((r) => r.result).map((r) => `<!-- frame ${r.frameId} -->\n${r.result}`);
+  if (!blocks.length) throw new Expected('No form fields found on this page to copy.');
+  return { text: `<!-- jobwatch: what jobwatch sees. Values and names are removed. -->\n${blocks.join('\n')}` };
 }
 
 async function fetchResume(url, tabId, general) {
@@ -446,7 +460,7 @@ async function coverBox(tabId, text, replace) {
   let results;
   try {
     const t = { tabId, allFrames: true };
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
+    await chrome.scripting.executeScript({ target: t, files: PAGE_SCRIPTS });
     results = await chrome.scripting.executeScript({ target: t, args: [text == null ? null : text, !!replace], func: async (letter, again) => {
       const fields = globalThis.JWPage ? globalThis.JWPage.gather() : [];
       const noAi = globalThis.JWPage ? globalThis.JWPage.aiNotice(fields) : false;
@@ -519,7 +533,7 @@ async function fillCoverFile(tabId, text) {
   let results;
   try {
     const t = { tabId, allFrames: true };
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
+    await chrome.scripting.executeScript({ target: t, files: PAGE_SCRIPTS });
     results = await chrome.scripting.executeScript({ target: t, args: [pdf], func: async (file) => {
       const got = globalThis.JWPage && globalThis.JW.coverField(globalThis.JWPage.gather());
       if (!got || !got.fileField) return null;
@@ -694,7 +708,7 @@ async function posting(tabId) {
   let read;
   try {
     const t = { tabId };
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
+    await chrome.scripting.executeScript({ target: t, files: PAGE_SCRIPTS });
     [read] = await chrome.scripting.executeScript({ target: t, func: () => (globalThis.JWPage && globalThis.JWPage.readPosting ? globalThis.JWPage.readPosting() : null) });
   } catch {
     throw new Expected("This page can't be read. Click the jobwatch icon on the job's tab, and try again.");

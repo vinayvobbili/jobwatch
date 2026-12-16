@@ -10,8 +10,9 @@ A role reads like resume-kit keeps it:
       location: Denver, CO                      # optional: says the place when `org` doesn't
 
 The extension fills a form's Work Experience entries from these (a split Month / Year date from `start` and `end`,
-"I currently work here" from `current`), so nothing here is guessed: a month the profile doesn't give is left out
-(`month` is ""), and an `org` with no place after it gives no location. Newest first, as the profile lists them.
+"I currently work here" from `current`, the Role Description from the role's own `bullets:`), so nothing here is
+guessed: a month the profile doesn't give is left out (`month` is ""), and an `org` with no place after it gives no
+location. Newest first, as the profile lists them.
 """
 
 from __future__ import annotations
@@ -77,8 +78,28 @@ def split_org(org: str) -> tuple[str, str]:
     return ", ".join(parts), ""
 
 
+DESCRIPTION_BULLETS = 4   # a role's first bullets: the profile lists the strongest first
+DESCRIPTION_CHARS = 1000  # a form's Role Description box takes a few paragraphs, so a short one
+
+
+def describe(bullets) -> str:
+    """A role's Role Description from the person's own confirmed bullets (profile `bullets:`, an id: text mapping or a
+    list): the first few, one per line, each as written and never cut; "" when the role has none. Nothing is written
+    that the profile doesn't say."""
+    texts = list(bullets.values()) if isinstance(bullets, dict) else bullets if isinstance(bullets, list) else []
+    lines: list[str] = []
+    for text in texts[:DESCRIPTION_BULLETS]:
+        line = " ".join(str(text or "").split())
+        if not line:
+            continue
+        if lines and sum(len(x) + 3 for x in lines) + len(line) > DESCRIPTION_CHARS:
+            break
+        lines.append(line)
+    return "\n".join(f"- {x}" for x in lines)
+
+
 def from_profile(raw) -> list[dict]:
-    """Each role in a profile's `roles:` list as {title, company, location, start, end, current}."""
+    """Each role in a profile's `roles:` list as {title, company, location, description, start, end, current}."""
     roles = raw.get("roles") if isinstance(raw, dict) else None
     out = []
     for r in roles if isinstance(roles, list) else []:
@@ -88,6 +109,7 @@ def from_profile(raw) -> list[dict]:
         start, end, current = parse_dates(r.get("dates") or "")
         out.append({"title": " ".join(str(r.get("title") or "").split()), "company": company,
                     "location": " ".join(str(r.get("location") or "").split()) or place,
+                    "description": describe(r.get("bullets")),
                     "start": start, "end": end, "current": current})
     return out
 

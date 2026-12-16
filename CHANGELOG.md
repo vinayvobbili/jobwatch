@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **Workday's My Experience step, further.** The extension fills a role's Role Description from that role's own
+  profile bullets (`work_history[].description`, empty when there are none), the Education entry from the profile's
+  `education:` (`GET /ext/context` gains `education`; School and Field of Study are search boxes it types three letters
+  into, presses Enter and picks the one matching entry, else leaves to you; Degree is the one list entry at your degree's
+  level), dates in see-through and single MM/YYYY boxes, and dropdowns drawn as buttons. A ticked "I currently work here"
+  no longer counts as still to fill, what the page refused is listed with why, and the side panel has a **Copy what
+  jobwatch sees** button (the form's structure with every value and name removed, to the clipboard only).
 - New: **the extension learns from what you type by hand.** An answer you type or choose yourself in a field the
   extension left to you (or changed after it filled it) is kept with that application a moment later, without waiting
   for Submit, and found by the next form's same question like any past answer (`POST /ext/learn`; Settings >
