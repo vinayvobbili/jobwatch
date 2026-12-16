@@ -1322,7 +1322,7 @@ def test_the_city_in_an_ask_first_line_links_to_the_companys_jobs_there(tmp_path
     js = tmp_path / "citylink.js"
     js.write_text(page_function("cityLinked") + page_function("whyBullets") + page_const("WHY_SIGNS") + "\n"
                   + page_const("VERDICT_ICON") + page_const("NO_BOTTOM_LINE") + "\n"
-                  + page_function("verdictLine") + """
+                  + page_function("verdictNodes") + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(Boolean) });
 const icon = name => ({ svg: name });
 const heldVerdict = () => null;
@@ -1359,7 +1359,7 @@ def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
     js = tmp_path / "scorefirst.js"
     js.write_text(page_function("cityLinked") + page_function("whyBullets") + page_const("WHY_SIGNS") + "\n"
                   + page_const("VERDICT_ICON") + page_const("NO_BOTTOM_LINE") + "\n"
-                  + page_function("verdictLine") + """
+                  + page_function("verdictNodes") + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, title: attrs?.title, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
 const heldVerdict = () => null;
