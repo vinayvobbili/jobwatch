@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import shutil
+import stat
 from datetime import date, datetime
 from pathlib import Path
 
@@ -87,8 +88,14 @@ class Package:
     def data(self) -> dict:
         """Files (newest first), answers, note, and when the posting was saved."""
         m = self._manifest()
-        files = [{"name": n, **f, "size": (self.dir / n).stat().st_size}
-                 for n, f in m["files"].items() if (self.dir / n).is_file()]
+        files = []
+        for n, f in m["files"].items():
+            try:  # a rebuild moves the old file aside (remove) while this reads: gone between look and stat is gone
+                info = (self.dir / n).stat()
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            if stat.S_ISREG(info.st_mode):
+                files.append({"name": n, **f, "size": info.st_size})
         files.sort(key=lambda f: datetime.fromisoformat(f["added"]), reverse=True)
         posting = self.dir / POSTING
         saved = posting.read_text(encoding="utf-8").split("\n", 1)[0] if posting.is_file() else ""

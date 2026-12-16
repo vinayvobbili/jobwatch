@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 
 import pytest
 
@@ -54,6 +56,23 @@ def test_only_listed_files_can_be_read_or_removed(pkg):
     pkg.remove("resume.pdf")
     assert pkg.data()["files"] == [] and not (pkg.dir / "resume.pdf").exists()
     assert [p.name.endswith("-resume.pdf") for p in (pkg.dir / ".removed").iterdir()] == [True]  # moved, not deleted
+
+
+def test_listing_files_while_a_rebuild_moves_one_aside_does_not_fail(pkg, monkeypatch):
+    """The CI 500 on /api/prepare: remove() moved the file between the listing's look and its stat."""
+    pkg.attach("resume.pdf", b"%PDF")
+    real = os.stat
+    moved = []
+
+    def moved_after_the_first_look(path, *a, **kw):
+        seen = real(path, *a, **kw)
+        if Path(path).name == "resume.pdf" and not moved:
+            moved.append(path)
+            Path(path).unlink()
+        return seen
+    monkeypatch.setattr(os, "stat", moved_after_the_first_look)
+    pkg.data()  # the file is there at the first look and gone at the next
+    assert moved
 
 
 def test_answers_and_note(pkg):
