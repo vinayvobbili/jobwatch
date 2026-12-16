@@ -343,9 +343,10 @@ def test_the_resume_score_runs_in_the_background_and_shows_when_it_lands(page, s
 def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_score(page, queued, steps, watchlist):
     card = page.locator(CARD)
     prepare(page)
-    # the order: the resume is built before the ATS check reads it, then the letter; the score is started last
-    assert steps == ["resume draft", "resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft",
-                     "score start"]
+    # the order: the resume is built before the ATS check reads it (once for the facts' own adds, once for the page),
+    # then the letter; the score is started last
+    read = "ats read Jordan_Rivera_Resume_X.pdf"
+    assert steps == ["resume draft", "resume build", read, read, "cover draft", "score start"]
     sync_api.expect(card.get_by_role("button", name="Review", exact=True)).to_be_enabled()  # a resume is built
     assert dot(card) in ("ok", "warn")
     score = ats_badge(card).inner_text()
@@ -382,7 +383,7 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
         dialog.get_by_role("button", name=name, exact=True).click()
         finished(card)
         sync_api.expect(dialog.get_by_role("button", name=name, exact=True)).to_be_enabled()
-    assert steps[len(ran):] == ["resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft"]  # not redrafted
+    assert steps[len(ran):] == ["resume build", read, read, "cover draft"]  # not redrafted
     sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v2")
     assert step_panel(dialog, "cover").get_by_role("button", name="Copy").is_visible()
     # on from the dialog: the keyword pass over it (Esc closes that one only)

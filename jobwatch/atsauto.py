@@ -7,9 +7,10 @@ fact's own words, or a keyword you confirmed before), goes on the version's Key 
 as the Add button).
 
 Never added by itself: a keyword a fact shows only in other words or a model read into a fact (those wait for a glance),
-one with a limit (a personal project, coursework: the line prints the keyword alone), one past the line's cap
-(resume-kit says so in its plan), and one you took off again. Each one added is kept here, with its evidence, so the
-check can list it with an Undo (`undo`; the Undo is act's "remove"). Kept beside the store: ats-auto.json.
+one with a limit (a personal project, coursework: the line prints the keyword alone), a nice-to-have past the
+line's cap of 8 (resume-kit says so in its plan; a must-have always goes on), and one you took off again. Each one
+added is kept here, with its evidence, so the check can list it with an Undo (`undo`; the Undo is act's "remove").
+Kept beside the store: ats-auto.json.
 """
 
 from __future__ import annotations
@@ -94,10 +95,12 @@ def allow(store: Store, key: str, term: str) -> None:
         _put(store, key, row)
 
 
-def _room(plan: dict | None) -> bool:
-    """resume-kit can print the keyword: it gave a plan, with no limit, and the line is not past its cap."""
+def _room(plan: dict | None, must: bool = False) -> bool:
+    """resume-kit can print the keyword: it gave a plan, with no limit, and the line is not past its cap. The cap holds
+    back only the nice-to-haves: a must-have always goes on the line (resume-kit's rule, in its draft and its build)."""
+    note = str(plan.get("note") or "") if plan else ""
     return bool(plan) and not plan.get("error") and not plan.get("limit") \
-        and STUFFING not in str(plan.get("note") or "") and "already says" not in str(plan.get("note") or "")
+        and (must or STUFFING not in note) and "already says" not in note
 
 
 def run(cfg: Config, store: Store, key: str) -> list[dict]:
@@ -120,7 +123,7 @@ def run(cfg: Config, store: Store, key: str) -> list[dict]:
             plans = tailor.plan_terms(cfg, store, job, asks)
         except tailor.TailorError:
             break
-        m = next((m for m in todo if _room(plans.get(m["add"]))), None)
+        m = next((m for m in todo if _room(plans.get(m["add"]), m.get("kind") == "must")), None)
         if not m:
             break  # the rest are past the cap, limited or already printed
         todo.remove(m)

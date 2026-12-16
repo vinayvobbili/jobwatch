@@ -5,6 +5,13 @@
 - New: **a friendlier first look**. An empty Queue now shows job cards sliding into a tray, the "Nothing to watch yet"
   card shows job boards under a magnifying glass, and the first job you queue gets a short cheer from Pip. They hold
   still with reduced motion and go away with the mascot setting.
+- Changed: **tailoring now aims at the ATS check for everyone.** `ats: {auto_add: facts}` is the default: a keyword
+  one of your own confirmed facts says in the same words goes on the resume by itself (it uses only your facts, and
+  nothing leaves this computer); `ats: {auto_add: off}` brings back a click for each. A new draft is also given this
+  check's own reading of the posting (`resume draft --terms`, with each keyword's catalog aliases and plurals, which
+  `jobwatch ats --format json` now prints as `pattern`), so resume-kit picks facts that print what the check counts.
+  The Key skills line holds 8 keywords, except that every must-have goes on it. A keyword no fact says stays a real
+  gap, listed as one; nothing is invented.
 - Changed: in a card's "Hold off" note, "1 application in progress" is now a link: one application opens its
   details, several open that company's page. (The "queued role" note stays plain text.)
 

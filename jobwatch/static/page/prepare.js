@@ -257,6 +257,7 @@ function atsPanel(job, full = false) {
       judged.length ? atsJudgedGroup(judged, r.facts_by, { choose, chooseAll, ignoreBtn, ATS_KIND }) : null,
       asks.length ? h("div", { class: "ats-group" }, h("h5", {}, askHead,
         judging ? h("span", { class: "small" }, " ", busyNote("Checking your facts for these in other words…")) : null),
+        h("p", { class: "muted small" }, "Real gaps for now: none of your facts says them. Add one only if it's true; nothing is invented."),
         asks.map(ask)) : null,
       !sup.length && !judged.length && !asks.length && (r.missing || []).length === by("gap").length ?
         h("p", { class: "small" }, "Nothing left to decide: every keyword is in the resume, a real gap or ignored.") : null,

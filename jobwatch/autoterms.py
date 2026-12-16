@@ -52,6 +52,17 @@ def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str], l
             [t for k, t in asked.items() if k in must and k not in off])
 
 
+def posting_terms(cfg: Config, store: Store, job: Job) -> list[dict]:
+    """The posting as the ATS check reads it, for `resume draft --terms`: [{term, kind, pattern}] with the check's own
+    pattern (aliases and plurals count), without what you ignored for this job."""
+    posting = store.linked(job) or job
+    read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
+    data = atsterms.memory(store)
+    return [{"term": r["term"], "kind": r["kind"], "pattern": atsterms.regex_of(r["pattern"])}
+            for r in ats.keywords(posting.title, posting.display_company, posting.description, read)
+            if not atsterms._ignored(data, job.key, r)]
+
+
 def ask(cfg: Config, store: Store, job: Job, argv: list[str], name: str) -> None:
     """Have resume-kit put them on the version. A resume-kit without `auto-terms`, or one that fails here, only
     means none are added: the resume still builds."""

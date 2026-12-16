@@ -249,5 +249,11 @@ def sort(rows: list[dict], key: str, store: Store, profile: Path | None) -> None
             row.update(sort=ASK, evidence=[], add=names[0].get("as_written") or names[0]["term"])
 
 
+def regex_of(pattern) -> str:
+    """A keyword's check pattern as text (its catalog aliases and plurals included), for a tool that counts the way
+    this check does. An any-of row ("JAX / Quillon") is its patterns joined with |."""
+    return "|".join(p.pattern for p in getattr(pattern, "patterns", [pattern]))
+
+
 def profile_of(cfg) -> Path | None:
     return degrees.profile_file(Path(cfg.path))

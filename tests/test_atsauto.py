@@ -46,8 +46,8 @@ def ctx(watchlist, web):
 
 def setup(watchlist, monkeypatch, facts, on=True, **kit_args):
     (watchlist.parent / "profile.yaml").write_text(facts)
-    if on:
-        watchlist.write_text(watchlist.read_text() + "\nats:\n  auto_add: facts\n")
+    if not on:
+        watchlist.write_text(watchlist.read_text() + "\nats:\n  auto_add: off\n")
     fake = CapKit(**kit_args)
     monkeypatch.setattr(tailor.subprocess, "run", fake)
     monkeypatch.setattr(tailor.shutil, "which", lambda name: "/bin/" + name.rsplit("/", 1)[-1])
@@ -66,6 +66,36 @@ def test_a_keyword_a_fact_says_in_its_words_is_added_and_listed_with_its_evidenc
     assert all(m["term"] != added[0]["for"] for m in check["missing"])  # printed: not a gap
 
 
+def test_tailoring_raises_the_ats_score_from_facts_and_leaves_a_real_gap_open(ctx, watchlist, monkeypatch):
+    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL, on=False)
+    tailor.tailor(cfg, store, "c1")
+    before = ats.check(cfg, store, "c1")
+    watchlist.write_text(watchlist.read_text().replace("auto_add: off", "auto_add: facts"))
+    cfg = config.load(watchlist)  # the same resume, rebuilt with the setting at its default
+    tailor.tailor(cfg, store, "c1")
+    after = ats.check(cfg, store, "c1")
+    assert after["score"] > before["score"] and fake.terms == ["RAG"]
+    open_ask = [m["term"] for m in after["missing"] if m["sort"] == "ask"]
+    assert open_ask and not set(open_ask) & set(fake.terms)  # no fact says them: still real gaps, nothing printed
+
+
+def test_a_new_draft_is_given_the_checks_own_reading_of_the_posting_with_its_patterns(ctx, watchlist, monkeypatch):
+    cfg, store, _ = setup(watchlist, monkeypatch, LITERAL)
+    seen = {}
+    run = tailor.subprocess.run
+
+    def spy(argv, *a, **kw):
+        if "--terms" in argv:
+            seen["terms"] = json.loads(open(argv[argv.index("--terms") + 1], encoding="utf-8").read())
+        return run(argv, *a, **kw)
+    monkeypatch.setattr(tailor.subprocess, "run", spy)
+    tailor.tailor(cfg, store, "c1")
+    rows = {r["term"]: r for r in seen["terms"]}
+    assert rows and all(r["kind"] in ("must", "nice", "mentioned") and r["pattern"] for r in rows.values())
+    check = ats.check(cfg, store, "c1")  # the check's own JSON carries the same patterns
+    assert all(m["pattern"] == rows[m["term"]]["pattern"] for m in check["missing"] if m["term"] in rows)
+
+
 def test_a_keyword_a_fact_shows_only_in_other_words_is_not_added(ctx, watchlist, monkeypatch):
     cfg, store, fake = setup(watchlist, monkeypatch, OTHER)
     tailor.tailor(cfg, store, "c1")
@@ -74,7 +104,7 @@ def test_a_keyword_a_fact_shows_only_in_other_words_is_not_added(ctx, watchlist,
     assert rag["sort"] == "supported" and rag["literal"] is False
 
 
-def test_the_setting_is_off_unless_set(ctx, watchlist, monkeypatch):
+def test_off_in_the_watchlist_leaves_every_add_to_a_click(ctx, watchlist, monkeypatch):
     cfg, store, fake = setup(watchlist, monkeypatch, LITERAL, on=False)
     tailor.tailor(cfg, store, "c1")
     assert fake.terms == [] and ats.check(cfg, store, "c1")["auto_added"] == []

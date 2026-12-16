@@ -1,5 +1,6 @@
 """Tailoring a resume to a job with resume-kit: the subprocess is faked, so no resume-kit, node or LibreOffice."""
 
+import dataclasses
 import json
 import re
 import subprocess
@@ -129,6 +130,7 @@ def test_confirmed_keywords_the_posting_asks_for_are_sent_to_the_version_and_nam
         "  Haskell: {said: wrote Haskell at Globex}\n")
     monkeypatch.setattr(atsterms, "profile_of", lambda cfg: facts)
     atsterms.remember(store, "c1", "RAG", atsterms.GAP)
+    cfg = dataclasses.replace(cfg, ats_auto_add="off")  # this test is about auto-terms, not the facts' own adds
     r = tailor.tailor(cfg, store, "c1")
     assert kit.asked["asked"] == ["Agent"] and kit.asked["off"] == ["RAG"]  # the posting asks for agents, not Haskell
     assert set(kit.asked["must"]) <= {"Agent"}

@@ -413,8 +413,8 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     total = sum(weight[r["kind"]] for r in real)
     got = sum(weight[r["kind"]] for r in real if r["found"])
     plain = ("term", "kind", "count")
-    missing = [{**{k: r[k] for k in plain}, "sort": r["sort"], "add": r["add"], "evidence": r["evidence"]}
-               for r in real if not r["found"]]
+    missing = [{**{k: r[k] for k in plain}, "pattern": atsterms.regex_of(r["pattern"]), "sort": r["sort"],
+                "add": r["add"], "evidence": r["evidence"]} for r in real if not r["found"]]
     known = atsterms.confirmed(profile)
     for m in missing:  # a limit you set shows even before the job has a version to plan on
         if m["add"] and (limit := known.get(atsterms._key(m["add"]), {}).get("limit")):
@@ -431,7 +431,8 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
               "found_n": sum(r["found"] for r in real), "total": len(real),
               "covered_n": sum(m["sort"] in _SHOWN for m in missing), "facts_by": facts_by,
               "auto_added": [] if resume else atsauto.listed(store, job.key, [r for r in real if r["found"]]),
-              "found": [{k: r[k] for k in plain} for r in real if r["found"]], "missing": missing,
+              "found": [{**{k: r[k] for k in plain}, "pattern": atsterms.regex_of(r["pattern"])}
+                        for r in real if r["found"]], "missing": missing,
               "ignored": [{k: r[k] for k in plain} for r in rows if r.get("sort") == atsterms.IGNORED],
               "hard": hardreqs.for_job(cfg, posting, store.reading_of(job.key)),
               "checks": format_checks(text, posting.title)}

@@ -184,6 +184,26 @@ def _build(argv: list[str], name: str, out: str) -> subprocess.CompletedProcess:
 SHORT = re.compile(r"% full; add content|room to add content|spills onto page")
 
 
+def _draft(cfg: Config, store: Store, argv: list[str], name: str, title: str, job: Job) -> subprocess.CompletedProcess:
+    """`resume draft`, given this check's reading of the posting (`--terms`) so the facts it picks print the keywords
+    the ATS check counts; a resume-kit without `--terms`, or no terms read, drafts the plain way."""
+    from . import autoterms
+    plain = [*argv, "draft", name, "-", "--title", title]
+    try:
+        rows = autoterms.posting_terms(cfg, store, job)
+    except Exception:  # the reading is a help: a model or catalog trouble never stops a draft
+        rows = []
+    if not rows:
+        return _run(plain, DRAFT_TIMEOUT, stdin=job.to_text())
+    with tempfile.TemporaryDirectory(prefix="jobwatch-terms-") as tmp:
+        file = Path(tmp) / "terms.json"
+        file.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        done = _run([*plain, "--terms", str(file)], DRAFT_TIMEOUT, stdin=job.to_text())
+    if done.returncode and "--terms" in done.stderr:  # an older resume-kit
+        return _run(plain, DRAFT_TIMEOUT, stdin=job.to_text())
+    return done
+
+
 def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None, write: bool = True) -> dict:
     """Draft (the first time) or rebuild a resume version for the job, and keep its PDF as the job's resume.
 
@@ -207,7 +227,7 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     newer = any("wording" in v for v in versions)  # this resume-kit says whose headline and summary a version has
     sent = rec.get("status") in STAGES
     if new:
-        done = _run([*argv, "draft", name, "-", "--title", title], DRAFT_TIMEOUT, stdin=job.to_text())
+        done = _draft(cfg, store, argv, name, title, job)
         if done.returncode:
             raise _fail("draft", done)
     words: dict = {}

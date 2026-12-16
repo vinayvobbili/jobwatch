@@ -879,12 +879,13 @@ ATS_AUTO_ADD = ("off", "facts")
 
 def _ats_auto_add(raw, path: Path) -> str:
     """ats.auto_add in the watchlist: `facts` puts a keyword on a tailored resume by itself when one of your confirmed
-    facts says it in the same words (atsauto.py); `off` (the default) leaves every add to a click."""
+    facts says it in the same words (atsauto.py), the default: it uses only your own confirmed facts and sends nothing
+    anywhere. `off` leaves every add to a click."""
     if raw is None:
-        return "off"
+        return "facts"
     if not isinstance(raw, dict) or set(raw) - {"auto_add"}:
         raise ConfigError(f"{path}: ats looks like {{auto_add: facts}}, got {raw!r}")
-    value = raw.get("auto_add", "off")
+    value = raw.get("auto_add", "facts")
     value = "off" if value is False else "facts" if value is True else value
     if value not in ATS_AUTO_ADD:
         raise ConfigError(f"{path}: ats.auto_add must be one of {', '.join(ATS_AUTO_ADD)}, got {value!r}")
@@ -1297,7 +1298,7 @@ class Config:
     knockouts: Knockouts = field(default_factory=Knockouts)
     updates: Updates = field(default_factory=Updates)  # the once-a-day look at PyPI for a newer jobwatch
     autoread: AutoRead = field(default_factory=AutoRead)  # the extension reads postings by itself, slowly (off)
-    ats_auto_add: str = "off"  # ats.auto_add: facts puts keywords your facts say in the same words on a tailored resume
+    ats_auto_add: str = "facts"  # ats.auto_add: your facts' own words go on a resume by themselves
     follow_ups: str = "off"   # follow_ups: reminders puts each follow-up day in Apple Reminders (see reminders.py)
     speech: Speech = field(default_factory=Speech)
     state: Path = DEFAULT_STATE
@@ -2373,9 +2374,10 @@ scoring:
 
 # The ATS keyword check. auto_add: facts puts a keyword on a tailored resume by itself when one of your confirmed
 # facts says it in the same words (never one in other words, never one with a limit); each is listed in the check,
-# with an Undo. Default off: every add is a click.
+# with an Undo. On by default (it uses only your own confirmed facts, and nothing leaves this computer); `off` makes
+# every add a click.
 # ats:
-#   auto_add: facts
+#   auto_add: off
 
 # Expected pay from Levels.fyi (off unless levels is true). See docs/guide/watchlist.md in jobwatch's repo.
 # pay:
