@@ -82,6 +82,16 @@ def test_where_with_no_job_there_says_so(initech, capsys):
     assert v["jobs"] == [] and v["where"] == ["Nowhere"]
 
 
+def test_title_keeps_the_jobs_whose_title_holds_a_word_any_case_and_combines(initech, capsys):
+    keys = run(capsys, *initech, "company", "initech", "--title", "ENGINEER", "--keys")
+    assert sorted(keys.splitlines()) == ["ashby:initech:a1", "ashby:initech:a4", "manual:initech:staff-engineer"]
+    keys = run(capsys, *initech, "company", "initech", "--title", "analyst", "--title", "lead", "--keys")
+    assert sorted(keys.splitlines()) == ["ashby:initech:a2", "ashby:initech:a3"]  # a closed posting too
+    keys = run(capsys, *initech, "company", "initech", "--title", "engineer", "--where", "Boulder", "--keys")
+    assert keys == "ashby:initech:a4\n"
+    assert run(capsys, *initech, "company", "initech", "--title", "chef") == "No job at Initech titled 'chef'.\n"
+
+
 def test_count_prints_how_many_jobs_the_view_lists(initech, capsys):
     assert run(capsys, *initech, "company", "initech", "--where", "Springfield", "--count") == "2\n"
     assert run(capsys, *initech, "company", "initech", "--where", "Nowhere", "--count") == "0\n"

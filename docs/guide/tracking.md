@@ -813,6 +813,7 @@ jobwatch company acme --all          # also the open roles your filters leave ou
 jobwatch company acme --status new --status queued   # only jobs in these statuses: every one, none cut
 jobwatch company acme --status new --keys            # just their keys, one a line, for scripts
 jobwatch company acme --where Denver --where "Fort Collins"   # only jobs placed in either: every one, none cut
+jobwatch company acme --title engineer --title analyst   # only jobs whose title holds either word (any case)
 jobwatch company acme --where remote --count         # just how many; `jobwatch list --where NC` works across companies
 jobwatch company "Acme Tech Group" --staffing        # mark it a staffing firm (--no-staffing: it isn't one)
 ```

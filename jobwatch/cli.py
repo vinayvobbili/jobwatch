@@ -2114,7 +2114,7 @@ def cmd_company(args, cfg, store):
     if (args.keys or args.count) and args.format == "json":
         raise ValueError(f"{'--keys' if args.keys else '--count'} prints its answer alone: leave --format json out")
     v = company.view(cfg, store, name, every=True if args.all else None, statuses=tuple(args.status or ()),
-                     where=tuple(args.where or ()))
+                     where=tuple(args.where or ()), title=tuple(args.title or ()))
     if args.keys or args.count:  # for scripts: one key a line (or how many jobs), nothing else; no company is an error
         if not v:
             raise ValueError(f"no tracked job is at a company matching {name!r}")
@@ -5530,6 +5530,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--where", action="append", metavar="TEXT", help="only jobs whose location holds this text (a "
                    "whole word, any case: denver, CO, 'Fort Collins'; repeatable: any of them): every one, "
                    "closed postings and the roles the filters leave out too; combines with --status")
+    p.add_argument("--title", action="append", metavar="TEXT", help="only jobs whose title holds this text (any "
+                   "case, anywhere in it: engineer, 'staff eng'; repeatable: any of them): every one, closed "
+                   "postings and the roles the filters leave out too; combines with --status and --where")
     p.add_argument("--count", action="store_true", help="print only how many jobs would be listed, for scripts")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_company, read_only=True)

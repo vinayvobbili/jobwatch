@@ -171,6 +171,14 @@ def located(job: Job, where: tuple[str, ...] | list[str]) -> bool:
     return any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", place, re.I) for w in terms for place in job.places)
 
 
+def titled(job: Job, words: tuple[str, ...] | list[str]) -> bool:
+    """Whether the job's title holds any of the texts, anywhere in it and in any case ("engineer" finds "Staff
+    Engineer", "eng" finds it too). No text: every job."""
+    if not (terms := [w.strip().lower() for w in words if w.strip()]):
+        return True
+    return any(w in job.title.lower() for w in terms)
+
+
 def place_text(places: list[str] | None) -> str:
     """A job's places for one text line: the first PLACES_SHOWN, then "+N" for the rest ("" when it has none)."""
     places = places or []
@@ -245,7 +253,7 @@ def _mine(store: Store, key: str) -> list[tuple[Job, dict]]:
 
 
 def view(cfg: Config, store: Store, text: str, every: bool | None = None,
-         statuses: tuple[str, ...] = (), where: tuple[str, ...] = ()) -> dict | None:
+         statuses: tuple[str, ...] = (), where: tuple[str, ...] = (), title: tuple[str, ...] = ()) -> dict | None:
     """Everything tracked at the company a name or domain matches best (None when none matches): each job with
     its status and dates, next step, follow-up, note, whether a package was saved, and a duplicate warning;
     people you know there; and whether its board is watched. Roles that closed without being acted on are only
@@ -257,7 +265,8 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     left_out_by (filter -> count); `every` (by default display.company: all) lists them as well. The rest are
     listed up to OPEN_SHOWN (more_open). Other companies the name matched are in `also`. With `statuses`, every job
     at one of them is listed instead (closed postings and the ones the filters leave out too, none cut); `where`
-    (see located) does the same for the jobs in those places, alone or with statuses."""
+    (see located) does the same for the jobs in those places, and `title` (see titled) for the jobs whose title
+    holds one of the words, alone or together."""
     found = search(store, text, limit=6)
     if not found:
         return None
@@ -279,8 +288,10 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     shown = acted + open_[:OPEN_SHOWN]
     closed_unacted = len(mine) - len(acted) - len(unacted) - len(checking)
     maybe = [r for r in checking if r[0].key not in filtered]
-    if statuses or where:
-        listed = shown = [r for r in mine if (not statuses or r[1]["status"] in statuses) and located(r[0], where)]
+    title = tuple(w for w in title if w.strip())
+    if statuses or where or title:
+        listed = shown = [r for r in mine if (not statuses or r[1]["status"] in statuses) and located(r[0], where)
+                          and titled(r[0], title)]
         hide, every, closed_unacted, checking, maybe = {}, True, 0, [], []
     by = Counter(hide.values())
     jobs = [j for j, _ in mine]
@@ -295,7 +306,7 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
             "closed_unacted": closed_unacted, "checking_unacted": len(checking), "checking_passing": len(maybe),
             "may_have_closed": _listed(cfg, store, maybe[:OPEN_SHOWN], index, quiet_),
             "more_open": len(listed) - len(shown), "statuses": list(statuses),
-            "where": [w for w in where if w.strip()],
+            "where": [w for w in where if w.strip()], "title": list(title),
             "left_out": len(hide), "left_out_by": {k: by[k] for k in KINDS if by[k]}, "every": every,
             "contacts": known.at(*names) if known else [],
             "find_referral": people.linkedin_search(best["name"]), "watch": _watch(cfg, store, best["name"], jobs),
@@ -577,9 +588,10 @@ def text(v: dict | None, query: str = "") -> str:
     if not v:
         return f"No tracked job is at a company matching {query!r}: nothing new, queued, applied to or skipped."
     n = sum(v["counts"].values())
-    if (v.get("statuses") or v.get("where")) and not n:
+    if (v.get("statuses") or v.get("where") or v.get("title")) and not n:
         kind = f"{' or '.join(v['statuses'])} job" if v.get("statuses") else "job"
-        return f"No {kind} at {v['company']}" + (f" in {' or '.join(v['where'])}" if v.get("where") else "") + "."
+        return (f"No {kind} at {v['company']}" + (f" in {' or '.join(v['where'])}" if v.get("where") else "")
+                + (f" titled {' or '.join(repr(t) for t in v['title'])}" if v.get("title") else "") + ".")
     by = ", ".join(f"{c} {s}" for s, c in sorted(v["counts"].items(), key=lambda x: _order({"status": x[0]})))
     out = [f"# {v['company']}", f"{n} job{'s' * (n != 1)}: {by}."]
     if v.get("staffing"):
