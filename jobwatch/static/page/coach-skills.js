@@ -1,7 +1,9 @@
 "use strict";
 // -- Coaching > Skills (the Skills tab before it moved here): what the matching jobs ask for that the resume doesn't
-// show, and where to learn it.
+// show, and where to learn it. Each gap also gets a practice project (coach-practice.js).
 const skillsView = { timeline: null, covered: false };
+// A gap that asks for years of something (learn.py's YEARS): no project gives years, so it gets none.
+const YEARS_GAP = /\b\d+\+?\s*(?:or more\s+)?(?:years?|yrs)\b/i;
 const TIMELINES = [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"], ["any", "Any"]];
 
 async function renderCoachSkills(ctx, head, nav) {
@@ -27,7 +29,8 @@ function drawSkills(d, head, nav) {
         h("span", { class: "chip" }, o.kind), h("span", { class: "chip" + (o.cost === "free" ? " hit" : "") }, o.cost),
         h("span", { class: "chip" }, o.time_label)))) : null,
     sk.more.length ? h("div", { class: "small more" }, h("span", { class: "muted" }, "More: "), sk.more.map(m => link(m.url, m.provider))) : null,
-    sk.jobs.length ? h("div", { class: "chips", style: "margin-top:10px" }, sk.jobs.map(jobChip)) : null);
+    sk.jobs.length ? h("div", { class: "chips", style: "margin-top:10px" }, sk.jobs.map(jobChip)) : null,
+    sk.on_resume ? null : practiceSlot(sk.id, sk.name));
   const side = h("div", {},
     hero([[d.jobs, "matching jobs"], [gaps.length, "skills to build", "lead"]]),
     panel("How soon", segmented(TIMELINES, d.timeline, t => { skillsView.timeline = t; render(); })),
@@ -42,7 +45,7 @@ function drawSkills(d, head, nav) {
       " to see which of these you already have.")));
   const other = d.other_gaps.length ? h("div", {}, section("Other gaps from fit scores", d.other_gaps.length),
     h("div", { class: "card" }, h("ul", { class: "opts" }, d.other_gaps.map(g =>
-      h("li", {}, link(g.search, g.gap), h("span", { class: "small muted" }, `${g.company}: ${g.title}`)))))) : null;
+      h("li", {}, link(g.search, g.gap), h("span", { class: "small muted" }, `${g.company}: ${g.title}`), YEARS_GAP.test(g.gap) ? null : practiceButton(g.gap)))))) : null;
   const blockers = d.blockers.length ? h("div", {}, section("Gaps no course closes", d.blockers.length),
     h("div", { class: "card" }, h("ul", { class: "opts" }, d.blockers.map(b =>
       h("li", {}, h("b", {}, b.label), h("span", { class: "small muted" },
@@ -55,4 +58,5 @@ function drawSkills(d, head, nav) {
         : emptyState("No matching jobs yet.", h("div", { class: "row", style: "justify-content:center;margin-top:10px" }, checkNowButton()))),
       other, blockers)));
   coachBadgeNow("skills", d);
+  fillPractice(shown.filter(s => !s.on_resume).map(s => ({ id: s.id, name: s.name })));
 }

@@ -1,13 +1,47 @@
 # Coaching
 
-The Coaching tab in `jobwatch ui` helps you get ready for the hunt. It has three sections, picked from the tiles
+The Coaching tab in `jobwatch ui` helps you get ready for the hunt. It has four sections, picked from the tiles
 under its title:
 
 - **Resume** checks your own resume (the one set in Settings) and says, for each check, that it passes or the one
   thing to fix.
 - **Profile** is a checklist for what people find when they look you up: GitHub and LinkedIn.
 - **Skills** lists what your matching jobs ask for that your resume doesn't show, with courses to learn it. It is
-  what the Skills tab was: see [Skills to build](skills.md). The old `#skills` address opens it.
+  what the Skills tab was: see [Skills to build](skills.md). The old `#skills` address opens it. Each gap also gets a
+  practice project (below).
+- **Roles** shows which kinds of role fit you: your scored jobs grouped by kind, with each kind's fit, pay and main
+  gaps.
+
+## Roles
+
+Every job with a fit score counts, grouped by the kind of role its title names ("Data engineering", "Security
+engineering"). Each kind is a card with:
+
+- its **average fit** (the ring) and how many of its jobs are strong fits (75 or more), and its best score;
+- its **typical pay**: the middle of the pay ranges its postings list, where they list one;
+- its **main gaps**: what those jobs' fit scores found missing most often, named as the Skills section names them;
+- its **best matches**, each opening the job.
+
+No number here asks a model: they all come from the scores you already have. Naming the kinds does, when AI is set
+up: only the job titles are sent, once per title, and what it said is kept (`coaching/role-kinds.json`). New titles
+are asked about with the kinds already named, so they land in them. With no AI, title patterns name the kinds
+(software engineering, security, AI and ML...), and the chip at the top says which did. **Group again** names them
+afresh. The prompt is **Kinds of role** in Settings > AI & fit scores > Prompts. A kind with fewer than three scored
+jobs is listed apart, under "Too few jobs to tell yet".
+
+## Practice projects
+
+Each skill gap in the Skills section (and each "other gap", from its **Practice project** button) gets one small,
+concrete project that would give real evidence of the skill: something you can link to or walk through in an
+interview. **Steps** opens it in a large window: what to do, what to show when it's done, and **New idea** for a
+different one.
+
+With AI set up, the projects are written for your gaps and the titles you want (never your resume), several in one
+call, and kept (`coaching/practice.json`), so they're never asked for again. With no AI, a plain starter idea shows,
+and isn't kept: set up AI later and you get one written for the skill. The prompt is **Practice projects**.
+
+Tick a project when you've done it; the tick is kept on this computer. A tick never adds anything to your resume: the
+gap closes only when your resume itself shows the skill, in your own words.
 
 ## Resume
 

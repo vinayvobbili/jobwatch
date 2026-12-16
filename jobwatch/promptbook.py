@@ -117,8 +117,10 @@ def _own() -> tuple[Entry, ...]:
         mock,
         onboard,
         outreach,
+        practice,
         questions,
         reply,
+        rolegroups,
         storyfind,
         storyfit,
     )
@@ -198,6 +200,14 @@ def _own() -> tuple[Entry, ...]:
               "show impact, one rewrite tip for each that doesn't, and whether your newest role comes first.",
               coaching.SYSTEM, (), ((GUARD, coaching.GUARD), (FORMAT, coaching.FORMAT)),
               request="The resume, in <resume>, and its numbered bullets, in <bullets>."),
+        Entry("role_kinds", "Writing", "Kinds of role", "The Coaching tab's Roles section: your scored jobs' titles "
+              "grouped into kinds of role (only the titles are sent).", rolegroups.SYSTEM, (),
+              ((GUARD, rolegroups.GUARD), (FORMAT, rolegroups.FORMAT)),
+              request="The kinds named so far, in <known>, and the numbered titles, in <titles>."),
+        Entry("practice_project", "Writing", "Practice projects", "The Coaching tab's Skills section: one small "
+              "project per skill gap that gives real evidence of it.", practice.SYSTEM, (),
+              ((GUARD, practice.GUARD), (FORMAT, practice.FORMAT)),
+              request="The titles you want, in <wanted_titles>, and the numbered gaps, in <gaps>."),
         Entry("form_answer", "Application forms", "Form answer", "A drafted answer to an open question on an "
               "application form.", essay.DRAFT, ("words", "context"),
               ((FORMAT, essay.DRAFT_FORMAT), (GUARD, autofill.PAGE)), request=form_request),

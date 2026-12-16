@@ -1,0 +1,82 @@
+/* Coaching's planner parts: the Roles section's kind cards (a fit ring, three stats with icons, the main gaps, the best
+   matches) and the Skills section's practice project on each gap's card (a round done tick, the idea, Steps). --c is
+   the colour of what a rule styles. */
+.coach-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.coach-tile:nth-child(4) { animation-delay: .15s; }
+@media (max-width: 1400px) { .coach-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.roles-acts { gap: 8px; align-items: center; flex-wrap: nowrap; }
+
+/* Roles: the side */
+.panel.role-best { --c: var(--accent); display: flex; flex-direction: column; gap: 4px; border: 1.5px solid color-mix(in srgb, var(--c) 40%, var(--line));
+  background: var(--gloss-sheen-chip), linear-gradient(150deg, color-mix(in srgb, var(--c) 16%, var(--panel-solid)), var(--panel-solid) 70%); }
+.panel.role-best > b { font-size: 19px; color: var(--text); }
+.panel.role-best .coach-ph { color: var(--c); font-weight: 700; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+.panel.role-best p { margin: 0; }
+
+/* Roles: the kind cards */
+.role-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: stretch; margin-bottom: 18px; }
+.card.role-kind { --c: var(--accent); position: relative; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px 18px;
+  border: 1.5px solid color-mix(in srgb, var(--c) 30%, var(--line)); border-radius: 18px; overflow: hidden;
+  background: var(--gloss-sheen-chip), linear-gradient(160deg, color-mix(in srgb, var(--c) 10%, var(--panel-solid)), var(--panel-solid) 55%);
+  animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); transition: transform .15s, box-shadow .15s; }
+.card.role-kind::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--c), transparent); }
+.card.role-kind:hover { transform: translateY(-2px); box-shadow: var(--shadow), 0 16px 30px -22px var(--c); }
+.role-kinds.few .card.role-kind { opacity: .92; }
+.rk2-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rk2-head h3 { margin: 0; font-size: 17.5px; letter-spacing: -.01em; } .rk2-head p { margin: 2px 0 0; }
+.rk2-head .ring { width: 58px; height: 58px; margin: 0; } .rk2-head .ring span { width: 46px; height: 46px; font-size: 17px; font-weight: 750; }
+.rk2-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, .85fr); gap: 8px; }
+.rk2-stat { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 13px; border-radius: 12px; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--c) 18%, var(--line)); background: var(--gloss-sheen-chip), var(--panel-solid); }
+.rk2-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rk2-top small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk2-stat b { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rk2-ico { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 7px; color: #fff;
+  background: var(--gloss-sheen), linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, var(--accent-2))); box-shadow: var(--gloss-edge); }
+.rk2-bar { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
+.rk2-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #10b981, #06b6d4); }
+.rk2-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 6px; }
+.rk2-gaps .chips { gap: 6px; } .rk2-gaps .chip small { opacity: .7; font-variant-numeric: tabular-nums; }
+p.rk2-gaps { margin: 0; }
+.rk2-jobs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rk2-job { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid transparent; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.rk2-job:hover, .rk2-job:focus-visible { background: color-mix(in srgb, var(--c) 8%, transparent); border-color: color-mix(in srgb, var(--c) 30%, var(--line)); }
+.rk2-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 13.5px; }
+.rk2-score { display: grid; place-items: center; width: 30px; height: 22px; border-radius: 999px; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; color: #fff;
+  background: var(--gloss-sheen), linear-gradient(135deg, #64748b, #475569); }
+.rk2-score.hi { background: var(--gloss-sheen), linear-gradient(135deg, #059669, #0d9488); }
+.rk2-score.mid { background: var(--gloss-sheen), linear-gradient(135deg, #d97706, #ea580c); }
+.rk2-more { margin-top: auto; align-self: flex-start; }
+
+/* Skills: the practice project on a gap's card */
+.practice { --c: var(--tip-teal); margin-top: 12px; padding: 10px 12px; border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--c) 45%, var(--line));
+  background: var(--gloss-sheen-chip), linear-gradient(150deg, color-mix(in srgb, var(--c) 9%, var(--panel-solid)), var(--panel-solid) 75%); }
+.pr-head { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.pr-ico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: #fff;
+  background: var(--gloss-sheen), linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, var(--accent-2))); box-shadow: var(--gloss-edge); }
+.pr-label { font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; color: var(--c); }
+.pr-by { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px;
+  color: var(--muted); background: var(--chip); }
+.pr-by.ai { color: #fff; background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge); }
+.pr-body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pr-body .coach-tick { --c: var(--tip-teal); width: 30px; height: 30px; }
+.pr-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .pr-text b { font-size: 14px; line-height: 1.35; }
+.pr-time { display: inline-flex; align-items: center; gap: 3px; }
+.practice:has(.coach-tick[aria-checked="true"]) .pr-text b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--good) 60%, transparent); }
+.pr-body .btn.cc-more, .btn.pr-ask { --c: var(--tip-teal); margin: 0; }
+.btn.pr-ask { margin-left: auto; padding: 3px 9px; font-size: 12px; }
+.btn.pr-ask.done { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+/* the reading window's side */
+.pr-side { display: flex; flex-direction: column; gap: 14px; }
+.pr-done { --c: var(--tip-teal); display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--c) 35%, var(--line)); background: var(--gloss-sheen-chip), color-mix(in srgb, var(--c) 7%, var(--panel-solid)); }
+.pr-done .coach-tick.big { width: 40px; height: 40px; }
+.pr-done b { font-size: 15.5px; }
+.pr-evidence h4 { display: flex; align-items: center; gap: 6px; } .pr-evidence p { margin: 0; font-size: 15px; line-height: 1.55; }
+.pr-note { display: flex; gap: 6px; align-items: flex-start; margin: 0; } .pr-note .ico { flex: none; margin-top: 2px; }
+.pr-side > .btn { align-self: flex-start; }
+
+main.quiet .card.role-kind { animation: none; }
+@media (prefers-reduced-motion: reduce) { .card.role-kind, .coach-tile:nth-child(4) { animation: none; } }

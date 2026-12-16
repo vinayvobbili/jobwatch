@@ -1,15 +1,17 @@
 "use strict";
 // The page's script, in parts index.html loads in order into one shared scope (docs/guide/development.md). This
-// part: the Coaching tab's frame. Three sections, picked from glossy tiles under the header: Resume (checks on your own
-// resume, coach-resume.js), Profile (a checklist for GitHub and LinkedIn, coach-profile.js) and Skills (what your jobs
-// ask for, coach-skills.js; the old Skills tab, whose #skills address lands here). Its words come from the server
+// part: the Coaching tab's frame. Four sections, picked from glossy tiles under the header: Resume (checks on your own
+// resume, coach-resume.js), Profile (a checklist for GitHub and LinkedIn, coach-profile.js), Skills (what your jobs
+// ask for, with a practice project per gap, coach-skills.js and coach-practice.js; the old Skills tab, whose #skills
+// address lands here) and Roles (which kinds of role fit you, coach-roles.js). Its words come from the server
 // (data/coaching/*.yaml): [[Term]] in them is a word explained on hover, and the longer reading opens in a large window.
 
 // id, label, icon, colour, the tile's one line, its data (for the tile's badge)
 const COACH_SECTIONS = [
   { id: "resume", label: "Resume", icon: "file", color: "--tip-sky", line: "Is your resume ready to send?", path: "/api/coaching/resume" },
   { id: "profile", label: "Profile", icon: "user", color: "--tip-rose", line: "What people find when they look you up", path: "/api/coaching/profile" },
-  { id: "skills", label: "Skills", icon: "award", color: "--tip-violet", line: "What your jobs ask for, and where to learn it", path: "/api/skills" },
+  { id: "skills", label: "Skills", icon: "award", color: "--tip-violet", line: "What your jobs ask for, and how to build it", path: "/api/skills" },
+  { id: "roles", label: "Roles", icon: "target", color: "--tip-teal", line: "Which kinds of role fit you, and what they pay", path: "/api/coaching/roles" },
 ];
 const coachSection = id => COACH_SECTIONS.find(s => s.id === id) || COACH_SECTIONS[0];
 const coachView = { section: coachSection(remembered("coach.section", "resume")).id };
@@ -25,11 +27,11 @@ async function renderCoaching() {
   const sec = coachSection(coachView.section);
   const head = coachHead();
   head.pipSay({ phase: "loading", section: sec.id });
-  const draw = { resume: renderCoachResume, profile: renderCoachProfile, skills: renderCoachSkills }[sec.id];
+  const draw = { resume: renderCoachResume, profile: renderCoachProfile, skills: renderCoachSkills, roles: renderCoachRoles }[sec.id];
   await draw(loadCtx(), head, coachNav(sec.id));
 }
 const coachHead = () => pipHead("coaching", pagehead("Coaching",
-  "Get ready for the hunt: a resume that shows your impact, a profile worth finding, and the skills your jobs ask for."));
+  "Get ready for the hunt: a resume that shows your impact, a profile worth finding, the skills your jobs ask for, and the roles that fit you."));
 
 // The tiles: one per section, the open one lit in its colour, each with what's known of it (a badge, once its data has
 // been read in this page).
@@ -58,6 +60,7 @@ function coachBadgeOf(id, d) {
   if (id === "resume") return !d.has_resume ? ["Add one", "info"] : !d.total ? null
     : d.passed === d.total ? [`All ${d.total} pass`, "pass"] : [`${d.total - d.passed} to fix`, "fix"];
   if (id === "profile") return d.total ? [`${d.done} of ${d.total}`, d.done === d.total ? "pass" : "info"] : null;
+  if (id === "roles") return d.kinds?.length ? [`${d.kinds.length} kind${d.kinds.length === 1 ? "" : "s"}`, "info"] : null;
   const gaps = d.skills.filter(s => !s.on_resume).length;
   return d.jobs ? (gaps ? [`${gaps} to build`, "fix"] : ["Covered", "pass"]) : null;
 }
