@@ -74,8 +74,10 @@ def test_hidden_roles_are_best_fit_first_then_by_title_and_say_why(globex, store
                          "Teller II", "Teller Lead"]
     first, third = h["jobs"][0], h["jobs"][2]
     assert first["hidden"] == {"kind": "fit", "why": "fit 45/100", "short": "fit 45/100",
-                               "line": "Hidden from Today by your fit filter: fit 45/100"}
+                               "line": "Hidden from Today by your fit filter: fit 45/100",
+                               "label": "fit", "detail": "45/100, below your cut-off of 60"}
     assert (third["hidden"]["kind"], third["hidden"]["short"]) == ("title", "title")  # the title comes before the fit
+    assert (third["hidden"]["label"], third["hidden"]["detail"]) == ("title filter", "none of your job titles match it")
     assert third["hidden"]["line"] == ("Hidden from Today by your title filter: the title matches none of "
                                        "your titles")
     assert h["jobs"][3]["hidden"]["short"] == "place" and h["jobs"][3]["status"] == "new"

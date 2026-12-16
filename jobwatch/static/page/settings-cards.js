@@ -274,7 +274,10 @@ function alertsCard(s) {
       field("Password variable", env, "An environment variable holding the password."),
       field("or keychain item", keychain, "A macOS keychain item holding it."),
       field("Port", port), field("Folder", folder), field("Days back", days, "Emails from the last few days."),
-      field("Senders", senders, "Whose emails are job alerts: an address or a domain, one per line.", "span3"),
+      field("Senders", h("div", { class: "stack" }, senders,
+        h("p", { class: "small muted sender-note" }, "Only these senders are read; alerts from any other sender are ignored. " +
+          "Add one per line, an address like alerts@example.com or a whole domain.")),
+        "Whose emails are job alerts: an address or a domain, one per line.", "span3"),
       h("div", { class: "span3" }, markRead.el)));
   el.values = () => {
     const imap = merged(m, { host: textOf(host), user: textOf(user), password_env: textOf(env), keychain: textOf(keychain),

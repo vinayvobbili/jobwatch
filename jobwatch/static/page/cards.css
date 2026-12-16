@@ -409,6 +409,8 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .hidden-foot .cards { width: 100%; }
 .hidden-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-weight: 600;
   background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.hidden-why { display: grid; justify-items: start; gap: 3px; }
+.hidden-detail { line-height: 1.35; }
 .card.job.filtered-out { border-style: dashed; }
 .fitbox small.reconciled { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .fitbox small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 5px; white-space: nowrap; }

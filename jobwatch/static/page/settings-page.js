@@ -33,6 +33,7 @@ function renderSettings() {
   const companies = s.companies.map(c => ({ ...c }));
   const companyList = h("div", { class: "companies" });
   const watching = h("span", { class: "muted small" });
+  let companiesFold = null;  // settings-fold.js: redraws the Companies card's count in its header
   let editing = null;  // the company whose name, careers link and search words are being edited
   // Its name as shown; careers: the company's own site, where its jobs link while its board's hosted pages are
   // offline; and, for a board with a search of its own, words that search is asked for too (search_words), for a
@@ -77,6 +78,7 @@ function renderSettings() {
     try { await refreshHealth(); } catch { drawCompanies(); }
   };
   const drawCompanies = () => (watching.textContent = `Watching ${companies.length} ${companies.length === 1 ? "company" : "companies"}`,
+    companiesFold && companiesFold(),
     companyList.replaceChildren(...(companies.length ? companies.map((c, i) => i === editing ? editRow(c) :
     // c.error: a source this version can't read (a newer jobwatch's). It's skipped; remove it or update jobwatch.
     h("div", { class: "company" + (c.error ? " bad" : "") + (c.health || HEALTH_SOLVED.has(`${c.source}:${c.board}`) ? " health" : ""), title: c.error || null }, monogram(c.name || c.board),
@@ -251,6 +253,7 @@ function renderSettings() {
         checkNowButton("Check boards now", "btn ghost"))),
     companyList);
   companiesCard.classList.add("full");
+  companiesFold = foldSettingsCard(companiesCard, "companies", () => companies.length);
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
     h("div", { class: "fields" },
@@ -280,15 +283,19 @@ function renderSettings() {
         "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide")));
   filtersCard.classList.add("full");
 
+  const keywordsCard = setCard("keywords", "Keywords", "jobs mentioning these rank higher; a title match counts double",
+    kwRows, h("div", { class: "row kw-foot" },
+      h("button", { type: "button", class: "btn", onclick: () => addKw().focus() }, "Add keyword"),
+      h("span", { class: "small muted" }, KW_WEIGHTS.map((w, i) => `${"★".repeat(i + 1)} ${w}`).join(" · "),
+        " · Enter in a keyword starts the next one")));
+  const keywordsFold = foldSettingsCard(keywordsCard, "keywords", () => kwRows.children.length);
+  new MutationObserver(keywordsFold).observe(kwRows, { childList: true });
+
   const cards = [
     goalsC,
     companiesCard,
     filtersCard,
-    setCard("keywords", "Keywords", "jobs mentioning these rank higher; a title match counts double",
-      kwRows, h("div", { class: "row kw-foot" },
-        h("button", { type: "button", class: "btn", onclick: () => addKw().focus() }, "Add keyword"),
-        h("span", { class: "small muted" }, KW_WEIGHTS.map((w, i) => `${"★".repeat(i + 1)} ${w}`).join(" · "),
-          " · Enter in a keyword starts the next one"))),
+    keywordsCard,
     setCard("today", "Today's picks and your pace", null,
       h("div", { class: "fields" },
         field("Today shows the top", picksN, "In the order you sort by; 0 shows every match."),

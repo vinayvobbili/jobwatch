@@ -31,6 +31,7 @@ from .filters import (
     hidden_short,
     rejection,
 )
+from .hiddenwhy import hidden_words
 from .localday import local_day, local_when
 from .models import Job
 from .package import Package
@@ -317,9 +318,10 @@ def hidden_roles(cfg: Config, store: Store, key: str, offset: int = 0, limit: in
                  search: str = "") -> dict | None:
     """One page of the open roles at the company with this key (view's "key") that its page leaves out under
     display.company: matches, the ones view counts as left_out (the same rule, _left_out). Each says which filter hid
-    it and why (hidden: kind, why, short, line: see filters.hidden_line), best fit first and then by title, the ones
-    with no score last. `search`: words that all appear in the title. total and by (filter -> count) are of all that
-    are hidden, matching of those the search finds, more of those after this page. At most HIDDEN_MOST in a call.
+    it and why (hidden: kind, why, short, line: see filters.hidden_line; label, detail: see hiddenwhy), best fit first
+    and then by title, the ones with no score last. `search`: words that all appear in the title. total and by
+    (filter -> count) are of all that are hidden, matching of those the search finds, more of those after this page.
+    At most HIDDEN_MOST in a call.
     None when no company has the key."""
     if not (group := _groups(store).get(key)):
         return None
@@ -342,10 +344,12 @@ def hidden_roles(cfg: Config, store: Store, key: str, offset: int = 0, limit: in
     by = Counter(why[r[0].key][0] for r in hid)
     quiet_ = quiet.find(store.applications(), cfg.quiet, known=load_contacts(cfg))
     jobs = _listed(cfg, store, page, index, quiet_)
+    shown = {r[0].key: r[0] for r in page}
     for job in jobs:
         kind, reason = why[job["key"]]
         job["hidden"] = {"kind": kind, "why": reason, "short": hidden_short(kind, reason),
-                         "line": hidden_line(kind, reason)}
+                         "line": hidden_line(kind, reason),
+                         **hidden_words(shown[job["key"]], cfg.filters_for(shown[job["key"]]), kind, reason)}
     return {"company": group["names"].most_common(1)[0][0], "key": key, "total": len(hid),
             "by": {k: by[k] for k in KINDS if by[k]}, "matching": len(found), "offset": offset, "jobs": jobs,
             "more": max(0, len(found) - offset - len(page))}

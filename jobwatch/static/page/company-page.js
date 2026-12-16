@@ -165,7 +165,10 @@ function hiddenOf(c) {
 const hiddenWhy = by => Object.entries(by).map(([k, n]) => [k, `${n.toLocaleString()} by ${HIDDEN_KINDS[k] || k}`]);
 // Why a listed role is hidden, on its card where the stage chip goes; the tooltip is the sentence `jobwatch show` prints.
 function hiddenChip(j) {
-  return h("span", { class: "chip hidden-chip", title: j.hidden.line }, icon("eyeoff", 12), `Hidden: ${j.hidden.short}`);
+  const { label, detail, short, line } = j.hidden;
+  return h("span", { class: "hidden-why" },
+    h("span", { class: "chip hidden-chip", title: line }, icon("eyeoff", 12), `Hidden: ${label || short}`),
+    detail ? h("span", { class: "hidden-detail small muted" }, detail) : null);
 }
 // The box and the list for one company's hidden roles: { side, section }, both kept up to date by one paint().
 function hiddenControl(c) {

@@ -113,10 +113,11 @@ def test_show_them_lists_a_page_best_fit_first_with_why_and_hide_them_again_fold
     expect(toggle).to_have_attribute("aria-expanded", "true")
     first = cards.first
     expect(first.locator(".jc-title")).to_contain_text("Platform Engineer")  # the one with a score first
-    expect(first.locator(".hidden-chip")).to_have_text("Hidden: fit 38/100")
+    expect(first.locator(".hidden-chip")).to_have_text("Hidden: fit")
+    expect(first.locator(".hidden-detail")).to_have_text("38/100, below your cut-off of 60")
     expect(first.locator(".hidden-chip")).to_have_attribute("title", "Hidden from Today by your fit filter: fit 38/100")
     expect(cards.nth(1).locator(".hidden-chip")).to_have_text("Hidden: place")
-    expect(cards.last.locator(".hidden-chip")).to_have_text("Hidden: title")
+    expect(cards.last.locator(".hidden-chip")).to_have_text("Hidden: title filter")
     expect(cards.last.locator(".hidden-chip")).to_have_attribute(
         "title", "Hidden from Today by your title filter: the title matches none of your titles")
     expect(page.locator(".card.job.filtered-out")).to_have_count(25)

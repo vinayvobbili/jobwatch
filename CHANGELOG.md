@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New: **Settings' long cards start folded.** On Your search, Companies you watch and Keywords (more than 12 items) open
+  closed, the title is a button with the count ("Companies you watch, 487"), and this browser remembers each choice.
+  Alerts & skills: the Senders box now says in plain words that only those senders are read.
+- New: **a company's hidden roles say why, per role.** Each hidden card names the filter ("title filter", "excluded",
+  "place", "fit") and under it the detail: the word a title rule never shows (or what the closest rule still needs),
+  the company or word you leave out, or the fit against your cut-off. The verdict is still `filters.rejection`'s;
+  `hiddenwhy.py` only words it, with `ruletry` for titles.
+
 - Fix: **a remote job listed for some states that says other US locations are considered is no longer left out for
   your state.** "Remote - California; Remote - Virginia" with "candidates in other (US) locations will be considered"
   was hidden as "remote only in CA, VA". The scorer's reading gains `jw_eligibility_open` for it (the model's field of

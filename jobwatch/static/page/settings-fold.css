@@ -1,0 +1,9 @@
+/* A Settings card that folds (settings-fold.js): its title is the button; folded, only the header shows. */
+.settings-grid > .card.folded > :not(.set-head) { display: none; }
+.card.folded .set-head { margin-bottom: 0; }
+.set-head h3 .set-fold { width: auto; }
+.set-fold .tr-title { font-size: inherit; }
+.card:not(.folded) .set-fold > svg { transform: rotate(90deg); }
+.card.folded .set-fold > svg { transform: none; }
+.set-fold > svg { transition: transform .2s; }
+@media (prefers-reduced-motion: reduce) { .set-fold > svg { transition: none; } }
