@@ -43,6 +43,9 @@ SMOKE = {
     "tests/test_check_script.py": "this check itself (the privacy audit stays in every mode)",
     "tests/test_sdist.py": "the package builds and stays small",
     "tests/test_docs.py": "the README and guide links resolve",
+    "tests/test_try_demo.py::test_the_copies_match_the_extension":
+        "the try-it page's copies of the extension's scripts are current (an extension edit that skips "
+        "scripts/try_demo.py build otherwise fails only in CI)",
 }
 
 

@@ -458,6 +458,7 @@
   function shapeOf(f) {
     if (f.kind === 'date') return 'date';
     if (f.datebox) return 'datebox';
+    if (f.monthbox) return 'monthyear'; // one text box asking MM/YYYY (placeholder "MM/YYYY")
     const part = datePart(f.question, f.hint);
     if (part) return part;
     return { number: 'number', email: 'email', tel: 'tel', url: 'url', date: 'isodate', month: 'yearmonth' }[f.type] || '';
@@ -480,6 +481,7 @@
       case 'isodate': return /^\d{4}-\d{2}-\d{2}$/.test(v);
       case 'datebox': return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v);
       case 'yearmonth': return /^\d{4}-\d{2}$/.test(v);
+      case 'monthyear': return !!parseDate(v) && /^\d{1,2}\s*\/\s*\d{4}$/.test(v);
       default: return true;
     }
   }
@@ -502,6 +504,57 @@
     // removed or added), so the heading comes first and the id only numbers an entry whose heading has no number.
     const id = String(hint || '').match(/\bwork\s*experience\s*(\d+)\b/i);
     return id ? { n: Number(id[1]) } : found;
+  }
+
+  // --- education entries ---------------------------------------------------------------------
+
+  /** The education entry a field sits in, from the headings around it: { n }, else null. Workday's ids number it too
+   * ("education-3--schoolName"), but the heading's own number comes first (the id's counter goes on after a delete). */
+  function educationEntry(sections, hint) {
+    for (const s of sections || []) {
+      const t = normalize(s);
+      if (/^(education|school|college|university)( history)?( \d+)?$/.test(t)) return { n: Number((t.match(/(\d+)$/) || [0, 1])[1]) };
+    }
+    const id = String(hint || '').match(/\beducation\s*(\d+)\b/i);
+    return id ? { n: Number(id[1]) } : null;
+  }
+
+  /** Which part of an education entry a question asks for: 'school', 'degree', 'field', else null (the average, the
+   * years: yours to give). */
+  function educationKey(question, hint) {
+    const q = normalize(question);
+    if (/\b(school|university|college|institution)\b/.test(q) && !/\b(country|state|city|location)\b/.test(q)) return 'school';
+    if (/^degree( type| level)?$|\bdegree\b/.test(q) && !/\b(field|major)\b/.test(q)) return 'degree';
+    if (/\b(field of study|major|discipline|area of study|subject)\b/.test(q)) return 'field';
+    const h = String(hint || '');
+    if (/schoolname/i.test(h)) return 'school';
+    if (/--degree\b|\bdegree\b/i.test(h)) return 'degree';
+    if (/fieldofstudy/i.test(h)) return 'field';
+    return null;
+  }
+
+  /** The option of a Degree list that is `level` ("Bachelor's", "Master's", "Doctorate"): one naming that level and no
+   * "in progress" or "associate" word; the only one when several do, so a list that tells apart a "Bachelor of Arts" from
+   * a "Bachelor of Science" is left to the person. -1 when none or not just one. */
+  function degreeOption(level, options) {
+    const word = { "Bachelor's": /\bbachelor/i, "Master's": /\bmaster/i, Doctorate: /\b(doctor|ph\.?\s?d)/i }[level];
+    if (!word) return -1;
+    const hits = (options || []).map((o, i) => [o, i]).filter(([o]) => word.test(o) && !/\b(in progress|associate|incomplete|non[- ]?degree)\b/i.test(o));
+    return hits.length === 1 ? hits[0][1] : -1;
+  }
+
+  /** {value, note} for a field of an education entry, from that entry's schooling in the profile. */
+  function educationValue(key, edu, f) {
+    if (key === 'school') return { value: edu.school || '', note: edu.school ? '' : 'Your profile gives no school for this degree.' };
+    if (key === 'field') return { value: edu.field || '', note: edu.field ? '' : 'Your profile gives no field of study for this degree.' };
+    // a list of options: the one at this level; a list not read yet (a button that opens it) is handed the level to match
+    if (f.options && f.options.length) {
+      const i = degreeOption(edu.level, f.options);
+      if (i >= 0) return { value: f.options[i], note: '' };
+      const j = optionIndex(edu.degree, f.options);
+      return j >= 0 ? { value: f.options[j], note: '' } : { value: '', note: edu.level ? `No single choice in the list is a ${edu.level} degree: pick it yourself.` : 'Your profile names no degree level: pick it yourself.' };
+    }
+    return { value: edu.level || '', note: edu.level ? '' : 'Your profile names no degree level: pick it yourself.' };
   }
 
   /** Whether a field of a work, education or reference entry asks for something that is the entry's, never yours: an
@@ -943,7 +996,26 @@
         if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) {
           Object.assign(item, { source: 'work', value: got.value });
         }
-        item.checked = !f.filled && item.source === 'work' && !(f.kind === 'checkbox' && got.value === 'No' && !f.current);
+        // a box already in the state the profile gives (ticked for a current job, left empty for another) is done: it stays out of "to fill"
+        if (f.kind === 'checkbox' && (f.current === 'Yes') === (got.value === 'Yes')) item.filled = true;
+        item.checked = !item.filled && item.source === 'work' && !(f.kind === 'checkbox' && got.value === 'No' && !f.current);
+        return item;
+      }
+      // An Education entry's school, degree and field of study come from the profile's education, entry n from school n.
+      const school = !entry && f.kind !== 'date' ? educationEntry(f.sections, f.hint) : null;
+      const ek = school ? educationKey(f.question, f.hint) : null;
+      if (school && ek) {
+        item.edu = school.n;
+        item.key = `education.${ek}`;
+        const edu = ((opts && opts.education) || [])[school.n - 1];
+        if (f.filled) return item;
+        if (!edu) {
+          item.note = f.typeahead ? 'A search box: type the first three letters of the name and press Enter to pick it.' : `Education ${school.n} isn't in your profile: yours to give.`;
+          return item;
+        }
+        const got = educationValue(ek, edu, f);
+        item.note = got.note || (f.typeahead ? 'A search box: jobwatch types the first three letters, presses Enter and picks the one match.' : '');
+        if (got.value && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'education', value: got.value, checked: true });
         return item;
       }
       if (f.kind === 'date' || entryOwn(f.question, f.sections, f.hint)) return item; // a date outside a work entry, or the entry's own detail: yours to give
@@ -1148,6 +1220,13 @@
     ].filter(Boolean);
     const todo = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0] || 'check the page';
     return going ? `${todo}; answers are still being suggested, so wait for them before you ${press}.` : `${todo}, then ${press}.`;
+  }
+
+  /** The rows Fill tried and the page didn't take, each with why: [{ question, error }], so the panel says what is left
+   * after a press rather than only how many. */
+  function didntTake(items) {
+    return (items || []).filter((it) => it.result && !it.result.ok && !it.result.kept && !it.filled && !it.skipped)
+      .map((it) => ({ question: String(it.question || '(no label)').replace(/\s+/g, ' ').trim(), error: it.result.error || 'The page did not take it' }));
   }
 
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
@@ -1632,7 +1711,7 @@
     return bounds;
   }
 
-  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

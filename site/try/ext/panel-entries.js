@@ -13,7 +13,7 @@ globalThis.JWEntries = (() => {
   /** One line for an entry: "Work Experience 2: Site Reliability Engineer, Globex (6 of 6 boxes filled)". */
   function line(e) {
     const who = [e.title, e.company].filter(Boolean).join(', ');
-    return `Work Experience ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled)`;
+    return `${e.kind === 'education' ? 'Education' : 'Work Experience'} ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled)`;
   }
 
   /** The card, or null when nothing was added and nothing stopped it. */

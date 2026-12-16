@@ -172,6 +172,10 @@
    * box laid under it (beside it in the same parent, overlapping it). */
   function inSight(el) {
     if (!concealed(el)) return true;
+    if (el.matches('input[data-automation-id^="dateSection"]')) { // Workday's date boxes sit under its own MM / YYYY text
+      const wrap = el.closest('[data-automation-id="dateInputWrapper"]');
+      return !!wrap && !concealed(wrap);
+    }
     const type = (el.type || '').toLowerCase();
     if (type === 'radio' || type === 'checkbox') return [drawnAs(el), ...(el.labels || []), el.closest('label')].some((b) => b && !concealed(b));
     if (el.getAttribute('role') === 'combobox') return !concealed(comboControl(el));
@@ -530,6 +534,8 @@
     el.getAttribute('aria-label')].filter(Boolean).join(' ').replace(/[_\-[\]]+/g, ' ');
 
   const FIELDS = 'input:not([type=hidden]), textarea, select, [role=combobox], [role=radio], [role=checkbox]';
+  const WD_DROPDOWN = '[data-automation-id^="formField"] button[aria-haspopup="listbox"]';
+  const WD_DATE_INPUT = 'input[data-automation-id^="dateSection"]';
 
   /** A question's help text ("Please write this in your own words"): what its aria-describedby names, and the text of
    * the widest box around it that holds no other field. Read only to see what the question asks of the person. */
@@ -549,6 +555,7 @@
   }
 
   function comboControl(el) {
+    if (el.tagName === 'BUTTON') return el; // Workday's dropdown is the button itself
     return el.closest('[class*="control" i]') || el.closest('[class*="select" i]') || el.parentElement;
   }
 
@@ -726,19 +733,22 @@
       into.set(f.id, reg);
       fields.push(f);
     };
-    for (const el of document.querySelectorAll('input, textarea, select, [role="combobox"]')) {
+    for (const el of document.querySelectorAll(`input, textarea, select, [role="combobox"], ${WD_DROPDOWN}`)) {
       if (seen.has(el)) continue;
-      const type = (el.type || '').toLowerCase();
+      const wdDropdown = el.matches(WD_DROPDOWN); // Workday's dropdown: a button that opens a list, with no role of its own
+      const type = wdDropdown ? '' : (el.type || '').toLowerCase();
       const tag = el.tagName;
       if (tag === 'INPUT' && ['hidden', 'submit', 'button', 'image', 'reset', 'search', 'range', 'color'].includes(type)) continue;
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
       if (siteSearch(el)) continue;
       // Paylocity's dropdowns are a text box inside a box that opens a list, with no role of their own
-      const combo = el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
+      const combo = wdDropdown || el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
       // Workday's search box shrinks away once its choice sits beside it as a pill: the box around both is the field
       const prompt = tag === 'INPUT' && el.closest('[data-automation-id="multiSelectContainer"]');
       const pills = prompt ? [...prompt.querySelectorAll('[data-automation-id="selectedItem"]')].map(textOf).filter(Boolean) : [];
-      if (pills.length ? concealed(prompt) : type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
+      // Workday draws a date's boxes under its own MM / YYYY text (the box may be see-through): the date's wrapper is what shows
+      const wdWrap = el.matches(WD_DATE_INPUT) ? el.closest('[data-automation-id="dateInputWrapper"]') : null;
+      if (pills.length ? concealed(prompt) : type === 'file' ? !fileInSight(el) : wdWrap ? !onScreen(wdWrap) || concealed(wdWrap) : !onScreen(el) || !inSight(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
@@ -804,9 +814,11 @@
         continue;
       }
       // a text box that is a date picker (Ashby's "Pick date..."): it takes a date, never words like "2 weeks"
-      const datebox = tag === 'INPUT' && (/\bdate\b|datepicker|mm\s*\/\s*dd/i.test(`${el.className} ${el.getAttribute('placeholder') || ''}`) || !!el.closest('[class*="datepicker" i]'));
+      // one text box for a month and year (placeholder "MM/YYYY"): it builds its own value from key presses
+      const monthbox = tag === 'INPUT' && /^\s*mm\s*[/-]\s*yyyy\s*$/i.test(el.getAttribute('placeholder') || el.getAttribute('aria-label') || '');
+      const datebox = !monthbox && tag === 'INPUT' && (/\bdate\b|datepicker|mm\s*\/\s*dd/i.test(`${el.className} ${el.getAttribute('placeholder') || ''}`) || !!el.closest('[class*="datepicker" i]'));
       add({ ...base, kind: tag === 'TEXTAREA' ? 'textarea' : 'text', question: questionOf(el), options: [], filled: !!el.value.trim(), current: el.value,
-        ...(datebox ? { datebox: true } : {}) }, { els: [el] });
+        ...(datebox ? { datebox: true } : {}), ...(monthbox ? { monthbox: true } : {}) }, { els: [el], search: !!base.typeahead, monthbox });
     }
     const done = new Set();
     // a radio group drawn with no input at all (role="radio" boxes): its choices are pressed like buttons
@@ -919,7 +931,8 @@
     setNative(el, '');
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
     for (const ch of String(text)) {
-      const init = { key: ch, code: /\d/.test(ch) ? `Digit${ch}` : '', bubbles: true, cancelable: true };
+      // keyCode and which too: a page's key handler may read the old fields, not `key`
+      const init = { key: ch, code: /\d/.test(ch) ? `Digit${ch}` : '', keyCode: ch.charCodeAt(0), which: ch.charCodeAt(0), charCode: ch.charCodeAt(0), bubbles: true, cancelable: true };
       const down = el.dispatchEvent(new KeyboardEvent('keydown', init));
       el.dispatchEvent(new KeyboardEvent('keypress', init));
       if (down) { // the page didn't take the key itself
@@ -953,7 +966,9 @@
       settle(el);
     });
     await wait(60);
-    const shown = reg.els.map((el) => (el.tagName === 'SELECT' ? el.value : el.getAttribute('aria-valuetext') || el.value || el.getAttribute('aria-valuenow') || ''));
+    // what each box shows now: its value, or (Workday) the text of the display box drawn over it
+    const display = (el) => { const d = el.parentElement && el.parentElement.querySelector('[data-automation-id$="-display"]'); return d ? textOf(d) : ''; };
+    const shown = reg.els.map((el) => (el.tagName === 'SELECT' ? el.value : el.getAttribute('aria-valuetext') || el.value || el.getAttribute('aria-valuenow') || display(el)));
     const missed = reg.parts.filter((p, i) => !String(shown[i]).replace(/\D/g, '') && !/[a-z]{3}/i.test(shown[i]));
     if (missed.length) return { ok: false, error: `The page didn't take the ${missed.join(' and ')}` };
     return { ok: true, picked: want.join('/') };
@@ -1027,7 +1042,8 @@
     const was = comboValue(el);
     await openCombo(el);
     let opts = comboOptions(el);
-    let i = JW.optionIndex(value, opts.map(textOf));
+    let i = JW.degreeOption(value, opts.map(textOf)); // a Degree list: the one entry at that level
+    if (i < 0) i = JW.optionIndex(value, opts.map(textOf));
     let typed = ''; // what was typed into the box to search its list
     const long = windowed(el);
     if (long) { // scroll to the row: it is only on the page while in view
@@ -1464,6 +1480,13 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       }
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
       const text = els[0].tagName === 'INPUT' ? JW.oneLine(value) : value;
+      if (reg.search) return { id: item.id, ...(await globalThis.JWWorkday.search(els[0], text)) }; // Workday's search box: three letters, Enter, the entry
+      if (reg.monthbox) { // a MM/YYYY box takes key presses
+        typeKeys(els[0], text);
+        settle(els[0]);
+        if (!(await stays(els[0]))) return { id: item.id, ok: false, error: "The page emptied it again: type it yourself" };
+        return { id: item.id, ok: true };
+      }
       if (suggestBox(els[0])) return { id: item.id, ...(await fillSuggested(els[0], text)) };
       typeInto(els[0], text);
       settle(els[0]);

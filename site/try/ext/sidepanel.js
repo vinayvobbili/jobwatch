@@ -20,7 +20,7 @@
   // This panel's tab: the one it was opened for (background.js pins each tab's panel with ?tab=), else the active one.
   const myTab = async () => (tabId ? chrome.tabs.get(tabId) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
 
-  const SOURCE = { details: 'Your details', work: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', pay: 'Pay suggestion', none: 'Not found' };
+  const SOURCE = { details: 'Your details', work: 'Your profile', education: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', pay: 'Pay suggestion', none: 'Not found' };
   const pinned = Number(new URLSearchParams(location.search).get('tab')) || null;
   let tabId = pinned;
   let ready = false; // jobwatch is paired and answering
@@ -674,7 +674,7 @@
       item.drafting ? h('div', { class: 'meta working drafting', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
         h('span', { textContent: item.drafting.since ? 'Drafting...' : 'Next to be drafted' }),
         item.drafting.since ? h('span', { class: 'elapsed', 'data-since': String(item.drafting.since), textContent: JW.elapsedLabel((Date.now() - item.drafting.since) / 1000) }) : null) : null,
-      item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
+      item.entry || item.edu ? h('div', { class: 'meta', textContent: `${item.edu ? 'Education' : 'Work experience'} ${item.entry || item.edu}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.fact && item.source === 'draft' ? h('div', { class: 'meta fact', textContent: `Based on: ${item.fact}` }) : null,
       item.draftError ? h('div', { class: 'meta bad', textContent: item.draftError }) : null,
@@ -682,7 +682,7 @@
         textContent: `From your application to ${item.earlier.company || 'another company'}${item.earlier.title ? ` (${item.earlier.title})` : ''}: "${item.earlier.answer}". Never pasted as it is: a draft rewrites from it, or write your own.` }) : null,
       aiLines(item),
       item.postingNote ? h('div', { class: 'meta warnline own', textContent: item.postingNote }) : null,
-      (item.legal || item.typeahead) && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
+      (item.legal || item.typeahead) && item.note && !item.entry && !item.edu ?h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
       resultLine(item),
@@ -952,7 +952,7 @@
         h('span', { class: 'bq', textContent: short(it.question) }),
         h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
         // why a legal one was left (another country, a country jobwatch doesn't know, a setting not set)
-        (it.legal || it.typeahead || it.entry) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
+        (it.legal || it.typeahead || it.entry || it.edu) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
     ] : []));
   }
 
@@ -975,6 +975,7 @@
     const toFill = items.filter(JW.willFill).length;
     const marked = items.filter((it) => it.onPage);
     const need = JW.leftBlank(items).length;
+    const untaken = JW.didntTake(items); // tried by Fill, refused by the page: said with why, not only counted as still to fill
     const waiting = items.filter((it) => it.waiting).length;
     const run = state.run;
     const going = run && !run.end;
@@ -1008,7 +1009,11 @@
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
       marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Suggested:' }),
         marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
+      untaken.length ? h('div', { id: 'didnt-take', class: 'meta warnline' }, h('div', { textContent: `${untaken.length} the page didn't take:` }),
+        h('ul', {}, untaken.slice(0, 6).map((u) => h('li', { textContent: `${short(u.question)}: ${u.error}` })))) : null,
       h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; never Save, Continue or Submit.' }),
+      h('div', { class: 'hint rescan-line' }, h('span', { textContent: 'The form changed? ' }), h('button', { id: 'rescan', class: 'link', textContent: 'Rescan', onclick: () => scan(true) }),
+        h('span', { textContent: ' · ' }), h('button', { id: 'copy-structure', class: 'link', textContent: 'Copy what jobwatch sees', title: "Copies this form's structure with every value and name removed, to send when a field isn't filled right", onclick: copyStructure })),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
     document.querySelectorAll('#waiting .put').forEach((b, i) => { b.className = !toFill && !i ? 'go small put' : 'small put'; });
@@ -1086,7 +1091,6 @@
           past ? h('div', { class: 'gwhy', textContent: `${past} answer${past === 1 ? '' : 's'} came from earlier applications.` }) : null,
           group('drafted', of('drafted'), true), group('ready', of('ready'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false))),
       h('footer', {}, h('span', { class: 'count' }),
-        h('button', { id: 'rescan', class: 'ghost', textContent: 'Rescan', onclick: () => scan(true) }),
         h('button', { id: 'fill-foot', class: 'go', hidden: true, onclick: fill })));
     const scroll = document.querySelector('#view .scroll');
     if (scroll) scroll.scrollTop = top;
@@ -1629,6 +1633,18 @@
     // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
     const res = resumeItem();
     if (res && res.hold && !state.job && state.kitReady && state.res && !state.res.build) trackThenBuild();
+  }
+
+  /** "Copy what jobwatch sees": this form's structure, every value and name removed (structure.js), on the clipboard. */
+  async function copyStructure() {
+    const got = await send({ type: 'structure', tabId });
+    if (got.ok === false || !got.text) return toast(got.error || 'Nothing to copy on this page.', false);
+    try {
+      await navigator.clipboard.writeText(got.text);
+      toast(`Copied the form's structure (${Math.round(got.text.length / 1024)} KB), with every value and name removed. Paste it where you send it.`, true);
+    } catch {
+      toast("The browser wouldn't put it on the clipboard.", false);
+    }
   }
 
   /** After Fill: the page's Add Another for each role of the work history the form lacks, each new entry filled (the
