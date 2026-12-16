@@ -74,7 +74,7 @@ from .score import (
 )
 from .scorestate import marked
 from .scorestats import default_model
-from .store import CONFIRM_AFTER, ENDED, MANUAL, STAGES, Store, closed_state
+from .store import CONFIRM_AFTER, ENDED, IN_PROGRESS, MANUAL, STAGES, Store, closed_state
 from .text import local_salary, names_one_role
 
 
@@ -1398,8 +1398,8 @@ def _why_unscored(e: Entry, has_resume: bool, auto: bool, failed: dict[str, str]
 def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict] | None = None,
                     record: dict | None = None) -> dict | None:
     """Why this job, on Today or not, has no fit score (see unscored_reasons; pass `reasons` when you have them
-    already, and `record` (its record) to save a read); None when it has one. A job that's neither queued nor on
-    Today (applied, hidden by the filters) isn't scored in the background, and a closed one (closed_why) isn't
+    already, and `record` (its record) to save a read); None when it has one. A job that's neither queued, an open
+    application nor on Today (an ended one, hidden by the filters) isn't scored in the background, and a closed one (closed_why) isn't
     scored by anything automatic."""
     if (why := (unscored_reasons(cfg, store) if reasons is None else reasons).get(job.key)) is not None:
         return why
@@ -1413,7 +1413,7 @@ def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict
                   else filltext.no_text_why(job) if not job.description.strip()
                   else (closed["code"], closed["text"]) if closed
                   else NO_SCORER if addon_hint()
-                  else ("manual", "Only queued and Today's jobs are scored in the background: press Score"))
+                  else ("manual", "Only queued, open and Today's jobs are scored in the background: press Score"))
     return {"code": code, "text": text}
 
 
@@ -1636,16 +1636,21 @@ def at_daily_limit(cfg: Config, store: Store) -> bool:
 
 def scoring_line(cfg: Config, store: Store) -> list[Entry]:
     """The jobs the background scorer works through, in its order: the open queued ones first, oldest first,
-    since they're the ones about to be applied to (queued by hand, they never passed the filters), then
-    Today's, most relevant first, one per company and title (the same role posted per region scores the same)."""
+    since they're the ones about to be applied to (queued by hand, they never passed the filters), then the open
+    applications (applied, screening, interviewing, offer), the latest first: one added by link or marked applied
+    never sits in Today, so without this it would never be scored; then Today's, most relevant first, one per company
+    and title (the same role posted per region scores the same)."""
     rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     fits = _fits(store, rid) if rid else {}
-    queued = []
+    queued, applications = [], []
     for job, rec in sorted(store.jobs(("queued",)), key=lambda r: r[1]["status_at"] or ""):
         rel, hits = relevance(job, cfg.keywords)
         queued.append(Entry(job, rec, rel, hits, fit=brief(fits.get(job.key))))
+    for job, rec in sorted(store.jobs(IN_PROGRESS), key=lambda r: r[1]["status_at"] or "", reverse=True):
+        rel, hits = relevance(job, cfg.keywords)
+        applications.append(Entry(job, rec, rel, hits, fit=brief(fits.get(job.key))))
     entries, _ = _matching(cfg, store, ("new", "shown"), redo_passes=True)
-    return [*queued, *_group(_newest_first(cfg, sorted(entries, key=_ranker(cfg))))]
+    return [*queued, *applications, *_group(_newest_first(cfg, sorted(entries, key=_ranker(cfg))))]
 
 
 def _newest_first(cfg: Config, entries: list[Entry]) -> list[Entry]:

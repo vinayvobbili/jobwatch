@@ -165,7 +165,7 @@ from .score import (
     resume_id,
     soft_gaps,
 )
-from .store import COMP_FIELDS, ENDED, HEALTH_FIELDS, MANUAL, OVER, STAGES, STATUSES, Store, closed_state
+from .store import COMP_FIELDS, ENDED, HEALTH_FIELDS, IN_PROGRESS, MANUAL, OVER, STAGES, STATUSES, Store, closed_state
 from .watch import (
     MANY_ROLES,
     BotCheck,
@@ -2792,6 +2792,8 @@ class App:
             store.track(job.key, next_step=body.get("next_step"), follow_up=body.get("follow_up"),
                         round=body.get("round"))
             reminders.refresh(cfg, store, [job.key])
+            if status in IN_PROGRESS:
+                self.score_in_background()  # an application is in the scorer's line, after the queued jobs
             # only when there is one: the answer is as it was otherwise
             offer = suggest.watch_offer(cfg, job, link, suggest.declined(store))
             return {"key": job.key, "company": job.display_company, "title": job.title, "read": read,
@@ -3517,8 +3519,8 @@ class App:
                 reminders.refresh(cfg, store, full)  # its follow-up day is gone: so is its reminder
             # Queued all the same, with a word when it's (maybe) the same opening as one acted on.
             same = dupes.check(store, full[0]) if status == "queued" else None
-            if status == "queued":
-                self.score_in_background()  # queued jobs are scored first
+            if status == "queued" or status in IN_PROGRESS:
+                self.score_in_background()  # queued jobs are scored first, then applications
             return {"keys": full, "status": status, "warning": same.line if same else None,
                     "follow_up": store.find(full[0])[1]["follow_up"]}
         return self._with_store(run)

@@ -50,6 +50,25 @@ def test_unscored_is_newest_first_and_skips_scored_jobs(resume_watchlist, scored
     store.close()
 
 
+def test_an_open_application_with_text_is_in_the_line_after_queued_jobs_and_before_todays(resume_watchlist, scored):
+    """An application added by link or marked applied is never on Today, so it was never scored; ended ones stay out."""
+    cfg = config.load(resume_watchlist)
+    store = Store(cfg.state)
+    watch.fetch_all(cfg, store)
+    posting = "Run Umbrella's platform: Python, on call."
+    store.add("Globex", "Field Engineer", status="applied", description=posting)
+    store.add("Umbrella", "Data Engineer", status="rejected", description=posting)
+    store.add("Initech", "No Text Role", status="screening")  # nothing to score yet
+    todo = [e.job.key for e in watch.unscored(cfg, store)]
+    assert todo[0] == "manual:globex:field-engineer"
+    assert not any("umbrella" in k or "no-text" in k for k in todo) and len(todo) == 4
+    asked, _ = scored
+    assert watch.score_entries(cfg, store, watch.unscored(cfg, store)[:1], progress=lambda m: None) == (1, {})
+    assert asked == ["manual:globex:field-engineer"]
+    assert "manual:globex:field-engineer" not in [e.job.key for e in watch.unscored(cfg, store)]  # scored once
+    store.close()
+
+
 def test_unscored_needs_a_resume(watchlist, web):
     cfg = config.load(watchlist)
     store = Store(cfg.state)

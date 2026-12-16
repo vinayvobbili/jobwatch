@@ -243,7 +243,7 @@ function appCard(a, d, i = 0) {
           originLine(a)),
         stage,
         // the same fit ring a job card has (fitBox: tooltip, stale mark, score again), or its empty ring when not scored
-        fitBox(a.fit_info, a.key) || noFitBox(a)),
+        fitBox(a.fit_info, a.key) || noFitBox(a, appScoreButton(a))),
       moveLine(a), eventBlock(a, d), fieldGrid(a, d, { finish: true }), showsReach() ? reachedBlock(a, d) : null,
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
