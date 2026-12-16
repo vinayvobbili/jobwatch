@@ -282,7 +282,7 @@
   // --- fields never read -----------------------------------------------------------------
 
   // Passwords, passcodes and one-time codes, security answers, social security, national ID, passport and driver's
-  // license numbers, and bank account and payment card numbers: never read, stored or offered. jobwatch/secretfields.py holds the same rules for what it is sent
+  // license numbers, bank account and payment card numbers, and dates of birth: never read, stored or offered. jobwatch/secretfields.py holds the same rules for what it is sent
   // (tests/test_secret_fields.py holds the two to the same answers).
   const SECRET_TERMS = new RegExp([
     '\\bpass ?words?\\b(?! ?less)', '\\bpasswd\\b', '\\bpwd\\b', '\\bpass ?codes?\\b', '\\bpass ?phrases?\\b',
@@ -298,13 +298,15 @@
     '\\b(?:bank|checking|savings) account (?:number|no)\\b', '\\brouting (?:number|no)\\b', '\\biban\\b',
     '\\b(?:credit|debit|payment) card (?:number|no|details|info\\w*)\\b', '\\bcard number\\b',
     '\\bcvv2?\\b', '\\bcvc2?\\b', '\\bcard (?:security|verification)\\b', '\\bcard expir\\w*',
+    '\\bdate of birth\\b', '\\bbirth ?dates?\\b', '\\bbirthday\\b', '\\bdob\\b', '\\b(?:year|month|day) of birth\\b',
+    '\\bbirth (?:year|month|day)\\b',
   ].join('|'));
   // words that make a label a question about passwords and the like (a security role asks many), not a field for one
   const SECRET_ABOUT = /\b(?:experiences?|experienced|describe|explain|tell us|how|why|familiar\w*|knowledge|manag\w*|implement\w*|design\w*|built|build|years|comfortable|proficien\w*|worked|projects?)\b/;
   // a label that opens by asking for one, however long its list of rules runs
   const SECRET_ASKS = /^(?:(?:new|current|old|confirm|verify|create|choose|set|enter|re ?enter|retype|type|repeat|your|a|an|the|account) )*(?:pass ?word|pass ?code|ssn|social security number|security code|verification code)\b/;
   // in a field's name or id, where the label says nothing
-  const SECRET_HINT = /\b(?:pass ?word\d*|passwd|pwd|pass ?code|ssn|social security|otp|one time code|cvv2?|cvc2?|card ?number|cc ?number)\b/;
+  const SECRET_HINT = /\b(?:pass ?word\d*|passwd|pwd|pass ?code|ssn|social security|otp|one time code|cvv2?|cvc2?|card ?number|cc ?number|dob|birth ?date|date of birth|bday)\b/;
   const SECRET_AUTOCOMPLETE = new Set(['current-password', 'new-password', 'one-time-code']);
   const SECRET_WORDS = 15; // a field asking for one has a short label; a longer one is a question about them
 
@@ -312,7 +314,7 @@
   function isSecretField(f) {
     if (!f) return false;
     if (String(f.type || '').toLowerCase() === 'password') return true;
-    if (String(f.autocomplete || '').toLowerCase().split(/\s+/).some((t) => SECRET_AUTOCOMPLETE.has(t) || t.startsWith('cc-'))) return true;
+    if (String(f.autocomplete || '').toLowerCase().split(/\s+/).some((t) => SECRET_AUTOCOMPLETE.has(t) || t.startsWith('cc-') || t.startsWith('bday'))) return true;
     const text = normalize(f.question);
     if (SECRET_ABOUT.test(text)) return false;
     const short = text.split(' ').filter(Boolean).length <= SECRET_WORDS;
