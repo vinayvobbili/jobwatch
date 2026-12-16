@@ -49,7 +49,7 @@ NOT_TRAVEL = [
     "Online travel, up 30% this year",
     "Frequent travel required",
     "Benefits include travel, 4% match and equity",
-    "Our travel platform handles 40% of bookings",
+    "Our travel platform handles 40% of orders",
     "",
 ]
 
