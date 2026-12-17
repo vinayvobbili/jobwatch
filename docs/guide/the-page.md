@@ -4,12 +4,12 @@
 
 **Tutorial: getting started** (1¾ minutes): install, `jobwatch`, the four onboarding steps, Today.
 
-https://github.com/user-attachments/assets/005c835d-9cd4-4e80-98f3-dd5c297e5d70
+https://github.com/user-attachments/assets/15e49d04-1c99-413f-a743-99a1340505b8
 
 **Tutorial: your daily routine** (2 minutes): 30 minutes a day, 15 on Today (read the best fits, queue or skip, Quick
 triage) and 15 on Queue (referral, Prepare, Apply).
 
-https://github.com/user-attachments/assets/babe6e7b-970c-4290-8b0b-0dc69faa34f6
+https://github.com/user-attachments/assets/c29c1a9d-ff8e-4b52-9982-8af16c4438ba
 
 ## In your browser
 

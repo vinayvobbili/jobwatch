@@ -13,7 +13,7 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 With sound (2½ minutes, made from made-up data):
 
-https://github.com/user-attachments/assets/832f9394-63fb-4ede-8159-a41b4b19432a
+https://github.com/user-attachments/assets/c88f3d87-22a6-4023-bb48-a60f3438471b
 
 [▶ Watch on YouTube](https://youtu.be/-AFBqMlFiAk)
 
@@ -165,31 +165,31 @@ Seven videos of one to two and a half minutes, made from made-up data. [▶ Watc
 
 **Getting started**: install, the four onboarding steps, Today.
 
-https://github.com/user-attachments/assets/005c835d-9cd4-4e80-98f3-dd5c297e5d70
+https://github.com/user-attachments/assets/15e49d04-1c99-413f-a743-99a1340505b8
 
 **Your daily routine**: 30 minutes a day, 15 on Today and 15 on Queue.
 
-https://github.com/user-attachments/assets/babe6e7b-970c-4290-8b0b-0dc69faa34f6
+https://github.com/user-attachments/assets/c29c1a9d-ff8e-4b52-9982-8af16c4438ba
 
 **Where the AI runs**: what leaves your computer.
 
-https://github.com/user-attachments/assets/70858fce-2493-455b-90c6-81d615689e02
+https://github.com/user-attachments/assets/be5e8da6-b1c2-4300-bd90-6ce7a84bf8a0
 
 **Applying**: the queue, job-alert emails, status emails, companies to watch.
 
-https://github.com/user-attachments/assets/8ab4c217-25e7-41f1-8846-6d56f78bbf3c
+https://github.com/user-attachments/assets/3c043a13-c2c1-4631-a49a-584ee5ca10b5
 
 **Tracking applications**: stages, follow-ups, the calendar feed, Interviews.
 
-https://github.com/user-attachments/assets/ce8cc9aa-dd96-4001-aaf4-07ea4d158698
+https://github.com/user-attachments/assets/c2690d96-4639-416a-87b7-dea637bf07cf
 
 **Interview prep**: prep sheets, drafted answers, a mock interview, a drill video.
 
-https://github.com/user-attachments/assets/59c212db-b4ae-41ee-8065-ca4da221f1df
+https://github.com/user-attachments/assets/b6d419d2-3676-43b2-a292-3da9c9cc3460
 
 **Comps and who you know**: pay and company health side by side.
 
-https://github.com/user-attachments/assets/0c227e1e-f447-4c2b-b44a-11ec39d4e3b5
+https://github.com/user-attachments/assets/b1733ed2-8100-4d20-9c90-2437d01c5a8f
 
 ## Why it doesn't auto-apply
 

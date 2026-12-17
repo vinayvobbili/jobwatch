@@ -9,7 +9,7 @@ The fit score is how well *you* match a posting, from your resume. A different s
 **Tutorial: where the AI runs** (1¼ minutes): the Claude API, Antigravity or this Mac; the fallback chain; what
 leaves your computer.
 
-https://github.com/user-attachments/assets/70858fce-2493-455b-90c6-81d615689e02
+https://github.com/user-attachments/assets/be5e8da6-b1c2-4300-bd90-6ce7a84bf8a0
 
 Keyword relevance is fast and explainable, but it can't tell "uses Kubernetes" from "5+ years running
 Kubernetes in production". With `resume:` set and `scoring.top` (or `--score N`), the most relevant new

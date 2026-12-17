@@ -5,7 +5,7 @@
 **Tutorial: applying** (2½ minutes): the queue, jobs found elsewhere, job-alert emails, status emails, companies
 to watch.
 
-https://github.com/user-attachments/assets/8ab4c217-25e7-41f1-8846-6d56f78bbf3c
+https://github.com/user-attachments/assets/3c043a13-c2c1-4631-a49a-584ee5ca10b5
 
 Pick the roles worth a tailored application from the digest and queue them. Work through the queue when
 you have time:
