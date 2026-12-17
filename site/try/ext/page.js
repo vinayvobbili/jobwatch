@@ -753,7 +753,9 @@
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
-        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && ([...(el.labels || [])].some(starred) || !!el.closest('.form-group.form-required'))),
+        // Workday's dropdown button says it in its own name ("Degree Select One Required"), with no label pointing at it
+        required: el.required || el.getAttribute('aria-required') === 'true' || (wdDropdown && /\brequired\s*$/i.test(el.getAttribute('aria-label') || '')) ||
+          (type !== 'radio' && ([...(el.labels || [])].some(starred) || !!el.closest('.form-group.form-required'))),
         sections: sectionsOf(el), typeahead: !!prompt && !pills.length };
 
       // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
@@ -873,7 +875,9 @@
     for (const f of fields) f.weak = !f.question;
     for (const f of fields) f.question = f.question || clean(registry.get(f.id).els[0].getAttribute('placeholder') || f.hint);
     if (fields.length) trackForm();
-    return { info: info(), fields, noAi, next: nextButton(), frame: location.href, ...(await framesHere()) };
+    // the sections with their own Add button (add-entry.js, injected beside this): a certifications section with no entry yet
+    const addable = globalThis.JWAdd ? ['work', 'education', 'cert'].filter((k) => globalThis.JWAdd.find(k)) : [];
+    return { info: info(), fields, noAi, addable, next: nextButton(), frame: location.href, ...(await framesHere()) };
   }
 
   /** The label of the page's own button that moves the form on, so the panel can name it. Read only, never pressed. */
@@ -1401,7 +1405,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
 
   /** Bring a field into view and flash its outline, for the panel's jump links. */
   function reveal(id) {
-    const reg = registry.get(id);
+    const reg = registry.get(String(id).split('~')[0]);
     if (!reg) return false;
     const target = markTarget(reg.els, reg.els.length > 1 ? 'radio' : '');
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1416,6 +1420,8 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
   /** fillField, but a suggestion (`item.suggest`: { fact, essay, replace }) never goes over an answer already there
    * (unless it replaces jobwatch's own suggestion, still marked), and is marked on the page once it is in. */
   async function fillOne(item) {
+    // a row of its own for one of several files going into the same upload box ("f12~cert~ica"): the box is f12
+    if (String(item.id).includes('~')) return { ...(await fillOne({ ...item, id: String(item.id).split('~')[0] })), id: item.id };
     const reg = registry.get(item.id);
     if (item.suggest && reg && holds(reg, item.kind) && !(item.suggest.replace && marks.has(item.id))) {
       return { id: item.id, ok: false, kept: true, error: 'Answered on the page already: left as it is' };
@@ -1575,6 +1581,19 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     const [input] = reg.els;
     if (input.files && input.files[0]) reg.had = input.files[0].name;
     return !!reg.had && (!!(input.files && input.files.length) || document.body.innerText.includes(reg.had));
+  }
+
+  /** Which of the scanned fields hold an answer now ({ f1: true }), never the value: after a Fill, so a box the page
+   * emptied again later (a page that redraws a box from its own state) is not counted as filled. */
+  function held() {
+    const fields = {};
+    for (const [id, reg] of registry) {
+      if (!reg.els.every((n) => n.isConnected)) continue;
+      // Workday's search box empties itself once its choice sits beside it as a pill: the pill is the answer
+      const box = reg.els[0].closest('[data-automation-id="multiSelectContainer"]');
+      fields[id] = !!answeredNow(reg) || !!(box && box.querySelector('[data-automation-id="selectedItem"]'));
+    }
+    return fields;
   }
 
   function tellAnswers() {
@@ -1811,5 +1830,5 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     if (b) b.click();
     return !!b;
   };
-  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, aiNotice, readPosting, alive, standDown, nameOf, reveal, unmark, suggested, tags, pressTag };
+  globalThis.JWPage = { scan, fill, held, info, collect, sending, watch, gather, aiNotice, readPosting, alive, standDown, nameOf, reveal, unmark, suggested, tags, pressTag };
 })();

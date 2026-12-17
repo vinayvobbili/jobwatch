@@ -500,7 +500,8 @@
     let found = null;
     for (const s of sections || []) {
       const t = normalize(s);
-      if (!found && OTHER_SECTION.test(t)) return null; // nearer than any work heading: another section's field
+      // nearer than any work heading: another section's field ("Professional Certifications & Required Documentation" too)
+      if (!found && (OTHER_SECTION.test(t) || /\bcertifications?\b/.test(t))) return null;
       if (WORK_SECTION.test(t)) {
         const n = t.match(/(\d+)$/);
         if (n) return { n: Number(n[1]) }; // the heading's own number: the entry as the person sees it
@@ -1003,6 +1004,22 @@
         return item;
       }
       if (rule) { item.legal = isLegal(f.question); return item; } // nothing from anywhere goes in it
+      // A field of a certification entry is that certification's (certs.js): entry n from certification n on file.
+      const C = globalThis.JWCerts;
+      const cert = C && f.kind !== 'file' ? C.certEntry(f.sections, f.hint) : null;
+      const ck = cert ? C.certKey(f.question, f.hint) : null;
+      if (cert && ck) {
+        item.cert = cert.n;
+        item.key = `cert.${ck}`;
+        const c = ((opts && opts.certifications) || [])[cert.n - 1];
+        if (f.filled) return item;
+        if (!c) { item.note = `Certification ${cert.n} isn't in your profile: yours to give.`; return item; }
+        const got = C.certValue(ck, c, f);
+        Object.assign(item, { note: got.note || '', leave: !!got.leave });
+        if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'cert', value: got.value, checked: true });
+        else if (got.value && isChoice(f)) item.note = `None of the choices is "${got.value}": pick it yourself.`;
+        return item;
+      }
       // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
       const entry = workEntry(f.sections, f.hint);
       const wk = entry ? workKey(f.question, f.hint) : null;
@@ -1210,7 +1227,8 @@
     // waiting: held for the person's own click on the panel's card (Settings > Wait for my click), never by Fill
     if (item.skipped || item.hold || item.waiting || (item.result && item.result.ok) || holdsValue(item) || !String(item.value == null ? '' : item.value).trim()) return false;
     if (item.result && !item.result.ok && !item.result.kept) return false;
-    if (item.kind === 'file' && item.source !== 'resume') return false;
+    // a file goes in only as the resume, or a certificate file registered for that certification (certs.js)
+    if (item.kind === 'file' && item.source !== 'resume' && !(item.source === 'cert' && item.certId)) return false;
     return !!(item.checked || item.accepted);
   }
 

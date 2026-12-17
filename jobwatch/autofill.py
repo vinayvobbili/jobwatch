@@ -22,6 +22,7 @@ from . import (
     alerts,
     answers,
     askedpay,
+    certs,
     chat,
     closed_phrases,
     degrees,
@@ -366,7 +367,14 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
             "work_history": load_work_history(degrees.profile_file(cfg.path)),
-            "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job)}
+            "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job),
+            "certifications": certs.for_form(degrees.profile_file(cfg.path))}
+
+
+def cert_file(cfg: Config, cid: str) -> tuple[bytes, str, str]:
+    """(bytes, content type, file name) of a certification's registered file (certs.cert_file): what GET /ext/cert
+    answers, for the extension to put in a form's upload box. KeyError when there is none."""
+    return certs.cert_file(degrees.profile_file(cfg.path), cid)
 
 
 NOT_TRACKED = "jobwatch doesn't track this job yet: save the posting to jobwatch first"

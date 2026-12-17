@@ -94,14 +94,17 @@ function showError(n, msg) {
   e.textContent = msg;
   n.querySelectorAll('input').forEach((i) => i.setAttribute('aria-invalid', 'true'));
 }
+// an entry's boxes are wired when drawn: at load, and again for an entry Add Another draws later (window.__wire)
+window.__wire = (root) => {
 // the date: key presses on the focused box only; month moves on to year; checked when the date is left
-document.querySelectorAll('[data-kind="keys"]').forEach((w) => {
-  const st = { Month: '', Year: '' };
+root.querySelectorAll('[data-kind="keys"]').forEach((w) => {
+  const st = { Month: w.dataset.month || '', Year: w.dataset.year || '' }; // a date the page already holds (a saved entry)
   const draw = () => ['Month', 'Year'].forEach((p) => {
     const i = w.querySelector(`[data-automation-id="dateSection${p}-input"]`);
     i.value = st[p]; i.setAttribute('aria-valuetext', st[p] || (p === 'Month' ? 'MM' : 'YYYY'));
     w.querySelector(`[data-automation-id="dateSection${p}-display"]`).textContent = st[p] || (p === 'Month' ? 'MM' : 'YYYY');
   });
+  draw();
   w.querySelectorAll('input').forEach((i) => {
     const part = i.dataset.automationId.includes('Month') ? 'Month' : 'Year';
     i.addEventListener('keydown', (e) => {
@@ -119,7 +122,7 @@ document.querySelectorAll('[data-kind="keys"]').forEach((w) => {
   });
 });
 // a MM/YYYY box that keeps only what it took first: two digits, then its slash; what a script types after shows, unkept
-document.querySelectorAll('[data-kind="refuse"]').forEach((b) => {
+root.querySelectorAll('[data-kind="refuse"]').forEach((b) => {
   let kept = '';
   b.addEventListener('keydown', (e) => {
     if (!/^\d$/.test(e.key) || kept.length >= 2) return;
@@ -128,7 +131,9 @@ document.querySelectorAll('[data-kind="refuse"]').forEach((b) => {
   b.addEventListener('blur', () => showError(b, /^\d\d\/\d{4}$/.test(kept) ? '' : `Error: Invalid Date: ${kept}${kept.length === 2 ? '/' : ''}`));
 });
 // the Role Description keeps only a real edit: a trusted input event (typing, a paste, the browser's own editing)
-document.querySelectorAll('[data-commit]').forEach((t) => t.addEventListener('input', (e) => { if (e.isTrusted) window.__committed[t.id] = t.value; }));
+root.querySelectorAll('[data-commit]').forEach((t) => t.addEventListener('input', (e) => { if (e.isTrusted) window.__committed[t.id] = t.value; }));
+};
+window.__wire(document);
 // the search lists: Enter lists the entries holding what was typed, in a portal; a row holds the entry's own box
 let open = null;
 const closeList = () => { if (open) { open.remove(); open = null; } };

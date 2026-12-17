@@ -1540,6 +1540,11 @@ class App:
     def ext_resume(self, url: str, company: str = "", title: str = "", general: bool = False) -> tuple[bytes, str, str]:
         return self._with_store(lambda cfg, store: autofill.resume_file(cfg, store, url, company, title, general))
 
+    def ext_cert(self, cid: str) -> tuple[bytes, str, str]:
+        """A certification's registered file, by its id in the profile (never by a path): for the extension to upload
+        where a form asks for the certificate."""
+        return self._with_store(lambda cfg, store: autofill.cert_file(cfg, cid))
+
     def ext_resume_score(self, body) -> dict:
         """The resume score of the job on the extension's page, started in the background when asked (see
         autofill.resume_score)."""
@@ -4866,6 +4871,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "GET" and url.path == "/ext/resume":
                     return self._send(HTTPStatus.OK, *app.ext_resume(page, company, title,
                                                                      (query.get("general") or [""])[0] == "1"))
+                elif method == "GET" and url.path == "/ext/cert":
+                    return self._send(HTTPStatus.OK, *app.ext_cert((query.get("id") or [""])[0]))
                 elif method == "GET" and url.path == "/ext/import-status":
                     data = app.ext_import_status((query.get("run") or [""])[0])
                 elif method == "GET" and url.path == "/ext/read-queue":

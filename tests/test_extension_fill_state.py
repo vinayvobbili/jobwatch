@@ -1,6 +1,7 @@
 """When the side panel may say a Fill is done (fill-state.js), how Workday's search list picks the one school
 (workday.js choose) and which Degree entry is the profile's (logic.js degreeOption). Run with node; made-up data."""
 
+# ruff: noqa: E501  (JS source)
 import json
 import shutil
 import subprocess
@@ -48,6 +49,34 @@ console.log(JSON.stringify([
     assert got[4] == {"done": True, "mood": "focused", "text": "Filled 1; 1 needs you: see the list."}
     assert got[5] == "Filled 1; 1 needs you: see the list."
     assert got[6] == ["School or University"] and got[7] is False  # refused: in Need you, not "to fill" again
+
+
+@needs_node
+def test_no_cheer_with_entries_missing_or_a_required_field_the_page_left_empty(tmp_path):
+    """Seen live: "Filled! Nicely done. 9 filled" with Work Experience 3 blank, three of six roles never added, and
+    Degree still on "Select One" (required) though the panel listed nothing. Missing entries and a required field
+    that is empty at the end of the press (never filled, or emptied again by the page) go to Need you."""
+    got = run_js(tmp_path, """
+const row = (id, entry, question, extra) => ({ id, kind: 'text', entry, question, value: 'x', checked: true, required: true, result: { ok: true }, ...extra });
+const items = [row('0:f1', 1, 'Job Title'), row('0:f2', 2, 'Job Title'), row('0:f3', 3, 'Job Title')];
+const counts = { workCount: 6, eduCount: 1, certCount: 2, addable: { cert: 0 } };
+const lacking = JWFill.missing(items, counts, 'Pressed Add, but work experience 4 showed no boxes jobwatch could read.');
+// Degree: a Workday dropdown, required by its own name, no single choice on file: never filled, so never "done"
+const degree = { id: '0:f9', kind: 'combobox', edu: 1, question: 'Degree', value: '', required: true, filled: false, note: 'No single choice in the list is a Bachelor\\'s degree: pick it yourself.' };
+const school = { id: '0:f8', kind: 'text', edu: 1, question: 'School or University', value: 'Globex State University', checked: true, required: true, result: { ok: true } };
+const kept = [school, { ...degree, value: "Bachelor's", checked: true, result: { ok: true } }];
+const changed = JWFill.kept(kept, { '0:f8': true, '0:f9': false });  // the page put Degree back on Select One
+console.log(JSON.stringify([
+  JWFill.toAdd(items, counts), lacking.map((m) => m.question), JWFill.outcome(items, { lacking }),
+  JWFill.outcome(items), JWFill.outcome([...items, degree]), JW.leftBlank([...items, degree]).map((r) => r.question),
+  changed, JW.leftBlank(kept).map((r) => r.question), JWFill.outcome(kept).mood,
+]));""")
+    assert got[0] == [{"kind": "work", "have": 3, "want": 6}, {"kind": "cert", "have": 0, "want": 2}]
+    assert got[1] == ["Work Experience 4 to 6", "Certification 1 to 2"]
+    assert got[2] == {"done": True, "mood": "focused", "text": "Filled 3; 2 need you: see the list."}
+    assert got[3]["mood"] == "cheering"  # every entry there and filled
+    assert got[4]["mood"] == "focused" and got[5] == ["Degree"]
+    assert got[6] == 1 and got[7] == ["Degree"] and got[8] == "focused"
 
 
 @needs_node

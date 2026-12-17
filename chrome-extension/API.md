@@ -129,6 +129,14 @@ What jobwatch knows for the application on that page.
   `dates:`. `[]` when there is no profile. It fills a form's Education entry (School or University and Field of Study
   search boxes, the Degree list); it is read from the person's own profile and used only to fill the form, never sent to
   a model. An older jobwatch sends none, and the boxes are left to the person.
+- `certifications` (new) is the profile's certifications (jobwatch/certs.py: `certs:`, with `cert_details:` and the
+  `cert_files:` folder), as listed: `[{"id": "initech-analyst", "name": "Initech Certified Analyst", "issuer":
+  "Initech", "issued": {"month": "03", "year": "2019"}, "expires": {"month": "03", "year": "2022"}, "status":
+  "expired", "credential_id": "IA-1001", "url": "", "file": true, "file_name": "initech-analyst.pdf"}]`. `expires` is
+  `null` for one that doesn't expire; `status` is worked out from `expires` when there is one. `file` only says whether
+  a certificate file is registered (its place on disk is never sent); `GET /ext/cert` gives the file. `[]` when there
+  is no profile. It fills a form's certification entries (name, issuer, number, issued and expiry months) and their
+  documents box; an older jobwatch sends none.
 - `pay` is the figure to suggest for a desired-pay question (jobwatch/paysuggest.py, plain rules, no model call):
   `{"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within
   your target.", "panel": "..."}`. `value` is `null` when there's nothing to suggest (an hourly or monthly posting,
@@ -140,6 +148,13 @@ What jobwatch knows for the application on that page.
 
 The resume file `context` named, as bytes, with its `Content-Type` and a `Content-Disposition` filename.
 `&general=1` gives the watchlist's resume even when the job has its own. 404 when there's none.
+
+### `GET /ext/cert?id=<a certification's id>`
+
+The certificate file registered for that certification in the profile (`cert_details: <id>: file:`, or `<id>.pdf`,
+`.png`, `.jpg` in the `cert_files:` folder), as bytes with its `Content-Type` and filename. Only by id: no path is
+taken, and only a PDF or image of at most 10 MB is served. 404 when the certification has no file. The extension puts
+it in the form's certifications documents box and sends it nowhere else.
 
 ### `POST /ext/tailor`
 

@@ -594,6 +594,7 @@
   /** What a file row says: the cover letter's way in (a button when this jobwatch and job allow it, else why not), an
    * unlabeled upload left alone, else the person's own to attach. */
   function fileNote(item) {
+    if (item.source === 'cert') return h('div', { class: 'meta', textContent: `Fill uploads ${item.value}, the certificate file registered in your profile (jobwatch certs).` });
     if (item.resumeField) return h('div', { class: 'meta', textContent: 'Attach this file yourself.' });
     if (!String(item.question || '').trim()) return h('div', { class: 'meta', textContent: "Not needed: an upload with no label (the page's own autofill box), left alone." });
     if (!JW.coverField([{ ...item, hint: '' }])) return h('div', { class: 'meta', textContent: 'Attach this file yourself.' });
@@ -939,16 +940,19 @@
     const box = $('blanks');
     if (!box) return;
     const list = JW.leftBlank(state.items);
-    box.hidden = !list.length;
-    box.replaceChildren(...(list.length ? [
-      h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(list.length) })),
+    const lacking = state.lacking || []; // entries the profile has and the form still lacks after Fill tried to add them
+    const n = list.length + lacking.length;
+    box.hidden = !n;
+    box.replaceChildren(...(n ? [
+      h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(n) })),
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
         h('span', { class: 'bq', textContent: short(it.question) }),
         h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
         // why it is yours: what the page refused when Fill tried it, else why a legal one was left (another country, a
         // country jobwatch doesn't know, a setting not set) or why an entry's box has no answer
         it.result && !it.result.ok && it.result.error ? h('span', { class: 'reason', textContent: `Fill tried: ${it.result.error}` })
-          : (it.legal || it.typeahead || it.entry || it.edu) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
+          : (it.legal || it.typeahead || it.entry || it.edu || it.cert || it.certDoc) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null))),
+        lacking.map((m) => h('li', {}, h('div', { class: 'blank' }, h('span', { class: 'bq', textContent: m.question }), h('span', { class: 'reason', textContent: m.error }))))),
     ] : []));
   }
 
@@ -970,30 +974,39 @@
     const filled = items.filter((it) => it.result && it.result.ok && !it.onPage).length;
     const toFill = items.filter(JW.willFill).length;
     const marked = items.filter((it) => it.onPage);
-    const need = JW.leftBlank(items).length;
+    const need = JW.leftBlank(items).length + (state.lacking || []).length;
+    const adding = state.filling ? 0 : entriesToAdd(state); // entries Fill would add with the page's Add Another
     const untaken = JW.didntTake(items); // tried by Fill, refused by the page: said with why, not only counted as still to fill
     const waiting = items.filter((it) => it.waiting).length;
     const run = state.run;
     const going = run && !run.end;
-    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '',
+    const entries = (k) => `${k} entr${k === 1 ? 'y' : 'ies'}`;
+    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', adding ? `${entries(adding)} to add` : '', marked.length ? `${marked.length} suggested to check` : '',
       waiting ? `${waiting} waiting for you` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
     // what is left to do, and the card's button for the first of it (none when the next press is Put in form, or the page's own)
-    const step = [JW.nextStep({ toFill, filling: !!state.filling, filled, marked: marked.length, waiting, need, going, next: state.next }),
-      toFill || waiting || going ? null : need ? ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]
+    const step = [JW.nextStep({ toFill: toFill + adding, filling: !!state.filling, filled, marked: marked.length, waiting, need, going, next: state.next }),
+      toFill || adding || waiting || going ? null : need && JW.leftBlank(state.items).length ? ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]
         : marked.length ? ['Show the first to check', () => reveal(marked[0])] : null];
     // kept across redraws while it is busy filling, so its seconds keep counting. After Fill this application has
-    // filled, it is back only for what that press didn't cover: an answer typed or chosen since, or one the page refused.
+    // filled, it is back only for what that press didn't cover: an answer typed or chosen since, or one the page refused,
+    // or entries the profile has that the form still lacks (Fill adds them with the page's Add Another).
+    const fillText = toFill ? `Fill ${toFill} answer${toFill === 1 ? '' : 's'}${adding ? ` and add ${entries(adding)}` : ''}` : `Add ${entries(adding)} and fill them`;
     let go = $('fill');
     if (!go || !go.classList.contains('busy')) {
-      go = toFill && !state.filling ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: () => fill() })
+      go = (toFill || adding) && !state.filling ? h('button', { id: 'fill', class: 'go big', textContent: fillText, disabled: busy, onclick: () => fill() })
         : state.filling ? h('div', { id: 'filling', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: state.fillStage && state.fillStage.adding ? 'Adding entries and filling them...' : 'Putting your answers in...' }),
           h('span', { class: 'elapsed', 'data-since': String(state.filling), textContent: JW.elapsedLabel((Date.now() - state.filling) / 1000) })) : null;
     }
     const act = !go && step[1] ? h('button', { id: 'next-act', class: 'go big', textContent: step[1][0], onclick: step[1][1] }) : null;
     box.replaceChildren(...[
       // while Fill runs, never a count that reads as done: what is still going in
-      h('div', { id: 'summary-line', class: 'sline' }, state.filling ? JWFill.still(state.fillStage || {}) : line || 'Nothing left to fill on this form.'),
+      // Rescan beside the headline, a real button (it was a small link at the foot, easy to miss); it stands out once a
+      // press left something on the page for the person or the form (an entry, a list) changed under it
+      h('div', { class: 'sline-row' },
+        h('div', { id: 'summary-line', class: 'sline' }, state.filling ? JWFill.still(state.fillStage || {}) : line || 'Nothing left to fill on this form.'),
+        h('button', { id: 'rescan', class: state.pressed && !state.filling && (need || untaken.length || adding) ? 'go small' : 'ghost small', textContent: 'Rescan', disabled: !!state.filling,
+          title: 'Read the form again: after the page adds an entry, empties a field or shows new questions, or after you change something there', onclick: () => scan(true) })),
       h('div', { id: 'next', class: 'next' }, h('b', { textContent: 'Next: ' }), step[0]),
       go || act,
       state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says no AI: no essays or letters are drafted.' }) : null,
@@ -1009,8 +1022,7 @@
       untaken.length ? h('div', { id: 'didnt-take', class: 'meta warnline' }, h('div', { textContent: `${untaken.length} the page didn't take:` }),
         h('ul', {}, untaken.slice(0, 6).map((u) => h('li', { textContent: `${short(u.question)}: ${u.error}` })))) : null,
       h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; never Save, Continue or Submit.' }),
-      h('div', { class: 'hint rescan-line' }, h('span', { textContent: 'The form changed? ' }), h('button', { id: 'rescan', class: 'link', textContent: 'Rescan', onclick: () => scan(true) }),
-        h('span', { textContent: ' · ' }), h('button', { id: 'copy-structure', class: 'link', textContent: 'Copy what jobwatch sees', title: "Copies this form's structure with every value and name removed, to send when a field isn't filled right", onclick: copyStructure })),
+      h('div', { class: 'hint rescan-line' }, h('span', { textContent: "A field filled wrong? " }), h('button', { id: 'copy-structure', class: 'link', textContent: 'Copy what jobwatch sees', title: "Copies this form's structure with every value and name removed, to send when a field isn't filled right", onclick: copyStructure })),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
     document.querySelectorAll('#waiting .put').forEach((b, i) => { b.className = !toFill && !i ? 'go small put' : 'small put'; });
@@ -1127,6 +1139,7 @@
     const { queue, ask, pay } = await draftQueue(r.items, scanId, fresh);
     if (scanId !== tabId) return;
     state = r;
+    state.lacking = r.certNeeds || []; // what only the person can give: a certificate file jobwatch has none of
     state.res = { build: null };
     state.ask = ask || null;
     state.run = null;
@@ -1620,7 +1633,7 @@
     if ($('summary-line')) $('summary-line').textContent = JWFill.still(mine.fillStage);
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites }, i) => ({ id, kind, value, source, which,
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites, certId }, i) => ({ id, kind, value, source, which, certId,
       suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
     const stop = () => { busy = false; mine.filling = false; mine.fillStage = null; done('Fill'); };
     if (state !== mine) return stop();
@@ -1642,12 +1655,14 @@
       mine.fillStage = { adding };
       render();
       await addEntries(mine);
+      await fillLate(mine);
     }
+    if (state) await keptCheck(state);
     stop();
     const now = state;
     if (!now) return;
     if (now === mine) render();
-    const said = JWFill.outcome(now.items, { going: !!(now.run && !now.run.end) });
+    const said = JWFill.outcome(now.items, { going: !!(now.run && !now.run.end), lacking: now.lacking || [] });
     const list = document.querySelector('#view .scroll');
     if (list && chosen.length) {
       list.prepend(pipNote(said.mood, said.text));
@@ -1663,16 +1678,39 @@
     if (res && res.hold && !now.job && now.kitReady && now.res && !now.res.build) trackThenBuild();
   }
 
+  /** At the end of a press, the page asked which fields still hold an answer (JWFill.kept): one Fill put in that the
+   * page has emptied since is not counted as filled, and a required one nobody filled is in Need you. */
+  async function keptCheck(now) {
+    const got = await send({ type: 'held', tabId });
+    if (state === now && got.ok && got.fields) JWFill.kept(now.items, got.fields);
+  }
+
+  /** After Add Another, the form read again: an entry's boxes it shows with an answer and nothing in them (one the page
+   * drew too late for the add's own fill) are filled in the same press, so no entry is left blank behind a cheer. */
+  async function fillLate(mine) {
+    const now = state;
+    if (!now || now === mine) return;
+    const late = now.items.filter((it) => (it.entry || it.edu || it.cert || it.certDoc) && JW.willFill(it));
+    if (!late.length) return;
+    Object.assign(now, { filling: Date.now(), fillStage: { answers: late.length } });
+    render();
+    busy = true;
+    const r = await send({ type: 'fill', tabId, items: late.map(({ id, kind, value, source, which, certId }) => ({ id, kind, value, source, which, certId })) });
+    busy = false;
+    Object.assign(now, { filling: false, fillStage: null });
+    if (state !== now || !r.ok) return;
+    const byId = new Map(r.results.map((x) => [x.id, x]));
+    for (const it of late) it.result = byId.get(it.id) || { ok: false, error: 'The page did not answer.' };
+    render();
+  }
+
   /** How many entries Add Another would add after Fill: the profile's roles the form has no entry for yet (the
    * background decides for itself; this is only what the panel says while it works). */
   function entriesToAdd(mine) {
-    if (!mine.workCount || !mine.items.some((it) => it.entry)) return 0;
-    const most = (key) => Math.max(0, ...mine.items.map((it) => it[key] || 0));
-    const work = Math.max(0, Math.min(mine.workCount, ENTRIES_MAX) - most('entry'));
-    const edu = mine.eduCount > 1 && most('edu') ? Math.max(0, Math.min(mine.eduCount, ENTRIES_MAX) - most('edu')) : 0;
-    return work + edu;
+    if (!mine || mine.addOff) return 0; // Settings turned Add Another off
+    return JWFill.toAdd(mine.items, entryCounts(mine)).reduce((n, s) => n + s.want - s.have, 0);
   }
-  const ENTRIES_MAX = 10; // grow-entries.js MAX
+  const entryCounts = (mine) => ({ workCount: mine.workCount, eduCount: mine.eduCount, certCount: mine.certCount, addable: mine.addable });
 
   /** "Copy what jobwatch sees": this form's structure, every value and name removed (structure.js), on the clipboard. */
   async function copyStructure() {
@@ -1689,16 +1727,19 @@
   /** After Fill: the page's Add Another for each role of the work history the form lacks, each new entry filled (the
    * background does it, see grow-entries.js; Settings can turn it off). The form is read again so the rows show it. */
   async function addEntries(mine) {
-    if (state !== mine || !mine.workCount || !mine.items.some((it) => it.entry)) return;
+    if (state !== mine || !entriesToAdd(mine)) return;
     busy = true;
     const got = await send({ type: 'growEntries', tabId });
     busy = false;
-    if (state !== mine || !got.ok || got.off || !(got.added.length || got.stopped)) return;
-    if (got.added.length) await scan();
+    if (state !== mine || !got.ok || got.off) return;
+    // read again after any press, not only after an entry was filled: one it pressed and couldn't fill shows as to fill
+    if (got.pressed || got.added.length) await scan();
     if (state) {
       // what the page refused on the first pass stays refused (Need you, with why), not "to fill" again after the read
       if (state !== mine) JWFill.carry([...mine.items, ...(got.tried || [])], state.items);
       state.addedEntries = { added: got.added, stopped: got.stopped };
+      // entries the profile has that the form still lacks: in Need you, with why, and no cheer
+      state.lacking = [...JWFill.missing(state.items, entryCounts(state), got.stopped), ...(state.certNeeds || [])];
       render();
     }
   }

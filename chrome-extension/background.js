@@ -10,6 +10,7 @@ import './passive.js';
 import './read-posting.js';
 import './auto-read.js';
 import './grow-entries.js';
+import './certs.js';
 import * as autoReader from './auto-reader.js';
 import { keepTyped } from './learn-keep.js';
 import { readProfile } from './profile-keep.js';
@@ -18,7 +19,8 @@ import { ApiError, api, getSettings, toBase64 } from './lib.js';
 const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
 const JWPassive = globalThis.JWPassive;
-const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'fill-check.js', 'page.js']; // what is injected to read and fill a form
+// what is injected to read and fill a form (add-entry.js: only so a scan can say which sections have an Add button)
+const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'fill-check.js', 'add-entry.js', 'page.js'];
 const PENDING_MAX_MS = 30 * 60 * 1000;
 const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits
@@ -142,6 +144,7 @@ async function handle(msg, tabId, sender) {
     case 'test': return { ...(await ping(msg.settings)) };
     case 'analyze': return analyze(tabId);
     case 'fill': return fill(tabId, msg.items);
+    case 'held': return held(tabId); // after Fill: which fields still hold an answer (never the values)
     case 'growEntries': return growEntries(tabId); // the one press the extension makes: Add Another under work experience
     case 'structure': return structure(tabId); // the panel's "Copy what jobwatch sees": the form without a single value
     case 'draft': return draft(tabId, msg.question, msg.words, msg.others, msg.facts);
@@ -266,6 +269,7 @@ async function analyze(tabId) {
 
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => (globalThis.JWPage ? globalThis.JWPage.scan() : null) });
   const fields = [];
+  const addable = {}; // section kind -> the frame whose Add button opens one
   let info = { company: '', title: '' };
   const unseen = JW.unseenFrames(results.map((r) => ({ id: r.frameId, top: r.frameId === 0, key: r.result && r.result.key, frames: (r.result && r.result.frames) || [] })));
   const noAi = results.some((r) => r.result && r.result.noAi && !unseen.has(r.frameId));
@@ -273,6 +277,7 @@ async function analyze(tabId) {
   for (const r of results) {
     if (!r.result || !r.result.fields.length || unseen.has(r.frameId)) continue; // a frame the person can't see
     next = next || r.result.next || '';
+    for (const k of r.result.addable || []) if (!(k in addable)) addable[k] = r.frameId;
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
     info = { company: info.company || r.result.info.company, title: info.title || r.result.info.title };
   }
@@ -282,8 +287,13 @@ async function analyze(tabId) {
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi });
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: ctx.certifications || [] });
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
+  // a form with a certifications section: each registered certificate file goes in its documents box, the rest are listed
+  const certs = ctx.certifications || [];
+  const docs = globalThis.JWCerts.documents(items, certs, items.some((it) => it.cert) || 'cert' in addable);
+  items.push(...docs.rows);
+  const addOff = (await chrome.storage.local.get('addEntries')).addEntries === false;
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
   return {
     items, info, noAi, next,
@@ -293,6 +303,8 @@ async function analyze(tabId) {
     canTailor: !!ctx.can_tailor,
     workCount: (ctx.work_history || []).length, // the roles on file: how many work experience entries the form is given
     eduCount: (ctx.education || []).length, // the degrees on file: how many education entries (added only when there is more than one)
+    certCount: certs.length, // the certifications on file: how many certification entries
+    addable, addOff, certNeeds: docs.needs, // sections with an Add button; Settings' Add Another off; certificate files to give
     kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
 }
@@ -374,6 +386,7 @@ async function fill(tabId, items) {
       if (!resumes[which]) resumes[which] = await fetchResume(url, tabId, which === 'general');
       out.resume = resumes[which];
     }
+    if (it.source === 'cert' && it.kind === 'file') out.resume = await fetchCert(it.certId); // a registered certificate file only
     if (!byFrame.has(+frame)) byFrame.set(+frame, []);
     byFrame.get(+frame).push(out);
   }
@@ -399,7 +412,7 @@ async function growEntries(tabId) {
       const [r] = await chrome.scripting.executeScript({ target, func: (k) => globalThis.JWAdd.press(k), args: [kind] });
       return (r && r.result) || { ok: false, error: 'The page did not answer.' };
     },
-    fill: async (items) => (await fill(tabId, items.map(({ id, kind, value, source }) => ({ id, kind, value, source })))).results,
+    fill: async (items) => (await fill(tabId, items.map(({ id, kind, value, source, certId }) => ({ id, kind, value, source, certId })))).results,
   });
 }
 
@@ -412,6 +425,21 @@ async function structure(tabId) {
   const blocks = got.filter((r) => r.result).map((r) => `<!-- frame ${r.frameId} -->\n${r.result}`);
   if (!blocks.length) throw new Expected('No form fields found on this page to copy.');
   return { text: `<!-- jobwatch: what jobwatch sees. Values and names are removed. -->\n${blocks.join('\n')}` };
+}
+
+/** A certification's registered file (GET /ext/cert, by its id in the profile; jobwatch serves no other file). */
+async function fetchCert(id) {
+  const got = await api(`/ext/cert?${new URLSearchParams({ id: String(id || '') })}`, { raw: true });
+  const named = /filename="?([^";]+)"?/i.exec(got.disposition || '');
+  return { name: (named && named[1]) || `${id}.pdf`, type: got.type, b64: toBase64(got.bytes) };
+}
+
+/** Which scanned fields hold an answer now, in every frame: { "frame:field": true }, never a value. */
+async function held(tabId) {
+  const got = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => (globalThis.JWPage && globalThis.JWPage.held ? globalThis.JWPage.held() : {}) });
+  const fields = {};
+  for (const r of got) for (const [id, on] of Object.entries(r.result || {})) fields[`${r.frameId}:${id}`] = on;
+  return { fields };
 }
 
 async function fetchResume(url, tabId, general) {

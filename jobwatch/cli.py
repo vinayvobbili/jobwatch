@@ -2263,6 +2263,20 @@ def cmd_profile(args):
     print(profile.render(found, args.format))
 
 
+def cmd_certs(args):
+    """The profile's certifications as a form gets them, each with its certificate file or none, and what doesn't read
+    (certs.py). Exit status 1 when something doesn't."""
+    from . import certs
+    from .degrees import profile_file
+    path = Path(args.profile).expanduser() if args.profile else profile_file(config.load(args.config).path)
+    if not path or not path.is_file():
+        raise ConfigError("no profile.yaml found (next to the watchlist or in resume-kit's content folder): "
+                          "pass --profile FILE")
+    print(certs.render(path))
+    if certs.problems(certs.read(path), path):
+        raise SystemExit(1)
+
+
 def cmd_alerts(args, cfg, store):
     if args.uninstall:
         print("Stopped the daily alerts read." if alerts_job.uninstall() else "The daily alerts read wasn't installed.")
@@ -5629,6 +5643,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=["text", "json", "html"], default="text",
                    help="html is a <ul> to paste into a prep sheet")
     p.set_defaults(func=cmd_profile, needs_config=False)
+
+    p = sub.add_parser("certs", help="your certifications as an application form gets them (name, issuer, issued and "
+                       "expiry month, active or expired) and the certificate file registered for each: one named in "
+                       "cert_details, or <id>.pdf in the cert_files folder of profile.yaml. Exit 1 on a problem")
+    p.add_argument("--profile", metavar="FILE", help="the profile.yaml to read (default: the one jobwatch uses)")
+    p.set_defaults(func=cmd_certs, needs_config=False)
 
     p = sub.add_parser("prune", help="shrink the database: old jobs you never acted on that left their board are "
                        "deleted, old ones still posted lose their posting's text (and stay known, so a check "

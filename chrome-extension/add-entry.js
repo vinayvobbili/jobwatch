@@ -1,7 +1,8 @@
 /**
  * The one button the extension presses on a form: the page's own "Add Another" under a Work Experience entry (or, for a
- * person with more than one degree, an Education entry), to open the next entry for a role in the profile's work history. Injected only for that press (background.js growEntries), after the
- * person's Fill and unless Settings turned it off.
+ * person with more than one degree, an Education entry; or "Add" under Certifications, one per certification on file),
+ * to open the next entry for a role in the profile's work history. Injected with page.js (which only asks which
+ * sections have one) and pressed only after the person's Fill (background.js growEntries), unless Settings turned it off.
  *
  * What may be pressed is narrow on purpose: a visible <button> (never a link or a submit button) whose own name is Add,
  * Add Another or Add More, and whose nearest heading above it names the work experience section. Anything that reads
@@ -11,8 +12,10 @@
 globalThis.JWAdd = (() => {
   const ADD = /^\+?\s*add(?: another| more| one)?\s*$/i;
   const NEVER = /\b(save|continue|next|submit|back|apply|delete|remove|trash|cancel|finish|send|upload)\b/i;
-  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i, education: /^education(\s+\d+)?$/i };
-  const NAMES = { work: 'work experience', education: 'education' };
+  // certifications: Workday's "Certifications" or a tenant's own heading for it ("Professional Certifications & Required
+  // Documentation"), and each entry's ("Certification 2")
+  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i, education: /^education(\s+\d+)?$/i, cert: /\bcertifications?\b/i };
+  const NAMES = { work: 'work experience', education: 'education', cert: 'certifications' };
   const HEADINGS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
   const WAIT_MS = 6000;
 

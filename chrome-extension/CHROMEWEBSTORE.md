@@ -291,6 +291,13 @@ name ("... State University at <town>"), never a different school, and closes it
 list picks the profile's kind of bachelor's or master's when it has several.
 • A job the profile dates by year only gets no made-up month: its From or To sits in Need you, the panel's box showing
 MM/<year> to type. Each entry Add Another added says which required boxes still need you.
+• (added 2026-12-17) Every work experience on file gets its entry: a new Workday entry is read until its boxes can be
+read (it fades in), blank entries after a reload are filled, and the panel never says "Filled" while the form has fewer
+entries than the profile or a required box (a Degree left on "Select One") is empty: those are listed in Need you. A
+Rescan button sits next to the headline, highlighted when the page changed. Certifications from the profile fill a
+form's certifications section (name, issuer, number, issued and expiry months; an expired one keeps its real dates)
+and upload a certificate file only when one is registered in the profile, else "Certificate document needed" is
+listed. One new file, `certs.js`, loaded by the service worker (no new content script match or permission).
 
 ### What's new (0.17.0), the text for the release notes or the listing
 
