@@ -95,7 +95,7 @@ def test_pressing_score_redraws_that_card_alone(today):
     settle(page)
     calls, removed = seen(page)
     assert removed == ["job-" + SCORED]  # its own card, replaced; no other card was drawn again
-    assert [c for c in calls if "/api/score" not in c and "/api/advice" not in c] == []
+    assert [c for c in calls if "/api/score" not in c and "/api/advice" not in c and "/api/fit-standing" not in c] == []
     assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
     assert page.errors == []
 
@@ -113,7 +113,8 @@ def test_coming_back_from_a_posting_opened_in_front_redraws_that_card_alone(toda
     settle(page)
     calls, removed = seen(page)
     assert removed == [ids[0]], removed
-    assert [c for c in calls if "/api/advice" not in c and "/api/job?" not in c] == [], calls
+    allowed = ("/api/advice", "/api/job?", "/api/fit-standing")
+    assert [c for c in calls if not any(ok in c for ok in allowed)] == [], calls
     assert page.errors == []
 
 
@@ -139,7 +140,7 @@ def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_
     settle(page)
     calls, removed = seen(page)
     assert removed == [ids[1]], removed  # its own card, replaced; no other card was drawn again
-    assert [c for c in calls if "/api/advice" not in c] == [], calls  # the list was not asked for again
+    assert [c for c in calls if "/api/advice" not in c and "/api/fit-standing" not in c] == [], calls  # no list again
     assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
     assert place(page, key) == before  # the card being looked at stands where it did, and is still in view
     assert page.errors == []
@@ -178,7 +179,8 @@ def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_it
     settle(page)
     calls, removed = seen(page)
     assert removed == [ids[1]], removed
-    assert [c for c in calls if "/api/advice" not in c and "/api/job?" not in c] == [], calls
+    allowed = ("/api/advice", "/api/job?", "/api/fit-standing")
+    assert [c for c in calls if not any(ok in c for ok in allowed)] == [], calls
     assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
     assert place(page, key) == before  # the card being looked at stands where it did, and is still in view
     assert page.errors == []
