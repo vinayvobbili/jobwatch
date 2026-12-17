@@ -26,7 +26,7 @@ def run_js(tmp_path, body: str):
 @needs_node
 def test_every_script_parses():
     """A syntax error in a content script gives a panel that never opens, with no test failing elsewhere."""
-    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "list-pages.js", "workday.js", "structure.js", "profile-read.js", "profile-keep.js", "panel-profile.js"):
+    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "list-pages.js", "workday.js", "fill-check.js", "fill-state.js", "structure.js", "profile-read.js", "profile-keep.js", "panel-profile.js"):
         r = subprocess.run(["node", "--check", str(EXT / name)], capture_output=True, text=True)
         assert r.returncode == 0, f"{name}: {r.stderr}"
 
@@ -223,7 +223,7 @@ const cases = [
   { kind: 'file', source: 'resume', value: 'r.pdf', checked: true, hold: true }, { kind: 'file', source: 'none', value: 'x', accepted: true },
 ];
 console.log(JSON.stringify(cases.map(JW.willFill)));""")
-    assert got == [True, False, True, False, False, False, True, False, False]
+    assert got == [True, False, True, False, False, False, False, False, False]  # refused once: the person's (Need you), not Fill's again
 
 
 @needs_node

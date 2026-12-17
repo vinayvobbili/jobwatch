@@ -18,7 +18,7 @@ import { ApiError, api, getSettings, toBase64 } from './lib.js';
 const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
 const JWPassive = globalThis.JWPassive;
-const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'page.js']; // what is injected to read and fill a form
+const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'fill-check.js', 'page.js']; // what is injected to read and fill a form
 const PENDING_MAX_MS = 30 * 60 * 1000;
 const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits

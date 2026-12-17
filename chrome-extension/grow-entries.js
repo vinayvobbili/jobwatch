@@ -9,7 +9,9 @@
  *   read()   -> { items, workCount, eduCount }  the form read and planned again (items as JW.buildPlan makes them, with frameId)
  *   press(frameId, kind) -> { ok, error }       the Add Another press, for 'work' or 'education'
  *   fill(items) -> [{ id, ok }]                 Fill, for the rows given
- * Returns { added: [{ kind, n, title, company, filled, of }], stopped } with `stopped` the reason it stopped short, or ''.
+ * Returns { added: [{ kind, n, title, company, filled, of, open }], tried, stopped }: `open` the questions of an entry's
+ * required boxes still empty after its fill (no answer on file, or the page refused it), `tried` every row filled with its
+ * read-back result, and `stopped` the reason it stopped short, or ''.
  */
 (() => {
   const MAX = 10; // entries in all, however long the profile's list is
@@ -35,18 +37,23 @@
       if (!rows.length) return `Pressed Add Another, but ${s.name} ${have + 1} showed no boxes jobwatch could read.`;
       const mine = rows.filter(globalThis.JW.willFill); // what is empty and has an answer: nothing already in a box is touched
       const done = mine.length ? await deps.fill(mine) : [];
-      state.added.push({ kind: s.kind, n: have + 1, title: valueOf(rows, s.pre, s.a), company: valueOf(rows, s.pre, s.b), filled: done.filter((r) => r.ok).length, of: mine.length });
+      const byId = new Map(done.map((r) => [r.id, r]));
+      // each row Fill tried, with what the page did (read back by page.js), so the panel keeps a refused one in Need you
+      for (const it of mine) state.tried.push({ ...it, result: byId.get(it.id) || { ok: false, error: 'The page did not answer.' } });
+      // a required box of the new entry that stays empty (a refused answer, or none on file: a month the profile lacks)
+      const open = rows.filter((it) => it.required && !it.filled && !it.leave && !(byId.get(it.id) || {}).ok).map((it) => it.question);
+      state.added.push({ kind: s.kind, n: have + 1, title: valueOf(rows, s.pre, s.a), company: valueOf(rows, s.pre, s.b), filled: done.filter((r) => r.ok).length, of: mine.length, open });
     }
     return '';
   }
 
   async function grow(deps) {
-    const state = { added: [], first: await deps.read() };
+    const state = { added: [], tried: [], first: await deps.read() };
     for (const s of SECTIONS) {
       const stopped = await growSection(deps, s, state);
-      if (stopped) return { added: state.added, stopped };
+      if (stopped) return { added: state.added, tried: state.tried, stopped };
     }
-    return { added: state.added, stopped: '' };
+    return { added: state.added, tried: state.tried, stopped: '' };
   }
 
   const api = { grow, MAX };

@@ -5,18 +5,25 @@
  * (exactly, or the only one that starts with it). With no such entry nothing is picked and the box is emptied again:
  * the person chooses. Injected beside page.js (page.js's fillField calls it for a box the scan marked as a search box).
  *
- * The list's markup is Workday's (`promptOption` / role="option" rows, a `selectedItem` pill once one is chosen); the
- * test fixture is a copy of what the panel's "Copy what jobwatch sees" reports from a live page.
+ * The list's markup is Workday's: a row (role="option") holding the entry's own box (`promptLeafNode` or
+ * `promptOption`), so each entry matches the selector twice; the chosen one sits in a `selectedItem` pill that holds a
+ * `promptOption` too. An entry is its outermost row, once, never one inside a pill: counted twice, every entry read as
+ * two and none was ever "the single one" (seen live: a profile's school against a list of two schools).
  */
 globalThis.JWWorkday = (() => {
-  const OPTION = '[data-automation-id="promptOption"], [role="option"]';
+  const OPTION = '[data-automation-id="promptOption"], [data-automation-id="promptLeafNode"], [role="option"]';
+  const LEAF = '[data-automation-id="promptLeafNode"], [data-automation-id="promptOption"]';
   const PILL = '[data-automation-id="selectedItem"]';
   const FIRST = 3; // letters typed before Enter, as the page's own instructions say
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const shown = (n) => n.isConnected && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
-  const options = () => [...document.querySelectorAll(OPTION)].filter(shown);
+  /** The list's entries on screen: each one's outermost row, none inside a chosen pill. */
+  const options = () => {
+    const all = [...document.querySelectorAll(OPTION)].filter((n) => shown(n) && !n.closest(PILL));
+    return all.filter((n) => !all.some((o) => o !== n && o.contains(n)));
+  };
 
   async function waitFor(test, ms) {
     const end = Date.now() + ms;
@@ -53,12 +60,14 @@ globalThis.JWWorkday = (() => {
   const enter = (el) => ['keydown', 'keypress', 'keyup'].forEach((t) => keyEvent(el, t, 'Enter', 'Enter', 13));
 
   /** The index of the entry of `texts` that is `want`: the one that says it exactly, else the only one that starts with
-   * it; -1 when none, or when several do (a list that can't be told apart is the person's to choose from). */
+   * it as whole words ("Globex State University at Springfield" for "Globex State University", never "Globex A&T State
+   * University", nor "Globex Statewide"); -1 when none, or when several do (a list that can't be told apart is the
+   * person's to choose from). */
   function choose(texts, want) {
     const w = norm(want);
     if (!w) return -1;
     const all = texts.map(norm);
-    for (const test of [(t) => t === w, (t) => t.startsWith(`${w} `) || t.startsWith(w)]) {
+    for (const test of [(t) => t === w, (t) => t.startsWith(`${w} `)]) {
       const hits = all.map((t, i) => (test(t) ? i : -1)).filter((i) => i >= 0);
       if (hits.length === 1) return hits[0];
       if (hits.length > 1) return -1;
@@ -70,6 +79,20 @@ globalThis.JWWorkday = (() => {
     ['mousedown', 'mouseup'].forEach((t) => n.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
     n.click();
   };
+
+  /** Leave the box as it was before: emptied, its list closed (Escape, then a press outside it, as a person does), so a
+   * box jobwatch didn't fill is never left with what it typed or a list hanging open. */
+  async function close(el) {
+    setValue(el, '');
+    ['keydown', 'keyup'].forEach((t) => keyEvent(el, t, 'Escape', 'Escape', 27));
+    if (!(await waitFor(() => !options().length, 300))) {
+      el.blur();
+      const at = { bubbles: true, cancelable: true, button: 0, view: window, clientX: 1, clientY: 1 };
+      ['mousedown', 'mouseup', 'click'].forEach((t) => document.body.dispatchEvent(new MouseEvent(t, at)));
+      await waitFor(() => !options().length, 700);
+    }
+    el.blur();
+  }
 
   /** Pick `want` in the search box `el`: { ok, picked } or { ok: false, error }. */
   async function search(el, want) {
@@ -88,12 +111,11 @@ globalThis.JWWorkday = (() => {
     }
     const i = choose(rows.map((n) => n.textContent), want);
     if (i < 0) {
-      setValue(el, '');
-      keyEvent(el, 'keydown', 'Escape', 'Escape', 27);
+      await close(el);
       return { ok: false, error: rows.length ? `No single entry in the list is "${want}": pick it yourself` : `The page listed nothing for "${want}": pick it yourself` };
     }
     const picked = String(rows[i].textContent || '').replace(/\s+/g, ' ').trim();
-    press(rows[i]);
+    press(rows[i].matches(LEAF) ? rows[i] : rows[i].querySelector(LEAF) || rows[i]); // the entry's own box, as a person's click lands on it
     if (!(await waitFor(() => [...box.querySelectorAll(PILL)].some((p) => norm(p.textContent).includes(norm(picked))) || norm(el.value) === norm(picked), 1500))) {
       return { ok: false, error: `The page didn't take "${picked}": pick it yourself` };
     }

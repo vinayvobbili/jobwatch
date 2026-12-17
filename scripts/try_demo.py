@@ -26,9 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "chrome-extension"
 SITE = ROOT / "site" / "try"
-COPIED = ("logic.js", "page.js", "pip.js", "pip.css", "style.css",                 # the form's scripts, Pip
+COPIED = ("logic.js", "fill-check.js", "page.js", "pip.js", "pip.css", "style.css",  # the form's scripts, Pip
           "sidepanel.html", "sidepanel.js", "auto-read.js", "look.js",
-          "panel-unsure.js", "panel-unsure.css", "panel-entries.js", "list-pages.js",
+          "panel-unsure.js", "panel-unsure.css", "panel-entries.js", "fill-state.js", "list-pages.js",
           "panel-profile.js")
 HOST = "jobwatch-try.localhost"
 # The side panel page as the extension has it, with two changes for the demo: the page's policy forbids requests,

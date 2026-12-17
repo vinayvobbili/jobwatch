@@ -10,10 +10,12 @@ globalThis.JWEntries = (() => {
     return node;
   };
 
-  /** One line for an entry: "Work Experience 2: Site Reliability Engineer, Globex (6 of 6 boxes filled)". */
+  /** One line for an entry: "Work Experience 2: Site Reliability Engineer, Globex (6 of 6 boxes filled; From, To need
+   * you)": a required box left empty is said here too, never hidden behind a full count. */
   function line(e) {
     const who = [e.title, e.company].filter(Boolean).join(', ');
-    return `${e.kind === 'education' ? 'Education' : 'Work Experience'} ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled)`;
+    const open = (e.open || []).length ? `; ${e.open.join(', ')} need${e.open.length === 1 ? 's' : ''} you` : '';
+    return `${e.kind === 'education' ? 'Education' : 'Work Experience'} ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled${open})`;
   }
 
   /** The card, or null when nothing was added and nothing stopped it. */

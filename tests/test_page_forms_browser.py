@@ -15,7 +15,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
-SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "page.js")]
+SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "workday.js", "fill-check.js", "page.js")]
 
 
 @pytest.fixture(scope="module")

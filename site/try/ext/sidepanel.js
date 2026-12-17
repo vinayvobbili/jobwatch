@@ -621,7 +621,7 @@
     // a Yes / No pair (kind 'buttons') is picked like any other group, never typed into a free-text box
     const listed = (item.kind === 'radio' || item.kind === 'checkboxes' || item.kind === 'buttons') && item.options.length > 0;
     const edit = listed ? choices(item) : h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: long && item.source === 'draft' ? 8 : 3, disabled: !!item.skipped,
-      placeholder: item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
+      placeholder: item.yearOnly ? `MM/${item.yearOnly}` : item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
     const meta = h('div', { class: 'meta' });
     const will = h('span', { class: 'will' });
     const refresh = () => {
@@ -946,8 +946,10 @@
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
         h('span', { class: 'bq', textContent: short(it.question) }),
         h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
-        // why a legal one was left (another country, a country jobwatch doesn't know, a setting not set)
-        (it.legal || it.typeahead || it.entry || it.edu) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
+        // why it is yours: what the page refused when Fill tried it, else why a legal one was left (another country, a
+        // country jobwatch doesn't know, a setting not set) or why an entry's box has no answer
+        it.result && !it.result.ok && it.result.error ? h('span', { class: 'reason', textContent: `Fill tried: ${it.result.error}` })
+          : (it.legal || it.typeahead || it.entry || it.edu) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
     ] : []));
   }
 
@@ -986,12 +988,13 @@
     let go = $('fill');
     if (!go || !go.classList.contains('busy')) {
       go = toFill && !state.filling ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: () => fill() })
-        : state.filling ? h('div', { id: 'filling', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: 'Putting your answers in...' }),
+        : state.filling ? h('div', { id: 'filling', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: state.fillStage && state.fillStage.adding ? 'Adding entries and filling them...' : 'Putting your answers in...' }),
           h('span', { class: 'elapsed', 'data-since': String(state.filling), textContent: JW.elapsedLabel((Date.now() - state.filling) / 1000) })) : null;
     }
     const act = !go && step[1] ? h('button', { id: 'next-act', class: 'go big', textContent: step[1][0], onclick: step[1][1] }) : null;
     box.replaceChildren(...[
-      h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),
+      // while Fill runs, never a count that reads as done: what is still going in
+      h('div', { id: 'summary-line', class: 'sline' }, state.filling ? JWFill.still(state.fillStage || {}) : line || 'Nothing left to fill on this form.'),
       h('div', { id: 'next', class: 'next' }, h('b', { textContent: 'Next: ' }), step[0]),
       go || act,
       state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says no AI: no essays or letters are drafted.' }) : null,
@@ -1611,19 +1614,19 @@
     busy = true;
     const mine = state;
     // pressed: what the press covered goes in by itself when it is ready (a resume still being built)
-    Object.assign(mine, { pressed: true, filling: Date.now() }); // when it started: its seconds show on the card
+    Object.assign(mine, { pressed: true, filling: Date.now(), fillStage: { answers: chosen.length } }); // when it started: its seconds show on the card
     if ($('fill-foot')) $('fill-foot').disabled = true;
     const done = busyButton(go, 'Filling...');
     $('next')?.replaceChildren(h('b', { textContent: 'Next: ' }), JW.nextStep({ filling: true }));
+    if ($('summary-line')) $('summary-line').textContent = JWFill.still(mine.fillStage);
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
     const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites }, i) => ({ id, kind, value, source, which,
       suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
-    busy = false;
-    mine.filling = false;
-    done('Fill');
-    if (state !== mine) return;
+    const stop = () => { busy = false; mine.filling = false; mine.fillStage = null; done('Fill'); };
+    if (state !== mine) return stop();
     if (!r.ok) {
+      stop();
       count();
       toast(r.error, false);
       return;
@@ -1633,25 +1636,44 @@
       it.result = byId.get(it.id) || null;
       if (marked(it) && it.result && it.result.ok) it.onPage = true;
     }
-    const ok = r.results.filter((x) => x.ok).length;
-    render();
+    // still filling while Add Another adds the profile's other entries and fills them: the panel says so, and only
+    // says how it went once that is over too (it said "Filled! Nicely done." here before, with entries still going in)
+    const adding = only ? 0 : entriesToAdd(mine);
+    if (adding) {
+      mine.fillStage = { adding };
+      render();
+      await addEntries(mine);
+    }
+    stop();
+    const now = state;
+    if (!now) return;
+    if (now === mine) render();
+    const said = JWFill.outcome(now.items, { going: !!(now.run && !now.run.end) });
     const list = document.querySelector('#view .scroll');
-    if (list && chosen.length && ok === chosen.length) {
-      list.prepend(pipNote('cheering', 'Filled! Nicely done.'));
+    if (list && chosen.length) {
+      list.prepend(pipNote(said.mood, said.text));
       list.scrollTop = 0;
     }
-    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: it goes in when it is ready.' : '';
-    const blank = JW.leftBlank(state.items).length;
-    const yours = blank ? ` ${blank} left blank for you: see the top of the list.` : '';
-    toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${yours}${waiting}`, ok === chosen.length);
-    const later = state.attachAfter;
-    state.attachAfter = null;
+    const waiting = resumeItem() && now.res && now.res.build === 'running' ? ' The resume is still being built: it goes in when it is ready.' : '';
+    toast(`${said.text} Review the form, then submit it yourself.${waiting}`, said.mood === 'cheering');
+    const later = now.attachAfter;
+    now.attachAfter = null;
     if (later) attachPressed(later);
-    if (!only) await addEntries(mine);
     // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
     const res = resumeItem();
-    if (res && res.hold && !state.job && state.kitReady && state.res && !state.res.build) trackThenBuild();
+    if (res && res.hold && !now.job && now.kitReady && now.res && !now.res.build) trackThenBuild();
   }
+
+  /** How many entries Add Another would add after Fill: the profile's roles the form has no entry for yet (the
+   * background decides for itself; this is only what the panel says while it works). */
+  function entriesToAdd(mine) {
+    if (!mine.workCount || !mine.items.some((it) => it.entry)) return 0;
+    const most = (key) => Math.max(0, ...mine.items.map((it) => it[key] || 0));
+    const work = Math.max(0, Math.min(mine.workCount, ENTRIES_MAX) - most('entry'));
+    const edu = mine.eduCount > 1 && most('edu') ? Math.max(0, Math.min(mine.eduCount, ENTRIES_MAX) - most('edu')) : 0;
+    return work + edu;
+  }
+  const ENTRIES_MAX = 10; // grow-entries.js MAX
 
   /** "Copy what jobwatch sees": this form's structure, every value and name removed (structure.js), on the clipboard. */
   async function copyStructure() {
@@ -1670,14 +1692,13 @@
   async function addEntries(mine) {
     if (state !== mine || !mine.workCount || !mine.items.some((it) => it.entry)) return;
     busy = true;
-    const go = $('fill');
-    const done = go ? busyButton(go, 'Adding entries...') : () => {};
     const got = await send({ type: 'growEntries', tabId });
     busy = false;
-    done('Fill');
     if (state !== mine || !got.ok || got.off || !(got.added.length || got.stopped)) return;
     if (got.added.length) await scan();
     if (state) {
+      // what the page refused on the first pass stays refused (Need you, with why), not "to fill" again after the read
+      if (state !== mine) JWFill.carry([...mine.items, ...(got.tried || [])], state.items);
       state.addedEntries = { added: got.added, stopped: got.stopped };
       render();
     }

@@ -948,12 +948,24 @@
     }
   }
 
+  // Workday's boxes are typed as a keyboard does and read back from the page (fill-check.js); the second try, when the
+  // page didn't keep the first, is the way they were filled before
+  const fillWorkdayDate = (reg, want) => globalThis.JWType.date(reg.els, want, () => reg.els.forEach((el, i) => typeKeys(el, want[i])));
+  function fillMonthBox(el, text) {
+    const d = JW.parseDate(text);
+    const want = d && d.month && d.year ? `${String(d.month).padStart(2, '0')}/${d.year}` : '';
+    if (!want) return { ok: false, error: 'Not a month and year: use MM/YYYY' };
+    return globalThis.JWType.monthBox(el, want, () => { typeKeys(el, want); settle(el); });
+  }
+  const fillWorkdayText = (el, text) => globalThis.JWType.text(el, text, () => { typeInto(el, text); settle(el); });
+
   /** A split date's boxes, each given its part of `value` ("04/2023"): { ok, picked } or { ok: false, error }. */
   async function fillDate(reg, value) {
     const d = JW.parseDate(value);
     if (!d) return { ok: false, error: 'Not a date: use MM/YYYY' };
     const want = reg.parts.map((p) => d[p]);
     if (want.some((w) => !w)) return { ok: false, error: `Needs the ${reg.parts.filter((p, i) => !want[i]).join(' and ')} too` };
+    if (reg.els.every((el) => el.matches(WD_DATE_INPUT))) return fillWorkdayDate(reg, want);
     reg.els.forEach((el, i) => {
       if (el.tagName === 'SELECT') {
         const opts = [...el.options].map((o) => clean(o.textContent));
@@ -969,8 +981,11 @@
     // what each box shows now: its value, or (Workday) the text of the display box drawn over it
     const display = (el) => { const d = el.parentElement && el.parentElement.querySelector('[data-automation-id$="-display"]'); return d ? textOf(d) : ''; };
     const shown = reg.els.map((el) => (el.tagName === 'SELECT' ? el.value : el.getAttribute('aria-valuetext') || el.value || el.getAttribute('aria-valuenow') || display(el)));
-    const missed = reg.parts.filter((p, i) => !String(shown[i]).replace(/\D/g, '') && !/[a-z]{3}/i.test(shown[i]));
+    // a box showing a number shows the one typed; a month list may show its name
+    const missed = reg.parts.filter((p, i) => (reg.els[i].tagName !== 'SELECT' && /\d/.test(shown[i]) ?!globalThis.JWType.sameNumber(shown[i], want[i]) : !/[a-z]{3}/i.test(shown[i])));
     if (missed.length) return { ok: false, error: `The page didn't take the ${missed.join(' and ')}` };
+    const err = globalThis.JWType.fieldError(reg.els[0]);
+    if (err) return { ok: false, error: `The page says "${err}": type the date yourself` };
     return { ok: true, picked: want.join('/') };
   }
 
@@ -1481,13 +1496,9 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
       const text = els[0].tagName === 'INPUT' ? JW.oneLine(value) : value;
       if (reg.search) return { id: item.id, ...(await globalThis.JWWorkday.search(els[0], text)) }; // Workday's search box: three letters, Enter, the entry
-      if (reg.monthbox) { // a MM/YYYY box takes key presses
-        typeKeys(els[0], text);
-        settle(els[0]);
-        if (!(await stays(els[0]))) return { id: item.id, ok: false, error: "The page emptied it again: type it yourself" };
-        return { id: item.id, ok: true };
-      }
+      if (reg.monthbox) return { id: item.id, ...(await fillMonthBox(els[0], text)) }; // a MM/YYYY box takes key presses
       if (suggestBox(els[0])) return { id: item.id, ...(await fillSuggested(els[0], text)) };
+      if (els[0].closest('[data-automation-id^="formField"]')) return { id: item.id, ...(await fillWorkdayText(els[0], text)) };
       typeInto(els[0], text);
       settle(els[0]);
       // a box the page empties again (a date picker given words, a place box nobody picked from) is not filled

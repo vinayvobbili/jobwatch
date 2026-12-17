@@ -271,6 +271,27 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (next submission, added 2026-12-16 evening; not in the 0.17.0 zip built earlier that day)
+
+The next submission waits for the next jobwatch release (decided 2026-12-16): rebuild the zip with `tools/package.py`
+then. No new permission, host permission, content script match or data type. Two new files: `fill-check.js`, injected
+with the other form scripts (it types into a Workday box the way a keyboard does and reads back what the page kept),
+and `fill-state.js` in the side panel.
+
+• Fill tells the truth about Workday. The panel says "Still filling" (with how many answers are going in and how many
+entries Add Another is still adding) until every answer has gone in and been read back from the page; it said "Filled!
+Nicely done." before, while entries were still being added and filled.
+• A box counts as filled only when the page kept it: a date is read from what the page draws, and a page error under it
+("Invalid Date") means not filled; a Role Description and other Workday text boxes go in through the browser's own
+editing, which the page's state takes. Anything the page refused moves to Need you with the reason, instead of being
+counted or offered to Fill again.
+• Workday's Education fields are recognised on the real page (they were read as work experience boxes because the step's
+first heading is "Work Experience"); the school search picks the one entry that starts with the profile's whole school
+name ("... State University at <town>"), never a different school, and closes its list when it can't choose; the Degree
+list picks the profile's kind of bachelor's or master's when it has several.
+• A job the profile dates by year only gets no made-up month: its From or To sits in Need you, the panel's box showing
+MM/<year> to type. Each entry Add Another added says which required boxes still need you.
+
 ### What's new (0.17.0), the text for the release notes or the listing
 
 Since 0.15.3, in plain words (the dashboard has no What's new field):

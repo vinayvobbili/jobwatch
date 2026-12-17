@@ -489,11 +489,19 @@
 
   /** The work experience entry a field sits in, from the headings around it (nearest first): { n } (1 for "Work
    * Experience 1" or an entry with no number), else null. */
+  // A heading that names a section of the step other than work experience. The nearest heading of a kind decides: on
+  // Workday every section is a group under the step, so the step's first heading ("Work Experience") is among the
+  // headings around an Education field too, farther off than its own "Education 1" (seen live: the school, degree and
+  // field of study were read as work experience boxes with no answer, and left to the person).
+  const OTHER_SECTION = /^(education|school|college|university|languages?|skills|websites?|social networks?|certifications?|licen[cs]es?|references?|awards?|projects?|volunteer\w*|publications?)( history)?( \d+)?$/;
+  const WORK_SECTION = /\b(work|employment|professional|job) (experience|history)\b|^(experience|employment|employer|previous employer|position)( \d+)?$/;
+
   function workEntry(sections, hint) {
     let found = null;
     for (const s of sections || []) {
       const t = normalize(s);
-      if (/\b(work|employment|professional|job) (experience|history)\b|^(experience|employment|employer|previous employer|position)( \d+)?$/.test(t)) {
+      if (!found && OTHER_SECTION.test(t)) return null; // nearer than any work heading: another section's field
+      if (WORK_SECTION.test(t)) {
         const n = t.match(/(\d+)$/);
         if (n) return { n: Number(n[1]) }; // the heading's own number: the entry as the person sees it
         found = found || { n: 1 };
@@ -513,6 +521,7 @@
     for (const s of sections || []) {
       const t = normalize(s);
       if (/^(education|school|college|university)( history)?( \d+)?$/.test(t)) return { n: Number((t.match(/(\d+)$/) || [0, 1])[1]) };
+      if (WORK_SECTION.test(t)) break; // nearer than any education heading: a work entry's field
     }
     const id = String(hint || '').match(/\beducation\s*(\d+)\b/i);
     return id ? { n: Number(id[1]) } : null;
@@ -535,11 +544,26 @@
   /** The option of a Degree list that is `level` ("Bachelor's", "Master's", "Doctorate"): one naming that level and no
    * "in progress" or "associate" word; the only one when several do, so a list that tells apart a "Bachelor of Arts" from
    * a "Bachelor of Science" is left to the person. -1 when none or not just one. */
-  function degreeOption(level, options) {
+  function degreeOption(level, options, degree) {
     const word = { "Bachelor's": /\bbachelor/i, "Master's": /\bmaster/i, Doctorate: /\b(doctor|ph\.?\s?d)/i }[level];
     if (!word) return -1;
     const hits = (options || []).map((o, i) => [o, i]).filter(([o]) => word.test(o) && !/\b(in progress|associate|incomplete|non[- ]?degree)\b/i.test(o));
-    return hits.length === 1 ? hits[0][1] : -1;
+    if (hits.length === 1) return hits[0][1];
+    // several at that level ("Bachelor of Arts", "Bachelor of Science"): the one of the profile's own kind, when it names one
+    const kind = degreeKind(degree);
+    const mine = kind ? hits.filter(([o]) => kind.test(o)) : [];
+    return mine.length === 1 ? mine[0][1] : -1;
+  }
+
+  /** What kind of degree the profile's own words name ("BS in Computer Science", "B.Sc.", "Master of Business
+   * Administration"), as a test for a list entry, else null. */
+  function degreeKind(degree) {
+    const d = String(degree || '');
+    if (/\bm\.?\s?b\.?\s?a\b|business administration/i.test(d)) return /\b(m\.?b\.?a|business administration)\b/i;
+    if (/\b(b|m)\.?\s?(s|sc)\b\.?|\bscience\b/i.test(d)) return /\b(science|b\.?\s?sc?|m\.?\s?sc?)\b/i;
+    if (/\b(b|m)\.?\s?a\b\.?|\barts\b/i.test(d)) return /\b(arts|b\.?\s?a|m\.?\s?a)\b/i;
+    if (/\b(b|m)\.?\s?(e|eng|tech)\b\.?|\bengineering\b|\btechnology\b/i.test(d)) return /\b(engineering|technology|b\.?\s?(e|tech)|m\.?\s?(e|tech))\b/i;
+    return null;
   }
 
   /** {value, note} for a field of an education entry, from that entry's schooling in the profile. */
@@ -548,7 +572,7 @@
     if (key === 'field') return { value: edu.field || '', note: edu.field ? '' : 'Your profile gives no field of study for this degree.' };
     // a list of options: the one at this level; a list not read yet (a button that opens it) is handed the level to match
     if (f.options && f.options.length) {
-      const i = degreeOption(edu.level, f.options);
+      const i = degreeOption(edu.level, f.options, edu.degree);
       if (i >= 0) return { value: f.options[i], note: '' };
       const j = optionIndex(edu.degree, f.options);
       return j >= 0 ? { value: f.options[j], note: '' } : { value: '', note: edu.level ? `No single choice in the list is a ${edu.level} degree: pick it yourself.` : 'Your profile names no degree level: pick it yourself.' };
@@ -668,8 +692,9 @@
       if (key === 'end' && role.current) return { value: '', leave: true, note: 'You work here now, so it has no end date.' };
       const point = key === 'start' ? role.start : role.end;
       const value = f.kind === 'date' && (f.parts || []).includes('day') ? '' : monthValue(point, f);
-      const note = value ? '' : point && point.year ? `Your profile gives only the year (${point.year}) for this job.` : 'Your profile has no date for this job.';
-      return { value, note };
+      // a month is never made up: the person types it (the panel's box shows MM/year), and Fill puts it in
+      const note = value ? '' : point && point.year ? `Your profile gives only the year (${point.year}) for this job: type the month here (MM/${point.year}) and press Fill.` : 'Your profile has no date for this job.';
+      return { value, note, year: !value && point && point.year ? String(point.year) : '' };
     }
     return { value: '' };
   }
@@ -991,6 +1016,7 @@
         }
         const got = workValue(wk, role, f);
         item.note = got.note || '';
+        if (got.year) item.yearOnly = got.year;
         item.leave = !!got.leave;
         if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) {
           Object.assign(item, { source: 'work', value: got.value });
@@ -1178,10 +1204,12 @@
   }
 
   /** Whether Fill fills the row now: it has a value, isn't skipped, held (a resume still being built) or filled already,
-   *  and is sure or accepted (typed in, or Use pressed). */
+   *  and is sure or accepted (typed in, or Use pressed). One the page refused (Fill tried, and its own retry) is not
+   *  tried again by the next press: it is the person's, in Need you with why, until they change its answer. */
   function willFill(item) {
     // waiting: held for the person's own click on the panel's card (Settings > Wait for my click), never by Fill
     if (item.skipped || item.hold || item.waiting || (item.result && item.result.ok) || holdsValue(item) || !String(item.value == null ? '' : item.value).trim()) return false;
+    if (item.result && !item.result.ok && !item.result.kept) return false;
     if (item.kind === 'file' && item.source !== 'resume') return false;
     return !!(item.checked || item.accepted);
   }
@@ -1224,7 +1252,8 @@
   /** The rows Fill tried and the page didn't take, each with why: [{ question, error }], so the panel says what is left
    * after a press rather than only how many. */
   function didntTake(items) {
-    return (items || []).filter((it) => it.result && !it.result.ok && !it.result.kept && !it.filled && !it.skipped)
+    const need = new Set(leftBlank(items)); // a required one is in Need you, with the same why: said once
+    return (items || []).filter((it) => it.result && !it.result.ok && !it.result.kept && !it.filled && !it.skipped && !need.has(it))
       .map((it) => ({ question: String(it.question || '(no label)').replace(/\s+/g, ' ').trim(), error: it.result.error || 'The page did not take it' }));
   }
 
