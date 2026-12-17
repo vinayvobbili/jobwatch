@@ -26,6 +26,7 @@ import extension
 import frame
 import narration_check
 import realpages
+import thumb_art
 from beside import beside
 from common import (
     EXTENSION_TOOLS,
@@ -163,7 +164,7 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
                                   volume=0.7)}
     reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME,
                 close_on_title=False, **options)  # the video ends on its own closing card, with the next step
-    reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
+    reel.title_card(cards.title_card(video.subtitle, thumb_art.art(video.name)), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues)
     shots = realpages.opening_shots(video.problem_art, where / "stills")

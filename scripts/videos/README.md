@@ -40,6 +40,8 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `gif.py` | `site/demo.gif`: Today, the extension on an application, the tracked applications |
 | `cards.py` | The title card (silent 3 s), the warm opening with its drawn pictures, the turn, the bridge cards and the closing card with the next step, with Pip. The tour's last card is `chrome-extension/tools/pip_slide.py`'s, shared with the on-form suggestions video |
 | `install_card.py` | The two ways to install, as worded on the getting-started card and the tour's closing card |
+| `thumb_art.py` | The big picture on each video's title card (a thumbnail shows the first frame): `THUMBS` maps every video to one, and a new video must be added there |
+| `swap_title_card.py` | Gives already-rendered videos their title card picture without recording again (`python scripts/videos/swap_title_card.py OUTDIR`, then `--promote`, then `publish.py`) |
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
 | `github_copies.py` | Copies under GitHub's 10 MB attachment limit (`python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 ...`); after changing the README, `python scripts/check_videos.py --play --ours OUTDIR` |

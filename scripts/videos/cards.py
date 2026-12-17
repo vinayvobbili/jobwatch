@@ -84,20 +84,25 @@ def lines(text: str, most: int, accent: bool = False) -> str:
 
 
 # how many letters a line holds on each card, for its type size and width
+TITLE_SUBTITLE_MOST = 26  # the title card's subtitle sits beside its picture, in a narrower column
 SUBTITLE_MOST, TAGLINE_MOST, CLOSING_MOST, HOW_MOST, BRIDGE_MOST = 62, 46, 38, 68, 24
 
 
-def title_card(subtitle: str) -> str:
-    """The opening card, shown silent for about 3 s."""
+def title_card(subtitle: str, picture: str) -> str:
+    """The opening card, shown silent for about 3 s, and so a video's thumbnail (GitHub shows the first frame): Pip and
+    the wordmark with the subtitle on the left, `picture` (thumb_art.art(name): what the video is about) on the right."""
     css = """
-    .card { position: absolute; inset: 0 0 100px; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; text-align: center; }
-    h1 { font-size: 128px; letter-spacing: -.03em; margin-top: 20px; line-height: 1; }
-    p { font-size: 44px; margin-top: 30px; color: #cfcbe8; line-height: 1.35; }
+    body { display: flex; align-items: center; justify-content: center; gap: 70px; padding: 0 90px 40px; }
+    .copy { flex: 0 0 800px; }
+    .brand { display: flex; align-items: center; gap: 26px; }
+    h1 { font-size: 118px; letter-spacing: -.03em; line-height: 1; }
+    p { font-size: 56px; margin-top: 40px; color: #e3e0f7; line-height: 1.3; font-weight: 600; }
+    .art { flex: 0 0 900px; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .4)); }
+    .art svg { width: 900px; height: auto; display: block; }
     """
-    drawing, mascot = pip("waving", 340)
-    body = (f'<div class="card">{mascot}<h1>job{THEME.accent("watch")}</h1>'
-            f"<p>{lines(subtitle, SUBTITLE_MOST)}</p></div>")
+    drawing, mascot = pip("waving", 230)
+    body = (f'<div class="copy"><div class="brand">{mascot}<h1>job{THEME.accent("watch")}</h1></div>'
+            f'<p>{lines(subtitle, TITLE_SUBTITLE_MOST)}</p></div><div class="art">{picture}</div>')
     return _page(css, body, drawing)
 
 
@@ -221,8 +226,9 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     sys.path.insert(0, str(EXTENSION_TOOLS))
     delays = cue_times(video.problem_say, video.problem_cues)
     import realpages
+    import thumb_art
 
-    pages = {"title": title_card(video.subtitle),
+    pages = {"title": title_card(video.subtitle, thumb_art.art(name)),
              "opener": opener_scene(video.problem_art, delays, video.problem_hero,
                                     realpages.opening_shots(video.problem_art, out / "stills")),
              "turn": turn_card(video.tagline), "closing": closing_card(*video.closing)}

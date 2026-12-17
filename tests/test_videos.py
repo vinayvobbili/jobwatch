@@ -165,11 +165,27 @@ def test_a_tagged_keep_leaves_the_batchs_first_copy_alone(tmp_path):
 
 def test_the_cards_hold_the_title_and_the_opening(stories):
     cards = stories["cards"]
-    title = cards.title_card("Getting started")
+    title = cards.title_card("Getting started", "<svg id=picture></svg>")
     assert "Getting started" in title and "job" in title and "background-clip: text" in title
+    assert "<svg id=picture></svg>" in title
     opening = cards.opener_scene([("form", "Same form"), ("boards", "Boards")], [4.0, 6.0], "gears")
     assert opening.count('class="pic"') == 2 and "animation-delay:4.00s" in opening and "Same form" in opening
     assert 'class="gears"' in opening and 'class="corner"' in opening
+
+
+def test_every_video_declares_its_thumbnail_picture_and_its_title_card_wears_it(stories):
+    sys.path.insert(0, str(VIDEOS))
+    try:
+        import thumb_art
+        videos = all_videos(stories)
+        assert set(thumb_art.THUMBS) == set(videos)
+        arts = [thumb_art.art(name) for name in videos]
+        assert len(set(arts)) == len(videos) and all(a.startswith("<svg") for a in arts)
+        for name, video in videos.items():
+            assert thumb_art.art(name) in stories["cards"].title_card(video.subtitle, thumb_art.art(name))
+    finally:
+        sys.path.remove(str(VIDEOS))
+        sys.modules.pop("thumb_art", None)
 
 
 def test_a_title_breaks_at_a_sentence_or_a_comma_and_only_when_it_must(stories):

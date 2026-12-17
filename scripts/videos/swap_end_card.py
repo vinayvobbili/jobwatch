@@ -27,8 +27,9 @@ def streams(video: Path) -> list[dict]:
     return json.loads(out)["streams"]
 
 
-def swap(video: Path, card: Path, out: Path, at: float | None = None) -> float:
-    """Write `out`: `video` with `card` over the picture from `at` (the last cut) to the end. Returns `at`."""
+def swap(video: Path, card: Path, out: Path, at: float | None = None, until: float | None = None) -> float:
+    """Write `out`: `video` with `card` over the picture from `at` (the last cut) to `until` (default the end).
+    Returns `at`. A card at the start is swap_title_card.py's: at 0, until the title's 3 s are over."""
     if out.exists():
         raise SystemExit(f"{out} already exists")
     if at is None:
@@ -39,8 +40,9 @@ def swap(video: Path, card: Path, out: Path, at: float | None = None) -> float:
     found = streams(video)
     main = next(s for s in found if s["codec_type"] == "video" and not s["disposition"]["attached_pic"])
     pictures = [s["index"] for s in found if s["disposition"]["attached_pic"]]
+    window = f"gte(t,{at - 0.001:.3f})" if until is None else f"between(t,{at - 0.001:.3f},{until - 0.001:.3f})"
     graph = (f"[1:v]scale={main['width']}:{main['height']}:flags=lanczos[card];"
-             f"[0:{main['index']}][card]overlay=enable='gte(t,{at - 0.001:.3f})':shortest=1,format=yuv420p[v]")
+             f"[0:{main['index']}][card]overlay=enable='{window}':shortest=1,format=yuv420p[v]")
     command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(video),
                "-loop", "1", "-framerate", main["r_frame_rate"], "-i", str(card), "-filter_complex", graph,
                "-map", "[v]", "-map", "0:a?", "-map", "0:s?", *(x for i in pictures for x in ("-map", f"0:{i}")),
