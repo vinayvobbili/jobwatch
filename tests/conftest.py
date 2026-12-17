@@ -224,7 +224,22 @@ def logo_thread_ends_with_its_test(no_network):
     yield
     for t in threading.enumerate():
         if t.name == "jobwatch-logos":
-            t.join(30)
+            join_started(t, 30)
+
+
+def join_started(t: threading.Thread, timeout: float) -> None:
+    """Join a thread that may not have started yet. threading.enumerate() lists a thread while another thread is still
+    inside its start(), and join() raises "cannot join thread before it is started" in that moment: in CI the server
+    thread had just started the logo lookup when the test ended (test_the_toast_lasts_eight_seconds, 12/17). start()
+    returns within milliseconds, so wait for it, then join."""
+    pause = threading.Event()
+    for _ in range(int(timeout * 100)):
+        try:
+            t.join(timeout)
+            return
+        except RuntimeError:  # still inside start()
+            pause.wait(0.01)
+    t.join(timeout)
 
 
 @pytest.fixture(autouse=True)
