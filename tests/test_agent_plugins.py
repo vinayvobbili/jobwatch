@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(), re.M).group(1)
 # Each agent's server settings, from the repository's root
-SERVERS = ("plugin/mcp.json", "plugin/mcp_config.json", "gemini-extension.json")
+SERVERS = ("plugin/mcp.json", "plugin/mcp_config.json", "gemini-extension.json", "mcp_config.json")
 # The directory branch keeps the full plugin in plugin-full/ and a skills-only copy in plugin/
 FULL = ROOT / "plugin-full" if (ROOT / "plugin-full").is_dir() else ROOT / "plugin"
 
@@ -38,6 +38,8 @@ def test_the_manifests_and_marketplaces_agree():
     portable = json.loads((FULL / "plugin.json").read_text())
     assert portable["name"] == "jobwatch" and portable["version"] == VERSION
     assert read("gemini-extension.json")["version"] == VERSION
+    antigravity = read(".antigravity-plugin/plugin.json")
+    assert antigravity["version"] == VERSION and (ROOT / antigravity["logo"]).is_file()
     interface = portable["extensions"]["com.openai"]["interface"]
     assert (FULL / interface["logo"]).is_file()
     codex = read(".agents/plugins/marketplace.json")["plugins"][0]

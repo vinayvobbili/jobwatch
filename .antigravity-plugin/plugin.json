@@ -1,0 +1,20 @@
+{
+  "name": "jobwatch",
+  "displayName": "jobwatch",
+  "version": "0.17.0",
+  "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. Never applies for you.",
+  "author": {
+    "name": "Vinay Vobbilichetty",
+    "url": "https://github.com/vinayvobbili"
+  },
+  "homepage": "https://github.com/vinayvobbili/jobwatch",
+  "repository": "https://github.com/vinayvobbili/jobwatch",
+  "license": "MIT",
+  "keywords": ["jobs", "job-search", "job-tracker", "applications", "interview-prep"],
+  "logo": "jobwatch/static/icon-512.png",
+  "suggestedPrompts": [
+    "What new roles matched my search today?",
+    "Which of my applications need a follow-up?",
+    "Help me get ready for my next interview"
+  ]
+}

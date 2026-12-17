@@ -94,7 +94,8 @@ def version_files(root: Path, name: str) -> list[Path]:
 CLAUDE_FILES = ("plugin/.claude-plugin/plugin.json", "plugin/.mcp.json", "plugin/pyproject.toml",
                 "desktop/manifest.json", "desktop/pyproject.toml")
 # The same plugin as other agents read it (Codex and Copilot CLI, Antigravity, Gemini CLI), when the package has it
-AGENT_FILES = ("plugin/plugin.json", "plugin/mcp.json", "plugin/mcp_config.json", "gemini-extension.json")
+AGENT_FILES = ("plugin/plugin.json", "plugin/mcp.json", "plugin/mcp_config.json", "gemini-extension.json",
+               ".antigravity-plugin/plugin.json", "mcp_config.json")
 # A browser extension shipped with the package: its store zip carries the release's version (jobwatch's and
 # attestq's package.py refuse a manifest that differs from the package).
 EXTENSION_FILES = ("chrome-extension/manifest.json",)

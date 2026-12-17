@@ -17,6 +17,7 @@ STATIC = Path(__file__).resolve().parent.parent / "jobwatch" / "static"
 ICONS = [
     ("icon-app.svg", 192, "icon-192.png"),
     ("icon-app.svg", 512, "icon-512.png"),
+    ("icon-app.svg", 400, "icon-400.png"),  # the logo Cline's MCP marketplace asks for
     ("icon-maskable.svg", 512, "icon-maskable-512.png"),
     ("icon-maskable.svg", 180, "apple-touch-icon.png"),  # iOS rounds the corners itself
 ]
