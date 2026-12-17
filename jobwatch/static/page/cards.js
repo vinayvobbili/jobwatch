@@ -129,6 +129,7 @@ function listenForEvents() {
   const es = new EventSource(`/events?t=${encodeURIComponent(TOKEN)}`);
   es.addEventListener("score", e => {
     const d = JSON.parse(e.data), keys = d.keys || [d.key];
+    readStanding(true);  // a new score moves where the others stand
     RESCORING.delete(d.key);
     RESCORE_HEARD.get(d.key)?.({ kind: "score", data: d });
     triageHeard?.(keys);

@@ -1423,7 +1423,7 @@ const h = (tag, attrs, ...kids) =>
 const icon = name => ({ svg: name });
 const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null,
   resumeBadge = () => null;
-const scorerTag = () => null, scorerLabel = x => x, localCheck = () => null;
+const scorerTag = () => null, scorerLabel = x => x, localCheck = () => null, standingChip = () => null;
 const rescoreButton = () => null;
 // the ring is in the .fitring column, the box's first part
 const ring = f => fitBox({ score: 85, must_haves_met: 3, must_haves_total: 4, ...f }, "k").kids[0].kids[0];
@@ -1441,6 +1441,25 @@ console.log(JSON.stringify({ old: [old.tag, old.attrs.class, old.attrs.title, ol
         "old": ["i", "stale-badge", "scored under an older resume", [{"svg": "clock"}]],
         "marked": ["stale-badge marked", "marked stale on 2026-11-20: new summary"],
         "fresh": None, "number": [85]}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_standing_chip_shows_only_for_scores_in_the_table_and_keeps_the_raw_score_in_its_tooltip(tmp_path):
+    js = tmp_path / "standing.js"
+    js.write_text(page_const("STANDING_WORDS") + page_function("paintOneStanding") + """
+const icon = name => ({ svg: name });
+const FIT_STANDING = { n: 1234, top: { "92": 4 } };
+const chip = score => { const el = { dataset: { score }, hidden: true, title: "", kids: [],
+  replaceChildren(...k) { this.kids = k; } }; paintOneStanding(el); return el; };
+const top = chip("92"), plain = chip("80");
+console.log(JSON.stringify({ top: [top.hidden, top.title, top.kids], plain: [plain.hidden, plain.title, plain.kids] }));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["top"][0] is False and got["top"][2] == [{"svg": "star"}, "Top 4%"]
+    assert got["top"][1].startswith("92/100, top 4% of your 1,234 scored jobs. Where this score ranks")
+    assert got["plain"] == [True, "", []]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

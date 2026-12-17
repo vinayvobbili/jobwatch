@@ -126,7 +126,7 @@ function fitBox(fit, key, stay = 0, worth = null, docs = null) {
         fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
                              role: "img", "aria-label": staleNote(fit) }, icon("clock", 12)) : null,
         key ? rescoreButton(key) : null),
-      scorerTag(fit), localCheck(fit)),
+      standingChip(s), scorerTag(fit), localCheck(fit)),
     h("div", { class: "fitstats" },
       stay ? stayChip(s, stay) : null,
       h("small", { class: fit.reconciled || fit.soft_traits ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,

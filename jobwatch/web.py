@@ -81,6 +81,7 @@ from . import (
     editor,
     estimate,
     failures,
+    fitstanding,
     followup,
     hardreqs,
     ics,
@@ -2406,6 +2407,10 @@ class App:
         """Applications sent today against the watchlist's pace (see watch.pace); null when it's off."""
         return {"pace": self._with_store(pace)}
 
+    def get_fit_standing(self, q) -> dict:
+        """Where a fit score stands among your scored, open jobs (fitstanding.table): the label by a score's ring."""
+        return self._with_store(lambda cfg, store: fitstanding.table(store.open_scores()))
+
     # What a job card shows once the slow parts have been worked out (pay, advice, worth it, what's kept for the job,
     # why it has no score, what it waits on). A card drawn before they come has these, empty.
     LATE: ClassVar[dict] = {"worth": None, "resume": None, "resume_score": None, "prepare": {}, "unscored": None,
@@ -4206,6 +4211,7 @@ ROUTES = {
     ("GET", "/api/queue"): App.get_queue,
     ("GET", "/api/counts"): App.get_counts,
     ("GET", "/api/pace"): App.get_pace,
+    ("GET", "/api/fit-standing"): App.get_fit_standing,
     ("GET", "/api/brief"): App.get_brief,
     ("POST", "/api/brief/audio"): App.post_brief_audio,
     ("GET", "/api/jobs"): App.get_jobs,

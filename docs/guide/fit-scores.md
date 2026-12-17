@@ -26,6 +26,13 @@ page, a tag under each score names the model and where it ran: "Sonnet 5.5 · AP
 "Gemini 3.8 Flash · agy", "Qwen3.5-9B · local". A score made under an older resume keeps showing, with a small
 amber clock on its ring ([more below](#a-new-resume-and-the-scores-you-already-have)).
 
+**A score is relative, not absolute.** The AI models run generous, so several jobs can score 90 to 100 and the number
+alone can't rank the top. What counts is the order. When two jobs have the same score, jobwatch puts first the one
+with more must-haves met, then the one whose posted pay reaches your pay floor and target, then the one with people
+you know, then the newer posting (Today, the digest, `jobwatch digest` and `get_digest` all follow it). A small
+**Top 4%** chip under the ring says where the score stands among your own scored, open jobs; it shows only for the top
+quarter and only once about twenty jobs are scored. The score itself is never changed.
+
 To score a job again, hover its score and press the small ↻ button: a dialog lists the models it can be scored
 with (your scoring chain first, then agy's other models, Claude's and this Mac's), each saying where it runs
 ("Sonnet 5.5 · Claude API" is not "Sonnet 5.5 · agy": the second runs on agy's quota) and what it costs. A model

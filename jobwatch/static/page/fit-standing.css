@@ -1,0 +1,10 @@
+/* The "Top 4%" chip under a fit ring (fit-standing.js): green on its own tint, a soft top-edge light, the star's twinkle on
+   hover. Hidden until the score is in the top quarter of the person's own scored jobs. */
+.standing { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; cursor: help;
+  font-size: 10.5px; font-weight: 750; letter-spacing: .01em; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); animation: fade .6s both; }
+.standing[hidden] { display: none; }
+.standing svg { fill: currentColor; stroke: none; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.standing:hover svg { transform: rotate(72deg) scale(1.25); }
+@media (prefers-reduced-motion: reduce) { .standing { animation: none; } .standing svg { transition: none; } .standing:hover svg { transform: none; } }

@@ -60,6 +60,7 @@ from .filters import (
     title_ok,
     word_limited,
 )
+from .fitorder import NO_TIEBREAK, Tiebreak
 from .localday import local_day
 from .models import Job
 from .score import (
@@ -1417,18 +1418,19 @@ def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict
     return {"code": code, "text": text}
 
 
-def _rank(e: Entry, decay: AgeDecay = AGE_DECAY):
+def _rank(e: Entry, decay: AgeDecay = AGE_DECAY, tie: Callable[[Entry], tuple] = NO_TIEBREAK):
     """The order of Today's Best fit (and the digest's): postings older than decay.cutoff_days last, then the
     focus work first, then the fit score less the age penalty (see AgeDecay; a job with no score follows every
-    scored one), then keyword relevance, then the newer. The fit score itself is never changed."""
+    scored one), then, among equal fits, `tie` (fitorder.Tiebreak: must-haves met, pay against your floor, people you
+    know, the newer, then keyword relevance). The fit score itself is never changed."""
     age = e.job.age_days()
     fit = e.fit["score"] - decay.penalty(age) if e.fit else -1e9
-    return (decay.aged_out(age), -e.focus, -fit, -e.relevance, age if age is not None else 10_000)
+    return (decay.aged_out(age), -e.focus, -fit, *tie(e))
 
 
 def _ranker(cfg: Config) -> Callable[[Entry], tuple]:
-    """_rank as a sort key under the watchlist's display.age_decay."""
-    return partial(_rank, decay=cfg.age_decay)
+    """_rank as a sort key under the watchlist's display.age_decay and your pay numbers (the tiebreak)."""
+    return partial(_rank, decay=cfg.age_decay, tie=Tiebreak.of(cfg))
 
 
 PER_COMPANY = 2  # Today leads with at most this many jobs from one company

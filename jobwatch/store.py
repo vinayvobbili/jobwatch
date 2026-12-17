@@ -2359,6 +2359,14 @@ class Store(NoteEntries):
             f"SELECT *, ROW_NUMBER() OVER (PARTITION BY key ORDER BY scored_at DESC, rowid DESC) AS n "
             f"FROM scores WHERE {_SCORED}) WHERE n=1").fetchall()
 
+    def open_scores(self) -> list[float]:
+        """The newest fit score of every job whose posting isn't marked closed, in one query: what a score's standing
+        among your own jobs is counted from (fitstanding.py)."""
+        return [r[0] for r in self.db.execute(
+            f"SELECT json_extract(s.result, '$.score') FROM (SELECT key, result, ROW_NUMBER() OVER (PARTITION BY key "
+            f"ORDER BY scored_at DESC, rowid DESC) AS n FROM scores WHERE {_SCORED}) s "
+            f"JOIN jobs j ON j.key = s.key WHERE s.n = 1 AND j.closed IS NULL") if r[0] is not None]
+
     def drop_incomplete_scores(self, resume: str) -> list[str]:
         """Remove this resume's current scores whose model left requirements unjudged (see score.unjudged), saved
         before such results counted as failures, so the jobs are scored again. Returns their keys."""

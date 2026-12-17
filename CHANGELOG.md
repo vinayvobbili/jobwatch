@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **Fit scores rank better at the top.** The AI's scores run generous (three jobs can tie at 100), so jobs with the
+  same fit now go in this order: more must-haves met, then posted pay against your floor and target, then people you
+  know, then the newer posting (Today, the digest, `jobwatch digest`, `get_digest`). A **Top 4%** chip under the ring
+  shows where a score stands among your own scored, open jobs (top quarter only, once about 20 are scored; the tooltip
+  has the raw score). Scores, the scorer and its prompt are unchanged: no rescore.
 - New: **Who's interviewing you.** For each person an interview round names, jobwatch works out their title, team and
   kind (recruiter, hiring manager, peer, executive) and shows it in a card under the rounds, in `jobwatch rounds`, on
   the prep sheet and in `get_rounds` (`interviewers`). It reads the invite and your notes (a model, once per text,
