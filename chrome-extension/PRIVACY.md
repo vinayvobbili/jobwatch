@@ -75,10 +75,17 @@ storage. It uses the `alarms` permission to time the pause between two reads and
 are away or on another site; neither reads anything. LinkedIn may restrict accounts that look automated: you can turn it off
 anytime, in the side panel, in jobwatch, or in the extension's options.
 
+**LinkedIn profile (Read this profile):** only when you press **Read this profile** in the side panel, on the LinkedIn
+profile (linkedin.com/in/...) of someone who will interview you, and only on that tab, the extension reads that page's
+name, headline and Experience text and gives them to your own jobwatch on your computer. jobwatch keeps only their current
+title and what it makes them (recruiter, hiring manager, peer or executive) for the interview rounds that name them, not
+the page. Nothing is sent to the developer or a third party, nothing is read until you press the button, and no other
+profile or LinkedIn page is read.
+
 **LinkedIn messages (Draft reply):** only when you press **Draft reply to this conversation** in the side panel, on a
 LinkedIn conversation you have open, it reads that one conversation as it is on the screen: the other person's name as the
 page shows it, and the text and times of the messages that are already there. It does not scroll, open another conversation,
-read your message list, profiles or anything else on LinkedIn, and it keeps nothing: the text goes to your own jobwatch, which
+read your message list or anything else on LinkedIn (a profile only when you press Read this profile, below), and it keeps nothing: the text goes to your own jobwatch, which
 writes a reply from it. The side panel shows the draft, jobwatch's warnings and what to check, and says whether the draft
 was written on your computer. Only when you then press **Put in the message box** does the extension type the draft into
 that conversation's message box (it asks first if the box already has text). It never presses Send, or any other button
