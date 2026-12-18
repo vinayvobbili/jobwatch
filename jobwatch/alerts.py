@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
-from . import boardmatch, dupes, jobright, linkedin, pagecard, sources, suggest
+from . import boardmatch, dupes, jobright, linkedin, pagecard, repostsites, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
 from .localday import local_day
 from .models import Job
@@ -985,6 +985,7 @@ class _Resolver:
         self.none_found: set[str] = set()  # looked up under the name lately, and no board found: not looked up again
         self.deferred: set[str] = set()    # not looked up this run: past `lookups`
         self.looked_up: set[str] = set()   # looked up under the name this run
+        self.reposts = repostsites.sites(store) if store else set()  # job sites posing as companies: no board
         for job in store.manual_jobs() if store else []:
             for entry in suggest.posted_on(job):
                 self.known.setdefault(linkedin._bare(job.display_company), entry)
@@ -1009,7 +1010,9 @@ class _Resolver:
         if key not in self.found_boards:
             hits = self.watched(company)
             source, _, board = self.known.get(key, "").partition(":")
-            if not hits and source in sources.SOURCES and board:
+            if not hits and repostsites.listed(company, self.reposts):
+                pass  # a job site reposting others' jobs: no board of its own to look for
+            elif not hits and source in sources.SOURCES and board:
                 hits = [(source, board, company)]
             elif not hits and key and key not in self.none_found:
                 if self.lookups is not None and self.lookups <= 0:
@@ -1349,7 +1352,8 @@ def kept_match(store: Store, boards: list[tuple[str, str, str]], job: Job) -> tu
 def unresolvable(job: Job) -> bool:
     """A recruiter's or staffing agency's listing: its own name, not its client's (filters.unnamed_client, or an
     agency's name suggest.py knows). Its client's board is unknown, and the agency's isn't where the job is."""
-    return unnamed_client(job) or suggest.agency_named(job.display_company)
+    return (unnamed_client(job) or suggest.agency_named(job.display_company)
+            or repostsites.listed(job.display_company))
 
 
 def backfill(cfg, store: Store, page=None, limit: int = BACKFILL_CAP, dry_run: bool = False,

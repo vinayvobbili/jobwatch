@@ -34,7 +34,7 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from urllib.parse import urlparse
 
-from . import config, dupes, linkedin, sources
+from . import config, dupes, linkedin, repostsites, sources
 from .config import Board, Config
 from .filters import excluded_company, reject_reason, staffing_firm
 from .localday import local_day
@@ -207,7 +207,7 @@ def look_up(store: Store, s: Suggestion, page=None):
     """Look for a company's board under its name, as `jobwatch find` does, and keep what's found (or that nothing
     was), so it's never looked for again."""
     hits = []
-    for name in linkedin.company_names(s.name):
+    for name in [] if repostsites.listed(s.name, repostsites.sites(store)) else linkedin.company_names(s.name):
         if hits := sources.probe(name, None, page):
             break
     s.entry, s.found_by = (f"{hits[0][0]}:{hits[0][1]}", "name") if hits else ("", None)
@@ -229,8 +229,12 @@ def suggestions(cfg: Config, store: Store, limit: int | None = None, look: bool 
     half_life = cfg.suggest.half_life
     engaged = record_engaged(store, cfg.boards)
     on_list = watching(cfg.boards)
+    reposts = repostsites.sites(store)
     for row in store.unwatched():
         if on_list.has(row["name"], row["entry"] or ""):
+            continue
+        # A job site posing as the company has no board to offer (an agency's stays listed, as agencies are)
+        if not row["entry"] and repostsites.listed(row["name"], reposts) and not agency_named(row["name"]):
             continue
         jobs = [(j, at) for j, at in row["jobs"] if reject_reason(j, cfg.filters_for(j), client=False) is None]
         mine = engaged.get(row["company"], [])

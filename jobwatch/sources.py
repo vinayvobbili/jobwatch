@@ -3940,10 +3940,27 @@ def posting(url: str, get=None, hosts=()) -> Job | None:
     raise NotFound(f"the {source} board {board!r} doesn't list that job any more")
 
 
+def board_entry(text: str) -> tuple[str, str] | None:
+    """(source, board) when the text is a watchlist entry ("ashby:initech"), else None. It names exactly that board:
+    nothing is guessed from it."""
+    source, _, board = text.strip().partition(":")
+    source, board = source.strip().lower(), board.strip()
+    return (source, board) if source in SOURCES and board and not board.startswith("//") else None
+
+
+def _first_word(words: list[str]) -> str:
+    """A name's first word, as a board to guess; '' when it is an ATS's own name with more of the company's name
+    after it, which would find the ATS vendor's board ("Greenhouse Initech" is not Greenhouse)."""
+    if not words:
+        return ""
+    vendor = words[0] in SOURCES and words[0] not in ("google", "amazon", "hn", "vc", "sitemap")
+    return "" if vendor and set(words[1:]) - {"inc", "llc", "ltd", "corp", "co", "hq"} else words[0]
+
+
 def board_names(company: str) -> list[str]:
     """Likely board names for a company name: "Scale AI" -> scaleai, scale-ai, scale."""
     words = re.findall(r"[a-z0-9]+", company.lower())
-    names = ["".join(words), "-".join(words), words[0] if words else ""]
+    names = ["".join(words), "-".join(words), _first_word(words)]
     # a careers site's address given as the name: "careers" and "jobs" are other companies' boards
     return [n for i, n in enumerate(names) if n and n not in names[:i] and n not in _HOST_WORDS]
 
@@ -3963,7 +3980,7 @@ def board_variants(company: str) -> list[str]:
     if not words:
         return []
     base = board_names(company)
-    stems = [w for w in dict.fromkeys((words[0], "".join(words))) if w not in _HOST_WORDS]
+    stems = [w for w in dict.fromkeys((_first_word(words), "".join(words))) if w and w not in _HOST_WORDS]
     names = [*_BRANDS.get(words[0], []), *(f"{w}{x}" for w in stems for x in _SUFFIXES)]
     return [n for i, n in enumerate(names) if n not in base and n not in names[:i]]
 
@@ -4239,7 +4256,7 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     sample of up to PROBE_CAP. A careers page or job link whose page links to no board with open roles (a company
     can leave an old ATS's links behind) is tried as a Jibe site on its host. One whose page links to no board at all
     is last tried as a sitemap board: its host's sitemap links job pages, and sampled ones carry JobPosting markup."""
-    if found := detect(company):
+    if found := board_entry(company) or detect(company):
         source, board = found
         return [(source, board, _peek(source, board, get))]
     if _LINK.match(company):  # the company's own careers page: look for links to a board on it

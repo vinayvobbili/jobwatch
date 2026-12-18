@@ -59,7 +59,7 @@ async function mark(job, status, note, label, undoStatus) {
   if (r.warning) label = `${label}. ${r.warning}`;
   const card = document.getElementById("job-" + job.key);
   if (status === "applied") { confetti(origin); label = `🎉 Applied: ${job.title}. ${cheer()}`; drawPace(); }
-  if (status === "queued") firstQueuedCheer();
+  if (r.first_queued) firstQueuedCheer();
   await leave(card, status === "skipped" ? -1 : 1);
   STAYING.delete(job.key);  // a card kept after its score goes like any other: at once
   if (tab === "today") {

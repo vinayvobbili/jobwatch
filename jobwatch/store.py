@@ -241,6 +241,11 @@ CREATE TABLE IF NOT EXISTS list_unplaced (
     why TEXT NOT NULL,
     at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repost_judged (
+    company TEXT PRIMARY KEY,
+    repost INTEGER NOT NULL,
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS posting_checked (
     key TEXT PRIMARY KEY,
     checked_at TEXT NOT NULL
@@ -1178,6 +1183,21 @@ class Store(NoteEntries):
             self.db.execute("INSERT OR REPLACE INTO list_unplaced (key, why, at) VALUES (?, ?, ?)",
                             (key, why, _now()))
 
+    def repost_verdicts(self) -> dict[str, bool]:
+        """What a model said of each company name it was asked about: is it a job site reposting others' jobs
+        (see repostsites.py)."""
+        try:
+            return {r["company"]: bool(r["repost"]) for r in self.db.execute("SELECT * FROM repost_judged")}
+        except sqlite3.OperationalError as e:  # a file opened read-only that an older jobwatch made
+            if "no such table" not in str(e):
+                raise
+            return {}
+
+    def set_repost_verdicts(self, verdicts: dict[str, bool]):
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO repost_judged (company, repost, at) VALUES (?, ?, ?)",
+                                [(company, int(repost), _now()) for company, repost in verdicts.items()])
+
     def unplaced_list_jobs(self, since: str | None = None) -> list[tuple[Job, dict]]:
         """(job, record) pairs of the jobs a list import (via ends in "-list") tracked from the list's text alone:
         still kept as listed, with no posting text, closed ones too; newest first. since: only those first seen on
@@ -1663,7 +1683,15 @@ class Store(NoteEntries):
         job = Job.from_dict(json.loads(row["data"]))
         return f"{job.display_company}: {job.title} ({row['status']})"
 
-    def set_status(self, keys: list[str], status: str, note: str | None = None, on: str | None = None):
+    def ever_queued(self) -> bool:
+        """Whether any job is, or was, queued or an application (skipped or unqueued since included)."""
+        wanted = ("queued", *STAGES)
+        marks = ",".join("?" * len(wanted))
+        return self.db.execute(f"SELECT 1 FROM jobs WHERE status IN ({marks}) UNION ALL "
+                               f"SELECT 1 FROM status_history WHERE status IN ({marks}) LIMIT 1",
+                               wanted * 2).fetchone() is not None
+
+    def set_status(self, keys: list[str], status: str,note: str | None = None, on: str | None = None):
         """Move jobs to a status. Moving to an application stage records the day applied: `on` when given (it
         corrects an earlier day), else today unless a day is already recorded. It also saves the posting as it
         reads then; moving back before applying clears the day. Snoozing needs another role at the job's company,

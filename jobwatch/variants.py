@@ -58,7 +58,7 @@ def names(name: str) -> list[str]:
     if len(stripped) > 2:
         tries.append(" ".join(stripped[:2]))
     first = next((w for w in stripped if w.lower() not in LEADING), "")
-    if len(first) >= MIN_FIRST and len(stripped) > 1:
+    if len(first) >= MIN_FIRST and len(stripped) > 1 and first.lower() not in sources.SOURCES:  # an ATS's own name
         tries.append(first)
     out, seen = [], set()
     for t in tries:

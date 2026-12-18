@@ -55,6 +55,19 @@ def test_find_add_watches_the_one_board_found(web, watchlist, capsys):
     assert "Not added: no board with open roles found for 'Nobody'" in out
 
 
+def test_find_add_takes_a_source_board_entry_as_exactly_that_board(web, watchlist, capsys):
+    # the command `vc-gap` prints: the entry once came out as the ATS vendor's own board, guessed from "greenhouse"
+    api = "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true"
+    web.responses[api.format("hooli")] = web.responses[api.format("greenhouse")] = web.responses[api.format("acme")]
+    run(capsys, "-c", str(watchlist), "find", "greenhouse:hooli", "--add", "--name", "Hooli")
+    boards = {b.entry: b.name for b in config.load(watchlist).boards}
+    assert boards["greenhouse:hooli"] == "Hooli" and "greenhouse:greenhouse" not in boards
+    assert web.calls == [api.format("hooli")]
+    web.calls.clear()
+    run(capsys, "find", "Greenhouse Umbrella")  # nor is the vendor's board guessed from a name that starts so
+    assert api.format("greenhouse") not in web.calls
+
+
 def test_hidden_says_what_the_filters_hide(web, watchlist, capsys):
     run(capsys, "-c", str(watchlist), "fetch")
     assert run(capsys, "-c", str(watchlist), "hidden").out.startswith("2 job(s) hidden: excluded 1, place 1")

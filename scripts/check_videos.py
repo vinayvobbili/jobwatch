@@ -83,11 +83,31 @@ def local_files(extra: Path | None = None) -> dict[str, str]:
 PLAY = """async v => {
   v.muted = true;
   for (let p = v.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+  const events = [];
+  const note = e => events.push(`${e.type}@${v.currentTime.toFixed(2)}`);
+  for (const k of ["playing", "pause", "waiting", "stalled"]) v.addEventListener(k, note);
   try { await v.play(); } catch (e) { return {error: String(e)}; }
   for (let i = 0; i < 150 && v.currentTime < 1; i++) await new Promise(r => setTimeout(r, 100));
+  const paused = v.paused;
   v.pause();
-  return {at: v.currentTime, seconds: v.duration, width: v.videoWidth};
+  return {at: v.currentTime, seconds: v.duration, width: v.videoWidth, ready: v.readyState, paused, events,
+          error: v.error && `${v.error.code} ${v.error.message}`};
 }"""
+
+
+TRIES = 3
+
+
+def first_that_plays(attempt, tries: int = TRIES) -> tuple[dict, int]:
+    """attempt() until it says the video passed 1s: (what the last one said, how many were made).
+
+    Headless Chrome now and then stops a video's clock at 0.1-0.2s with everything loaded, not paused and no error:
+    any of the videos, about 1 play in 16, whatever the decoder or audio output. A file that can't be played fails
+    every time."""
+    got, made = attempt(), 1
+    while got.get("at", 0) < 1 and made < tries:
+        got, made = attempt(), made + 1
+    return got, made
 
 
 def play(page_url: str) -> int:
@@ -97,19 +117,29 @@ def play(page_url: str) -> int:
     bad = 0
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")  # Playwright's own Chromium has no H.264
-        page = browser.new_context().new_page()
-        page.goto(page_url, wait_until="load")
-        videos = page.query_selector_all("video")
+
+        def load():
+            page = browser.new_context().new_page()
+            page.goto(page_url, wait_until="load")
+            return page
+
+        videos = load().query_selector_all("video")
         if not videos:
             print(f"no videos on {page_url}")
             bad = 1
         for n, video in enumerate(videos, 1):
-            got = video.evaluate(PLAY)
+            first = [video]  # the first try on the page as loaded; each later one on a fresh visit
+
+            def attempt(n=n, first=first):
+                return (first.pop() if first else load().query_selector_all("video")[n - 1]).evaluate(PLAY)
+
+            asset = (ASSET.search(video.get_attribute("src") or "") or ["?"])[0]
+            got, tries = first_that_plays(attempt)
             ok = got.get("at", 0) >= 1
             bad += not ok
-            asset = (ASSET.search(video.get_attribute("src") or "") or ["?"])[0]
             detail = f"played to {got['at']:.1f}s of {got['seconds']:.1f}s, {got['width']} wide" if ok else got
-            print(f"{n}. {asset}  {'PLAYS' if ok else 'FAILED'} signed out: {detail}")
+            print(f"{n}. {asset}  {'PLAYS' if ok else 'FAILED'} signed out{f' (try {tries})' if tries > 1 else ''}: "
+                  f"{detail}")
         browser.close()
     return bad
 
@@ -119,8 +149,12 @@ def main(argv=None) -> int:
     ap.add_argument("--page", default=PAGE)
     ap.add_argument("--ours", type=Path, help="another folder of MP4s to match the downloads against")
     ap.add_argument("--play", action="store_true", help="also play each one in a fresh, signed-out Chrome")
+    ap.add_argument("--only-play", type=int, metavar="TIMES",
+                    help="no downloads: play them all this many times, to chase a failure that comes and goes")
     args = ap.parse_args(argv)
-    urls = video_urls(fetch(args.page).decode("utf-8", "replace"))
+    if args.only_play:
+        return 1 if sum(play(args.page) for _ in range(args.only_play)) else 0
+    urls =video_urls(fetch(args.page).decode("utf-8", "replace"))
     if not urls:
         print(f"no videos on {args.page}")
         return 1

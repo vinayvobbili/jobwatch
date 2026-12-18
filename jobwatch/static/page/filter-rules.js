@@ -101,6 +101,9 @@ function fitField(inp) {
     h("div", { class: "fitrange" }, inp.minFit, inp.fitOut));
 }
 
+// Under Places here and in Settings: the list also makes a button on Today (today.js's Where).
+const PLACES_BUTTON_HELP = "Your first city also gets its own button under Where on Today, with every place you list.";
+
 // What each part of the bar edits: [label, hint] and input pairs, and the filter keys it saves.
 const FILTER_GROUPS = {
   titles: { keys: ["titles", "exclude_titles", "exclude_text", "labels"], fields: inp => [
@@ -112,6 +115,7 @@ const FILTER_GROUPS = {
     inp.excludeCompanies] },
   places: { keys: ["locations", "remote_country", "home_state", "nearby_offices"], fields: inp => [
     filterLabel("Places", "“remote”, or a city or state, one per line"), inp.locations,
+    h("div", { class: "help" }, PLACES_BUTTON_HELP),
     h("div", { style: "margin-top:6px" }, inp.country), homeField(inp), nearOfficesField(inp)] },
   pay: { keys: ["min_salary", "require_salary"], fields: inp => [
     filterLabel("Minimum pay per year" + payIn(), "jobs that don't list pay still show"), inp.minPay,

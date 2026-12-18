@@ -31,6 +31,7 @@ BASE = {
     "backfill_tried": "key tried_at",
     "read_tried": "key tried_at outcome",
     "list_unplaced": "key why at",
+    "repost_judged": "company repost at",
     "posting_checked": "key checked_at",
     "posting_open": "key seen_at",
     "closed_notices": "key closed found_at notified_at dismissed_at",

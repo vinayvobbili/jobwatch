@@ -265,7 +265,8 @@ function renderSettings() {
       field("Leave out companies", inp.excludeCompanies,
         "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
-      field("Places", h("div", { class: "stack" }, locations, country), "“remote”, or a city or state, one per line."),
+      field("Places", h("div", { class: "stack" }, locations, h("span", { class: "small muted" }, PLACES_BUTTON_HELP), country),
+        "“remote”, or a city or state, one per line."),
       field("Leave out departments", departments, "One per line, for boards that list a department."),
       field("Your state", inp.home, "US only: remote jobs open only in other states are left out."),
       field("Companies with an office near you", inp.nearOffices,

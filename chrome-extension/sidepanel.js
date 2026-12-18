@@ -1475,7 +1475,10 @@
       h('span', { class: 'badge details', textContent: `jobwatch found ${pct(c.coverage)} itself`,
         title: `${c.tracked} of ${c.seen} were in jobwatch from its own sources, not from a list import` }),
       c.note ? h('div', { class: 'meta', textContent: c.note }) : null,
-      h('div', { class: 'meta', textContent: `${c.tracked + c.earlier} already tracked${c.earlier ? ` (${c.earlier} by an earlier import)` : ''}, ${c.added} added from the company's board, ${c.unplaced} couldn't place.` })));
+      h('div', { class: 'meta', textContent: `${c.tracked + c.earlier} already tracked${c.earlier ? ` (${c.earlier} by an earlier import)` : ''}, ${c.added} added from the company's board, ${c.unplaced} couldn't place${c.repost ? `, ${c.repost} reposted by a job site` : ''}.` })));
+    const reposts = (r.reposts || []).map((j, i) => h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
+      h('div', { class: 'q', textContent: `${j.company}: ${j.title}` }),
+      h('div', { class: 'meta', textContent: j.location })));
     const unplaced = (r.unplaced || []).map((j, i) => h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
       h('div', { class: 'q', textContent: `${j.company}: ${j.title}` }),
       h('div', { class: 'meta', textContent: [j.location, j.why].filter(Boolean).join(' · ') })));
@@ -1493,6 +1496,8 @@
       h('div', { class: 'rows' }, sites),
       unplaced.length ? h('div', { class: 'note', textContent: "Couldn't place these on their company's board. They're tracked from the list; watch the company's board in jobwatch and they're filled in." }) : null,
       unplaced.length ? h('div', { class: 'rows' }, unplaced) : null,
+      reposts.length ? h('div', { class: 'note', textContent: "Reposts by job sites, not the employer. They're tracked from the list; find the employer's own posting before applying." }) : null,
+      reposts.length ? h('div', { class: 'rows' }, reposts) : null,
       boards.length ? h('div', { class: 'note', textContent: "These companies' boards aren't on your watchlist. They're offered under suggested boards in jobwatch, where one step adds each." }) : null,
       boards.length ? h('div', { class: 'rows' }, boards) : null,
       r.applications ? applications(r.applications) : null),
@@ -1558,9 +1563,11 @@
    * did. Not reaching jobwatch is not a failure (it may well be working): it is said, and asked again. Leaving the
    * view stops the asking; home() takes it up again.
    */
-  async function follow({ run, started }) {
+  async function follow({ run, started, ...read }) {
+    const finished = JW.listFinishedText(read); // the pages are done with: the tab is the person's again
     showWorkingSince(started, 'jobwatch is taking in the list...',
-      h('div', { id: 'progress', class: 'msg small', textContent: JW.importStageText() }),
+      finished ? h('div', { id: 'list-finished', class: 'note', textContent: finished }) : null,
+      h('div', { id: 'progress',class: 'msg small', textContent: JW.importStageText() }),
       h('div', { class: 'importbar', 'aria-hidden': 'true' }, h('span', { id: 'import-bar' })),
       h('div', { class: 'msg small', textContent: "Each new job is looked for on its company's own board, so a long list takes many minutes. It carries on if you close this panel." }));
     const mine = {};

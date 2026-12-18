@@ -7,7 +7,7 @@ from .test_browser import browser, jobs, page, sync_api, watchlist  # noqa: F401
 expect = sync_api.expect
 
 
-def test_an_empty_queue_shows_its_picture_and_the_first_queued_job_cheers_once(jobs, page):
+def test_an_empty_queue_shows_its_picture_and_the_cheer_is_never_doubled(jobs, page):
     page.locator('[data-tab="queue"]').first.click()
     expect(page.locator(".empty.lively .art-queue svg")).to_be_visible()
     page.evaluate("firstQueuedCheer(); firstQueuedCheer()")

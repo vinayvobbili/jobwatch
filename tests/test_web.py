@@ -129,7 +129,9 @@ def test_digest_marks_new_jobs_seen_and_queue_flow(app, web):
     # Today's "Where" control reads this
     assert all(j["where"] in (["remote"], ["onsite"], ["remote", "onsite"], []) for j in first["jobs"])
     assert {j["status"] for j in app.get_digest({})["jobs"]} == {"shown"}
-    app.post_mark({"keys": ["c1"], "status": "queued", "note": "referral first"})
+    assert app.post_mark({"keys": ["c1"], "status": "queued", "note": "referral first"})["first_queued"]
+    app.post_mark({"keys": ["c1"], "status": "new"})  # unqueued and queued again: not a first any more
+    assert not app.post_mark({"keys": ["c1"], "status": "queued"})["first_queued"]
     queued = app.get_queue({})
     assert [(j["key"], j["note"]) for j in queued] == [("ashby:initech:c1", "referral first")]
     assert "ashby:initech:c1" not in [j["key"] for j in app.get_digest({})["jobs"]]
@@ -139,6 +141,14 @@ def test_digest_marks_new_jobs_seen_and_queue_flow(app, web):
     assert app.get_job({"key": ["c1"]})["candidate_home"] is None  # only Workday has one
     with pytest.raises(ApiError):
         app.post_mark({"keys": ["c1"], "status": "bogus"})
+
+
+def test_a_closed_server_stops_its_schedule_and_starts_none_after(watchlist, web, monkeypatch):
+    monkeypatch.setattr("jobwatch.web.STARTUP_WAIT", 60.0)  # still waiting for the page when the server closes
+    server = serve(watchlist, port=0, open_browser=False, token=TOKEN)
+    server.server_close()
+    server.app.start_background()
+    assert server.app.refresher._thread is None
 
 
 def test_score_needs_a_resume(app, web):

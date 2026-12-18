@@ -23,7 +23,9 @@ Each job is taken in the way an alert email's is (see alerts.py), with via "<sou
   ones `jobwatch find` finds under its name) and tracked from there, status new. Every one is looked for, not only
   the ones that pass the filters: the filters decide what the digest shows, not what's tracked;
 - a new one not found there (no board found, or the title isn't on it) is tracked from what the list says, like an
-  alert's job, and listed as couldn't place; the alerts backfill keeps looking for it on the company's board.
+  alert's job, and listed as couldn't place; the alerts backfill keeps looking for it on the company's board;
+- a new one whose "company" is a job site reposting others' openings (repostsites.py) has no board of its own to
+  look for: it is tracked as listed, noted and counted as a repost, never as couldn't place.
 
 Each company seen counts toward Companies to watch (see suggest.py), as an alert's do, so the ones a site keeps
 showing get their boards watched (by hand, or by suggestions.auto_watch).
@@ -45,7 +47,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 
-from . import alerts, company, linkedin, mygreenhouse, sources, suggest
+from . import alerts, company, linkedin, mygreenhouse, repostsites, sources, suggest
 from .localday import local_day
 from .store import MANUAL, Store, day
 
@@ -202,7 +204,8 @@ def _mygreenhouse(r: Record, raw: dict):
 class Seen:
     record: Record
     outcome: str        # tracked (jobwatch had it), earlier (an earlier import added it), added (found on the
-    #                     company's board), unplaced (tracked from the list's text), repeated (twice in the list)
+    #                     company's board), unplaced (tracked from the list's text), repost (tracked from the list's
+    #                     text: its "company" is a job site), repeated (twice in the list)
     key: str = ""
     board: str = ""     # added: the board it's on; unplaced: the boards looked on, if any
     why: str = ""       # unplaced: no board found under its name, or not on that board
@@ -215,7 +218,7 @@ class Seen:
 
 
 def _counts(seen: list[Seen]) -> dict:
-    n = {o: sum(s.outcome == o for s in seen) for o in ("tracked", "earlier", "added", "unplaced")}
+    n = {o: sum(s.outcome == o for s in seen) for o in ("tracked", "earlier", "added", "unplaced", "repost")}
     total = sum(n.values())
     return {"seen": total, **n, "coverage": round(n["tracked"] / total, 4) if total else None,
             "upgraded": sum(s.upgraded for s in seen), "note": _repeat_note(n, total)}
@@ -225,7 +228,7 @@ def _repeat_note(n: dict, total: int) -> str | None:
     """Said when most of a list was added by an earlier import: this run found little that's new."""
     if not total or n["earlier"] * 2 < total:
         return None
-    new = n["added"] + n["unplaced"]
+    new = n["added"] + n["unplaced"] + n["repost"]
     return "Same list as before: nothing new" if not new else f"Mostly the same list as before: {new} new"
 
 
@@ -245,7 +248,7 @@ class Result:
         return list(dict.fromkeys(s.record.source for s in self.seen))
 
     def counts(self, source: str | None = None) -> dict:
-        """seen, tracked, earlier, added, unplaced, coverage (tracked over seen, 0-1, None with none) and note
+        """seen, tracked, earlier, added, unplaced, repost, coverage (tracked over seen, 0-1, None with none) and note
         (said when most of the list was added by an earlier import): one site's, or all of them."""
         return _counts([s for s in self.seen if source is None or s.record.source == source])
 
@@ -294,11 +297,19 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
     taker = alerts.Taker(cfg, store, alerts.Intake(), follow=follow, dry_run=dry_run, page=page, every=True)
     # The companies of the jobs not tracked yet have their boards looked for at once: the slow part
     cut: set[str] = set()
+
+    def wants_board(r: Record) -> bool:
+        key = taker.tracked.match(r.company, r.title, r.url)
+        return not key or ((_via(store, key) or "").endswith("-list") and _textless(taker.tracked.get(key)))
+    new = list(dict.fromkeys(r.company for r in recs if wants_board(r)))
+    # A job site posing as the company has no board to look for (a watched one is the person's own word that it does)
+    taker.resolver.reposts |= repostsites.judge(cfg, store, [c for c in new if not taker.resolver.watched(c)],
+                                                keep=not dry_run)
+
+    def reposted(company: str) -> bool:
+        return repostsites.listed(company, taker.resolver.reposts) and not taker.resolver.watched(company)
     if follow:
-        def wants_board(r: Record) -> bool:
-            key = taker.tracked.match(r.company, r.title, r.url)
-            return not key or ((_via(store, key) or "").endswith("-list") and _textless(taker.tracked.get(key)))
-        missing = list(dict.fromkeys(r.company for r in recs if wants_board(r)))
+        missing = [c for c in new if not reposted(c)]
         pool = ThreadPoolExecutor(max_workers=LOOKUP_WORKERS)
         try:
             lookups = {pool.submit(_quietly(taker.resolver.company_boards), c): c for c in missing}
@@ -330,7 +341,7 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
         elif f.result == "known":
             via_list = (_via(store, f.key) or "").endswith("-list")
             s.outcome = "earlier" if via_list else "tracked"
-            if via_list and follow and _textless(f.job):  # kept as listed before: look for it on its board again
+            if via_list and follow and _textless(f.job) and not reposted(r.company):  # look on its board again
                 found = _on_board(taker, r)
                 if found:
                     s.upgraded, s.board = True, f"{found.source}:{found.company}"
@@ -342,6 +353,11 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
                         store.set_unplaced(f.key, s.why)
             if not dry_run:  # it counts toward watching the company's board, as when it first came in
                 suggest.record(store, cfg.boards, f.job, taker.resolver.looked(r.company))
+        elif f.how == "email" and reposted(r.company):
+            s.outcome = "repost"
+            if not dry_run:
+                store.add_note(f.job.key, f"Reposted by {r.company}, a job site, not the employer: find the employer's "
+                                          "own posting before applying.")
         elif f.how == "email":
             s.outcome = "unplaced"
             boards = taker.resolver.looked(r.company)
@@ -448,7 +464,8 @@ def summary(r: Result) -> str:
                    f"{c['tracked'] + c['earlier']} already tracked"
                    + (f" ({c['earlier']} added by an earlier import)" if c["earlier"] else "")
                    + f", {c['added']} {'would be ' if r.dry_run else ''}added from the company's board, "
-                   f"{c['unplaced']} couldn't place.")
+                   f"{c['unplaced']} couldn't place"
+                   + (f", {c['repost']} reposted by a job site" if c["repost"] else "") + ".")
         if c["seen"]:
             out.append(f"  Coverage: {_pct(c['coverage'])} ({c['tracked']} of {c['seen']} were found by jobwatch "
                        "itself, not added by an import).")
@@ -479,6 +496,10 @@ def summary(r: Result) -> str:
         out += [f"  {s.record.company}: {s.record.title}" + (f" ({s.record.location})" if s.record.location else "")
                 + f"  {s.why}" + (f" ({s.board})" if s.board else "")
                 + (f"  `{s.key}`" if s.key and not r.dry_run else "") for s in unplaced]
+    if reposts := [s for s in r.seen if s.outcome == "repost"]:
+        out.append("Reposts by job sites (not the employer: find the employer's own posting):")
+        out += [f"  {s.record.company}: {s.record.title}" + (f" ({s.record.location})" if s.record.location else "")
+                + (f"  `{s.key}`" if s.key and not r.dry_run else "") for s in reposts]
     if still := [s for s in r.seen if s.outcome == "earlier" and s.why]:
         out.append("Kept as listed by an earlier import, still not found on a board:")
         out += [f"  {s.record.company}: {s.record.title}  {s.why}" + (f" ({s.board})" if s.board else "")
@@ -551,8 +572,11 @@ def unplaced(cfg, store: Store, source: str | None = None, since: str | None = N
     said = _history_why(cfg)
     looked = {r["company"]: r for r in store.unwatched(dismissed=True)}
     out = []
+    reposts = repostsites.sites(store)
     for job, rec in store.unplaced_list_jobs(since):
         site = rec["via"].removesuffix("-list")
+        if repostsites.listed(job.display_company, reposts):
+            continue
         if source and site != source.strip().lower():
             continue
         why, how = ((rec["why"], "recorded") if rec.get("why") else (said[job.key], "history") if job.key in said

@@ -1442,6 +1442,16 @@
     return r >= 1 && m >= 1 ? `Read ${r} of ${m} page${m === 1 ? '' : 's'}` : '';
   }
 
+  /** While jobwatch takes a list in: that the reading of its pages is done and why ('' with no pages counted, as for
+   * jobs seen while browsing). `ended`: 'end' of the list, or the pages 'limit'; `stopped`: what cut it short. */
+  function listFinishedText({ pages, asked, ended, stopped } = {}) {
+    if (!(pages >= 1)) return '';
+    if (stopped) return `Finished reading. ${stopped}`;
+    const n = `${pages} page${pages === 1 ? '' : 's'}`;
+    const why = ended === 'limit' ? `stopped at your ${asked}-page limit` : ended === 'end' ? `the list ended after ${n}` : `read ${n}`;
+    return `Finished reading: ${why}. You can close this tab or use it for something else.`;
+  }
+
   /** What the panel does with a typed "Pages to read": { pages, note }, the note saying in plain words what was changed ('' if nothing). */
   function checkListPages(value) {
     const n = Math.round(Number(value));
@@ -1783,7 +1793,7 @@
 
   const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
-    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, listPagesLine, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
+    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, listPagesLine, listFinishedText,importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

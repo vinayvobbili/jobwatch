@@ -994,6 +994,13 @@ async function readAndImport(tabId, source, settings, maxPages) {
   };
   let stopped = '';
   let read = 0; // pages read: the result says "read N of M pages"
+  let ended = ''; // why the reading finished, for the progress card: 'end' of the list, or the pages 'limit'
+  let before = ''; // the page last moved on from: where the tab goes back to when the next one shows no jobs
+  const leaveEmptyPage = async () => {
+    try {
+      if (before && !(await run((src) => globalThis.JWList.readList(document, { source: src }).length))) await chrome.tabs.update(tabId, { url: before });
+    } catch { /* the tab is gone or can't be read: it stays as it is */ }
+  };
   for (let page = 1; page <= maxPages; page += 1) {
     let records;
     try {
@@ -1003,12 +1010,21 @@ async function readAndImport(tabId, source, settings, maxPages) {
       stopped = `Chrome stopped the reading on page ${page}: click the jobwatch icon there and import again to read on.`;
       break;
     }
+    if (page > 1 && !(records || []).length) { // a page past the last one
+      ended = 'end';
+      await leaveEmptyPage();
+      break;
+    }
     for (const r of records || []) if (!byId.has(r.id)) byId.set(r.id, r);
     read = page;
     listProgress(tabId, `Read page ${page} of ${maxPages}: ${byId.size} job${byId.size === 1 ? '' : 's'} so far.`);
-    if (page === maxPages) break;
+    if (page === maxPages) {
+      ended = 'limit';
+      break;
+    }
     let moved;
     try {
+      before = await tabUrl(tabId);
       moved = await run((src) => globalThis.JWList.next({ source: src }));
     } catch {
       break;
@@ -1021,6 +1037,8 @@ async function readAndImport(tabId, source, settings, maxPages) {
         break;
       }
     } else if (moved !== true) {
+      ended = 'end';
+      await leaveEmptyPage(); // Next was pressed and brought no jobs: LinkedIn's "No results found"
       break;
     }
   }
@@ -1028,7 +1046,7 @@ async function readAndImport(tabId, source, settings, maxPages) {
   const applications = [...byId.values()].every((r) => r.kind === 'application');
   listProgress(tabId, applications ? `Comparing the ${byId.size} applications with jobwatch.`
     : `Looking for the ${byId.size} jobs on their companies' own boards. This can take a few minutes.`);
-  return sendList([...byId.values()], settings, { tabId, source, started, stopped, pages: read, asked: maxPages, passive: null });
+  return sendList([...byId.values()], settings, { tabId, source, started, stopped, ended, pages: read, asked: maxPages, passive: null });
 }
 
 // jobwatch looks for each new job on its company's board, which for a long list is many minutes: it answers at once
@@ -1043,7 +1061,7 @@ async function sendList(records, settings, about) {
     return { ...r, stopped: about.stopped, pages: about.pages, asked: about.asked, link: `${settings.serverUrl}/#today` };
   }
   await chrome.storage.session.set({ [LIST_RUN_KEY + r.run]: { ...about, run: r.run } });
-  return { run: r.run, state: r.state, started: about.started };
+  return { ...about, run: r.run, state: r.state };
 }
 
 async function listRuns() {
@@ -1054,7 +1072,7 @@ async function listRuns() {
 async function goingRun(mine) {
   const kept = (await listRuns()).find(mine);
   if (!kept) return null;
-  if ((await importStatus(kept.run)).state === 'running') return { run: kept.run, state: 'running', started: kept.started };
+  if ((await importStatus(kept.run)).state === 'running') return { ...kept, state: 'running' };
   await importClose(kept.run);
   return null;
 }

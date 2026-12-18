@@ -637,6 +637,8 @@ class Refresher:
         """Refreshes the H-1B LCA cache (lca.py) when it's older than lca.REFRESH, if `jobwatch lca update` made
         one: a download of several hundred MB, so a failed try waits LCA_RETRY. Whether it ran."""
         now = now or datetime.now(UTC)
+        if not self.app.path.is_file():  # no watchlist, so no cache either: not a failed refresh, every tick
+            return False
         if self.lca_tried and now - self.lca_tried < self.LCA_RETRY:
             return False
         try:
@@ -986,6 +988,8 @@ class App:
         self._voice_lock = threading.Lock()
         self.first_call = threading.Event()  # set by the first API answer sent, and first_data by the first tab's
         self.first_data = threading.Event()  # (see TAB_CALLS): the startup work waits for them
+        self._background_lock = threading.Lock()  # start_background against stop_background
+        self._closed = False
         # Insights' rows (insights.rows: a second or two on a big store) and the fingerprints of the files they were
         # read from (see _insights_rows); one build at a time
         self._insight_rows: tuple[tuple, list[dict]] | None = None
@@ -1018,17 +1022,29 @@ class App:
         except Exception as e:  # a convenience: the Queue works without it
             uilog.say(f"jobwatch: warming the Queue stopped: {type(e).__name__}: {e}")
 
+    def stop_background(self, timeout: float | None = 10.0):
+        """End the schedule for good, as the server closes: one still waiting to start (see start_background) never
+        does, and a running check is waited for `timeout` seconds at most."""
+        with self._background_lock:
+            self._closed = True
+        self.first_call.set()  # a start still waiting for the page's first answers goes on, and finds this closed
+        self.first_data.set()
+        self.refresher.stop(timeout)
+
     def start_background(self):
         """The work nobody is waiting for, once the page has had its first answers (see STARTUP_WAIT): the indexes,
         scoring what came in while the page was down, syncing Reminders with the follow-up days, and the schedule
         (which checks the boards at once when the last check is older than fetch_every)."""
         if STARTUP_WAIT > 0 and self.first_call.wait(STARTUP_WAIT):
             self.first_data.wait(STARTUP_DATA_WAIT)
-        if self.path.is_file():
-            threading.Thread(target=self.warm, name="jobwatch-indexes", daemon=True).start()
-            self.score_in_background()
-            threading.Thread(target=self.sync_reminders, daemon=True).start()
-        self.refresher.start()
+        with self._background_lock:  # a server closed while this waited starts nothing
+            if self._closed:
+                return
+            if self.path.is_file():
+                threading.Thread(target=self.warm, name="jobwatch-indexes", daemon=True).start()
+                self.score_in_background()
+                threading.Thread(target=self.sync_reminders, daemon=True).start()
+            self.refresher.start()
 
     def sync_reminders(self):
         """Make Reminders match the follow-up days (when follow_ups: reminders); never raises."""
@@ -1844,12 +1860,13 @@ class App:
 
     def _import_list(self, recs, progress) -> dict:
         r = self._with_store(lambda cfg, store: joblist.take(cfg, store, recs, progress=progress))
-        if any(s.outcome in ("added", "unplaced") for s in r.seen):
+        if any(s.outcome in ("added", "unplaced", "repost") for s in r.seen):
             self.score_in_background()
         d = r.to_dict()
         return {**{k: v for k, v in d.items() if k != "jobs"}, "summary": joblist.summary(r),
                 "added": [j for j in d["jobs"] if j["outcome"] == "added"],
-                "unplaced": [j for j in d["jobs"] if j["outcome"] == "unplaced"]}
+                "unplaced": [j for j in d["jobs"] if j["outcome"] == "unplaced"],
+                "reposts": [j for j in d["jobs"] if j["outcome"] == "repost"]}
 
     def ext_add_applications(self, body) -> dict:
         """The applications MyGreenhouse's Applications page lists that jobwatch was missing (the `missing` rows
@@ -3537,6 +3554,7 @@ class App:
 
         def run(cfg, store):
             full = [store.find(k)[0].key for k in keys]
+            first_queued = status == "queued" and not store.ever_queued()  # asked before this one is queued
             store.set_status(full, status, body.get("note"))
             if status in OVER:
                 reminders.refresh(cfg, store, full)  # its follow-up day is gone: so is its reminder
@@ -3545,7 +3563,7 @@ class App:
             if status == "queued" or status in IN_PROGRESS:
                 self.score_in_background()  # queued jobs are scored first, then applications
             return {"keys": full, "status": status, "warning": same.line if same else None,
-                    "follow_up": store.find(full[0])[1]["follow_up"]}
+                    "follow_up": store.find(full[0])[1]["follow_up"], "first_queued": first_queued}
         return self._with_store(run)
 
     def post_score(self, body) -> dict:
@@ -4942,6 +4960,11 @@ class _Server(ThreadingHTTPServer):
         # HTTPServer looks up the host's full DNS name here, which can take seconds; it isn't needed.
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def server_close(self):
+        super().server_close()
+        if app := getattr(self, "app", None):  # none yet when binding the port failed
+            app.stop_background()
 
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], uilog.CLIENT_GONE):  # a page or the extension went away mid-answer

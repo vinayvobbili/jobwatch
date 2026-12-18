@@ -3,11 +3,12 @@ tracked, the rest tracked from the company's own board, coverage kept per site. 
 `web` fixture), and linkedin.com and indeed.com are never asked for anything."""
 
 import json
+from dataclasses import replace
 from datetime import UTC
 
 import pytest
 
-from jobwatch import cli, config, joblist, suggest
+from jobwatch import cli, config, joblist, repostsites, suggest
 from jobwatch.store import Store
 from jobwatch.watch import fetch_all
 
@@ -231,6 +232,26 @@ def test_a_ladders_job_not_found_on_a_board_has_no_ladders_link_and_says_to_appl
     again = joblist.take(cfg, store, got)
     assert [s.outcome for s in again.seen] == ["earlier"] and again.seen[0].key == s.key
     assert joblist.history(cfg, "ladders")[0]["unplaced"] == 1
+
+
+def test_a_job_sites_name_as_the_company_is_a_repost_with_no_board_looked_for(setup, web, monkeypatch):
+    cfg, store = setup
+    cfg = replace(cfg, llm=replace(cfg.llm, order=("claude",)))
+    asked = []
+    monkeypatch.setattr(repostsites, "ask", lambda cfg, prompt: asked.append(prompt) or '{"sites": [1]}')
+    got = joblist.records([rec("Detection Engineer", "Umbrella Job Board", id="1"),  # the model's to tell
+                           rec("Security Engineer", "Jobgether", id="2"),            # known
+                           rec("Data Engineer", "Vandelay Industries", id="3")])
+    r = joblist.take(cfg, store, got)
+    assert [s.outcome for s in r.seen] == ["repost", "repost", "unplaced"]
+    assert "Jobgether" not in asked[0] and not [u for u in web.calls if "jobgether" in u or "umbrella" in u.lower()]
+    assert "Reposted by Jobgether" in store.find(r.seen[1].key)[1]["note"]
+    assert [j["company"] for j in joblist.unplaced(cfg, store)] == ["Vandelay Industries"]
+    offered = suggest.suggestions(cfg, store, look=True)
+    assert not {s.name for s in offered} & {"Jobgether", "Umbrella Job Board"}
+    assert not [u for u in web.calls if "jobgether" in u or "umbrella" in u.lower()]
+    again = joblist.take(cfg, store, got)  # each name is judged once, and no board is looked for on a second read
+    assert [s.outcome for s in again.seen] == ["earlier"] * 3 and len(asked) == 1
 
 
 def test_ladders_jobs_with_no_link_are_told_apart_by_company_and_title(setup):

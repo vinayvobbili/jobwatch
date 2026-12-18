@@ -816,9 +816,11 @@ def import_job_list(
     one (its link on the site, or its company and title); each new one is looked for on the company's own board and
     tracked there as new, whatever the filters say (they decide what get_digest shows); one not found there is
     tracked from the list's text and comes back as unplaced, with why (no board found, or not on it): find its
-    board with find_board and watch it, and the alerts backfill fills it in. Each company counts toward
-    list_suggested_boards. Returns counts (seen, tracked: jobwatch had it, earlier: an earlier import added it,
-    added, unplaced) and coverage (jobwatch's own share: tracked over seen, 0-1; jobs an earlier import added count
+    board with find_board and watch it, and the alerts backfill fills it in. One whose "company" is a job site
+    (Ladders, Jobgether) comes back as repost instead: it has no board to find, so look for the real employer's
+    posting. Each company counts toward list_suggested_boards. Returns counts (seen, tracked: jobwatch had it,
+    earlier: an earlier import added it, added, unplaced, repost)
+    and coverage (jobwatch's own share: tracked over seen, 0-1; jobs an earlier import added count
     as missed), with a note when most of the list was imported before ("Same list as before: nothing new"),
     overall and by_source, and each job with its outcome and key. Every run is kept: `jobwatch import-list
     --history` shows the trend per site. list_unplaced_jobs lists every job the imports tracked from the list's

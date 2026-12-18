@@ -16,6 +16,15 @@
   "check it". GPA fills from `education[].gpa`; contact details (address, phone) are never offered from past answers.
   `chrome-extension/tools/live_form.py` runs the extension on a live application form in a test window (your sign-in, a
   copy of your data, never Submit) and reports each field as filled, wrong, empty or needs you.
+- New: an imported job list's jobs posted under a job site's name (Ladders, Jobgether) are **reposts**: no board is
+  looked for under that name, they are counted and listed apart from "couldn't place", and each gets a note. A short
+  known list tells them; with `llm.order` set, your models also judge the other new names (names only, once each).
+- **Extension:** once a job list's pages are read, the panel says so and why (the list ended, or your page limit),
+  and the tab no longer stays on an empty page past the last one.
+- Fixed: **`jobwatch find source:board`** (and `find_board`) takes the entry as exactly that board. It was looked up as a
+  company's name, so `find ashby:initech --add` could add Ashby's own board; no board is guessed from an ATS's name now.
+- Fixed: "Your first one is in the queue!" shows only for the first job you ever queue. Settings and the filter dialog
+  say that your first place also gets its own button on Today. Closing the server stops its scheduled checks.
 - New: **Today's Where chip for your own area.** Beside Any, Remote and On-site or hybrid, a chip named after the first
   place in `filters.locations` (say **Boulder**) shows the jobs that name one of your places, on-site, hybrid or remote.
   Nationwide "Remote" and jobs elsewhere (a nearby-office company's too) are hidden in that view only; your filters and

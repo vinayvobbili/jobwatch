@@ -32,10 +32,10 @@ function queueEmpty() {
   return card;
 }
 
-// The first job ever queued: Pip pops up for a moment. Once per browser; nothing when the mascot or art is off.
+// The first job ever queued: Pip pops up for a moment. Whether it is the first is the server's to say (/api/mark's
+// first_queued: a browser's memory can't know the history). Nothing when the mascot or art is off.
 function firstQueuedCheer() {
-  if (remembered("firstQueuedCheer", false) || artOff() || document.documentElement.dataset.mascot === "off") return;
-  remember("firstQueuedCheer", true);
+  if (document.querySelector(".first-cheer") || artOff() || document.documentElement.dataset.mascot === "off") return;
   const pop = h("div", { class: "first-cheer", role: "status" }, pipArt("celebrating", 78),
     h("div", {}, h("b", {}, "Your first one is in the queue!"), h("span", {}, "That's the hardest step. Nice start.")));
   document.body.append(pop);

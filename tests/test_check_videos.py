@@ -24,6 +24,12 @@ def test_video_urls_unescaped_in_order_once_each(check):
     assert check.video_urls(page) == [a.replace("&amp;", "&"), b]
 
 
+def test_a_stalled_play_is_tried_again_and_a_video_that_never_plays_still_fails(check):
+    said = iter([{"at": 0.19}, {"at": 1.1}])
+    assert check.first_that_plays(lambda: next(said)) == ({"at": 1.1}, 2)
+    assert check.first_that_plays(lambda: {"error": "NotSupportedError"}) == ({"error": "NotSupportedError"}, 3)
+
+
 def box(kind: bytes, body: bytes = b"") -> bytes:
     return (8 + len(body)).to_bytes(4, "big") + kind + body
 

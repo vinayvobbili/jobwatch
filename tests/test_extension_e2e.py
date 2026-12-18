@@ -1388,11 +1388,32 @@ def test_a_list_jobwatch_is_still_taking_in_is_followed_even_by_a_panel_opened_a
         assert panel.locator(".working .spinner").count() == 1 and panel.inner_text("#elapsed").endswith("s")
         panel.reload()
         panel.wait_for_selector("#progress:has-text('3 of 12')", timeout=30000)
+        assert panel.locator("#list-finished").is_visible()  # the run kept how the reading ended
         stack.server.import_hold = False
         panel.wait_for_selector(".row .badge", state="attached", timeout=30000)
         assert "Ladders: 5 jobs" in panel.inner_text("body") and len(stack.server.imports) == 1
     finally:
         stack.server.import_hold = False
+        stack.server.imports.clear()
+        stack.server.imported.clear()
+        page.close()
+
+
+def test_a_next_link_to_a_page_with_no_jobs_ends_the_list_and_leaves_the_tab_on_the_last_one(stack, ext, panels):
+    url = stack.url("www.theladders.com", LADDERS_LIST)
+    empty = "**/jobs/search-jobs**"
+    stack.context.route(empty, lambda route: route.fulfill(content_type="text/html", body="<h1>No results found</h1>"))
+    page = open_form(stack, ext, url)
+    try:
+        panel = harness.side_panel(stack, url)
+        panels.append(panel)
+        panel.wait_for_selector("#lead.list")
+        panel.click("#lead-go")
+        panel.wait_for_selector("#list-pages-read", timeout=60000)
+        assert panel.inner_text("#list-pages-read").startswith("Read 1 of ")
+        page.wait_for_url(url, timeout=20000)
+    finally:
+        stack.context.unroute(empty)
         stack.server.imports.clear()
         stack.server.imported.clear()
         page.close()
