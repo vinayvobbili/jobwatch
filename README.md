@@ -11,11 +11,11 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 ![jobwatch: watch boards, rank by fit, ask about your jobs, track applications, prep for interviews](https://vinayvobbili.github.io/jobwatch/demo.gif)
 
-With sound (2½ minutes, made from made-up data):
+With sound (under 3 minutes, made from made-up data):
 
 https://github.com/user-attachments/assets/c88f3d87-22a6-4023-bb48-a60f3438471b
 
-[▶ Watch on YouTube](https://youtu.be/-AFBqMlFiAk)
+[▶ Watch on YouTube](https://youtu.be/B5aZlywJLfU)
 
 ## Get started
 

@@ -129,6 +129,21 @@ def test_publish_puts_each_video_in_site_only(tmp_path):
     assert publish.tutorial_names(tmp_path) == ["jobwatch-01-x", "jobwatch-02-x"]
 
 
+def test_the_tours_poster_is_its_title_card_not_a_frame_of_the_render(tmp_path, monkeypatch):
+    """Publishing a tour that opens on the plain card once replaced the site's picture poster with it."""
+    spec = importlib.util.spec_from_file_location("publish", VIDEOS / "publish.py")
+    publish = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publish)
+    framed = []
+    monkeypatch.setattr(publish, "frame", lambda source, dest, at, width: framed.append((source.name, dest.name)))
+    cards = type(sys)("swap_title_card")
+    cards.card_picture = lambda name, out: out
+    monkeypatch.setitem(sys.modules, "swap_title_card", cards)
+    publish.poster("jobwatch-demo", tmp_path / "jobwatch-demo.mp4", tmp_path)
+    publish.poster("jobwatch-04-applying", tmp_path / "jobwatch-04-applying.mp4", tmp_path)
+    assert framed == [("card.png", "jobwatch-demo.jpg"), ("jobwatch-04-applying.mp4", "jobwatch-04-applying.jpg")]
+
+
 def test_a_new_render_keeps_the_last_one_aside(tmp_path):
     spec = importlib.util.spec_from_file_location("build", VIDEOS / "build.py")
     build = importlib.util.module_from_spec(spec)

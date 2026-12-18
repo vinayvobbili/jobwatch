@@ -3,8 +3,9 @@
     python scripts/videos/publish.py [--out DIR]
 
 Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
-(a poster frame, 640 wide). Each video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only`
-copies only those. GitHub Pages serves site/; the README links the files there
+(a poster frame, 640 wide; the tour's poster is its title card picture, drawn afresh, which needs Playwright). Each
+video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those.
+GitHub Pages serves site/; the README links the files there
 (https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. The README's animated
 demo, site/demo.gif, is its own recording: scripts/videos/gif.py.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -47,6 +49,19 @@ def run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True)
 
 
+def poster(name: str, video: Path, root: Path = ROOT) -> None:
+    """The picture beside a video's mp4. The tour's is drawn from its title card (thumb_art.py's picture), not read
+    off the video: the tour's render can open on an older, plain card. A tutorial's is its video's frame at 1.5 s."""
+    dest = target(name, root).with_suffix(".jpg")
+    if name != TOUR:
+        frame(video, dest, 1.5, 640)
+        return
+    import swap_title_card
+
+    with tempfile.TemporaryDirectory() as tmp:
+        frame(swap_title_card.card_picture(name, Path(tmp) / "card.png"), dest, 0, 960)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=OUT)
@@ -64,11 +79,7 @@ def main(argv: list[str] | None = None) -> None:
         dest = target(name)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(video, dest)
-        site = ROOT / "site"
-        if name == TOUR:
-            frame(video, site / f"{name}.jpg", 1.5, 960)
-        else:
-            frame(video, site / "tutorials" / f"{name}.jpg", 1.5, 640)
+        poster(name, video)
         print(f"published {name}")
 
 
