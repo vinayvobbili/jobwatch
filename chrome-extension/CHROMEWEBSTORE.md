@@ -306,6 +306,10 @@ before). A certification the form's list lacks is passed over and the next one f
 ones left out. GPA fills from the profile; Skills boxes take each skill in turn; the extension no longer suggests a
 past answer for contact details (address, phone, middle or preferred name). "Filled 0" after Add Another is fixed. One
 new file, `pick.js`, loaded by the service worker, and one new jobwatch endpoint, `POST /ext/pick` (no new permission).
+• (added 2026-12-18) A "Not filled" card in the panel names what Fill passed over: each certification the form's list
+lacks (the searches tried, its certificate file left out with it, what you can do) and each empty section jobwatch adds
+nothing to (Languages). A line stays, step after step, until you dismiss it. Certifications are also searched by their
+abbreviation. Two new side panel files, `panel-passed.js` and `panel-passed.css` (no new permission or match).
 
 ### What's new (0.17.0), the text for the release notes or the listing
 

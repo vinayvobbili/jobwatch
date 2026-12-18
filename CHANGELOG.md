@@ -14,6 +14,11 @@
   those scores out again with no model call; `--save FILE` and `--since FILE` show what moved.
 - Fixed: the advice no longer says most must-haves are "missing" when many are partly met: it says how many are
   fully met.
+- Fixed: **the extension now says what Fill passed over, and keeps saying it.** A certification the form's list
+  lacks was named once, then dropped at the next read of the form, so its section reached the review page empty with
+  no word. A new "Not filled" card names each one with the searches tried, why, and what you can do, plus any empty
+  section jobwatch adds nothing to (Languages). Each line stays, step after step, until you dismiss it. The list is
+  also searched by a certification's abbreviation, and an entry that is that abbreviation is picked.
 - Fixed: **a degree you hold now counts in the fit number, not only in the gaps.** A requirement your degrees meet was
   read as met while the number stayed as scored, so the job could stay under your cut. The number is now worked out
   again from the verdicts, with no model call. Lines that offer a substitute ("relevant experience may be considered

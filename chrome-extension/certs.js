@@ -95,7 +95,23 @@
     return { rows, needs };
   }
 
-  const api = { certEntry, certKey, certValue, documents, docBox };
+  // words every certification name may share, which say nothing of which one it is
+  const PLAIN = new Set(['certified', 'certification', 'certificate', 'professional', 'associate', 'expert', 'specialist',
+    'the', 'and', 'for', 'of', 'in', 'ai']);
+
+  /** Whether a list's entry `option` can be the certification `name`: it holds the name's own abbreviation ("GCA" of
+   * "Globex Cloud Associate (GCA)"), or every word of the name that tells it apart. The check on a model's pick from a
+   * certification list (pick.js): seen live, a model took a security management certification for a security
+   * automation one, the one entry a search for "Security" listed. */
+  function sameCert(name, option) {
+    const abbr = (String(name).match(/\(([A-Za-z0-9&+-]{2,12})\)\s*$/) || [])[1];
+    const words = norm(option).split(' ');
+    if (abbr && words.includes(norm(abbr))) return true;
+    const own = norm(String(name).replace(/\([^)]*\)\s*$/, '')).split(' ').filter((w) => w.length > 1 && !PLAIN.has(w));
+    return own.length > 0 && own.every((w) => words.includes(w));
+  }
+
+  const api = { certEntry, certKey, certValue, documents, docBox, sameCert };
   globalThis.JWCerts = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

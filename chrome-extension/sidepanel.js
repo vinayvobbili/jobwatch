@@ -1092,6 +1092,7 @@
         h('section', { id: 'summary', class: 'summary', 'aria-live': 'polite' }),
         waitingCard(),
         state.addedEntries ? JWEntries.card(state.addedEntries) : null,
+        h('section', { id: 'passed', hidden: true }), // what Fill passed over, until dismissed (panel-passed.js)
         askCard(),
         h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
@@ -1105,6 +1106,7 @@
     if (scroll) scroll.scrollTop = top;
     for (const id of open) if ($(id)) $(id).open = true;
     count();
+    JWPassed.draw($('passed'), state, tabId);
   }
 
   // The live seconds of anything still running in the review (the resume being built, its score): one ticker for all.
@@ -1655,8 +1657,12 @@
       it.result = byId.get(it.id) || null;
       if (marked(it) && it.result && it.result.ok) it.onPage = true;
     }
-    // certifications the form's list lacks, passed over for the next one on file: named in the entries card
-    if (r.notInList && r.notInList.length) mine.addedEntries = { added: [], stopped: '', notInList: r.notInList };
+    // certifications the form's list lacks, passed over for the next one on file: named in Not filled (every read
+    // after this gives them again, from what the background kept)
+    if (r.notInList && r.notInList.length) {
+      mine.addedEntries = { added: [], stopped: '', notInList: r.notInList };
+      mine.leftOut = [...(mine.leftOut || []), ...r.notInList.filter((n) => !(mine.leftOut || []).some((k) => k.id === n.id))];
+    }
     // still filling while Add Another adds the profile's other entries and fills them: the panel says so, and only
     // says how it went once that is over too (it said "Filled! Nicely done." here before, with entries still going in)
     const adding = only ? 0 : entriesToAdd(mine);

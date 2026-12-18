@@ -41,6 +41,25 @@ SEARCH_OPTIONS ="""() => [...document.querySelectorAll('[data-automation-id="pro
   .filter((n) => n.getClientRects().length && !n.closest('[data-automation-id="selectedItem"]'))
   .map((n) => `${n.getAttribute('data-automation-id') || n.getAttribute('role')}: ${n.textContent.replace(/\\s+/g, ' ').trim().slice(0, 90)}`)"""
 
+WHOLE_LIST = """async () => {
+  const opts = () => [...document.querySelectorAll('[data-automation-id="promptOption"]')]
+    .filter((n) => n.getClientRects().length && !n.closest('[data-automation-id="selectedItem"]'));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(1500);
+  const seen = new Set();
+  const first = opts()[0];
+  let pane = first && first.parentElement;
+  while (pane && !(pane.scrollHeight > pane.clientHeight + 4)) pane = pane.parentElement;
+  for (let i = 0; i < 200; i++) {
+    const before = seen.size;
+    opts().forEach((n) => seen.add(n.textContent.replace(/\\s+/g, ' ').trim()));
+    if (!pane) break;
+    pane.scrollTop += Math.max(60, pane.clientHeight - 40);
+    await wait(250);
+    if (seen.size === before && pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2) break;
+  }
+  return [...seen]; }"""
+
 SEARCH_TRY = """async ([field, nth, text]) => {
   const boxes = [...document.querySelectorAll(`[data-automation-id="formField-${field}"] [data-automation-id="multiSelectContainer"] input`)];
   if (!boxes[nth]) return { error: `no box ${nth} of ${boxes.length}` };
@@ -132,8 +151,23 @@ def cmd_searchprobe(args) -> int:
         box.press("Enter")
         for ms in (800, 2500):
             page.wait_for_timeout(ms)
-            print(f"after {ms} ms:", *(page.evaluate(SEARCH_OPTIONS)[:40] or ["nothing listed"]), sep="\n  ")
+            print(f"after {ms} ms:", *(page.evaluate(SEARCH_OPTIONS)[:args.limit] or ["nothing listed"]), sep="\n  ")
         box.fill("")
+        box.press("Escape")
+    return 0
+
+
+def cmd_wholelist(args) -> int:
+    """Open the nth search box of a field (formField-<field>) without typing and scroll its list to the end: every entry
+    the list holds, one per line (a long list draws only the rows in view). Picks nothing; closes the list."""
+    attached, form_page = _form()
+    with attached() as (_browser, context, _worker, _s):
+        page = form_page(context)
+        box = page.locator(f'[data-automation-id="formField-{args.field}"] [data-automation-id="multiSelectContainer"] input').nth(args.nth)
+        box.scroll_into_view_if_needed()
+        box.click()
+        got = page.evaluate(WHOLE_LIST)
+        print(f"{len(got)} entries", *got, sep="\n  ")
         box.press("Escape")
     return 0
 
@@ -168,7 +202,12 @@ def register(sub) -> None:
     p.add_argument("field", help="the page's field id after formField- (certification, fieldOfStudy, school)")
     p.add_argument("text")
     p.add_argument("nth", type=int, nargs="?", default=0)
+    p.add_argument("--limit", type=int, default=40, help="lines of the list to print (a whole list: 1000)")
     p.set_defaults(func=cmd_searchprobe)
+    p = sub.add_parser("wholelist", help="every entry of a search box's list, scrolled to the end, picking nothing")
+    p.add_argument("field")
+    p.add_argument("nth", type=int, nargs="?", default=0)
+    p.set_defaults(func=cmd_wholelist)
     p = sub.add_parser("searchtry", help="the extension's own search on a box, for a text that is no entry's name")
     p.add_argument("field")
     p.add_argument("text")

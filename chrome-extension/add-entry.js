@@ -61,5 +61,19 @@ globalThis.JWAdd = (() => {
     return { ok: false, error: "Pressed Add Another, but no new boxes showed up." };
   }
 
-  return { find, press, allowed };
+  /** The sections jobwatch adds no entry to and that have none yet: each one's heading, under a plain Add button (a
+   * section that has entries says Add Another), e.g. Languages or Websites. Read only: the panel names them as passed
+   * over, so an empty section is never silent. */
+  function others() {
+    const known = Object.values(SECTIONS);
+    const out = [];
+    for (const el of document.querySelectorAll('button, [role="button"]')) {
+      if (!shown(el) || el.matches('a, [type="submit"]') || !/^\+?\s*add\s*$/i.test(nameOf(el))) continue;
+      const heading = headingAbove(el);
+      if (heading && !known.some((re) => re.test(heading)) && !out.includes(heading)) out.push(heading);
+    }
+    return out;
+  }
+
+  return { find, press, allowed, others };
 })();

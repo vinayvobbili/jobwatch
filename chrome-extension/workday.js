@@ -15,6 +15,8 @@ globalThis.JWWorkday = (() => {
   const LEAF = '[data-automation-id="promptLeafNode"], [data-automation-id="promptOption"]';
   const PILL = '[data-automation-id="selectedItem"]';
   const FIRST = 3; // letters typed before Enter, as the page's own instructions say
+  const PAREN = /\s*\(([A-Za-z0-9&+-]{2,12})\)\s*$/; // a name's own abbreviation at its end: "... Associate (GCA)"
+  const abbrOf = (want) => (String(want).match(PAREN) || [])[1] || '';
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -67,7 +69,10 @@ globalThis.JWWorkday = (() => {
     const w = norm(want);
     if (!w) return -1;
     const all = texts.map(norm);
-    for (const test of [(t) => t === w, (t) => t.startsWith(`${w} `)]) {
+    // the same name as the list may write it: without its own abbreviation ("Globex Cloud Associate"), or the
+    // abbreviation alone ("GCA") of "Globex Cloud Associate (GCA)"
+    const short = [norm(String(want).replace(PAREN, '')), norm(abbrOf(want))].filter((s) => s && s !== w);
+    for (const test of [(t) => t === w, (t) => t.startsWith(`${w} `), (t) => short.includes(t)]) {
       const hits = all.map((t, i) => (test(t) ? i : -1)).filter((i) => i >= 0);
       if (hits.length === 1) return hits[0];
       if (hits.length > 1) return -1;
@@ -134,7 +139,8 @@ globalThis.JWWorkday = (() => {
     const pillsBefore = new Set(box.querySelectorAll(PILL));
     const seen = new Map(); // every entry listed, by its words
     let rows = [];
-    const tries = exact ? [want] : [want.slice(0, FIRST), want, ...keyWords(want)];
+    // a person's searches: the first letters, the whole name, its abbreviation ("GCA"), then its own words
+    const tries = exact ? [want] : [...new Set([want.slice(0, FIRST), want, abbrOf(want), ...keyWords(want)].filter(Boolean))];
     for (const [k, text] of tries.entries()) {
       // the last search's list closed first: Enter in an open list picks its highlighted entry instead of searching
       // (seen live: a certification the list lacks went in as the list's highlighted one)
@@ -165,7 +171,7 @@ globalThis.JWWorkday = (() => {
       const stray = await unpick(box, pillsBefore);
       const choices = [...seen.values()].filter((t) => !/^no (items|results)/i.test(t));
       const error = choices.length ? `No entry in the page's list is plainly "${want}": pick it yourself` : `The page listed nothing for "${want}": pick it yourself`;
-      return { ok: false, choices, error: stray ? `${error} (the page put in "${stray}" by itself, which jobwatch could not take out: remove it)` : error };
+      return { ok: false, choices, tried: tries, error: stray ? `${error} (the page put in "${stray}" by itself, which jobwatch could not take out: remove it)` : error };
     }
     const picked = String(rows[i].textContent || '').replace(/\s+/g, ' ').trim();
     press(rows[i].matches(LEAF) ? rows[i] : rows[i].querySelector(LEAF) || rows[i]); // the entry's own box, as a person's click lands on it

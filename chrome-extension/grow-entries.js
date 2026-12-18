@@ -18,7 +18,8 @@
  *   fill(items) -> [{ id, ok }]                 Fill, for the rows given
  *   wait(ms)                                    optional: the pause between reads of a new entry
  * Returns { added: [{ kind, n, title, company, filled, of, open, empty }], tried, stopped, pressed, skip, notInList }:
- * `skip` the ids of certifications the form's list lacks and `notInList` their names with why; `open` the questions of
+ * `skip` the ids of certifications the form's list lacks and `notInList` each one's id and name with why and the
+ * searches tried; `open` the questions of
  * an entry's required boxes still empty after its fill (no answer on file, or the page refused it), `tried` every row
  * filled with its read-back result, `stopped` the reason it stopped short, or '', and `pressed` how many presses were
  * made (the panel reads the form again after any, so an entry it couldn't fill still shows there).
@@ -65,7 +66,7 @@
       const result = r || { ok: false, error: 'The page did not answer.' };
       if (result.ok || !name.certId) return { rows, done: [...done, result] };
       state.skip.push(name.certId);
-      state.notInList.push({ name: name.value, error: result.error || '' });
+      state.notInList.push({ id: name.certId, name: name.value, error: result.error || '', tried: result.tried || [] });
       state.first = await deps.read(state.skip);
       if ((state.first.certCount || 0) < n) return { rows: null, done };
       rows = state.first.items.filter((it) => it[s.own] === n);

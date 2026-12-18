@@ -891,7 +891,9 @@
     if (fields.length) trackForm();
     // the sections with their own Add button (add-entry.js, injected beside this): a certifications section with no entry yet
     const addable = globalThis.JWAdd ? ['work', 'education', 'cert'].filter((k) => globalThis.JWAdd.find(k)) : [];
-    return { info: info(), fields, noAi, addable, next: nextButton(), frame: location.href, ...(await framesHere()) };
+    // the empty sections it adds nothing to (Languages): named in the panel as passed over
+    const passed = globalThis.JWAdd && globalThis.JWAdd.others ? globalThis.JWAdd.others() : [];
+    return { info: info(), fields, noAi, addable, passed, next: nextButton(), frame: location.href, ...(await framesHere()) };
   }
 
   /** The label of the page's own button that moves the form on, so the panel can name it. Read only, never pressed. */

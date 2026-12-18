@@ -94,6 +94,32 @@ def test_the_real_text_boxes_of_each_work_entry_take_its_role(page):
     assert got["places"] == ["Boulder, CO"] * 6
 
 
+def test_what_fill_passes_over_on_the_real_step_is_named_with_why(browser):
+    """The real step's empty Languages section is named as passed over, and a certification its list lacks keeps its
+    line (searches tried, the file left out with it): the panel said nothing of either, and the person found "No
+    Response" under certifications on the Review page. A list that names the certification by its abbreviation alone
+    is that certification; another certification is never taken for it (seen live: a model's pick of a security
+    management certification, the one entry a search for "Security" listed, went in for a security automation one)."""
+    pg = open_step(browser, HTML)
+    for name in ("add-entry.js", "panel-passed.js"):
+        pg.add_script_tag(content=(EXT / name).read_text(encoding="utf-8"))
+    got = pg.evaluate("""async () => {
+  const { passed, addable } = await JWPage.scan();
+  const want = 'Globex Cloud Associate (GCA)';
+  const lines = JWPassed.lines({ otherSections: passed,
+    leftOut: [{ id: 'gca', name: want, tried: ['Glo', want, 'GCA'], file: 'gca.pdf' }] });
+  // a model's pick from a certification list is taken only when it names that certification
+  const same = [JWCerts.sameCert(want, 'GCA - Globex Cloud Associate'),
+    JWCerts.sameCert('Globex Security Automation Engineer (GSAE)', 'Certified Information Security Manager (CISM) - Certified Information Security Manager')];
+  return { passed, addable, lines, same, abbr: JWWorkday.choose(['Globex', 'GCA'], want), other: JWWorkday.choose(['GCAX', 'Globex Cloud'], want) }; }""")
+    pg.close()
+    assert got["passed"] == ["Languages"] and "cert" not in got["passed"]
+    cert, languages = got["lines"]
+    assert cert["name"] == "Globex Cloud Associate (GCA)" and '"GCA"' in cert["why"] and "gca.pdf" in cert["why"] and cert["todo"]
+    assert languages["name"] == "Languages" and "no languages" in languages["why"] and languages["todo"]
+    assert got["abbr"] == 1 and got["other"] == -1 and got["same"] == [True, False]
+
+
 def test_the_real_question_dropdowns_are_named_by_their_legend_and_the_legal_ones_answered(browser):
     """tests/fixtures/live_application_questions.html, the same way: every yes/no dropdown's own name is only "Select One
     Required", its question a rich-text legend. All thirteen were read as "Select One" (seen live), so none was answered."""

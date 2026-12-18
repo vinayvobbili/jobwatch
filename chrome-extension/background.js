@@ -260,6 +260,31 @@ async function where(tabId) {
   return { url, ...info };
 }
 
+/** The certifications on file this tab's form lacks (grow-entries.js found them): { ids, notes: [{ id, name, error,
+ * tried }] }, empty for another address. */
+async function keptSkip(tabId, url) {
+  const kept = (await chrome.storage.session.get(`certSkip:${tabId}`))[`certSkip:${tabId}`];
+  return kept && kept.url === url ? { ids: kept.ids || [], notes: kept.notes || [] } : { ids: [], notes: [] };
+}
+
+/** Add `got`'s certifications the list lacks (ids, and each one's note) to this tab's kept ones. */
+async function keepSkip(tabId, url, got) {
+  if (!got.skip || !got.skip.length) return;
+  const kept = await keptSkip(tabId, url);
+  const notes = [...kept.notes, ...(got.notInList || []).filter((n) => !kept.notes.some((k) => k.id === n.id))];
+  await chrome.storage.session.set({ [`certSkip:${tabId}`]: { url, ids: [...new Set([...kept.ids, ...got.skip])], notes } });
+}
+
+/** The empty sections jobwatch added nothing to on this tab's form, these with the ones seen before (an earlier step's
+ * Languages stays named on the next step: the person dismisses it, a read of the page never does). */
+async function keepSections(tabId, url, now) {
+  const key = `passedSections:${tabId}`;
+  const kept = (await chrome.storage.session.get(key))[key];
+  const all = [...new Set([...(kept && kept.url === url ? kept.sections : []), ...now])];
+  if (all.length) await chrome.storage.session.set({ [key]: { url, sections: all } });
+  return all;
+}
+
 /**
  * Scan every frame, gather what jobwatch knows, and build the review rows. Fields another tool
  * (Simplify, Chrome autofill, a password manager) already filled come back as "filled" and start unticked.
@@ -269,16 +294,14 @@ async function analyze(tabId, skip) {
   const settings = await getSettings();
   // the certifications on file this form's list lacks (grow-entries.js found them): left out of every read of this form,
   // so entry n stays the certification Add Another filled it with
-  const skipKey = `certSkip:${tabId}`;
-  if (skip === undefined) {
-    const kept = (await chrome.storage.session.get(skipKey))[skipKey];
-    skip = kept && kept.url === url ? kept.ids : [];
-  }
+  const kept = await keptSkip(tabId, url);
+  if (skip === undefined) skip = kept.ids;
   if (!settings.token) throw new Expected('Pair the extension with jobwatch first: run "jobwatch", then paste its token into this extension\'s options.');
 
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => (globalThis.JWPage ? globalThis.JWPage.scan() : null) });
   const fields = [];
   const addable = {}; // section kind -> the frame whose Add button opens one
+  const passed = new Set(); // headings of the empty sections jobwatch adds nothing to (Languages)
   let info = { company: '', title: '' };
   const unseen = JW.unseenFrames(results.map((r) => ({ id: r.frameId, top: r.frameId === 0, key: r.result && r.result.key, frames: (r.result && r.result.frames) || [] })));
   const noAi = results.some((r) => r.result && r.result.noAi && !unseen.has(r.frameId));
@@ -287,6 +310,7 @@ async function analyze(tabId, skip) {
     if (!r.result || !r.result.fields.length || unseen.has(r.frameId)) continue; // a frame the person can't see
     next = next || r.result.next || '';
     for (const k of r.result.addable || []) if (!(k in addable)) addable[k] = r.frameId;
+    for (const s of r.result.passed || []) passed.add(s);
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
     info = { company: info.company || r.result.info.company, title: info.title || r.result.info.title };
   }
@@ -315,6 +339,10 @@ async function analyze(tabId, skip) {
     eduCount: (ctx.education || []).length, // the degrees on file: how many education entries (added only when there is more than one)
     certCount: certs.length, // the certifications on file: how many certification entries
     addable, addOff, certNeeds: docs.needs, // sections with an Add button; Settings' Add Another off; certificate files to give
+    // what Fill passed over on this form, kept whatever the page shows now: the certifications its list lacks (with
+    // why, and the certificate file that had nowhere to go), and the empty sections jobwatch adds nothing to
+    leftOut: kept.notes.map((n) => ({ ...n, file: ((ctx.certifications || []).find((c) => c.id === n.id) || {}).file_name || '' })),
+    otherSections: await keepSections(tabId, url, [...passed]),
     kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
 }
@@ -392,13 +420,12 @@ async function fill(tabId, items) {
   const { results } = now.length ? await fillNow(tabId, now) : { results: [] };
   if (!later.length) return { results };
   const url = await tabUrl(tabId);
-  const kept = (await chrome.storage.session.get(`certSkip:${tabId}`))[`certSkip:${tabId}`];
-  const before = kept && kept.url === url ? kept.ids : [];
+  const before = (await keptSkip(tabId, url)).ids;
   const got = await globalThis.JWGrow.certsFirst({
     read: (skip) => analyze(tabId, [...before, ...(skip || [])]),
-    fill: async (rows) => (await fillNow(tabId, rows.map(({ id, kind, value, source, certId, question }) => ({ id, kind, value, source, certId, question })))).results,
+    fill: async (rows) => (await fillNow(tabId, rows.map(({ id, kind, value, source, certId, key, question }) => ({ id, kind, value, source, certId, key, question })))).results,
   }, later);
-  if (got.skip.length) await chrome.storage.session.set({ [`certSkip:${tabId}`]: { url, ids: [...before, ...got.skip] } });
+  await keepSkip(tabId, url, got);
   return { results: [...results, ...got.results], notInList: got.notInList };
 }
 
@@ -451,8 +478,7 @@ async function fillFrames(tabId, byFrame) {
 async function growEntries(tabId) {
   if ((await chrome.storage.local.get('addEntries')).addEntries === false) return { added: [], stopped: '', off: true };
   const url = await tabUrl(tabId);
-  const kept = (await chrome.storage.session.get(`certSkip:${tabId}`))[`certSkip:${tabId}`];
-  const before = kept && kept.url === url ? kept.ids : [];
+  const before = (await keptSkip(tabId, url)).ids;
   const got = await globalThis.JWGrow.grow({
     read: (skip) => analyze(tabId, [...before, ...(skip || [])]),
     press: async (frameId, kind) => {
@@ -461,9 +487,9 @@ async function growEntries(tabId) {
       const [r] = await chrome.scripting.executeScript({ target, func: (k) => globalThis.JWAdd.press(k), args: [kind] });
       return (r && r.result) || { ok: false, error: 'The page did not answer.' };
     },
-    fill: async (items) => (await fillNow(tabId, items.map(({ id, kind, value, source, certId, question }) => ({ id, kind, value, source, certId, question })))).results,
+    fill: async (items) => (await fillNow(tabId, items.map(({ id, kind, value, source, certId, key, question }) => ({ id, kind, value, source, certId, key, question })))).results,
   });
-  if (got.skip && got.skip.length) await chrome.storage.session.set({ [`certSkip:${tabId}`]: { url, ids: [...before, ...got.skip] } });
+  await keepSkip(tabId, url, got);
   return got;
 }
 

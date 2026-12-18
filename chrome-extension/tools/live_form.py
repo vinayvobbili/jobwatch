@@ -33,10 +33,10 @@ import sys
 import time
 from pathlib import Path
 
+import live_presses
 import live_probe
 import live_report
 import live_session
-import live_trash
 import real_chrome
 
 SIGN_IN_WAIT_S = 45 * 60
@@ -120,11 +120,13 @@ def cmd_status(args) -> int:
 
 
 def form_page(context):
-    """The tab with the application (the newest that isn't the extension's own or a blank one)."""
+    """The tab with the application: the newest whose address is an application's (/apply), else the newest that isn't
+    the extension's own or a blank one (a job page the person opened in the window later is not the form)."""
     pages = [p for p in context.pages if p.url.startswith("http")]
     if not pages:
         raise SystemExit("no form tab is open in the live window")
-    return pages[-1]
+    applying = [p for p in pages if "/apply" in p.url]
+    return (applying or pages)[-1]
 
 
 def pair(worker, s: live_session.Session) -> None:
@@ -484,7 +486,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--use", action="append", help="fill: press Use on the row of this question first (repeatable)")
         p.add_argument("--suggest", action="store_true", help="fill: press the card's Just this form, wait for drafts")
         p.set_defaults(func=func)
-    live_trash.register(sub)
+    live_presses.register(sub)
     sub.add_parser("enter", help="after a sign-in in the open window: into the application's steps").set_defaults(
         func=cmd_enter)
     sub.add_parser("next", help="the page's Save and Continue, never Submit").set_defaults(func=cmd_next)

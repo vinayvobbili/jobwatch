@@ -33,6 +33,12 @@ export async function pickListed(items, results, settings, refill) {
   (got.picks || []).forEach((p, i) => {
     const r = open[i];
     if (!r || !(p.index >= 0) || r.choices[p.index] !== p.option) return;
+    // a certification is never swapped for another one: the pick must name it (its abbreviation or its own words)
+    const it = byId.get(r.id);
+    if (it.certId && it.key === 'cert.name' && globalThis.JWCerts && !globalThis.JWCerts.sameCert(it.value, p.option)) {
+      r.error = `${r.error} (${p.by || 'the model'} offered "${p.option}", a different certification: not taken)`;
+      return;
+    }
     again.push({ id: r.id, kind: byId.get(r.id).kind, value: p.option, exact: true, by: p.by || 'the model' });
   });
   if (!again.length) return results;
