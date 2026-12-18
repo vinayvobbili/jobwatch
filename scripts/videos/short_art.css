@@ -105,3 +105,5 @@ h1 { margin: 0; left: 40px; top: 190px; width: 1000px; font-size: 70px; line-hei
                    font-size: 38px; animation: rise .6s cubic-bezier(.2, .8, .2, 1) both; }
 .end .chips span:nth-child(1) { animation-delay: .9s; } .end .chips span:nth-child(2) { animation-delay: 1.15s; }
 .end .chips span:nth-child(3) { animation-delay: 1.4s; }
+.end .link { margin-top: 40px; padding: 18px 34px; border-radius: 24px; background: #fff; color: #2b1f6b; font-size: 44px;
+             font-weight: 800; box-shadow: 0 0 60px rgb(176 92 246 / .6); animation: rise .7s 1.1s cubic-bezier(.2, .8, .2, 1) both; }

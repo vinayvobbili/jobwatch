@@ -140,11 +140,12 @@ def overlay(beats: list[Beat], total: float, burn_captions: bool = False) -> str
     return chrome("".join(parts), "fg")
 
 
-def end_card(headline: str, chips: tuple, cues: list) -> str:
-    """The closing card: Pip waving, the name, what it is, and what it costs."""
+def end_card(headline: str, chips: tuple, cues: list, link: str = "") -> str:
+    """The closing card: Pip waving, the name, what it is, what it costs and (`link`) where to get it."""
+    where = f'<div class="link">{html.escape(link)}</div>' if link else ""
     body = (f'<div class="end"><div class="pipbig" data-pose="waving" data-size="520"></div>'
             f'<div class="name"><img src="{ICON}" alt="">{store_assets.wordmark()}</div><h2>{headline}</h2>'
-            f'<div class="chips">{"".join(f"<span>{html.escape(c)}</span>" for c in chips)}</div></div>'
+            f'<div class="chips">{"".join(f"<span>{html.escape(c)}</span>" for c in chips)}</div>{where}</div>'
             f'{captions(cues, 0)}')
     return chrome(f'<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>{body}', "bg")
 

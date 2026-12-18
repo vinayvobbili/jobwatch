@@ -50,7 +50,8 @@ class Spec:
     end_chips: tuple = ("Free", "Open source", "On your computer")
     poster: tuple = ("", 3.0)  # beat key, seconds into it (negative: before its end)
     address: str = ""  # the card's address bar for beats whose page is not the side panel
-    burn_captions: bool = False
+    burn_captions: bool = False  # True: this Short always has them; --burn-captions turns them on for any other
+    end_link: str = ""  # where to get it, on the end card
 
 
 def frames_of(seconds: float) -> float:
@@ -129,7 +130,8 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
                                   lead_in=0, loudness=-16, close_on_title=False)
             for beat, clip in zip(beats, files, strict=True):
                 reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
-            reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else []),
+            reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else [],
+                                           spec.end_link),
                               narration["end"], seconds=end_seconds, tail_pad=0.6 if narration["end"] else 0.0,
                               min_duration=end_seconds)
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -157,7 +159,7 @@ def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | Non
     ap.add_argument("--reuse-recording", action="store_true", help="cut the recording already in --work")
     ap.add_argument("--burn-captions", action="store_true", help="draw the captions into the picture (default: off)")
     args = ap.parse_args(argv)
-    spec.burn_captions = args.burn_captions
+    spec.burn_captions = spec.burn_captions or args.burn_captions
     work, out = args.work.expanduser().resolve(), args.out.expanduser().resolve()
     if args.command == "dry":
         seconds = {k: max(v, 3.0) for k, v in spec.seconds.items()}

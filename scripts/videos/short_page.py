@@ -16,7 +16,9 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -84,21 +86,33 @@ def crop(src: Path, out: Path, start: float) -> None:
                     "-movflags", "+faststart", str(out)], check=True, timeout=600)
 
 
+def _clock(when: datetime | None):
+    """Python's clock (the seed's and the server's) running on from `when`; left alone without one."""
+    if when is None:
+        return nullcontext()
+    import time_machine
+
+    return time_machine.travel(when, tick=True)
+
+
 def record_page(work: Path, seconds: dict, story: Callable, *, kind: str, start: str, prepare: Callable | None = None,
-                dry: bool = False) -> dict:
+                dry: bool = False, as_of: str = "") -> dict:
     """Seed the demo (`kind`: "plain", "more" or "apply", as common.demo_running), open `start` (a tab) and run the
     story on it; returns what marks.json holds. `prepare(page)` runs off camera once the page has loaded.
-    dry: stills."""
+    as_of (YYYY-MM-DD): the demo and the page take that morning as now. dry: stills."""
     work.mkdir(parents=True, exist_ok=True)
     raw = work / "raw"
     shutil.rmtree(raw, ignore_errors=True)
     raw.mkdir()
     size = {"width": layout.PAGE_PX[0], "height": layout.PAGE_PX[1]}
-    with demo_running(more=kind == "more", applying=kind == "apply") as demo:
+    when = datetime.fromisoformat(f"{as_of}T09:00:00").astimezone() if as_of else None
+    with _clock(when), demo_running(more=kind == "more", applying=kind == "apply") as demo:
         options = {"viewport": size, "color_scheme": "light"}
         if not dry:
             options.update(record_video_dir=str(raw), record_video_size=size)
         context = demo.browser.new_context(**options)
+        if when:
+            context.clock.install(time=when)
         page = context.new_page()
         page.add_init_script(HIDE_TAGS)  # the model tags and the temp folder's path stay off camera
         page.add_init_script(ZOOM_SCRIPT)
