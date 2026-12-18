@@ -27,8 +27,9 @@ def day(n: int) -> str:
 
 
 def short(iso: str) -> str:
+    """A day as the page words it: with its year once that isn't this year's (late December names January days)."""
     d = date.fromisoformat(iso)
-    return f"{d:%b} {d.day}"
+    return f"{d:%b} {d.day}" + (f", {d.year}" if d.year != date.today().year else "")
 
 
 @pytest.fixture

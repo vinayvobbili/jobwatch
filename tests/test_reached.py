@@ -15,8 +15,9 @@ def ago(days: int) -> str:
 
 
 def md(days: int) -> str:
+    """A day `days` ago as reached.day_text words it: with its year once that was last year (early January)."""
     d = date.today() - timedelta(days=days)
-    return f"{d.month}/{d.day}"
+    return f"{d.month}/{d.day}" + (f"/{d:%y}" if d.year != date.today().year else "")
 
 
 @pytest.fixture
