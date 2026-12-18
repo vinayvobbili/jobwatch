@@ -96,6 +96,7 @@ from . import (
     knockout,
     lca,
     learn,
+    learnedanswers,
     levels,
     llmorder,
     localmodel,
@@ -129,6 +130,7 @@ from . import (
     resumescore,
     returnprograms,
     returnship,
+    reuse,
     rolekinds,
     roundsheets,
     ruletry,
@@ -1639,6 +1641,19 @@ class App:
         def run(cfg, store):
             try:
                 return typed.keep_typed(store, body)
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
+    def ext_learned(self, url: str, key: str) -> dict:
+        """What was learned from the person on this application, for the panel to list (see learnedanswers.py)."""
+        return self._with_store(lambda cfg, store: learnedanswers.listing(store, url, key))
+
+    def ext_learned_act(self, body) -> dict:
+        """Edit, "Don't reuse" or Undo on one learned answer; the record of what was sent stays as it was."""
+        def run(cfg, store):
+            try:
+                return learnedanswers.act(store, body)
             except ValueError as e:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
@@ -4138,10 +4153,12 @@ class App:
                     return {"title": "Your resume", "parts": [[path.name, autofill.resume_text(path)]]}
             if kind == "answer" and ident:
                 job, _ = store.find(ident)
-                for a in Package(store.packages, job.key).data()["answers"]:
-                    if " ".join(a["question"].split()) == at:
+                pkg, rules = Package(store.packages, job.key), reuse.Rules(store.path.parent)
+                for a in reuse.current(pkg.data()["answers"], reuse.log(pkg.dir)):
+                    said = rules.offered(a["question"], a["answer"])[0]  # what the draft was given
+                    if said is not None and " ".join(a["question"].split()) == at:
                         return {"title": f"Your earlier answer to {job.display_company}",
-                                "parts": [[a["question"], a["answer"]]]}
+                                "parts": [[a["question"], said]]}
             raise ApiError("That source is no longer there.", HTTPStatus.NOT_FOUND)
         return self._with_store(run)
 
@@ -4923,6 +4940,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                                                                      (query.get("general") or [""])[0] == "1"))
                 elif method == "GET" and url.path == "/ext/cert":
                     return self._send(HTTPStatus.OK, *app.ext_cert((query.get("id") or [""])[0]))
+                elif method == "GET" and url.path == "/ext/learned":
+                    data = app.ext_learned(page, (query.get("key") or [""])[0])
                 elif method == "GET" and url.path == "/ext/import-status":
                     data = app.ext_import_status((query.get("run") or [""])[0])
                 elif method == "GET" and url.path == "/ext/read-queue":
@@ -4931,7 +4950,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
                                                        "/ext/resume-score", "/ext/cover-pdf", "/ext/learn",
-                                                       "/ext/interviewer-profile", "/ext/pick"):
+                                                       "/ext/interviewer-profile", "/ext/pick", "/ext/learned"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -4944,7 +4963,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/add-applications": app.ext_add_applications,
                             "/ext/resume-score": app.ext_resume_score,
                             "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn,
-                            "/ext/pick": app.ext_pick,
+                            "/ext/pick": app.ext_pick, "/ext/learned": app.ext_learned_act,
                             "/ext/interviewer-profile": lambda b: interviewerweb.ext_profile(app, b)}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)

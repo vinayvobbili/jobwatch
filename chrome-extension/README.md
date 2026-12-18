@@ -17,6 +17,9 @@ The extension does what those tools don't, because it works with your jobwatch:
   account and card numbers, dates of birth, the voluntary self-identification questions, a cover letter, a file or
   a lone tick box. It goes only to your own jobwatch, to no model, and Settings > **Remember what I type by hand**
   (on by default) turns it off. A job jobwatch doesn't track yet keeps nothing until Submit.
+- **You can review what it learned.** The panel's **Learned from you** section lists each question, the answer kept and
+  what it replaced. **Edit** changes what later forms are offered and **Don't reuse** (with Undo) offers it no more.
+  Neither changes the record of what you sent with that application.
 - **It drafts the new ones.** A question nothing matches gets a **Draft with jobwatch** button. The draft comes from
   your resume, your stories, the posting and a few of your earlier answers to related questions (never pay, work
   authorization, self-identification, consent or background ones; another company's name never carries over). It goes

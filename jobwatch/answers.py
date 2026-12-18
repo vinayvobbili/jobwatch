@@ -1,9 +1,11 @@
 """Answers given on earlier applications' forms, found again: what you wrote for "reason for leaving", "notice
 period" or "salary" before. They're kept in each application's package (see package.py); this reads them across
-all of them, newest application first."""
+all of them, newest application first. It is what later forms are offered, so the person's "Don't reuse" and Edit
+apply here (reuse.py); the package keeps what was sent."""
 
 from __future__ import annotations
 
+from . import reuse
 from .localday import local_day
 from .package import MANIFEST, Package
 from .store import Store
@@ -29,23 +31,33 @@ def find(store: Store, query: str = "", full: bool = False) -> list[dict]:
     many applications had it). A password or private number an earlier version saved shows as secretfields.MASK."""
     words = query.lower().split()
     rows = [(job, rec) for job, rec in store.iter_jobs(include_closed=True)
-            if (Package(store.packages, job.key).dir / MANIFEST).is_file()]
+            if any((Package(store.packages, job.key).dir / name).is_file() for name in (MANIFEST, reuse.LOG))]
     rows.sort(key=lambda r: (_when(r[1]), r[1].get("first_seen") or ""), reverse=True)
-    found, seen = [], {}
+    rules, hits = reuse.Rules(store.path.parent), []
     for job, rec in rows:
-        for a in Package(store.packages, job.key).data()["answers"]:
+        pkg = Package(store.packages, job.key)
+        for a in reuse.current(pkg.data()["answers"], reuse.log(pkg.dir)):
             q = " ".join(a["question"].lower().split())
             if not all(w in q for w in words):
                 continue
-            hit = {"key": job.key, "company": job.display_company, "title": job.title, "applied": _when(rec) or None,
-                   "question": a["question"], "answer": a["answer"]}
-            if words:
-                found.append(hit)
-            elif q in seen:
-                seen[q]["asked"] += 1
-            else:
-                seen[q] = {**hit, "answer": a["answer"] if full else _preview(a["answer"]), "asked": 1}
-                found.append(seen[q])
+            answer, edited = rules.offered(a["question"], a["answer"])
+            if answer is None:
+                continue
+            hits.append((max(edited, a["at"]) or _when(rec),
+                         {"key": job.key, "company": job.display_company, "title": job.title,
+                          "applied": _when(rec) or None, "question": a["question"], "answer": answer}))
+    # newest first: by the day applied, but one typed or edited by hand since counts from then
+    hits.sort(key=lambda h: h[0], reverse=True)
+    found, seen = [], {}
+    for _, hit in hits:
+        q = " ".join(hit["question"].lower().split())
+        if words:
+            found.append(hit)
+        elif q in seen:
+            seen[q]["asked"] += 1
+        else:
+            seen[q] = {**hit, "answer": hit["answer"] if full else _preview(hit["answer"]), "asked": 1}
+            found.append(seen[q])
     return found
 
 

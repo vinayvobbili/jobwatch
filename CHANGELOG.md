@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **you can review what the extension learned from you.** The side panel's "Learned from you" section lists each
+  question you answered by hand, the answer kept, and what it replaced. Edit changes what later forms are offered and
+  "Don't reuse" (with Undo) offers it no more; neither changes the record of what you sent with the application.
+- Fixed: clearing or retyping a box on a later page of an application already sent no longer changes the record of
+  what was sent.
 - Fixed: **the top of a tailored resume is no longer busy.** The model was asked for a headline with three to five focus
   areas and a summary of 4 to 7 sentences. It is now asked for one line (the title and two focus areas) and about four
   lines. resume-kit (the newer one) holds it to that, and also picks only the skill lines the posting calls for, with the

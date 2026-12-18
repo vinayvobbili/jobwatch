@@ -125,7 +125,10 @@ after your last change, to your own jobwatch, which keeps it with that applicati
 be offered from it. It is not a record of keystrokes: only the box's value after you finish with it, and never a
 password, a private number, a date of birth, a voluntary self-identification question, a file, a cover letter or a tick
 box. It goes nowhere else and to no model. **Remember what I type by hand** in the extension's Settings (on by default)
-turns it off; then only the form as it stands when you press Submit is kept.
+turns it off; then only the form as it stands when you press Submit is kept. With the answer goes what the box held
+just before you first touched it (a suggestion, say), so the side panel's **Learned from you** list can show what you
+changed. That list is read from your own jobwatch; **Edit** and **Don't reuse** there change what later forms are
+offered, not the record of what you sent.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or
 `localhost`). The extension sends it the page's address, the text of a question you ask it to draft together with your

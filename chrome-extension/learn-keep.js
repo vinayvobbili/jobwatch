@@ -19,8 +19,31 @@ export async function keepTyped(msg, sender) {
   const url = (sender.tab && sender.tab.url) || sender.url || '';
   if (!pairs.length || !url || !(await learningOn()) || !(await getSettings()).token) return { saved: false };
   try {
-    return await api('/ext/learn', { method: 'POST', body: { url, answers: pairs } });
+    const got = await api('/ext/learn', { method: 'POST', body: { url, answers: pairs } });
+    if (got.saved) await noteLearned(sender.tab && sender.tab.id, got.key);
+    return got;
   } catch {
     return { saved: false };
   }
+}
+
+// --- the panel's "Learned from you" list (panel-learned.js) ------------------------------------------------------
+
+/** Where this tab's job is noted: its panel reads the list again when this changes, and a thank-you page's address,
+ * which is no job's, still finds it. */
+export const learnedKey = (tabId) => `learned:${tabId}`;
+
+export async function noteLearned(tabId, key) {
+  if (tabId && key) await chrome.storage.session?.set({ [learnedKey(tabId)]: { key, at: Date.now() } });
+}
+
+export async function learnedList(tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  const noted = (await chrome.storage.session.get(learnedKey(tabId)))[learnedKey(tabId)];
+  return api(`/ext/learned?${new URLSearchParams({ url: (tab && tab.url) || '', key: (noted && noted.key) || '' })}`);
+}
+
+/** Edit, "Don't reuse" or Undo on one row: {key, question, action, answer}. Answers with the list afterwards. */
+export function learnedAct({ key, question, action, answer }) {
+  return api('/ext/learned', { method: 'POST', body: { key, question, action, answer } });
 }

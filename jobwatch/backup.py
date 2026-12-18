@@ -27,6 +27,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from . import reuse
 from .config import Config
 from .service import ServiceError, _domain, _launchctl, _mac
 
@@ -77,7 +78,7 @@ def parts(cfg: Config, also: Sequence[Path] = ()) -> list[tuple[Path, str]]:
     else can't be fetched again, such as files a private repo ignores; a path that's missing is refused, in backup."""
     home = cfg.state.parent
     found = [(home / "packages", "packages"), (home / "covers", "covers"), (home / "resume", "resume"),
-             (cfg.path, f"config/{cfg.path.name}")]
+             (home / reuse.RULES, reuse.RULES), (cfg.path, f"config/{cfg.path.name}")]
     if cfg.connections:
         found.append((cfg.connections, f"config/{cfg.connections.name}"))
     return [(p, name) for p, name in found if p.exists()] + [(p, f"also/{p.name}") for p in also]

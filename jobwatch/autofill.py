@@ -35,6 +35,7 @@ from . import (
     newerbuild,
     paysuggest,
     promptbook,
+    reuse,
     secretfields,
     sent,
     sources,
@@ -706,6 +707,7 @@ def _keep(pkg, answers: list[dict], sent: bool):
     if sent:
         now = {_asked(a) for a in answers}
         answers = [a for a in pkg.data()["answers"] if _asked(a) not in now] + answers
+        reuse.superseded(pkg.dir, list(now))
     pkg.write(answers=answers)
 
 

@@ -1,0 +1,60 @@
+/* Copied from chrome-extension/panel-learned.css by scripts/try_demo.py build: don't edit here. */
+/* "Learned from you" (panel-learned.js): the hand-typed answers of this application, to review */
+#learned {
+  flex: none; margin: 10px 14px 0; border-radius: 14px; overflow: hidden; animation: rise .3s both;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-left: 4px solid var(--accent-2);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 13%, var(--panel-solid)), var(--panel-solid) 70%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -18px var(--accent);
+}
+#learned summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 14.5px; font-weight: 750; cursor: pointer; list-style: none; }
+#learned summary::-webkit-details-marker { display: none; }
+#learned summary::after { content: "\25B8"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+#learned details[open] summary::after { transform: rotate(90deg); }
+#learned summary:hover { background: var(--soft); }
+#learned .lr-ico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: #fff; background: var(--grad); }
+#learned .lr-sub { padding: 0 12px 6px; font-size: 12.5px; color: var(--muted); }
+#learned ul {
+  list-style: none; margin: 0; padding: 0 10px 10px; display: grid; gap: 8px; max-height: 30vh; overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#learned ul::-webkit-scrollbar { width: 14px; }
+#learned ul::-webkit-scrollbar-track { background: var(--soft); border-radius: 99px; }
+#learned ul::-webkit-scrollbar-thumb {
+  border-radius: 99px; border: 3px solid transparent; background-clip: padding-box;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.35), transparent 40%), linear-gradient(180deg, var(--accent), var(--accent-2));
+}
+#learned ul::-webkit-scrollbar-thumb:hover { filter: brightness(1.12); }
+.lr-row {
+  padding: 9px 11px; border-radius: 11px; background: var(--panel-solid); border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+}
+.lr-row.off { border-left-color: var(--bad); }
+.lr-q { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.lr-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.lr-tag { padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 800; background: var(--chip); color: var(--muted); }
+.lr-tag.new { color: #fff; background: var(--grad); }
+.lr-tag.changed { color: var(--warn); background: color-mix(in srgb, var(--warn) 17%, transparent); }
+.lr-tag.edited { color: var(--good); background: color-mix(in srgb, var(--good) 17%, transparent); }
+.lr-tag.never { color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.lr-answer {
+  margin-top: 6px; padding: 5px 9px; border-radius: 8px; background: var(--soft); font-size: 14px; white-space: pre-wrap;
+  overflow-wrap: anywhere; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.lr-answer.all { -webkit-line-clamp: unset; }
+.lr-row.off .lr-answer { opacity: .55; text-decoration: line-through; }
+.lr-was { margin-top: 4px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+.lr-error { margin-top: 5px; font-size: 13px; color: var(--bad); }
+.lr-input {
+  width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+  color: var(--text); font: inherit; resize: vertical;
+}
+.lr-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.lr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.lr-btn {
+  padding: 3px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: border-color .15s, transform .15s;
+}
+.lr-btn:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.lr-btn:disabled { opacity: .5; cursor: default; }
+.lr-btn.lr-save { border: 0; color: #fff; background: var(--grad); font-weight: 700; }
+.lr-btn.lr-forget:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }

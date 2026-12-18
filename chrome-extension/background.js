@@ -12,7 +12,7 @@ import './auto-read.js';
 import './grow-entries.js';
 import './certs.js';
 import * as autoReader from './auto-reader.js';
-import { keepTyped } from './learn-keep.js';
+import { keepTyped, learnedAct, learnedKey, learnedList, noteLearned } from './learn-keep.js';
 import { readProfile } from './profile-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
 import { pickChoices, pickListed } from './pick.js';
@@ -92,7 +92,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId), recordedKey(tabId)]);
+  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId), recordedKey(tabId), learnedKey(tabId)]);
   readTabEnded(tabId, 'The posting tab was closed before it was read.');
   autoReader.onTabRemoved(tabId);
   const id = panelWindows.get(tabId);
@@ -181,6 +181,8 @@ async function handle(msg, tabId, sender) {
     case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
     case 'typed': return sender.tab ? keepTyped(msg, sender) : {}; // from a form's page (learn.js), nowhere else
+    case 'learned': return learnedList(tabId);
+    case 'learnedAct': return learnedAct(msg);
     case 'looksSubmitted':
     case 'markSubmitted': return record(tabId); // the panel's "Mark as applied" (panel-unsure.js)
     case 'formChanged': // for the side panel, which hears these straight from the content script
@@ -1257,6 +1259,7 @@ async function recordNow(tabId) {
     const lines = JW.recordedLines(r, pending.missing);
     if (r.added) lines[0] = 'Recorded in jobwatch (added as a new job).';
     await chrome.storage.session.set({ [recordedKey(tabId)]: lines }); // for a panel opened only now
+    await noteLearned(tabId, r.key); // its "Learned from you" list, now that it was sent
     await toast(tabId, lines[0], true, lines);
   } catch (e) {
     await toast(tabId, `Couldn't record this in jobwatch: ${e.message}`, false);

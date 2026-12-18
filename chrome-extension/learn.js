@@ -3,7 +3,8 @@
  * HAND, by their own typing or choosing in a field, as they do it (a `change` after the person's own key or press on
  * that control: the extension's own fills and a page's scripts never are one), and sends just those answers, a moment after the last one, for
  * jobwatch to keep with the application (POST /ext/learn), so the next application's same question is offered from
- * them. It reads nothing else, fills nothing and presses nothing.
+ * them. With each goes what that field held just before the person first touched it (a suggestion, say), so the
+ * panel can show what they changed. It reads nothing else, fills nothing and presses nothing.
  *
  * Never a password, passcode or one-time code, security answer, social security, national ID, passport, driver's
  * license, bank account or card number, or a date of birth (page.js leaves those out of every scan, and each
@@ -29,7 +30,7 @@
    * The answers to send, [{question, answer}], for the fields (page.js gather) holding a control of `controls`. A field
    * the person emptied gives an empty answer: jobwatch takes that question out of what it kept.
    */
-  function typedPairs(fields, controls) {
+  function typedPairs(fields, controls, held) {
     const pairs = [];
     for (const f of fields) {
       if (!f.els || !f.els.some((n) => controls.has(n))) continue;
@@ -37,7 +38,9 @@
       // a lone tick box is a consent or an acknowledgement: kept at Submit with the form, never learned
       if (!question || f.kind === 'file' || f.kind === 'checkbox' || JW.isVoluntary(f) || JW.sentKind(f)) continue;
       if (JW.isSecretField({ question, type: f.type, autocomplete: f.autocomplete, hint: f.hint })) continue;
-      pairs.push({ question: page.nameOf(f, question), answer: String(f.current || '').trim() });
+      const answer = String(f.current || '').trim();
+      const was = f.els.map((n) => held && held.get(n)).find(Boolean);
+      pairs.push({ question: page.nameOf(f, question), answer, ...(was && was !== answer ? { was } : {}) });
     }
     return pairs;
   }
@@ -48,13 +51,30 @@
   const HUMAN_MS = 10 * 60 * 1000;
   const touched = new Map(); // control -> when the person last pressed it or typed in it
   const TOUCHES = ['pointerdown', 'keydown'];
+  const held = new Map(); // control -> what its field held when the person first pressed it or typed in it
+
+  /** What a field holds now, read from the control (and its group): text, the chosen option, the ticked choices. A
+   * password, a file and a custom dropdown's search box give nothing. */
+  function holdsNow(control, group) {
+    if (control.type === 'password' || control.type === 'file' || (control.getAttribute && control.getAttribute('role') === 'combobox')) return '';
+    const text = (n) => String((n && n.textContent) || '').replace(/\s+/g, ' ').trim();
+    if (control.type === 'radio' || control.type === 'checkbox') return group.filter((n) => n.checked).map((n) => text(n.labels && n.labels[0])).filter(Boolean).join(', ');
+    if (control.tagName === 'SELECT') return control.value ? text(control.selectedOptions && control.selectedOptions[0]) : '';
+    return String(control.value || '').trim();
+  }
 
   function onTouch(e) {
     if (!e.isTrusted || !e.target || !e.target.closest) return;
     const label = e.target.closest('label');
     const control = e.target.closest('input, textarea, select') || (label && label.control);
     if (!control) return;
-    const group = control.type === 'radio' && control.name ? [...document.querySelectorAll('input[type="radio"]')].filter((n) => n.name === control.name) : [control];
+    const choice = control.type === 'radio' || control.type === 'checkbox';
+    const named = choice && control.name ? [...document.querySelectorAll(`input[type="${control.type}"]`)].filter((n) => n.name === control.name) : [control];
+    const group = control.type === 'radio' ? named : [control];
+    if (!group.some((n) => held.has(n))) {
+      const was = holdsNow(control, named);
+      for (const n of named) held.set(n, was);
+    }
     for (const n of group) touched.set(n, Date.now());
   }
 
@@ -74,7 +94,7 @@
     if (!page.alive()) return stop();
     const controls = new Set(edited);
     edited.clear();
-    const pairs = typedPairs(page.gather({ sent: true }), controls);
+    const pairs = typedPairs(page.gather({ sent: true }), controls, held);
     if (!pairs.length) return;
     try {
       const sent = runtime.sendMessage({ type: 'typed', pairs });
@@ -95,6 +115,7 @@
     timer = 0;
     edited.clear();
     touched.clear();
+    held.clear();
     for (const type of TOUCHES) document.removeEventListener(type, onTouch, true);
     document.removeEventListener('change', onChange, true);
   }

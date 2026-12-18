@@ -347,14 +347,39 @@ fields, so unlike `/ext/answers` the answers are **merged** into the job's packa
 is touched.
 
 ```json
-{"url": "<the page's address>", "answers": [{"question": "Notice period?", "answer": "Two weeks."}]}
+{"url": "<the page's address>", "answers": [{"question": "Notice period?", "answer": "Two weeks.", "was": "One month"}]}
 ```
 
+`was` (optional) is what the field held before the person first touched it, a suggestion say.
+
 → `{"saved": true, "key": "ashby:initech/4f1c…", "count": 1}`. An empty `answer` (a box the person cleared) takes that
-question out of the package. The job's status is not changed. A page jobwatch doesn't know gets `{"saved": false,
-"why": "…"}` (the whole form is kept at Submit). A password, passcode, social security, national ID, passport,
-driver's license, bank account or card number, security answer or date of birth is never kept
-(`secretfields.py`). The values are never sent to a model.
+question out of the package. Once the application was sent, the package's record is left alone: what is typed
+afterwards is only logged (`learned.json`) and offered from there. The job's status is not changed. A page jobwatch
+doesn't know gets `{"saved": false, "why": "…"}` (the whole form is kept at Submit). A password, passcode, social
+security, national ID, passport, driver's license, bank account or card number, security answer, date of birth or
+self-identification answer is never kept (`secretfields.py`, `learnedanswers.py`). The values are never sent to a
+model by this call.
+
+### `GET /ext/learned?url=<the page's address>&key=<a job's key>`
+
+What the panel's **Learned from you** lists: the job the page is for, else the job `key` (a thank-you page's address is
+no job's).
+
+```json
+{"job": {"key": "…", "title": "…", "company": "…"}, "sent": true,
+ "items": [{"question": "Notice period?", "answer": "Six weeks", "status": "changed", "off": false, "edited": true,
+            "before": {"answer": "One month", "from": "field"}, "sent": "Two weeks"}]}
+```
+
+`answer` is what later forms are offered; `status` is `new`, `changed` or `same`; `before.from` is `field` (what the box
+held) or `earlier` (an earlier answer, with `company` when it was another application's); `off` is "Don't reuse";
+`sent`, only when it differs, is what went with the application.
+
+### `POST /ext/learned`
+
+`{"key": "…", "question": "…", "action": "edit" | "forget" | "undo", "answer": "…"}` (`answer` for `edit`). Changes
+what later forms are offered (`answer-rules.json`, for every application that has that answer) and never the record of
+what was sent. → the listing above.
 
 ### `POST /ext/interviewer-profile`
 
