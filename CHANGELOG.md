@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **a degree you hold now counts in the fit number, not only in the gaps.** A requirement your degrees meet was
+  read as met while the number stayed as scored, so the job could stay under your cut. The number is now worked out
+  again from the verdicts, with no model call. Lines that offer a substitute ("relevant experience may be considered
+  in lieu", "or 8+ years ...") and "CS" as a subject are now recognised. `jobwatch scores --degrees` shows what
+  changes.
 - New: **`jobwatch vc-gap`** finds what VC portfolio boards don't show. A fund's board is read only for its newest
   roles, so a company whose recent ones all miss your filters is never suggested. This takes the companies seen only
   there, keeps the AI and security ones (a model judges, from company names and public job text), reads each one's own

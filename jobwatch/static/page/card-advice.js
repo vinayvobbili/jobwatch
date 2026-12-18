@@ -323,7 +323,7 @@ function whyScore(fit) {
     h("p", { class: "muted small", "data-context-read": "1" }, `How this was scored: ${fit.scored_by ? scorerLabel(fit.scored_by) + " read " : "the scorer read "}` +
       `${contextRead(fit)}.`),
     fit.reconciled ? h("p", { class: "muted small", "data-reconciled-note": "1" },
-      "Reconciled with your profile (the score itself was not made again): " + fit.reconciled.join("; ") + ".") : null,
+      "Reconciled with your profile: " + fit.reconciled.join("; ") + ".") : null,
     fit.soft_traits ? h("p", { class: "muted small", "data-soft-traits-note": "1" },
       "Left out as personality traits a resume can't show (the score itself was not made again, so it still holds them): " +
       fit.soft_traits.join("; ") + ".") : null,

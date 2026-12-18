@@ -30,10 +30,9 @@ from . import (
     levels,
     linkedin,
     quiet,
-    quotedrop,
     scorecontext,
+    scoreread,
     searchwords,
-    softtraits,
     sources,
     suggest,
     textfetch,
@@ -41,7 +40,6 @@ from . import (
 from .ai import INSTALL_SCORE
 from .config import AGE_DECAY, UNKNOWN_SOURCE, AgeDecay, Board, Config, fallback_entry
 from .contacts import Contacts, company_key
-from .degrees import reconcile
 from .filters import (
     KINDS,
     Filters,
@@ -2131,7 +2129,7 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
             if fit.get("fallback") and not _only_limit(fit["fallback"]):
                 store.save_score_failure(e.job.key, rid, cfg.score_model, fit["fallback"])
             # as a read of the stored score gives it
-            e.fit = brief(reconcile(softtraits.reconcile(quotedrop.reconcile(fit)), cfg.education))
+            e.fit = brief(scoreread.as_read(fit, cfg.education))
         elif e.job.key in errors and not _only_limit(errors[e.job.key]):
             store.save_score_failure(e.job.key, rid, cfg.score_model, errors[e.job.key])
     gapjudge.after_scoring(cfg, store, [e.job.key for e in entries if e.job.key in results], rid, progress)

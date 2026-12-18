@@ -56,6 +56,7 @@ from . import (
     cover,
     credit,
     cues,
+    degreeaudit,
     directory,
     discover,
     doctor,
@@ -103,7 +104,6 @@ from . import (
     prune,
     questions,
     quiet,
-    quotedrop,
     ratings,
     reached,
     recompute,
@@ -126,6 +126,7 @@ from . import (
     scan,
     scorecontext,
     scoredrift,
+    scoreread,
     scorestate,
     scorestats,
     searchwords,
@@ -152,7 +153,6 @@ from . import (
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH, clean_link, link_keys, link_of, parse_link
-from .degrees import reconcile
 from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day, local_when
@@ -1474,6 +1474,10 @@ def cmd_scores(args, cfg, store):
         return _recompute(args, cfg, store)
     if args.drift:
         return _drift(args, cfg, store)
+    if args.degrees:
+        found = degreeaudit.audit(store.newest_scores(), cfg.education)
+        print("\n".join(degreeaudit.render(found, args.cut, args.missed, args.limit or 0)))
+        return
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     stale_by = args.stale and args.by in STALE_BY
@@ -3297,8 +3301,7 @@ def cmd_profile_gaps(args, cfg, store):
         _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
                else profilegaps.render_job(job.key, rows), args.out)
         return
-    scored = [(r["key"], reconcile(softtraits.reconcile(quotedrop.reconcile(json.loads(r["result"]))), cfg.education))
-              for r in store.newest_scores()]
+    scored = [(r["key"], scoreread.as_read(json.loads(r["result"]), cfg.education)) for r in store.newest_scores()]
     found = profilegaps.audit(scored, facts, text, args.min_jobs)
     _write(profilegaps.to_json(found, len(scored)) if args.format == "json"
            else profilegaps.render(found, len(scored), args.top), args.out)
@@ -4463,6 +4466,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="why the scores moved, read only: their spread week by week, by who scored and the "
                       "context sent, jobs scored more than once by what changed between, the mix of roles, and "
                       "what the 90+ scores rest on")
+    what.add_argument("--degrees", action="store_true",
+                      help="what reading the scores with your profile's degrees changes, read only: the degree "
+                      "requirements counted as met, the numbers that move and those that cross --cut")
+    p.add_argument("--cut", type=float, default=80, metavar="SCORE",
+                   help="with --degrees: list the jobs that move to SCORE or above (default: 80)")
+    p.add_argument("--missed", action="store_true",
+                   help="with --degrees: also the degree lines still a gap though you hold a degree at their level")
     p.add_argument("--split", default=None, metavar="DAY",
                    help="with --drift: compare the mix of roles before and from this day (default: the first score "
                    "made with facts or stories)")
@@ -4487,8 +4497,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--queued", action="store_true", help="with --stale: the queued jobs' scores (and --min's)")
     p.add_argument("--reason", default="", metavar="WHY", help="with --stale or --keep: why, for the log")
     p.add_argument("--limit", type=int, default=None, metavar="N",
-                   help="with --log: the newest N (default: 20); with --recompute: list the N biggest changes "
-                   "(default: all)")
+                   help="with --log: the newest N (default: 20); with --recompute or --degrees: list the N biggest "
+                   "changes (default: all)")
     p.set_defaults(func=cmd_scores)
 
     p = sub.add_parser("activity", help="what the page and the schedule did (board checks, mail read, scores, "
@@ -5823,6 +5833,7 @@ def _run(argv: list[str] | None):
         # and the recompute's dry runs (`scores --story-check` or `--recompute` without --apply)
         read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
                      or getattr(args, "recompute", False) or getattr(args, "drift", False)
+                     or getattr(args, "degrees", False)
                      or (getattr(args, "stale", False) and getattr(args, "by", "") in STALE_BY)
                      or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)

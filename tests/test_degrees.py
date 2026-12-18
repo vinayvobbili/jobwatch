@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import yaml
 
-from jobwatch import advice, cli, config, report
+from jobwatch import advice, cli, config, degreeaudit, quotedrop, report
 from jobwatch.degrees import (
     SEPARATOR,
     level_in,
@@ -268,7 +268,72 @@ def test_a_met_degree_changes_what_the_advice_says(watchlist):
 def test_fit_lines_say_it_was_reconciled():
     lines = report.fit_lines(reconcile(fit([BACHELOR]), ASSIGNED))
     assert lines[0] == "Fit 65/100, must-haves 6/10"
-    assert lines[1].startswith("Reconciled with your profile (the score was not made again): ")
+    assert lines[1].startswith("Reconciled with your profile: ") and lines[1].endswith("(the score was not made again)")
+
+
+@pytest.mark.parametrize("line", [
+    "Bachelor's degree in Computer Science or a related field (relevant education and experience may be considered "
+    "in lieu)",
+    "Bachelor's degree in Computer Science, or an equivalent combination of education and experience",
+    "Bachelor's degree in Computer Science or equivalent advanced technical experience",
+    "Bachelor's degree in Computer Science, or 4+ years of automation experience",
+    "M.S./Ph.D. degree in CS/CE or equivalent experience",
+])
+def test_a_substitute_for_the_degree_asks_nothing_more(line):
+    assert meets(line, (MASTERS,)) is MASTERS
+
+
+@pytest.mark.parametrize("line", [
+    "Bachelor's degree in Computer Science and 8+ years of experience",
+    "Bachelor's degree in Computer Science with 8+ years, or 10+ years without one",
+    "Bachelor's degree in Computer Science or equivalent experience, plus a security certification",
+])
+def test_what_a_line_asks_beside_the_degree_still_counts(line):
+    assert meets(line, (MASTERS,)) is None
+
+
+# -- the number
+
+def scored_rows():
+    """A score as stored: a degree row partly met beside a partly met core requirement that caps it."""
+    rows = [{"id": rid, "requirement": text, "kind": "must_have", "core": core, "verdict": verdict, "evidence": []}
+            for rid, text, core, verdict in [("degree", BACHELOR, False, "partial"),
+                                             ("systems", DISTRIBUTED, True, "partial"),
+                                             ("python", "Python in production", False, "met")]]
+    return {**fit([BACHELOR, DISTRIBUTED], met=1, total=3), "score": 65.4, "requirements": rows,
+            "flags": ["core requirement 'systems' partial: score capped at 65.4 (was 66.7)"]}
+
+
+def capped(requirements, judged=None):
+    """The scorer's math in small: equal weights, and a partly met core requirement keeps a quarter above 65."""
+    credit = {"met": 1.0, "partial": 0.5, "not_met": 0.0}
+    score = round(100 * sum(credit[r.verdict] for r in requirements) / len(requirements), 1)
+    for r in requirements:
+        if r.core and r.verdict != "met" and score > 65:
+            top = round(65 + (score - 65) / 4, 1)
+            return top, [f"core requirement '{r.requirement_id}' partial: score capped at {top:g} (was {score})"]
+    return score, []
+
+
+def test_a_met_degree_moves_the_number_and_keeps_the_cap(monkeypatch):
+    monkeypatch.setattr(quotedrop, "_scorer", lambda: capped)
+    original = scored_rows()
+    out = reconcile(original, ASSIGNED)
+    assert out["score"] == 69.6 and out["must_haves_met"] == 2  # 83.3, capped by the core requirement still unmet
+    assert out["flags"] == ["core requirement 'systems' partial: score capped at 69.6 (was 83.3)"]
+    assert "not made again" not in out["reconciled"][0]
+    assert original == scored_rows() and reconcile(out, ASSIGNED) is out
+
+
+def test_the_filters_and_the_audit_read_the_new_number(monkeypatch, tmp_path):
+    monkeypatch.setattr(quotedrop, "_scorer", lambda: capped)
+    store = Store(tmp_path / "state.db", education=ASSIGNED)
+    store.save_score("lever:globex:1", "cv.md:aaaaaaaaaaaa", scored_rows())
+    assert store.scores("cv.md:aaaaaaaaaaaa").for_min_fit("lever:globex:1")["score"] == 69.6
+    found = degreeaudit.audit(store.newest_scores(), ASSIGNED)
+    assert found.moved == [("lever:globex:1", 65.4, 69.6)] and found.crossed(68) == found.moved
+    assert found.crossed(80) == []
+    store.close()
 
 
 # -- through the store and the page's API

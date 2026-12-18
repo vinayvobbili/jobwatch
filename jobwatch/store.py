@@ -25,14 +25,13 @@ from . import (
     linkedin,
     notestore,
     origin,
-    quotedrop,
     rounds,
+    scoreread,
     scorestate,
-    softtraits,
     storyfit,
 )
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
-from .degrees import reconcile
+from .degrees import unmet_degree
 from .models import Job, shown_company
 from .notestore import NoteEntries
 from .package import POSTING, Package
@@ -615,25 +614,26 @@ class Scores(Mapping):
 
     def __getitem__(self, key: str) -> dict:
         text, rid = self._raw[key]
-        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(json.loads(text))),
-                                                         self._education), self._gap_rules,
-                                                self._gap_judged), rid,
+        fit = scorestate.flag(gaptier.annotate(scoreread.as_read(json.loads(text), self._education), self._gap_rules,
+                                               self._gap_judged), rid,
                               self._current, self._kept, self._marks.get(key))
         ev = self._evidence.get(key)
         return storyfit.annotate(fit, json.loads(ev), self._story_fit) if ev else fit
 
     def for_min_fit(self, key: str) -> dict | None:
         """What the filters' fit minimum reads of a job's fit (filters.rejection): its score, and the story score
-        where there is one. The stored score is changed by the reads above (gaps, tiers, stale flags) only where a
-        quote check downgraded a verdict (quotedrop.py), so otherwise it is all there is without story evidence,
-        and it costs a JSON parse where the whole read costs about a millisecond; a job with evidence or such a
-        downgrade gets the full read. None for a job with no score, as get() gives. The score's stored reading of the
-        posting (aireading.py) comes along: the JSON is parsed for the score anyway."""
+        where there is one. The stored number is changed by the reads above only where a quote check downgraded a
+        verdict (quotedrop.py) or a degree you hold was one unmet (degrees.py), so otherwise it is all there is
+        without story evidence, and it costs a JSON parse where the whole read costs about a millisecond; a job with
+        evidence or one of those gets the full read. None for a job with no score, as get() gives. The score's stored
+        reading of the posting (aireading.py) comes along: the JSON is parsed for the score anyway."""
         if key not in self._raw:
             return None
         if self._evidence.get(key) or "; downgraded " in self._raw[key][0]:
             return self[key]
         data = json.loads(self._raw[key][0])
+        if unmet_degree(data, self._education):
+            return self[key]
         return {"score": data.get("score"), "reading": data.get("reading")}
 
     def lazy_min_fit(self, key: str) -> Mapping | None:
@@ -2332,9 +2332,8 @@ class Store(NoteEntries):
                               "ORDER BY scored_at DESC, rowid DESC LIMIT 1", (key,)).fetchone()
         if not row:
             return None
-        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(quotedrop.reconcile(
-                                  json.loads(row["result"]))), self.education), self.gap_rules,
-                                  gapjudge.load(self.path) if self.gap_rules else None),
+        fit = scorestate.flag(gaptier.annotate(scoreread.as_read(json.loads(row["result"]), self.education),
+                                               self.gap_rules, gapjudge.load(self.path) if self.gap_rules else None),
                               row["resume"], resume_family(resume), scorestate.kept_map(self.db),
                               scorestate.marks(self.db, [key]).get(key))
         ev = self._story_evidence([key]).get(key)
