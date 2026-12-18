@@ -10,7 +10,7 @@ globalThis.JWEntries = (() => {
     return node;
   };
 
-  const KINDS = { work: 'Work Experience', education: 'Education', cert: 'Certification' }; // grow-entries.js's sections
+  const KINDS = { work: 'Work Experience', education: 'Education', cert: 'Certification', language: 'Language', website: 'Website' }; // grow-entries.js's sections
 
   /** One line for an entry: "Work Experience 2: Site Reliability Engineer, Globex (6 of 6 boxes filled; From, To need
    * you)": a required box left empty is said here too, never hidden behind a full count. */

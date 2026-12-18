@@ -11,6 +11,7 @@ import './read-posting.js';
 import './auto-read.js';
 import './grow-entries.js';
 import './certs.js';
+import './more-entries.js';
 import * as autoReader from './auto-reader.js';
 import { keepTyped, learnedAct, learnedKey, learnedList, noteLearned } from './learn-keep.js';
 import { readProfile } from './profile-keep.js';
@@ -323,7 +324,8 @@ async function analyze(tabId, skip) {
   const details = ctx.applicant || {};
   const resume = ctx.resume;
   const certs = (ctx.certifications || []).filter((c) => !skip.includes(c.id));
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length });
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length, languages: ctx.languages });
+  const more = globalThis.JWMore.plan(fields, details, ctx.languages); // the Websites and Languages entries wanted
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await pickChoices(items, settings); // a list whose words don't say which choice is the profile's: the model picks (pick.js)
   // a form with a certifications section: each registered certificate file goes in its documents box, the rest are listed
@@ -331,6 +333,9 @@ async function analyze(tabId, skip) {
   items.push(...docs.rows);
   const addOff = (await chrome.storage.local.get('addEntries')).addEntries === false;
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
+  // an empty Websites or Languages section Fill is about to add entries to is not "passed over"
+  const headings = await keepSections(tabId, url, [...passed]);
+  const coming = (s) => { const at = globalThis.JWMore.place([s]); return !!at && !addOff && more.counts[at.kind] > 0 && at.kind in addable; };
   return {
     items, info, noAi, next,
     job: ctx.job ? { title: ctx.job.title, company: ctx.job.company } : null,
@@ -340,11 +345,13 @@ async function analyze(tabId, skip) {
     workCount: (ctx.work_history || []).length, // the roles on file: how many work experience entries the form is given
     eduCount: (ctx.education || []).length, // the degrees on file: how many education entries (added only when there is more than one)
     certCount: certs.length, // the certifications on file: how many certification entries
+    langCount: more.counts.language, siteCount: more.counts.website,
+    sectionNotes: addOff ? { website: "Adding entries is turned off in jobwatch's options, so none is added here.", language: "Adding entries is turned off in jobwatch's options, so none is added here." } : more.notes,
     addable, addOff, certNeeds: docs.needs, // sections with an Add button; Settings' Add Another off; certificate files to give
     // what Fill passed over on this form, kept whatever the page shows now: the certifications its list lacks (with
     // why, and the certificate file that had nowhere to go), and the empty sections jobwatch adds nothing to
     leftOut: kept.notes.map((n) => ({ ...n, file: ((ctx.certifications || []).find((c) => c.id === n.id) || {}).file_name || '' })),
-    otherSections: await keepSections(tabId, url, [...passed]),
+    otherSections: headings.filter((s) => !coming(s)),
     kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
 }
@@ -444,7 +451,8 @@ async function fillNow(tabId, items) {
       if (!resumes[which]) resumes[which] = await fetchResume(url, tabId, which === 'general');
       out.resume = resumes[which];
     }
-    if (it.source === 'cert' && it.kind === 'file') out.resume = await fetchCert(it.certId); // a registered certificate file only
+    // a registered certificate file only, marked so the page never takes it for the resume it was sent
+    if (it.source === 'cert' && it.kind === 'file') Object.assign(out, { resume: await fetchCert(it.certId), cert: true });
     if (!byFrame.has(+frame)) byFrame.set(+frame, []);
     byFrame.get(+frame).push(out);
   }

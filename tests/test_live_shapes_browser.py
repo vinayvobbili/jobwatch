@@ -106,7 +106,7 @@ def test_what_fill_passes_over_on_the_real_step_is_named_with_why(browser):
     got = pg.evaluate("""async () => {
   const { passed, addable } = await JWPage.scan();
   const want = 'Globex Cloud Associate (GCA)';
-  const lines = JWPassed.lines({ otherSections: passed,
+  const lines = JWPassed.lines({ otherSections: passed, sectionNotes: { language: 'Your profile lists no languages.' },
     leftOut: [{ id: 'gca', name: want, tried: ['Glo', want, 'GCA'], file: 'gca.pdf' }] });
   // a model's pick from a certification list is taken only when it names that certification
   const same = [JWCerts.sameCert(want, 'GCA - Globex Cloud Associate'),

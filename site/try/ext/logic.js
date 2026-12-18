@@ -1089,6 +1089,8 @@
     const roles = entryRoles(fields, history);
     const schools = entrySchools(fields, (opts && opts.education) || []);
     const codeField = fields.find(isPhoneCode);
+    // the Websites and Languages entries (more-entries.js, loaded beside this)
+    const more = root.JWMore ? root.JWMore.plan(fields, details, opts && opts.languages).rows : new Map();
     return fields.map((f) => {
       const rule = aiRule(f.question, f.help, f.options);
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
@@ -1099,6 +1101,8 @@
         noDraft: !!rule || !!(opts && opts.noAi && (f.kind === 'textarea' || f.kind === 'text')) };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
+        // where certificate files may go (certs.js documents)
+        Object.assign(item, { multiple: !!f.multiple, asksCerts: !!(root.JWCerts && root.JWCerts.asksCerts(f)), onBox: [...(f.listed || []), ...(f.held || [])] });
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
         if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
         // the page lists this very file as uploaded (Workday keeps files as rows, no input holds them): never a second copy
@@ -1107,6 +1111,13 @@
         return item;
       }
       if (rule) { item.legal = isLegal(f.question); return item; } // nothing from anywhere goes in it
+      // a Websites or Languages entry's field: that entry's link or language, never an earlier form's answer
+      const extra = more.get(f.id);
+      if (extra) {
+        Object.assign(item, extra);
+        item.checked = !item.filled && !f.filled && !!item.value;
+        return item;
+      }
       // A field of a certification entry is that certification's (certs.js): entry n from certification n on file.
       const C = globalThis.JWCerts;
       const cert = C && f.kind !== 'file' ? C.certEntry(f.sections, f.hint) : null;
@@ -1894,7 +1905,7 @@
     return bounds;
   }
 
-  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, entrySchools, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, entrySchools, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField, entryOwn,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, listPagesLine, listFinishedText,importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

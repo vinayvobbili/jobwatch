@@ -15,20 +15,22 @@
   }
 
   const MAX = 10; // grow-entries.js MAX
-  const NAMES = { work: 'Work Experience', education: 'Education', cert: 'Certification' };
+  const NAMES = { work: 'Work Experience', education: 'Education', cert: 'Certification', language: 'Language', website: 'Website' };
 
   /**
    * The entries the form lacks for what the profile holds: [{ kind, have, want }], one per section short of it. Work
    * experience once the form shows an entry, education only for more than one degree, certifications once the form
    * has a certifications section (`addable.cert`, its Add button) or an entry of one. The same rules as grow-entries.js.
    */
-  function toAdd(items, { workCount = 0, eduCount = 0, certCount = 0, addable = {} } = {}) {
+  function toAdd(items, { workCount = 0, eduCount = 0, certCount = 0, langCount = 0, siteCount = 0, addable = {} } = {}) {
     const most = (key) => Math.max(0, ...(items || []).map((it) => it[key] || 0));
     const out = [];
     const short = (kind, have, want) => { if (Math.min(want, MAX) > have) out.push({ kind, have, want: Math.min(want, MAX) }); };
     if (workCount && most('entry')) short('work', most('entry'), workCount);
     if (eduCount > 1 && most('edu')) short('education', most('edu'), eduCount);
-    if (certCount && (most('cert') || (addable && addable.cert !== undefined))) short('cert', most('cert'), certCount);
+    for (const [kind, key, want] of [['cert', 'cert', certCount], ['language', 'lang', langCount], ['website', 'site', siteCount]]) {
+      if (want && (most(key) || (addable && addable[kind] !== undefined))) short(kind, most(key), want);
+    }
     return out;
   }
 
@@ -62,7 +64,7 @@
   }
 
   /** The same field across two reads of the form (its id may change when entries are added before it). */
-  const place = (it) => [it.kind, it.key || '', it.entry || '', it.edu || '', it.cert || '', String(it.question || '').replace(/\s+/g, ' ').trim()].join('|');
+  const place = (it) => [it.kind, it.key || '', it.entry || '', it.edu || '', it.cert || '', it.lang || '', it.site || '', String(it.question || '').replace(/\s+/g, ' ').trim()].join('|');
   const sig = (it) => `${place(it)}|${String(it.value || '')}`;
 
   /** After the form is read again, a row the page refused before keeps that result (so it stays in Need you, with why,

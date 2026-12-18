@@ -14,8 +14,9 @@ globalThis.JWAdd = (() => {
   const NEVER = /\b(save|continue|next|submit|back|apply|delete|remove|trash|cancel|finish|send|upload)\b/i;
   // certifications: Workday's "Certifications" or a tenant's own heading for it ("Professional Certifications & Required
   // Documentation"), and each entry's ("Certification 2")
-  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i, education: /^education(\s+\d+)?$/i, cert: /\bcertifications?\b/i };
-  const NAMES = { work: 'work experience', education: 'education', cert: 'certifications' };
+  const SECTIONS = { work: /\b(work|employment)\s+(experience|history)\b/i, education: /^education(\s+\d+)?$/i, cert: /\bcertifications?\b/i,
+    language: /^(my )?languages?( skills)?(\s+\d+)?$/i, website: /^(my |personal )?web ?sites?(\s+\d+)?$/i };
+  const NAMES = { work: 'work experience', education: 'education', cert: 'certifications', language: 'languages', website: 'websites' };
   const HEADINGS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
   const WAIT_MS = 6000;
 
@@ -61,11 +62,11 @@ globalThis.JWAdd = (() => {
     return { ok: false, error: "Pressed Add Another, but no new boxes showed up." };
   }
 
-  /** The sections jobwatch adds no entry to and that have none yet: each one's heading, under a plain Add button (a
-   * section that has entries says Add Another), e.g. Languages or Websites. Read only: the panel names them as passed
-   * over, so an empty section is never silent. */
+  /** The sections jobwatch may add nothing to and that have none yet: each one's heading, under a plain Add button (a
+   * section that has entries says Add Another), e.g. Projects, or Languages and Websites with nothing on file (the
+   * panel drops those two when it has entries to add). Read only: named as passed over, never silent. */
   function others() {
-    const known = Object.values(SECTIONS);
+    const known = [SECTIONS.work, SECTIONS.education, SECTIONS.cert];
     const out = [];
     for (const el of document.querySelectorAll('button, [role="button"]')) {
       if (!shown(el) || el.matches('a, [type="submit"]') || !/^\+?\s*add\s*$/i.test(nameOf(el))) continue;

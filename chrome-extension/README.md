@@ -252,6 +252,7 @@ pip.js, pip.css     Pip, jobwatch's mascot: the page's own drawing, written by t
 options.*           the options page (server, token, theme and width)
 add-entry.js        injected for one press only: the page's Add Another under Work Experience (the only button the extension presses)
 grow-entries.js     after Fill: how many entries to add (one press per missing role, at most 10) and filling each new entry
+more-entries.js     the Websites and Languages entries: website links from your details (never LinkedIn), `languages:` from profile.yaml
 panel-entries.js    the panel's "Added N entries" card
 list-pages.js       the "Pages to read" box for list imports, shared by the side panel's list card and the options page
 workday.js          Workday's search boxes (School, Field of Study): three letters, Enter, the one matching entry

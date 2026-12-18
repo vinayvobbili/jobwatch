@@ -20,7 +20,7 @@
   // This panel's tab: the one it was opened for (background.js pins each tab's panel with ?tab=), else the active one.
   const myTab = async () => (tabId ? chrome.tabs.get(tabId) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
 
-  const SOURCE = { details: 'Your details', work: 'Your profile', education: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', pay: 'Pay suggestion', none: 'Not found' };
+  const SOURCE = { details: 'Your details', work: 'Your profile', education: 'Your profile', profile: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', pay: 'Pay suggestion', none: 'Not found' };
   const pinned = Number(new URLSearchParams(location.search).get('tab')) || null;
   let tabId = pinned;
   let ready = false; // jobwatch is paired and answering
@@ -1726,7 +1726,7 @@
     if (!mine || mine.addOff) return 0; // Settings turned Add Another off
     return JWFill.toAdd(mine.items, entryCounts(mine)).reduce((n, s) => n + s.want - s.have, 0);
   }
-  const entryCounts = (mine) => ({ workCount: mine.workCount, eduCount: mine.eduCount, certCount: mine.certCount, addable: mine.addable });
+  const entryCounts = (mine) => ({ workCount: mine.workCount, eduCount: mine.eduCount, certCount: mine.certCount, langCount: mine.langCount, siteCount: mine.siteCount, addable: mine.addable });
 
   /** "Copy what jobwatch sees": this form's structure, every value and name removed (structure.js), on the clipboard. */
   async function copyStructure() {

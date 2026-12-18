@@ -71,20 +71,31 @@
     return (items || []).find((it) => it.kind === 'file' && !it.resumeField && !it.leave && /\b(certific\w*|licen[cs]e|supporting|documentation|attachments?)\b/.test(near(it))) || null;
   }
 
+  /** Whether an upload box's own heading or text asks for certifications ("Resume/CV and Certifications", "upload any
+   * required certifications"). */
+  function asksCerts(f) {
+    const t = norm([f.question, ...(f.sections || []).slice(0, 3), f.help].join(' '));
+    return f.kind === 'file' && SECTION.test(t) && !/\bcover letter\b/.test(norm(f.question)) &&
+      !/\b(do not|don t|no need to) (upload|attach|include|send)\b.{0,40}\bcertific/.test(t);
+  }
+
   /**
-   * After the plan: for a form with a certifications section (`hasSection`: a row of one, or its Add button), the rows
-   * that upload each certification's registered file into the form's documents box, and what the person must give:
-   * { rows, needs: [{ question, error }] }. A certification with no registered file is never guessed at.
+   * After the plan: the rows that upload each certification's registered file, expired ones too (the knowledge
+   * doesn't), and what the person must give: { rows, needs: [{ question, error }] }. They go in the documents box of a
+   * certifications section (`hasSection`: a row of one, or its Add button), else in a box that takes several files and
+   * asks for certifications, beside the resume. A certification with no registered file is never guessed at.
    */
   function documents(items, certs, hasSection) {
-    if (!hasSection || !(certs || []).length) return { rows: [], needs: [] };
-    const box = docBox(items);
+    let box = hasSection ? docBox(items) : null;
+    if (!box) box = (items || []).find((it) => it.kind === 'file' && it.multiple && it.asksCerts && !it.leave) || null;
+    if ((!hasSection && !box) || !(certs || []).length) return { rows: [], needs: [] };
     const rows = [];
     const needs = [];
     for (const c of certs) {
       if (c.file && box) {
-        rows.push({ id: `${box.id}~cert~${c.id}`, frameId: box.frameId, kind: 'file', question: `Certificate for ${c.name}`, options: [], required: false, filled: false, current: '',
-          key: 'cert.file', source: 'cert', certId: c.id, value: c.file_name, checked: true, certDoc: true, sections: box.sections, note: '', tier: 'ready' });
+        const there = !!globalThis.JW && !!globalThis.JW.uploadedAlready(box.onBox, c.file_name);
+        rows.push({ id: `${box.id}~cert~${c.id}`, frameId: box.frameId, kind: 'file', question: `Certificate for ${c.name}`, options: [], required: false, filled: there, current: there ? c.file_name : '',
+          key: 'cert.file', source: 'cert', certId: c.id, value: c.file_name, checked: !there, certDoc: true, sections: box.sections, note: '', tier: there ? 'left' : 'ready' });
       } else if (!c.file) {
         needs.push({ question: `Certificate document needed: ${c.name}`, error: 'No certificate file is registered for it: put it in the cert_files folder of your profile as ' +
           `${c.id}.pdf (or name it in cert_details), then press Rescan. "jobwatch certs" lists what is registered.` });
@@ -111,7 +122,7 @@
     return own.length > 0 && own.every((w) => words.includes(w));
   }
 
-  const api = { certEntry, certKey, certValue, documents, docBox, sameCert };
+  const api = { certEntry, certKey, certValue, documents, docBox, asksCerts, sameCert };
   globalThis.JWCerts = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

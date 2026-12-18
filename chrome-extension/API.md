@@ -136,7 +136,13 @@ What jobwatch knows for the application on that page.
   `null` for one that doesn't expire; `status` is worked out from `expires` when there is one. `file` only says whether
   a certificate file is registered (its place on disk is never sent); `GET /ext/cert` gives the file. `[]` when there
   is no profile. It fills a form's certification entries (name, issuer, number, issued and expiry months) and their
-  documents box; an older jobwatch sends none.
+  documents box; an older jobwatch sends none. Every registered file also goes into an upload box that takes several
+  files and asks for certifications ("Resume/CV and Certifications"), beside the resume.
+- `languages` (new) is the profile's `languages:` list (jobwatch/languages.py), as listed: `[{"name": "Spanish",
+  "level": "Native"}]`, `[]` when there is none. It fills a form's Languages entries, one per language: the language and
+  its proficiency from the form's own lists (a level only when a choice clearly says it), the "fluent" box for Native or
+  Fluent. A Websites section gets one entry per `applicant.website` and `applicant.github` link the form doesn't hold
+  already or ask for in a box of its own; LinkedIn is never added there.
 - `pay` is the figure to suggest for a desired-pay question (jobwatch/paysuggest.py, plain rules, no model call):
   `{"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within
   your target.", "panel": "..."}`. `value` is `null` when there's nothing to suggest (an hourly or monthly posting,

@@ -801,7 +801,7 @@
         // the page's own "Autofill from resume" drop zone (Ashby's) asks nothing of the form: no row for it
         if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
         add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
-          current: el.files && el.files[0] ? el.files[0].name : '', listed: listedFiles(el) }, { els: [el] });
+          current: el.files && el.files[0] ? el.files[0].name : '', listed: listedFiles(el), multiple: !!el.multiple, held: [...(el.files || [])].map((x) => x.name) }, { els: [el] });
         continue;
       }
       if (pills.length) { // chosen already: shown as it is, its list never opened
@@ -881,8 +881,8 @@
     for (const f of fields) f.question = f.question || clean(registry.get(f.id).els[0].getAttribute('placeholder') || f.hint);
     if (fields.length) trackForm();
     // the sections with their own Add button (add-entry.js, injected beside this): a certifications section with no entry yet
-    const addable = globalThis.JWAdd ? ['work', 'education', 'cert'].filter((k) => globalThis.JWAdd.find(k)) : [];
-    // the empty sections it adds nothing to (Languages): named in the panel as passed over
+    const addable = globalThis.JWAdd ? ['work', 'education', 'cert', 'language', 'website'].filter((k) => globalThis.JWAdd.find(k)) : [];
+    // the empty sections it may add nothing to (Projects): named in the panel as passed over
     const passed = globalThis.JWAdd && globalThis.JWAdd.others ? globalThis.JWAdd.others() : [];
     return { info: info(), fields, noAi, addable, passed, next: nextButton(), frame: location.href, ...(await framesHere()) };
   }
@@ -1089,6 +1089,7 @@
   // others' chips): there the file is on the page though no input holds it.
   const UPLOAD_ROWS = '[data-automation-id^="file-upload-item"], [data-automation-id="file-upload-successful"], [class*="uploaded" i], [class*="file-chip" i], [class*="filename" i], [class*="file-name" i]';
   const sentNow = new Map(); // "name|size" -> when attached by this script: its row may not be drawn yet
+  const certFiles = new Set(); // "name|size" of certificate files attached: never kept as the resume sent
 
   function leafTexts(row) {
     const out = [];
@@ -1112,12 +1113,18 @@
   function alreadyThere(el, file) {
     const at = sentNow.get(`${file.name}|${file.size}`);
     if (at && Date.now() - at < 8000) return file.name; // attached just now, its row not yet drawn
+    if (el.multiple && [...el.files].some((f) => f.name === file.name && f.size === file.size)) return file.name;
     return JW.uploadedAlready(listedFiles(el), file.name, file.size);
   }
 
   async function attachFile(el, file) {
     sentNow.set(`${file.name}|${file.size}`, Date.now());
     const dt = new DataTransfer();
+    // a box for several files that keeps them in the input (no list of its own, no name shown): they stay, the new one
+    // goes beside them, so a certificate never takes the resume's place
+    for (const f of el.multiple ? el.files : []) {
+      if (f.name !== file.name && !JW.uploadedAlready(listedFiles(el), f.name, f.size) && !document.body.innerText.includes(f.name)) dt.items.add(f);
+    }
     dt.items.add(file);
     el.files = dt.files;
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1437,6 +1444,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
         // listed on the page already (a Rescan, a second press of Fill): never a second copy, and none is taken off
         const had = alreadyThere(els[0], { name: item.resume.name, size: bytes.length });
         if (had) return { id: item.id, ok: true, picked: had, already: true };
+        if (item.cert) certFiles.add(`${item.resume.name}|${bytes.length}`);
         await attachFile(els[0], new File([bytes], item.resume.name, { type: item.resume.type || 'application/octet-stream' }));
         return { id: item.id, ok: true, picked: item.resume.name };
       }
@@ -1617,6 +1625,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
 
   function remember(input, dropped) {
     const file = dropped || (input.files && input.files[0]);
+    if (file && certFiles.has(`${file.name}|${file.size}`)) return;
     const kind = JW.sentKind({ kind: 'file', question: questionOf(input) || hintOf(input), hint: hintOf(input), sections: sectionsOf(input) }, file && file.name);
     if (!kind) return;
     const had = attached.get(kind);

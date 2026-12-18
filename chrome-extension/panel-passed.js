@@ -13,11 +13,11 @@ globalThis.JWPassed = (() => {
   };
   const quoted = (list) => list.map((t) => `"${t}"`).join(', ');
 
-  // why a section jobwatch adds nothing to is empty, where it knows more than "nothing on file"
-  const SECTION_WHY = [[/\blanguages?\b/i, 'Your profile lists no languages, so jobwatch adds none here.']];
+  // why a Languages or Websites section is left empty (more-entries.js says, as sectionNotes)
+  const SECTION_WHY = [[/\blanguages?\b/i, 'language'], [/\bweb ?sites?\b/i, 'website']];
 
   /** The lines of the card: { key, name, why, todo } for each certification left out, then each section passed over. */
-  function lines({ leftOut = [], otherSections = [] } = {}) {
+  function lines({ leftOut = [], otherSections = [], sectionNotes = {} } = {}) {
     const certs = leftOut.map((c) => ({
       key: `cert:${c.id || c.name}`,
       name: c.name,
@@ -28,7 +28,7 @@ globalThis.JWPassed = (() => {
     const sections = otherSections.map((s) => ({
       key: `section:${s}`,
       name: s,
-      why: (SECTION_WHY.find(([re]) => re.test(s)) || [null, 'jobwatch adds no entries to this section.'])[1],
+      why: sectionNotes[(SECTION_WHY.find(([re]) => re.test(s)) || [])[1]] || 'jobwatch adds no entries to this section.',
       todo: "Press the page's own Add if you want one on the application. It can stay empty unless the page marks it required.",
     }));
     return [...certs, ...sections];

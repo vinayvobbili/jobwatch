@@ -2,7 +2,8 @@
  * Add Another, once per missing entry: after Fill has put the first work experience in, open one more entry for each role
  * of the profile's work history the form doesn't have yet, and fill that entry from its role (the same plan as for any
  * entry). Education the same way, but only for a person with more than one degree on file; certifications one per
- * certification on file, from none (the section's own Add) when the form has such a section. The press itself is
+ * certification on file, from none (the section's own Add) when the form has such a section; languages and website
+ * links the same way (more-entries.js says which and how many). The press itself is
  * add-entry.js (only an Add or Add Another button under that section); this decides how many and fills what the new
  * entry shows, never an entry that is already there.
  *
@@ -13,8 +14,8 @@
  * `deps` (background.js gives the real ones; a test gives its own):
  *   read(skip) -> { items, workCount, eduCount, certCount, addable }  the form read and planned again (items as
  *               JW.buildPlan makes them, with frameId; addable: { kind: frameId } of the sections with an Add button),
- *               leaving out the certifications on file whose ids are in `skip`
- *   press(frameId, kind) -> { ok, error }       the Add press, for 'work', 'education' or 'cert'
+ *               leaving out the certifications on file whose ids are in `skip`; also langCount and siteCount
+ *   press(frameId, kind) -> { ok, error }       the Add press, for a section's kind ('work', 'cert', 'website', ...)
  *   fill(items) -> [{ id, ok }]                 Fill, for the rows given
  *   wait(ms)                                    optional: the pause between reads of a new entry
  * Returns { added: [{ kind, n, title, company, filled, of, open, empty }], tried, stopped, pressed, skip, notInList }:
@@ -32,6 +33,8 @@
     { kind: 'work', own: 'entry', want: (r) => r.workCount || 0, name: 'work experience', a: 'title', b: 'company', pre: 'work' },
     { kind: 'education', own: 'edu', want: (r) => (r.eduCount > 1 ? r.eduCount : 0), name: 'education', a: 'school', b: 'degree', pre: 'education' },
     { kind: 'cert', own: 'cert', want: (r) => r.certCount || 0, name: 'certification', a: 'name', b: 'issuer', pre: 'cert', fromNone: true },
+    { kind: 'language', own: 'lang', want: (r) => r.langCount || 0, name: 'language', a: 'name', b: 'level', pre: 'language', fromNone: true },
+    { kind: 'website', own: 'site', want: (r) => r.siteCount || 0, name: 'website', a: 'url', b: '', pre: 'site', fromNone: true },
   ];
 
   const valueOf = (rows, pre, key) => (rows.find((r) => r.key === `${pre}.${key}`) || {}).value || '';
@@ -97,8 +100,13 @@
         rows = got.rows;
         first = got.done;
       }
-      const tookFirst = new Set(first.filter((r) => r.ok).map((r) => r.id));
-      const mine = rows.filter((it) => globalThis.JW.willFill(it) && !tookFirst.has(it.id)); // what is empty and has an answer: nothing already in a box is touched
+      // a language first, alone too: under one the form didn't take, no level goes in
+      const lang = s.kind === 'language' && rows.find((it) => it.key === 'language.name' && globalThis.JW.willFill(it));
+      if (lang) first = [(await deps.fill([lang]))[0] || { id: lang.id, ok: false, error: 'The page did not answer.' }];
+      const blocked = !!lang && !first[0].ok;
+      const tookFirst = new Set(first.filter((r) => r.ok || blocked).map((r) => r.id));
+      // what is empty and has an answer: nothing already in a box is touched
+      const mine = blocked ? [] : rows.filter((it) => globalThis.JW.willFill(it) && !tookFirst.has(it.id));
       const done = [...first, ...(mine.length ? await deps.fill(mine) : [])];
       const byId = new Map(done.map((r) => [r.id, r]));
       const tried = [...rows.filter((it) => tookFirst.has(it.id)), ...mine];
@@ -106,7 +114,8 @@
       for (const it of tried) state.tried.push({ ...it, result: byId.get(it.id) || { ok: false, error: 'The page did not answer.' } });
       // a required box of the new entry that stays empty (a refused answer, or none on file: a month the profile lacks)
       const open = rows.filter((it) => it.required && !it.filled && !it.leave && !(byId.get(it.id) || {}).ok).map((it) => it.question);
-      state.added.push({ kind: s.kind, n: have + 1, title: valueOf(rows, s.pre, s.a), company: valueOf(rows, s.pre, s.b), filled: done.filter((r) => r.ok).length, of: tried.length, open });
+      // a website's address is its title; a language's levels repeat one word, said once by the first list
+      state.added.push({ kind: s.kind, n: have + 1, title: valueOf(rows, s.pre, s.a), company: s.b ? valueOf(rows, s.pre, s.b) : '', filled: done.filter((r) => r.ok).length, of: tried.length, open });
     }
     return '';
   }

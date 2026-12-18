@@ -29,6 +29,7 @@ from . import (
     degrees,
     dupes,
     filltext,
+    languages,
     legalanswers,
     linkedin,
     modeljson,
@@ -373,7 +374,8 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
             "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
             "work_history": load_work_history(degrees.profile_file(cfg.path)),
             "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job),
-            "certifications": certs.for_form(degrees.profile_file(cfg.path))}
+            "certifications": certs.for_form(degrees.profile_file(cfg.path)),
+            "languages": languages.load(degrees.profile_file(cfg.path))}
 
 
 def cert_file(cfg: Config, cid: str) -> tuple[bytes, str, str]:
