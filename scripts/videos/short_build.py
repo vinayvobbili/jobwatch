@@ -24,6 +24,7 @@ import captions  # noqa: E402
 import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
+import short_thumb  # noqa: E402
 from common import EXTENSION_TOOLS  # noqa: E402
 
 sys.path.insert(0, str(EXTENSION_TOOLS))
@@ -52,6 +53,7 @@ class Spec:
     address: str = ""  # the card's address bar for beats whose page is not the side panel
     burn_captions: bool = False  # True: this Short always has them; --burn-captions turns them on for any other
     end_link: str = ""  # where to get it, on the end card
+    thumbnail: short_thumb.Thumb | None = None  # a designed thumbnail: `build` writes it, `thumbnail` only it
 
 
 def frames_of(seconds: float) -> float:
@@ -145,14 +147,17 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     offset = spec.poster[1]
     slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"),
                            at=shot.start + offset if offset >= 0 else shot.end + offset, ffmpeg=ffmpeg)
+    if spec.thumbnail:
+        short_thumb.render(spec.thumbnail, out.with_name("thumbnail.jpg"))
     return out
 
 
 def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | None = None, doc: str = "") -> None:
     """The command every Short has: `build [--work DIR] [--out MP4] [--voice V] [--reuse-recording]
-    [--burn-captions]`."""
+    [--burn-captions]`, `dry`, and `thumbnail [--out MP4]` (thumbnail.jpg beside that MP4)."""
     ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["build", "dry"], help="dry: record a still after each beat, no video")
+    ap.add_argument("command", choices=["build", "dry", "thumbnail"],
+                    help="dry: record a still after each beat, no video; thumbnail: only the designed thumbnail")
     ap.add_argument("--work", type=Path, default=SHORTS / "work" / spec.slug)
     ap.add_argument("--out", type=Path, default=SHORTS / f"{spec.slug}.mp4")
     ap.add_argument("--voice", default="kokoro", help="'kokoro' (the house voice), a macOS voice, or 'silent'")
@@ -161,6 +166,11 @@ def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | Non
     args = ap.parse_args(argv)
     spec.burn_captions = spec.burn_captions or args.burn_captions
     work, out = args.work.expanduser().resolve(), args.out.expanduser().resolve()
+    if args.command == "thumbnail":
+        if not spec.thumbnail:
+            ap.error("this Short has no designed thumbnail")
+        print(f"Wrote {short_thumb.render(spec.thumbnail, out.with_name('thumbnail.jpg'))}")
+        return
     if args.command == "dry":
         seconds = {k: max(v, 3.0) for k, v in spec.seconds.items()}
         marks = record(work, seconds, True)

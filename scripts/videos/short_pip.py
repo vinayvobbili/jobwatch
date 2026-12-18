@@ -3,6 +3,7 @@ written as the .vtt too).
 
     python scripts/videos/short_pip.py build [--work DIR] [--out MP4] [--voice kokoro|silent] [--reuse-recording]
     python scripts/videos/short_pip.py dry     # a still after each beat, to check the framing
+    python scripts/videos/short_pip.py thumbnail [--out MP4]     # only thumbnail.jpg, beside that MP4
 
 The story: a job hunt you can ask (the hook), the Ask Pip button, one suggested question and its answer, what the
 chat reads and cannot do, where its model runs, and where to get jobwatch. The pictures are the real jobwatch page on
@@ -23,6 +24,7 @@ import ask_pip  # noqa: E402
 import short_art as art  # noqa: E402
 import short_build as build  # noqa: E402
 import short_page as page  # noqa: E402
+import short_thumb  # noqa: E402
 from screenshots import canned_chat  # noqa: E402  (ask_pip's imports put scripts/ on the path)
 
 ADDRESS = "jobwatch.localhost:8765"
@@ -66,7 +68,8 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-05-ask-pip", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, seconds=SECONDS, poster=("answer", -0.3), address=ADDRESS,
                   rings={"pip": [("fab", 0.3, 1.5)], "where": [("where", 0.5)]},
-                  end_headline="Your job hunt,<br><b>answered.</b>", end_link=LINK, burn_captions=True)
+                  end_headline="Your job hunt,<br><b>answered.</b>", end_link=LINK, burn_captions=True,
+                  thumbnail=short_thumb.Thumb(("Ask your", "job hunt", "anything"), "What's coming up?"))
 
 
 def story(t: page.Take, seconds: dict) -> None:

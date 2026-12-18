@@ -1,0 +1,22 @@
+/* A Short's thumbnail (short_thumb.py), 1080 x 1920 over short_art.css's background. All of it sits in the middle 4:5
+   (y 285 to 1635). */
+.thumb { position: absolute; left: 0; right: 0; top: 300px; height: 1320px; display: flex; flex-direction: column;
+         align-items: center; text-align: center; }
+.thumb .who { display: flex; align-items: center; gap: 22px; font-size: 76px; font-weight: 800; letter-spacing: -.03em; }
+.thumb .who img { width: 96px; height: 96px; border-radius: 24px; background: #fff; padding: 6px;
+                  box-shadow: 0 0 60px rgb(176 92 246 / .7); }
+.thumb .who b { background: var(--grad); -webkit-background-clip: text; color: transparent; }
+.thumb h1 { position: static; width: auto; margin: 34px 0 0; font-size: 190px; line-height: .98; letter-spacing: -.045em;
+            filter: drop-shadow(0 10px 30px rgb(10 6 40 / .7)); }
+.thumb h1 span { display: block; white-space: nowrap; }
+/* the padding holds the descenders: a clipped gradient is painted only inside the box */
+.thumb h1 b { display: inline-block; padding: 0 .06em .16em; margin-bottom: -.12em;background: linear-gradient(90deg, #ffd166, #ff8ad8);
+              -webkit-background-clip: text; color: transparent; }
+.thumb .ask { position: relative; margin-top: 46px; padding: 30px 52px; border-radius: 56px; font-size: 66px; font-weight: 800;
+              white-space: nowrap; color: #1d1650;
+              background: linear-gradient(180deg, #fff 45%, #e6ddff);
+              box-shadow: 0 24px 60px rgb(5 4 30 / .55), 0 0 0 7px #a78bfa, 0 0 80px rgb(176 92 246 / .8); }
+.thumb .ask::after { content: ""; position: absolute; left: 50%; bottom: -38px; margin-left: -34px; width: 68px; height: 40px;
+                     background: #e6ddff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.thumb .mascotbox { margin-top: auto; height: 420px; display: flex; align-items: flex-end; justify-content: center; }
+.thumb .mascotbox .mascot { width: 440px; height: auto; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .5)); }
