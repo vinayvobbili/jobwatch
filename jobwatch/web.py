@@ -4895,7 +4895,9 @@ def make_handler(app: App, token: str, port_ref: list[int]):
         def _extension(self, method: str, url):
             """The browser extension's calls (see chrome-extension/API.md): its own token, kept across restarts, and
             never a web page's request (a page names its own site in the request; the extension's background names
-            none, or the extension)."""
+            none, or the extension). The Origin check only keeps web pages out (a browser won't let a page forge
+            it); the extension's id isn't pinned, since an unpacked install has an id of its own and any local
+            program can send whatever Origin it likes: the token is the gate."""
             origin = self.headers.get("Origin", "")
             if origin and not origin.startswith("chrome-extension://"):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "only the jobwatch extension can call this"})

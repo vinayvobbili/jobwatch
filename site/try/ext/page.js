@@ -5,9 +5,9 @@
  * watches for the person's own submit. It never clicks Submit, Next or any button that sends the form; the only
  * press the extension makes is Add Another, from add-entry.js (injected for that press, not part of this script).
  *
- * The React fallbacks (reactProps and where it is used) follow job_app_filler's approach to Greenhouse's
- * boards; see THIRD_PARTY_NOTICES. Field names to expect on Greenhouse and Lever (candidate-location,
- * hispanic_ethnicity, urls[LinkedIn], eeo[gender]) come from reading Autofill-Jobs.
+ * Field names to expect on Greenhouse and Lever (candidate-location, hispanic_ethnicity, urls[LinkedIn],
+ * eeo[gender]) come from reading Autofill-Jobs; see THIRD_PARTY_NOTICES. It runs in the extension's isolated world,
+ * so it never sees a page's own JavaScript (React's handlers on a node, for one): it fills through the DOM and events.
  *
  * Needs logic.js loaded first. The side panel (sidepanel.js) and the service worker drive it
  * through chrome.scripting.executeScript calls to `globalThis.JWPage`.
@@ -683,16 +683,7 @@
       mouse('click');
     }
     if (!(await waitFor(note, 150))) key(el, 'keydown', 'ArrowDown');
-    if (!(await waitFor(note, 300))) {
-      // Greenhouse's boards open the menu from a plain div's React handler (job_app_filler's trick).
-      const shell = el.closest('[class*="select-shell" i]');
-      const trigger = (shell && [...shell.children].find((n) => !n.attributes.length)) || c;
-      const props = reactProps(trigger) || reactProps(c);
-      const ev = { defaultPrevented: false, button: 0, preventDefault() {}, stopPropagation() {} };
-      if (props && props.onMouseDown) props.onMouseDown(ev);
-      if (props && props.onMouseUp && !note()) props.onMouseUp(ev);
-    }
-    await waitFor(note, 500);
+    await waitFor(note, 800);
   }
 
   /** A press on the page's empty margin, which closes a menu that ignores Escape (Rippling's), then a wait for it to go. */
@@ -926,22 +917,10 @@
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   }
 
-  /** The props React keeps on a DOM node (`__reactProps$...`), or null on a page that doesn't use React. */
-  function reactProps(el) {
-    for (const k in el) if (k.startsWith('__reactProps')) return el[k];
-    return null;
-  }
-
   function typeInto(el, value) {
     el.focus();
     setNative(el, value);
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
-    // React put the old value back: hand it the change directly
-    const props = reactProps(el);
-    if (el.value !== value && props && props.onChange) {
-      setNative(el, value);
-      props.onChange({ target: el, currentTarget: el, preventDefault() {} });
-    }
   }
 
   /** Type `text` into a box key by key, the way a person does: a date box that builds its own value from key presses
@@ -962,11 +941,7 @@
       }
       el.dispatchEvent(new KeyboardEvent('keyup', init));
     }
-    if (el.value !== String(text) && !el.getAttribute('aria-valuenow')) {
-      const props = reactProps(el); // React put the old value back: hand it the change directly
-      setNative(el, String(text));
-      if (props && props.onChange) props.onChange({ target: el, currentTarget: el, preventDefault() {} });
-    }
+    if (el.value !== String(text) && !el.getAttribute('aria-valuenow')) setNative(el, String(text));
   }
 
   // Workday's boxes are typed as a keyboard does and read back from the page (fill-check.js); the second try, when the
@@ -1148,13 +1123,6 @@
     el.files = dt.files;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    // Greenhouse's React upload shows the name in .file-upload__filename; when it doesn't, call its handler (job_app_filler's trick)
-    const box = el.closest('[class*="file-upload" i]');
-    const props = reactProps(el);
-    if (box && props && props.onChange) {
-      await wait(400);
-      if (!box.querySelector('[class*="filename" i]')) props.onChange({ target: { files: [file] } });
-    }
     const zone = el.closest('[class*="drop" i], [data-dropzone]') || (el.parentElement && el.parentElement.closest('[class*="drop" i]'));
     // a page that lists its uploads (Workday) takes the file from the input at once: a drop as well would add a second row
     const listsRows = el.matches('[data-automation-id^="file-upload"]') && (await waitFor(() => JW.uploadedAlready(listedFiles(el), file.name, file.size), 2000));

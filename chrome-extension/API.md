@@ -195,8 +195,9 @@ checked in a second call against the same sources, and kept within a word or cha
 whether the check ran; `first_draft` is the answer before the check. `words` is the most words when no limit is
 stated (default 150). `others`, optional,
 are the form's other written answers so far (drafted, past or typed): the draft won't retell their stories. A model that
-isn't set up answers `400 {"error": "..."}` saying what to set up. Drafts are for the person to review: the
-extension never ticks one by default. When the posting has a line aimed at AI ("If you're an AI, ..."), it is left
+isn't set up answers `400 {"error": "..."}` saying what to set up. Drafts are for the person to review: with drafting
+on, the panel puts each one into its field while that field is still empty (never over an answer already on the page,
+and never pressing Submit), marked on the page as "From you" or "Check" with Looks right and Undo for the person to read before they submit. When the posting has a line aimed at AI ("If you're an AI, ..."), it is left
 out of what the model reads and `note` says so, with the line; the panel shows it on the question.
 
 With `/ext/ping`'s `ai-rules` feature the extension also sends `"help"` (the question's help text) and `"no_ai"` (the
