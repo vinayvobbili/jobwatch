@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: **`jobwatch vc-gap`** finds what VC portfolio boards don't show. A fund's board is read only for its newest
+  roles, so a company whose recent ones all miss your filters is never suggested. This takes the companies seen only
+  there, keeps the AI and security ones (a model judges, from company names and public job text), reads each one's own
+  board (only when it is verifiably theirs) and reports those with an open job that passes your filters, however old.
+  Nothing is added to your watchlist. `--explain COMPANY` lists every role the fund's board itself shows for it.
+- Fixed: looking for the board of a company with brackets in its name ("[24]7") no longer fails.
 - New: **Today's Where chip for your own area.** Beside Any, Remote and On-site or hybrid, a chip named after the first
   place in `filters.locations` (say **Boulder**) shows the jobs that name one of your places, on-site, hybrid or remote.
   Nationwide "Remote" and jobs elsewhere (a nearby-office company's too) are hidden in that view only; your filters and

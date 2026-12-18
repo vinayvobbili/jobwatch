@@ -3343,7 +3343,7 @@ def _vc_job(d: dict, board: str) -> Job | None:
 
 
 def _vc_pages(url: str, first: str, visit: _Visit, read: Callable[[str], str], allowed: Callable[[str], None],
-              search):
+              search, pages: int = VC_PAGES):
     """The roles a board lists, a page at a time: (rows, whether the list is newest first), its first page read.
     `allowed` raises when robots.txt doesn't allow a link; `read` checks it first."""
     host = urlparse(url).netloc
@@ -3351,7 +3351,7 @@ def _vc_pages(url: str, first: str, visit: _Visit, read: Callable[[str], str], a
         token, which = m.group(1), json.loads(m.group(2))
         api, sequence = f"https://{host}/api-boards/search-jobs", None
         allowed(api)
-        for _ in range(VC_PAGES):
+        for _ in range(pages):
             meta = {"size": CONSIDER_SIZE, **({"sequence": sequence} if sequence else {})}
             d = visit.post(api, {"meta": meta, "board": which, "query": {}, "grouped": False},
                            {"x-csrf-token": token}) or {}
@@ -3372,7 +3372,7 @@ def _vc_pages(url: str, first: str, visit: _Visit, read: Callable[[str], str], a
                           f"fund's own Next.js page listing jobs)")
     paged = bool(_VC_PAGED.search(first) or _VC_PAGED.search(flight))
     yield rows, paged
-    for n in range(2, VC_PAGES + 1) if paged else ():
+    for n in range(2, pages + 1) if paged else ():
         yield _vc_objects(_vc_flight(read(f"{url}{join}page={n}"))), True
     for term in () if paged else search:
         yield _vc_objects(_vc_flight(read(f"{url}{join}q={quote(term)}"))), False
@@ -3661,7 +3661,10 @@ _LOCALE = re.compile(r"^[a-z]{2}-[A-Z]{2}$")  # Workday links often start /en-US
 
 def detect(url: str) -> tuple[str, str] | None:
     """(source, board) from a job or careers link on one of the supported boards, else None."""
-    parsed = urlparse(url if "//" in url else f"https://{url}")
+    try:
+        parsed = urlparse(url if "//" in url else f"https://{url}")
+    except ValueError:  # brackets where an address would be: a company's name ("[24]7.ai"), not a link
+        return None
     host = parsed.netloc.lower().removeprefix("www.")
     parts = [p for p in parsed.path.split("/") if p]
     if m := re.fullmatch(r"([\w-]+)\.(wd\d+)\.myworkdayjobs\.com", host):

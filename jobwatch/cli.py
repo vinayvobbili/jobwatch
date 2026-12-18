@@ -147,6 +147,7 @@ from . import (
     titleorder,
     travel,
     variants,
+    vcgapcli,
     whynot,
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
@@ -413,7 +414,8 @@ def _watch(args, query: str, boards: list[tuple[str, str]]):
               + ("; give one as source:board" if boards else ""))
         return
     source, board = boards[0]
-    name = "" if ":" in query or "/" in query else query  # a link or an entry names no company to show
+    # a link or an entry names no company to show
+    name = args.name or ("" if ":" in query or "/" in query else query)
     path = config.locate(args.config)
     own = config.gets_own_data(path)
     cfg = config.add_board(path, f"{source}:{board}", name)
@@ -4062,6 +4064,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "with place, pay and posted day")
     p.add_argument("--add", action="store_true", help="watch the board found (the watchlist is rewritten, the old "
                    "one kept as .bak); with several found, give the one to add as source:board")
+    p.add_argument("--name", metavar="COMPANY", default="", help="with --add: the company's name to show, for a board "
+                   "given as a link or source:board")
     p.set_defaults(func=cmd_find, needs_config=False)
 
     p = sub.add_parser("returnships", help="return-to-work programs (returnships) for people coming back after a "
@@ -4695,6 +4699,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "suggestions.min_jobs were N (1: any matching job)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_suggest)
+
+    vcgapcli.add_parser(sub)
 
     p = sub.add_parser("offices", help="companies with an office near you: their jobs elsewhere pass your place "
                        "filter, to ask the recruiter about working from that office",
