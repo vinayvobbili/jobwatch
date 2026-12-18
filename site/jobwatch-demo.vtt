@@ -1,67 +1,112 @@
 WEBVTT
 
-00:00:03.000 --> 00:00:06.771
-Hunting for a job the traditional way is a lot of work.
+00:00:03.000 --> 00:00:05.776
+Job hunting has a lot of moving parts.
 
-00:00:06.771 --> 00:00:11.983
-You keep track of a dozen job boards, and check each one by hand, every day.
+00:00:05.776 --> 00:00:10.526
+You might check a dozen job boards every day, keep a spreadsheet,
 
-00:00:11.983 --> 00:00:17.331
-You end up with forty tabs open, and a spreadsheet that is always out of date.
+00:00:10.526 --> 00:00:13.375
+and type the same form again and again.
 
-00:00:17.331 --> 00:00:21.239
-Then you type the same application form, again and again.
+00:00:13.800 --> 00:00:15.083
+Meet jobwatch.
 
-00:00:21.239 --> 00:00:23.502
-jobwatch does that grind for you.
-
-00:00:23.502 --> 00:00:24.325
-Here is how.
-
-00:00:24.760 --> 00:00:27.535
+00:00:15.083 --> 00:00:19.025
 Your job hunt shouldn't be a full-time job.
 
-00:00:27.960 --> 00:00:33.191
-Every morning, Today opens on your own filters: a fit score of eighty or more,
+00:00:19.440 --> 00:00:24.301
+Every morning, Today ranks the new roles at the companies you watch.
 
-00:00:33.191 --> 00:00:35.472
-out of a hundred, and a pay floor.
+00:00:24.301 --> 00:00:27.590
+Each one says why it fits, and what's missing.
 
-00:00:35.472 --> 00:00:40.435
-Jobs with no score or no pay listed wait at the end, or you can hide them.
+00:00:29.200 --> 00:00:33.450
+Quick triage: one key queues a job, another skips it.
 
-00:00:45.200 --> 00:00:48.836
-A job with no pay figure says so: pay unknown.
+00:00:33.450 --> 00:00:35.775
+The queue is your short list.
 
-00:00:48.836 --> 00:00:50.575
-You're never guessing.
+00:00:44.920 --> 00:00:47.195
+Before you apply, press Prepare.
 
-00:00:52.920 --> 00:00:54.991
-Queue the ones worth applying to.
+00:00:47.195 --> 00:00:52.244
+It can build a resume tailored to this job from facts you've confirmed,
 
-00:00:54.991 --> 00:00:58.945
-The queue is your short list, with the warnings to check first.
+00:00:52.244 --> 00:00:57.293
+check it against the posting, and draft a cover letter for you to edit.
 
-00:01:00.640 --> 00:01:02.349
-On the company's own form,
+00:00:57.293 --> 00:00:59.995
+Tailoring needs the resume-kit add-on.
 
-00:01:02.349 --> 00:01:06.949
-the extension fills what it can from your details and earlier answers.
+00:01:03.520 --> 00:01:06.470
+To apply to a job, click Apply.
 
-00:01:06.949 --> 00:01:09.840
-You check every field, and you press Submit.
+00:01:08.200 --> 00:01:12.042
+It opens the posting on the company's own job board.
 
-00:01:13.320 --> 00:01:18.091
-On a LinkedIn list, it counts how many of those jobs jobwatch already found.
+00:01:12.042 --> 00:01:16.475
+To fill the form quickly, use the jobwatch Chrome extension.
 
-00:01:18.091 --> 00:01:22.045
-Read the same list again, and it tells you there's nothing new.
+00:01:16.800 --> 00:01:21.275
+Click the jobwatch icon in your toolbar to open the panel.
 
-00:01:25.280 --> 00:01:30.330
-Then track every application: its stage, the next step, and when to follow up.
+00:01:21.800 --> 00:01:27.705
+On the company's own form, the extension needs one press: Fill this application.
 
-00:01:34.360 --> 00:01:36.910
-Before a call, open the prep sheet.
+00:01:27.705 --> 00:01:30.140
+Your sure answers go straight in.
 
-00:01:46.680 --> 00:01:49.680
-And compare your real options side by side.
+00:01:30.140 --> 00:01:34.717
+The rest it suggests, writes onto the form, and tags to check.
+
+00:01:34.717 --> 00:01:38.260
+Essays are drafted from your resume and stories.
+
+00:01:38.260 --> 00:01:42.393
+The extension attaches the resume tailored for this job.
+
+00:01:42.393 --> 00:01:46.674
+If you haven't prepared one, it builds one while it fills.
+
+00:01:46.674 --> 00:01:49.405
+Your pay figure waits for your click.
+
+00:01:49.405 --> 00:01:52.800
+Press Submit, and jobwatch records it for you.
+
+00:01:53.120 --> 00:01:57.970
+Your application shows up in Applications, with your next move first.
+
+00:02:02.000 --> 00:02:05.500
+Interviews shows what's next, with your prep sheet.
+
+00:02:08.280 --> 00:02:09.468
+Got a question?
+
+00:02:09.468 --> 00:02:11.051
+Ask Pip, on any tab.
+
+00:02:11.051 --> 00:02:14.772
+It answers from your own jobs and applications.
+
+00:02:14.772 --> 00:02:21.105
+Ask what's coming up, and there are your interviews, and the offer to decide on.
+
+00:02:24.760 --> 00:02:27.033
+There are two ways to get it.
+
+00:02:27.033 --> 00:02:32.676
+With Claude Desktop, download the jobwatch file, press Install, and say,
+
+00:02:32.676 --> 00:02:33.773
+open jobwatch.
+
+00:02:33.773 --> 00:02:38.240
+Without Claude, in a terminal, install uv, then jobwatch.
+
+00:02:38.240 --> 00:02:40.435
+Next, watch Getting started.
+
+00:02:41.440 --> 00:02:43.890
+Less typing, more applying.

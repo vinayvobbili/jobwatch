@@ -1,4 +1,4 @@
-"""Record and render jobwatch's videos: the 1.5-minute tour and the seven tutorials.
+"""Record and render jobwatch's videos: the tour and the seven tutorials.
 
     python scripts/videos/build.py --dry                  # screenshots of every scene: check framing, cheaply
     python scripts/videos/build.py [NAME ...] [--out DIR] # record and render (default: every video)

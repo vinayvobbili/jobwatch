@@ -1,6 +1,6 @@
 # Rebuild the videos
 
-The 1.5-minute tour (`site/jobwatch-demo.mp4`) and the seven tutorials (`site/tutorials/jobwatch-0N-*.mp4`) are screen
+The tour, under three minutes (`site/jobwatch-demo.mp4`) and the seven tutorials (`site/tutorials/jobwatch-0N-*.mp4`) are screen
 recordings of the real `jobwatch ui` and of the Chrome extension's side panel, on made-up data (Acme, Globex, Initech,
 Umbrella, Hooli): nothing reads your own watchlist, reaches a job board or calls a model. They show the UI, with a
 visible cursor, a ripple on every click and nothing cut off at the frame's edges. No command is on screen: installing

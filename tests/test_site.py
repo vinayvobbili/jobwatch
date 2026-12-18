@@ -165,7 +165,7 @@ def test_private_tile_and_demo_data_caption():
     tile = '<b>Private</b><span>files saved on your computer; you pick the AI</span>'
     assert f'<a class="tile" href="#private">{tile}</a>' in PAGE
     assert "made from made-up data" not in PAGE
-    assert "The whole app in under two minutes.</p>" in PAGE
+    assert "The whole app in under three minutes.</p>" in PAGE
     # once under the tour, once under the tutorials
     assert PAGE.count("Demo data: the companies and jobs shown are invented.") == 2
 
