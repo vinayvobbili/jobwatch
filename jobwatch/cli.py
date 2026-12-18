@@ -127,6 +127,7 @@ from . import (
     scorecontext,
     scoredrift,
     scoreread,
+    scoresnapshot,
     scorestate,
     scorestats,
     searchwords,
@@ -1474,6 +1475,18 @@ def cmd_scores(args, cfg, store):
         return _recompute(args, cfg, store)
     if args.drift:
         return _drift(args, cfg, store)
+    if args.save or args.since:
+        now = scoresnapshot.read_now(store.newest_scores(), cfg.education)
+        if args.save:
+            scoresnapshot.save(Path(args.save), now)
+            print(f"Saved {plural(len(now), 'score')} as read to {args.save}.")
+            return
+        names = {r["key"]: f"{r['company']}: {r['title']}" for r in store.db.execute(
+            "SELECT key, COALESCE(json_extract(data, '$.company_name'), company) AS company, "
+            "json_extract(data, '$.title') AS title FROM jobs")}
+        before = json.loads(Path(args.since).read_text(encoding="utf-8"))
+        print("\n".join(scoresnapshot.compare(before, now, args.cut, names)))
+        return
     if args.degrees:
         found = degreeaudit.audit(store.newest_scores(), cfg.education)
         print("\n".join(degreeaudit.render(found, args.cut, args.missed, args.limit or 0)))
@@ -1566,13 +1579,16 @@ def _recompute(args, cfg, store):
     with no model call (recompute.py); a dry run unless --apply."""
     if args.keys or args.all:
         raise ValueError("KEY and --all go with --story-check")
+    tag = "years_short" if args.years_short else ""
     if args.undo:
         if not args.apply:
-            n = sum(1 for r in store.newest_scores() if json.loads(r["result"]).get("recomputed"))
+            n = sum(1 for r in store.newest_scores() if (f := json.loads(r["result"])).get("recomputed")
+                    and (not tag or f.get("recomputed_for") == tag))
             print(f"Would remove {plural(n, 'recomputed score')}, so each job shows the score it was worked out from. "
-                  "A dry run: `jobwatch scores --recompute --undo --apply` removes them.")
+                  f"A dry run: `jobwatch scores --recompute{' --years-short' * bool(tag)} --undo --apply` removes "
+                  "them.")
             return
-        n = store.drop_recomputed_scores()
+        n = store.drop_recomputed_scores(tag)
         print(f"Removed {plural(n, 'recomputed score')}: each job shows the score it was worked out from again.")
         return
     try:
@@ -1580,10 +1596,25 @@ def _recompute(args, cfg, store):
     except ImportError:
         raise ScoringUnavailable("this shortlist-ai can't recompute a score from its verdicts (it has no "
                                  f"score_of): upgrade it. {INSTALL_HINT}") from None
-    p = recompute.plan(store, cfg.cache, scorer_id(), score_of)
+    pick, why = None, Counter()
+    if args.years_short:
+        try:
+            from shortlist_ai.years import min_years, short_of_years
+        except ImportError:
+            raise ScoringUnavailable("this shortlist-ai can't tell a shortage of years from one of skill: upgrade "
+                                     f"it. {INSTALL_HINT}") from None
+
+        def pick(fit):
+            found = recompute.capped_for_years(fit, short_of_years, min_years)
+            why[found] += 1
+            return found == "short"
+    p = recompute.plan(store, cfg.cache, scorer_id(), score_of, pick=pick, tag=tag)
     if args.apply:
         recompute.apply(store, p)
     print("\n".join(recompute.render(store, p, args.apply, args.limit or 0)))
+    if args.years_short:
+        print(f"{plural(why['short'], 'score')} capped by a shortage of years; {why['unknown']} more are capped on a "
+              "line that states years but keeps nothing to tell years from skill by (left as they are).")
 
 
 def cmd_doctor(args, cfg, store):
@@ -4469,8 +4500,15 @@ def build_parser() -> argparse.ArgumentParser:
     what.add_argument("--degrees", action="store_true",
                       help="what reading the scores with your profile's degrees changes, read only: the degree "
                       "requirements counted as met, the numbers that move and those that cross --cut")
+    what.add_argument("--save", metavar="FILE",
+                      help="keep every job's score as read now in FILE, to compare with --since after a change")
+    what.add_argument("--since", metavar="FILE",
+                      help="what moved since --save: how many scores, and which crossed --cut")
     p.add_argument("--cut", type=float, default=80, metavar="SCORE",
-                   help="with --degrees: list the jobs that move to SCORE or above (default: 80)")
+                   help="with --degrees or --since: list the jobs that move across SCORE (default: 80)")
+    p.add_argument("--years-short", action="store_true",
+                   help="with --recompute: only the scores a core requirement capped for too few years alone, so no "
+                   "other change of the scoring math is brought in")
     p.add_argument("--missed", action="store_true",
                    help="with --degrees: also the degree lines still a gap though you hold a degree at their level")
     p.add_argument("--split", default=None, metavar="DAY",
@@ -5833,7 +5871,8 @@ def _run(argv: list[str] | None):
         # and the recompute's dry runs (`scores --story-check` or `--recompute` without --apply)
         read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
                      or getattr(args, "recompute", False) or getattr(args, "drift", False)
-                     or getattr(args, "degrees", False)
+                     or getattr(args, "degrees", False) or bool(getattr(args, "save", None))
+                     or (args.command == "scores" and bool(getattr(args, "since", None)))
                      or (getattr(args, "stale", False) and getattr(args, "by", "") in STALE_BY)
                      or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)

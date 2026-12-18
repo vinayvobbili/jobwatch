@@ -42,6 +42,28 @@ NO_SPEC = "its posting's requirement list isn't in the cache"
 MISMATCH = "its verdicts don't give back its score"
 
 
+def scored_row(row: dict, core: bool) -> SimpleNamespace:
+    """A stored requirement row as score_of reads it, with what says it is short of years alone."""
+    return SimpleNamespace(requirement_id=row["id"], kind=row["kind"], verdict=row["verdict"], core=core,
+                           reasoning=row.get("reasoning", ""), years_short=bool(row.get("years_short")))
+
+
+def capped_for_years(fit: dict, short_of_years, min_years) -> str:
+    """"short" when a core cap on this score came from a requirement that is only short of years; "unknown" when a
+    partial one that states years kept no added-up reasoning to tell by; else "". short_of_years and min_years are
+    shortlist_ai.years'."""
+    ids = {m["id"] for f in fit.get("flags") or [] if (m := _CAPPED.match(f))}
+    out = ""
+    for row in fit.get("requirements") or []:
+        if row.get("id") not in ids or row.get("verdict") != "partial":
+            continue
+        if row.get("years_short") or short_of_years("partial", row.get("reasoning", "")):
+            return "short"
+        if min_years(str(row.get("requirement", ""))) is not None:
+            out = "unknown"
+    return out
+
+
 def judged(flags) -> dict[str, str]:
     """The model's own verdict by requirement id, where the quote check downgraded it (from a score's flags)."""
     return {m["id"]: m["was"] for f in flags or [] if (m := _DOWNGRADED.match(f))}
@@ -76,8 +98,7 @@ def recompute(fit: dict, core: dict[str, bool], score_of) -> dict | None:
     """The fit with the number `score_of` (shortlist_ai.score.score_of) makes of its verdicts, its cap flags
     replaced and each row saying whether it is core; None when the verdicts don't give back its score."""
     rows = fit.get("requirements") or []
-    reqs = [SimpleNamespace(requirement_id=r["id"], kind=r["kind"], verdict=r["verdict"], core=core.get(r["id"], False))
-            for r in rows]
+    reqs = [scored_row(r, core.get(r["id"], False)) for r in rows]
     flags = list(fit.get("flags") or [])
     base, _ = score_of([SimpleNamespace(**{**vars(r), "core": False}) for r in reqs])
     was = [m["was"] for f in flags if (m := _CAPPED.match(f))]
@@ -122,12 +143,15 @@ class Plan:
         return sorted((c for c in self.changes if c.new != c.old), key=lambda c: c.new - c.old)
 
 
-def plan(store: Store, cache_dir: Path, scorer: str, score_of) -> Plan:
-    """What recomputing each job's newest score would do, changing nothing."""
+def plan(store: Store, cache_dir: Path, scorer: str, score_of, pick=None, tag: str = "") -> Plan:
+    """What recomputing each job's newest score would do, changing nothing. pick: only the scores it takes
+    (pick(fit)), and of those only the ones whose number rises; tag marks them, so they can be undone alone."""
     out = Plan(scorer)
     index = None
     for row in store.newest_scores():
         rid = row["resume"]
+        if pick and not pick(json.loads(row["result"])):
+            continue
         made = _SCORER.search(rid)
         if made and made[1] == scorer:
             out.skipped[CURRENT] += 1
@@ -151,7 +175,13 @@ def plan(store: Store, cache_dir: Path, scorer: str, score_of) -> Plan:
         if new is None:
             out.skipped[MISMATCH] += 1
             continue
+        if pick and new["score"] <= float(fit["score"]):
+            continue
         new = {**{k: v for k, v in new.items() if k != "kept_from"}, "kept_from": rid, "recomputed": True}
+        if tag:
+            new["recomputed_for"] = tag
+        else:
+            new.pop("recomputed_for", None)
         out.changes.append(Change(row["key"], rid, new_rid, float(fit["score"]), float(new["score"]), new,
                                   row["scored_at"], caps(fit)))
     return out

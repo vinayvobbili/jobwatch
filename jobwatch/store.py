@@ -2445,11 +2445,15 @@ class Store(NoteEntries):
             self.db.executemany("INSERT OR REPLACE INTO scores (key, resume, result, scored_at) VALUES (?, ?, ?, ?)",
                                 [(key, resume, json.dumps(result), at) for key, resume, result, at in rows])
 
-    def drop_recomputed_scores(self) -> int:
+    def drop_recomputed_scores(self, tag: str = "") -> int:
         """Remove every score recompute.py saved, so the ones they were made from are each job's newest again (the
-        undo of `scores --recompute --apply`). Returns how many."""
+        undo of `scores --recompute --apply`); with a tag, only those of that run (`--years-short`). Returns how
+        many."""
+        where, args = "json_extract(result, '$.recomputed') = 1", ()
+        if tag:
+            where, args = where + " AND json_extract(result, '$.recomputed_for') = ?", (tag,)
         with self.db:
-            return self.db.execute("DELETE FROM scores WHERE json_extract(result, '$.recomputed') = 1").rowcount
+            return self.db.execute(f"DELETE FROM scores WHERE {where}", args).rowcount
 
     def save_score(self, key: str, resume: str, result: dict):
         with self.db:

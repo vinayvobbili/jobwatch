@@ -308,6 +308,8 @@ def requirement_rows(result, spec) -> list[dict]:
                "kind": r.kind, "core": bool(getattr(r, "core", False)), "verdict": r.verdict,
                "evidence": [q for q in r.evidence if q not in unverified],
                "evidence_verified": r.evidence_verified, "reasoning": r.reasoning}
+        if getattr(r, "years_short", False):  # partial for too few years alone: score_of doesn't cap on it
+            row["years_short"] = True
         if getattr(r, "tier", None):
             row["tier"] = r.tier
             if getattr(r, "covered_by", ""):

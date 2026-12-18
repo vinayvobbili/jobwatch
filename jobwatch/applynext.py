@@ -18,7 +18,7 @@ hidden score:
   4. Freshness: newer postings first, in bands (3, 7, 14, 30 and 60 days): the first days get the most looks. A
      posting with no date counts as two weeks old (never fresh), by when jobwatch first saw it past a month.
   5. Value if offered: the posted pay against pay.floor (or the watchlist's filters.min_salary), then the fit score,
-     then the fewest hard gaps, then the fewest missing must-haves.
+     then the fewest hard gaps, then the fewest must-have gaps.
   6. Ties: the newer posting, then the key.
 
 Two things sit apart from that, below the other jobs (each group follows the same rules inside): a weak role (no fit
@@ -400,7 +400,7 @@ def rules(cfg: Config | None = None) -> Rules:
         "Fit score. The higher fit score first. A job that has not been scored yet comes after the scored ones.",
         "Hard gaps. Fewer hard gaps first: a hard gap is a specific tool, skill or credential your resume lacks, "
         "which years of experience cannot stand in for.",
-        "Must-have gaps. Fewer missing must-haves first.",
+        "Must-have gaps. Fewer must-haves not fully met first.",
         "Posting date, then the job's key. The newer posting first; and when even that is equal, the key, so the "
         "order is the same every time.",
     ]

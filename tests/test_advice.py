@@ -138,7 +138,7 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
         "call": "apply", "text": "Queue it: the posted pay goes up to $260K, above your $170K–$240K target."}
     assert call(entry(job(**paid), fit(88, 4, 4), status="queued"))["text"].startswith("Apply: the posted pay")
     assert call(entry(job(**paid), fit(80, 1, 4))) == {  # most must-haves missing: advise says skip
-        "call": "skip", "text": "Skip it: most of its must-haves are missing."}
+        "call": "skip", "text": "Skip it: it fully meets only 1 of 4 must-haves."}
     # Missing must-haves with a strong score: a caveat that agrees with the score, not "a stretch" against it.
     assert call(entry(job(**paid), fit(80, 5, 7))) == {
         "call": "stretch", "text": "Queue it, but some must-haves aren't met, so check the gaps first."}

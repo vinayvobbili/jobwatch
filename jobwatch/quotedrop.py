@@ -19,10 +19,9 @@ otherwise the number is left as it is and the note says so.
 from __future__ import annotations
 
 import re
-from types import SimpleNamespace
 
 from .gaplist import SEPARATOR, split_gap
-from .recompute import _CAPPED, _DOWNGRADED
+from .recompute import _CAPPED, _DOWNGRADED, scored_row
 
 _MISSING = re.compile(r"^missing must-have: (?P<ids>.+)$")
 
@@ -73,8 +72,7 @@ def _score(fit: dict, rows: list[dict], flags: list[str]) -> tuple[float, list[s
         return None
 
     def reqs(rs, core=True):
-        return [SimpleNamespace(requirement_id=r["id"], kind=r["kind"], verdict=r["verdict"],
-                                core=core and bool(r["core"])) for r in rs]
+        return [scored_row(r, core and bool(r["core"])) for r in rs]
 
     base, _ = score_of(reqs(old, core=False))
     was = [m["was"] for f in fit.get("flags") or [] if (m := _CAPPED.match(f))]

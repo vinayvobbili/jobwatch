@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed (with the next shortlist-ai): too few years alone no longer cap a fit score. `jobwatch scores --recompute
+  --years-short` works the capped ones out again with no model call; `--save FILE` and `--since FILE` show what moved.
+- Fixed: the advice no longer says most must-haves are "missing" when many are partly met: it says how many are
+  fully met.
 - Fixed: **a degree you hold now counts in the fit number, not only in the gaps.** A requirement your degrees meet was
   read as met while the number stayed as scored, so the job could stay under your cut. The number is now worked out
   again from the verdicts, with no model call. Lines that offer a substitute ("relevant experience may be considered

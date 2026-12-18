@@ -243,7 +243,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     """Queue, skip or score it first, and why; None when nothing stands out either way. A job never scored has only
     its pay to go on, and pay alone says to score it first, not to queue it (a score made under an older resume
     counts as a score). Any reason to skip wins: applying twice,
-    too often at one company, under the pay floor, or missing most must-haves costs more than a good job
+    too often at one company, under the pay floor, or most must-haves not fully met costs more than a good job
     gained. One rejection there isn't one: another role at that company is its own chance; TURNED_DOWN of them
     are, since the next application does more good at a company that hasn't said no yet. `expected`: the job's
     expected pay from Levels.fyi, as levels.as_dict gives it."""
@@ -283,7 +283,9 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
         if over := travel.over(job, cfg.filters_for(job), fit):
             skip.append(("travel", f"it requires {over.label}, over your {cfg.filters_for(job).max_travel}% limit"))
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
-        skip.append(("must_haves", "most of its must-haves are missing"))  # (the card has the count)
+        # "fully met", not "missing": the rest may be partly met.
+        skip.append(("must_haves", f"it fully meets only {fit.get('must_haves_met', 0)} of "
+                                   f"{fit['must_haves_total']} must-haves"))
     places = cfg.filters_for(job)
     if there := onsite_elsewhere(job, places, fit):
         skip.append(("place", there))
@@ -333,7 +335,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     """The card's bottom line, in plain words: {"call": apply | stretch | hold | skip | score | applied, "text"}
     ("score": a job never scored whose pay is all there is to go on: score it first, with the way to; "applied": the
     opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
-    reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves missing, not a close match,
+    reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves not fully met, not a close match,
     or an opening you applied to that was posted again); hold off (the card offers Snooze) when
     another role at the company is queued or has an application in progress and this one isn't queued, when BUSY
     or more are queued or in progress, or one is
@@ -425,7 +427,7 @@ REASONS = {
                 "you haven't chosen to apply anyway",
     "travel": "the posting states more travel than filters.max_travel (never an \"up to\" figure), and you haven't "
               "chosen to apply anyway",
-    "must_haves": "the fit score found fewer than half the must-haves",
+    "must_haves": "the fit score found fewer than half the must-haves fully met",
     "place": "the job is on-site only outside your places (filters.locations), whatever its remote flag says: "
              "listed in two or more places, or asking for office time",
     "pay": f"the posted pay, or Levels.fyi's ask when none is posted, reaches pay.target. Pay alone doesn't make a "
