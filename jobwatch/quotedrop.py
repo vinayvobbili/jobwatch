@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 
 from .gaplist import SEPARATOR, split_gap
-from .recompute import _CAPPED, _DOWNGRADED, scored_row
+from .recompute import _CAPPED, _DOWNGRADED, gives_back, scored_row
 
 _MISSING = re.compile(r"^missing must-have: (?P<ids>.+)$")
 
@@ -71,16 +71,12 @@ def _score(fit: dict, rows: list[dict], flags: list[str]) -> tuple[float, list[s
     if not all("core" in r for r in old):
         return None
 
-    def reqs(rs, core=True):
-        return [scored_row(r, core and bool(r["core"])) for r in rs]
-
-    base, _ = score_of(reqs(old, core=False))
     was = [m["was"] for f in fit.get("flags") or [] if (m := _CAPPED.match(f))]
     before = float(was[0]) if was else fit.get("score")
-    if before is None or abs(base - float(before)) > 0.05:
+    if before is None or not gives_back(old, float(before), score_of):
         return None
     judged = {m["id"]: m["was"] for f in flags if (m := _DOWNGRADED.match(f))}
-    score, capped = score_of(reqs(rows), judged)
+    score, capped = score_of([scored_row(r, bool(r["core"])) for r in rows], judged)
     return score, [f for f in flags if not _CAPPED.match(f)] + capped
 
 

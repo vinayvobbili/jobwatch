@@ -42,26 +42,34 @@ NO_SPEC = "its posting's requirement list isn't in the cache"
 MISMATCH = "its verdicts don't give back its score"
 
 
-def scored_row(row: dict, core: bool) -> SimpleNamespace:
-    """A stored requirement row as score_of reads it, with what says it is short of years alone."""
+def scored_row(row: dict, core: bool, years: bool = True) -> SimpleNamespace:
+    """A stored requirement row as score_of reads it, with what says it is short of years alone and by how much;
+    years=False leaves that out, for the math from before it counted."""
     return SimpleNamespace(requirement_id=row["id"], kind=row["kind"], verdict=row["verdict"], core=core,
-                           reasoning=row.get("reasoning", ""), years_short=bool(row.get("years_short")))
+                           reasoning=row.get("reasoning", "") if years else "",
+                           years_short=years and bool(row.get("years_short")),
+                           years_share=row.get("years_share") if years else None)
 
 
-def capped_for_years(fit: dict, short_of_years, min_years) -> str:
-    """"short" when a core cap on this score came from a requirement that is only short of years; "unknown" when a
-    partial one that states years kept no added-up reasoning to tell by; else "". short_of_years and min_years are
-    shortlist_ai.years'."""
-    ids = {m["id"] for f in fit.get("flags") or [] if (m := _CAPPED.match(f))}
-    out = ""
+def gives_back(rows: list[dict], score: float, score_of) -> bool:
+    """Whether the uncapped verdicts give back a stored number, by the math with years lines in proportion or the
+    one before it (a partial line a flat half)."""
+    return any(abs(score_of([scored_row(r, False, years) for r in rows])[0] - score) <= 0.05
+               for years in (True, False))
+
+
+def years_lines(fit: dict, years_share, min_years) -> tuple[int, int]:
+    """(partial years lines whose share can be read, ones that state years but keep nothing to read it from).
+    years_share and min_years are shortlist_ai.years'."""
+    read = unread = 0
     for row in fit.get("requirements") or []:
-        if row.get("id") not in ids or row.get("verdict") != "partial":
+        if row.get("verdict") != "partial" or min_years(str(row.get("requirement", ""))) is None:
             continue
-        if row.get("years_short") or short_of_years("partial", row.get("reasoning", "")):
-            return "short"
-        if min_years(str(row.get("requirement", ""))) is not None:
-            out = "unknown"
-    return out
+        if row.get("years_share") is not None or years_share(row.get("reasoning", "")) is not None:
+            read += 1
+        else:
+            unread += 1
+    return read, unread
 
 
 def judged(flags) -> dict[str, str]:
@@ -100,10 +108,9 @@ def recompute(fit: dict, core: dict[str, bool], score_of) -> dict | None:
     rows = fit.get("requirements") or []
     reqs = [scored_row(r, core.get(r["id"], False)) for r in rows]
     flags = list(fit.get("flags") or [])
-    base, _ = score_of([SimpleNamespace(**{**vars(r), "core": False}) for r in reqs])
     was = [m["was"] for f in flags if (m := _CAPPED.match(f))]
     before = float(was[0]) if was else fit.get("score")
-    if before is None or abs(base - float(before)) > 0.05:
+    if before is None or not gives_back(rows, float(before), score_of):
         return None
     score, capped = score_of(reqs, judged(flags))
     return {**fit, "score": score, "flags": [f for f in flags if not _CAPPED.match(f)] + capped,
@@ -145,7 +152,7 @@ class Plan:
 
 def plan(store: Store, cache_dir: Path, scorer: str, score_of, pick=None, tag: str = "") -> Plan:
     """What recomputing each job's newest score would do, changing nothing. pick: only the scores it takes
-    (pick(fit)), and of those only the ones whose number rises; tag marks them, so they can be undone alone."""
+    (pick(fit)), and of those only the ones whose number changes; tag marks them, so they can be undone alone."""
     out = Plan(scorer)
     index = None
     for row in store.newest_scores():
@@ -175,7 +182,7 @@ def plan(store: Store, cache_dir: Path, scorer: str, score_of, pick=None, tag: s
         if new is None:
             out.skipped[MISMATCH] += 1
             continue
-        if pick and new["score"] <= float(fit["score"]):
+        if pick and new["score"] == float(fit["score"]):
             continue
         new = {**{k: v for k, v in new.items() if k != "kept_from"}, "kept_from": rid, "recomputed": True}
         if tag:

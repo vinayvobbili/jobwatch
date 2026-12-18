@@ -310,6 +310,8 @@ def requirement_rows(result, spec) -> list[dict]:
                "evidence_verified": r.evidence_verified, "reasoning": r.reasoning}
         if getattr(r, "years_short", False):  # partial for too few years alone: score_of doesn't cap on it
             row["years_short"] = True
+        if (share := getattr(r, "years_share", None)) is not None:  # the years held over the years asked
+            row["years_share"] = share
         if getattr(r, "tier", None):
             row["tier"] = r.tier
             if getattr(r, "covered_by", ""):

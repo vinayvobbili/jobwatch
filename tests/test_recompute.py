@@ -168,25 +168,29 @@ def test_the_command_says_when_shortlist_ai_cant_recompute(watchlist, monkeypatc
         cli.main(["-c", str(watchlist), "scores", "--recompute"])
 
 
-def test_only_the_scores_capped_for_too_few_years_are_picked_and_undone_alone(tmp_path):
-    short = "3 yrs in widget design across 1 role; 7+ years required."
+def test_only_the_scores_with_a_readable_years_line_are_picked_and_undone_alone(tmp_path):
+    short = "3 yrs in widget design across 1 role; 6+ years required."
+    share = lambda reasoning: 0.5 if reasoning == short else None  # noqa: E731 (shortlist_ai.years.years_share)
+    asked = lambda text: 6.0 if "years" in text else None  # noqa: E731 (shortlist_ai.years.min_years)
+
+    def proportional(reqs, judged=None):  # a partial years line earns its share, else a flat half
+        got = [share(r.reasoning) or CREDIT[r.verdict] for r in reqs]
+        return round(100 * sum(got) / len(got), 1), []
+
     cap = ["core requirement 'widgets' partial: score capped at 66 (was 75.0)"]
-    rows = [row("widgets", "7+ years of widget design", "must_have", "partial", core=True, reasoning=short),
+    rows = [row("widgets", "6+ years of widget design", "must_have", "partial", core=True, reasoning=short),
             row("python", "Python", "must_have", "met", core=False)]
     years = {**FIT, "score": 66.0, "requirements": rows, "flags": cap}
-    skill = {**years, "requirements": [{**rows[0], "reasoning": "Shown only in part."}, rows[1]]}
-    is_short = lambda verdict, reasoning: reasoning == short  # noqa: E731 (shortlist_ai.years.short_of_years)
-    asked = lambda text: 7.0 if "years" in text else None  # noqa: E731 (shortlist_ai.years.min_years)
-    assert recompute.capped_for_years(years, is_short, asked) == "short"
-    assert recompute.capped_for_years(skill, is_short, asked) == "unknown"
-    assert recompute.capped_for_years({**years, "flags": []}, is_short, asked) == ""
+    unread = {**years, "requirements": [{**rows[0], "reasoning": "Shown only in part."}, rows[1]]}
+    assert recompute.years_lines(years, share, asked) == (1, 0)
+    assert recompute.years_lines(unread, share, asked) == (0, 1)
 
     store = Store(tmp_path / "state.db")
     store.save_score("lever:globex:1", OLD, years)
-    store.save_score("lever:globex:2", OLD, skill)
+    store.save_score("lever:globex:2", OLD, unread)
     store.save_score("lever:globex:3", OLD, {**FIT, "recomputed": True})  # an earlier recompute, to be left alone
-    plan = recompute.plan(store, tmp_path, NEW_SCORER, lambda reqs, judged=None: (75.0, []),
-                          pick=lambda f: recompute.capped_for_years(f, is_short, asked) == "short", tag="years_short")
+    plan = recompute.plan(store, tmp_path, NEW_SCORER, proportional,
+                          pick=lambda f: recompute.years_lines(f, share, asked)[0] > 0, tag="years_short")
     assert [(c.key, c.old, c.new) for c in plan.changes] == [("lever:globex:1", 66.0, 75.0)]
     recompute.apply(store, plan)
     assert store.drop_recomputed_scores("years_short") == 1

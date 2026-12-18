@@ -1599,22 +1599,22 @@ def _recompute(args, cfg, store):
     pick, why = None, Counter()
     if args.years_short:
         try:
-            from shortlist_ai.years import min_years, short_of_years
+            from shortlist_ai.years import min_years, years_share
         except ImportError:
-            raise ScoringUnavailable("this shortlist-ai can't tell a shortage of years from one of skill: upgrade "
-                                     f"it. {INSTALL_HINT}") from None
+            raise ScoringUnavailable("this shortlist-ai can't count years in proportion: upgrade it. "
+                                     f"{INSTALL_HINT}") from None
 
         def pick(fit):
-            found = recompute.capped_for_years(fit, short_of_years, min_years)
-            why[found] += 1
-            return found == "short"
+            read, unread = recompute.years_lines(fit, years_share, min_years)
+            why.update(read=read, unread=unread, jobs=bool(read))
+            return bool(read)
     p = recompute.plan(store, cfg.cache, scorer_id(), score_of, pick=pick, tag=tag)
     if args.apply:
         recompute.apply(store, p)
     print("\n".join(recompute.render(store, p, args.apply, args.limit or 0)))
     if args.years_short:
-        print(f"{plural(why['short'], 'score')} capped by a shortage of years; {why['unknown']} more are capped on a "
-              "line that states years but keeps nothing to tell years from skill by (left as they are).")
+        print(f"{plural(why['read'], 'partial years line')} counted in proportion, on {plural(why['jobs'], 'job')}; "
+              f"{why['unread']} more state years but keep nothing to read the share from (left a flat half).")
 
 
 def cmd_doctor(args, cfg, store):
@@ -4507,8 +4507,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cut", type=float, default=80, metavar="SCORE",
                    help="with --degrees or --since: list the jobs that move across SCORE (default: 80)")
     p.add_argument("--years-short", action="store_true",
-                   help="with --recompute: only the scores a core requirement capped for too few years alone, so no "
-                   "other change of the scoring math is brought in")
+                   help="with --recompute: only the scores with a years line partly met, credited the share of the "
+                   "years held, with no cap for them")
     p.add_argument("--missed", action="store_true",
                    help="with --degrees: also the degree lines still a gap though you hold a degree at their level")
     p.add_argument("--split", default=None, metavar="DAY",

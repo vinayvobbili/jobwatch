@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Changed (with the next shortlist-ai): too few years alone no longer cap a fit score. `jobwatch scores --recompute
-  --years-short` works the capped ones out again with no model call; `--save FILE` and `--since FILE` show what moved.
+- Changed (with the next shortlist-ai): a years requirement partly met counts for the share of the years you have
+  (5 of 10 is half, 9 of 10 nearly all) and never caps a fit score. `jobwatch scores --recompute --years-short` works
+  those scores out again with no model call; `--save FILE` and `--since FILE` show what moved.
 - Fixed: the advice no longer says most must-haves are "missing" when many are partly met: it says how many are
   fully met.
 - Fixed: **a degree you hold now counts in the fit number, not only in the gaps.** A requirement your degrees meet was
