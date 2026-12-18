@@ -89,6 +89,7 @@ function drawTodayPage(d, state) {
       [fresh, "new since last look"], [strong, "strong fits (75+)", strong ? "good" : ""], [out, "hidden by filters"]].filter(Boolean));
   };
   let tiles = null;
+  todayView.where = keptWhere(todayView.where);
   const byCompany = companyCounts(todayJobs, todayView);
   const v = todayView;
   const list = h("div", { class: "cards grid-cards" }), showing = h("div", { class: "showing" }), pager = h("div", {});
@@ -115,8 +116,9 @@ function drawTodayPage(d, state) {
       segmented([["any", "Any"], ...there.map(([k, label]) => [k, label])], v.source, k => { v.source = k; drawToday(); })];
   };
   const drawNarrow = () => fill(narrow,
-    h("div", { class: "hint" }, "Where"),
-    segmented([["any", "Any"], ["remote", "Remote"], ["onsite", "On-site or hybrid"]], v.where, k => { v.where = k; drawToday(); }),
+    h("div", { class: "hint", title: localPlaces().length
+      ? `${localPlaces()[0]}: jobs that name one of your places (${localPlaces().join(", ")}), on-site, hybrid or remote` : null }, "Where"),
+    segmented(whereChoices(), v.where, k => { v.where = k; remember("today.where", k); drawToday(); }),
     h("div", { class: "hint", style: "margin-top:8px", title: "The lowest fit score a scored job may have" }, "Fit score"),
     segmented([[0, "Any"], [60, "60+"], [70, "70+"], [80, "80+"]], v.fit, k => { setFit(v, k); drawNarrow(); drawToday(); }),
     h("div", { class: "hint", style: "margin-top:8px",
@@ -159,6 +161,7 @@ function drawTodayPage(d, state) {
     Object.assign(v, { q: "", company: "", where: "any", source: "any", pay: 0, posted: postedDefault });
     setFit(v, 0);
     remember("today.posted", "");  // forget the choice: back to the watchlist's default
+    remember("today.where", "any");
     search.value = ""; drawNarrow(); companies.redraw(); drawToday();
   };
 

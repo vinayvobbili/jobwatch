@@ -89,7 +89,7 @@ function setFit(v, k) {
 }
 // all: every matching job, paged, rather than today's picks (the top display.today in the order picked).
 // where, fit, pay: the quick narrowing (see quickNarrow); "any" and 0 mean off.
-const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", where: "any", source: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
+const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", where: remembered("today.where", "any"),source: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
   noScore: keptNoScore(),  // jobs with no fit score yet, while a fit chip is on (Hide whenever one is chosen: setFit)
   noClue: remembered("today.noclue", "hide") === "show" ? "show" : "hide",  // jobs with no pay clue, while a pay chip is on: Hide until chosen
   rolesOff: rolesOffKept() };
@@ -168,7 +168,9 @@ const fromSource = (j, value) => !value || value === "any" || !j.sources?.length
 function quickNarrow(j, v) {
   const where = j.where || [];  // a server from before `where` sends none
   const old = v.posted ? leastAge(j) : null;  // no posting date: it counts from the day jobwatch first saw it
-  return roleShown(j, v) && fromSource(j, v.source) && (v.where === "any" || !where.length || where.includes(v.where)) &&
+  // (your own area goes by the places' names, not by how the job is worked: see local-area.js)
+  const there = v.where === "any" || (v.where === "local" ? inLocalArea(j) : !where.length || where.includes(v.where));
+  return roleShown(j, v) && fromSource(j, v.source) && there &&
     (!v.fit || (j.fit ? fitValue(j.fit) >= v.fit : v.noScore !== "hide")) &&  // not scored yet: shows unless set to Hide
     payShown(j, v) &&
     (old === null || old <= v.posted);

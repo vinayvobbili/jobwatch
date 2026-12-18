@@ -89,7 +89,11 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   that is more than words stays whole in a code box) and edits a part in place: the same settings as
   Settings → Your search. Its **Show the filter summary on Today** (kept in this browser) brings back the
   long strip of every filter, each part opening the dialog on it. The side panels' **Narrow down** chips are
-  something else: they narrow what Today shows, without changing your filters.
+  something else: they narrow what Today shows, without changing your filters. Under **Where**, the chip named
+  after the first place in `filters.locations` (say **Boulder**) shows the jobs that name one of your places,
+  however they're worked (on-site, hybrid or "Remote - Boulder"), and hides nationwide "Remote" and jobs elsewhere,
+  nearby-office companies' included. It matches only the places you list (add a metro name to the list to match
+  it), and your choice is kept in this browser.
   The **Companies** list beside Today has a checkbox on each company: untick one to hide its postings from Today
   (it waits unticked at the bottom of the list, and each change has Undo). Its box filters the list as you type,
   and **All** and **None** tick or untick every company shown, or just the ones that match what you typed. It is a

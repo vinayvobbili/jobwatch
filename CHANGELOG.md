@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **Today's Where chip for your own area.** Beside Any, Remote and On-site or hybrid, a chip named after the first
+  place in `filters.locations` (say **Boulder**) shows the jobs that name one of your places, on-site, hybrid or remote.
+  Nationwide "Remote" and jobs elsewhere (a nearby-office company's too) are hidden in that view only; your filters and
+  Queue are unchanged. The Where choice is now kept in this browser.
 - New: **Fit scores rank better at the top.** The AI's scores run generous (three jobs can tie at 100), so jobs with the
   same fit now go in this order: more must-haves met, then posted pay against your floor and target, then people you
   know, then the newer posting (Today, the digest, `jobwatch digest`, `get_digest`). A **Top 4%** chip under the ring
