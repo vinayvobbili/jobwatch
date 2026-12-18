@@ -303,7 +303,40 @@
       const key = classify(f.hint);
       if (key && !LEGAL_KEYS.has(key)) return { key, sure: false };
     }
+    const eeo = words > limit ? eeoByOptions(q, f.options) : null;
+    if (eeo) return { key: eeo, sure: true };
     return { key: null, sure: false };
+  }
+
+  // A self-identification question inside a long paragraph (seen live: the reporting law's text, then "sex" with Female
+  // / Male to pick): its topic word in the text AND choices that are plainly that list say which one it is.
+  const EEO_LISTS = [
+    ['gender', (o) => o.some((x) => /^(male|man)\b/.test(x)) && o.some((x) => /^(female|woman)\b/.test(x))],
+    ['veteran', (o) => o.filter((x) => /\bveteran\b/.test(x)).length >= 2],
+    ['race', (o) => o.filter((x) => /\b(asian|white|black|american indian|pacific islander|two or more)\b/.test(x)).length >= 3],
+  ];
+  function eeoByOptions(question, options) {
+    const opts = (options || []).map(normalize).filter((o) => o && !PLACEHOLDER.test(o));
+    const t = normalize(question);
+    const hit = opts.length >= 2 && EEO_LISTS.find(([key, plain]) => RULES.some((r) => r.key === key && r.re.test(t)) && plain(opts));
+    return hit ? hit[0] : null;
+  }
+
+  /** "None" or "No" as your veteran status, on a list that says it in a sentence ("I am not a veteran", seen live): that
+   * choice, and never "just not a protected veteran", which says you served. Any other answer is left as it is. */
+  function veteranChoice(value, options) {
+    if (!/^(none|no|not a veteran|non ?veteran)$/.test(normalize(value))) return value;
+    const hits = (options || []).filter((o) => /\bnot an? veteran\b|^no\b(?!.*\bprotected\b)/.test(normalize(o)));
+    return hits.length === 1 ? hits[0] : value;
+  }
+
+  /** The choices without a note every one of them ends with ("Asian (United States of America)", "White (United
+   * States of America)", seen live): it says nothing about which is which, and hid "Asian" from your answer. */
+  function withoutSharedNote(options) {
+    const tail = /\s*\(([^()]*)\)\s*$/;
+    const real = options.filter((o) => normalize(o) && !/^(select|choose|pick|please select|none selected)\b/.test(normalize(o)));
+    const notes = new Set(real.map((o) => (String(o).match(tail) || [])[1]));
+    return real.length >= 2 && notes.size === 1 && !notes.has(undefined) ? options.map((o) => String(o).replace(tail, '')) : options;
   }
 
   // --- fields never read -----------------------------------------------------------------
@@ -409,7 +442,7 @@
 
   /** Index of the option that says what `value` says, or -1. */
   function optionIndex(value, options) {
-    const opts = options.map(normalize);
+    const opts = withoutSharedNote(options).map(normalize);
     const find = (test) => opts.findIndex((o) => !PLACEHOLDER.test(o) && test(o));
     const v = normalize(value);
     if (!v) return -1;
@@ -1175,6 +1208,7 @@
       // phone consent never gets your profile link or number, and Fill would say done with nothing ticked
       let given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
       if (given && key === 'phone' && codeField) given = nationalPhone(given, codeField);
+      if (given && key === 'veteran' && isChoice(f)) given = veteranChoice(given, f.options);
       // a date picker asking when you can start gets no notice period ("2 weeks"): the page would empty it
       const value = given && fitsShape(f.datebox ? 'datebox' : '', given) ? given : '';
       if (given && !value) item.note = 'A date box: pick the date yourself.';

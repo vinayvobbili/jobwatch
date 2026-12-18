@@ -108,3 +108,15 @@ def test_the_real_question_dropdowns_are_named_by_their_legend_and_the_legal_one
     assert not [it["question"] for it in items if it["question"].lower().startswith("select one")]
     answered = {it["key"]: it["value"] for it in items if it.get("key") in ("work_authorized", "needs_sponsorship")}
     assert answered == {"work_authorized": "Yes", "needs_sponsorship": "No"}
+
+
+def test_the_real_self_identification_step_takes_your_answers(browser):
+    """tests/fixtures/live_voluntary_disclosures.html: sex asked inside the reporting law's paragraph, race choices
+    each ending in the same country note. Both were left empty with the answers on file (seen live)."""
+    pg = open_step(browser, (ROOT / "tests" / "fixtures" / "live_voluntary_disclosures.html").read_text(encoding="utf-8"))
+    items = pg.evaluate("""async () => {
+  const { fields } = await JWPage.scan();
+  return JW.buildPlan(fields, { gender: 'Male', race: 'Asian', hispanic: 'No', veteran: 'No' }, [], {}); }""")
+    pg.close()
+    got = {it.get("key"): it.get("value") for it in items if it["kind"] == "combobox"}
+    assert got.get("gender") == "Male" and got.get("race") == "Asian", [(it["question"][:40], it.get("options")) for it in items]

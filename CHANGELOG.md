@@ -13,6 +13,10 @@
   board (only when it is verifiably theirs) and reports those with an open job that passes your filters, however old.
   Nothing is added to your watchlist. `--explain COMPANY` lists every role the fund's board itself shows for it.
 - Fixed: looking for the board of a company with brackets in its name ("[24]7") no longer fails.
+- Fixed: self-identification answers on a multi-step form: sex asked inside a long legal paragraph (told by its Female /
+  Male choices), race choices that all end in the same "(United States of America)", and a veteran status of "None" on
+  a list that says "I am not a veteran". The live check gains `row` (a question's plan row, never its value) and
+  `details` (which applicant details are set).
 - Fixed: **more of a multi-step form fill, checked on a live form again.** Education entries the site re-sorted after a
   save are matched to your degrees by the school each one shows, so a GPA or field never lands beside another school.
   Yes/no dropdowns whose own name is only "Select One" are read by the question in their legend (every one was "Select

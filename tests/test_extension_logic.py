@@ -1044,6 +1044,26 @@ console.log(JSON.stringify(JW.didntTake(items)));""")
 
 
 @needs_node
+def test_self_identification_inside_a_long_paragraph_and_choices_with_a_shared_note(tmp_path):
+    """Seen live: the reporting law's paragraph, then "sex" with Female / Male; and every race choice ending in the same
+    "(United States of America)". Both were left empty with the answers on file."""
+    got = run_js(tmp_path, """
+const law = 'The company keeps records under the reporting rules of the state of Freedonia. To follow those rules it '
+  + 'invites applicants and staff to say, if they wish, which race or ethnicity and which sex they are. Giving it is '
+  + 'voluntary and refusing it will not affect your application in any way at all, now or later.';
+const f = (id, question, options) => ({ id, kind: 'combobox', question, options, required: true, hint: '', autocomplete: '' });
+const fields = [f('g', law, ['Select One', 'Female', 'Male', 'Not declared']),
+  f('r', 'Please select your race/ethnicity.', ['Select One', 'American Indian or Alaska Native', 'Asian', 'Black or African American',
+    'I do not wish to answer.', 'Native Hawaiian or Other Pacific Islander', 'Two or More Races', 'White'].map((o, i) => (i ? `${o} (United States of America)` : o))),
+  f('o', law, ['Select One', 'Yes', 'No']),
+  f('v', 'Please select your veteran status.', ['Select One', 'I identify as one or more of the classifications of protected veterans',
+    'I identify as a veteran, just not a protected veteran', 'I am not a veteran', 'I do not wish to self-identify'])];
+const plan = JW.buildPlan(fields, { gender: 'Male', race: 'Asian', veteran: 'None' }, [], {});
+console.log(JSON.stringify([...plan.map((it) => [it.key || null, it.value || '']), JW.optionIndex('Asian', fields[1].options)]));""")
+    assert got == [["gender", "Male"], ["race", "Asian"], [None, ""], ["veteran", "I am not a veteran"], 2]
+
+
+@needs_node
 def test_an_education_entry_the_site_sorted_after_saving_keeps_its_own_degree(tmp_path):
     """Seen live: after a save the second degree came back as Education 1. Each entry is the degree whose school it
     shows (the list's shorter name for it too), an empty one the next degree no entry shows, and the GPA goes beside

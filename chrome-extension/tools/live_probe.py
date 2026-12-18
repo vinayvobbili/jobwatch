@@ -76,6 +76,38 @@ def cmd_questions(args) -> int:
     return 0
 
 
+def cmd_details(args) -> int:
+    """Which of your applicant details jobwatch holds for the form (their names only, never a value): why a question
+    has nothing to fill it with."""
+    import live_form
+
+    attached, form_page = _form()
+    with attached(need_worker=False) as (_browser, context, _worker, _s):
+        url = form_page(context).url
+    held = (live_form.context(url).get("applicant") or {})
+    print("set:", ", ".join(sorted(k for k, v in held.items() if v not in ("", None, [], {}))) or "nothing")
+    print("empty:", ", ".join(sorted(k for k, v in held.items() if v in ("", None, [], {}))) or "nothing")
+    for key in args.show or ():  # your console only, as report --reveal
+        print(f"{key}: {held.get(key)!r}")
+    return 0
+
+
+HIDDEN = {"value", "current", "listed", "earlier", "matched", "kept", "pick"}  # what could hold a value of yours
+
+
+def cmd_row(args) -> int:
+    """The extension's plan row of each question starting so (its key, source, note, choices), never its value: why a
+    row has nothing to fill."""
+    import live_form
+
+    with live_form.attached() as (browser, context, worker, s):
+        panel = live_form.panel_for(browser, worker, s.extension_id, live_form.form_page(context), s.devtools_port)
+        for it in live_form.analyze(panel, live_form.panel_state(panel)["tab"]).get("items") or []:
+            if str(it.get("question", "")).lower().startswith(args.question.lower()):
+                print(json.dumps({k: v for k, v in it.items() if k not in HIDDEN}, indent=1))
+    return 0
+
+
 def cmd_listprobe(args) -> int:
     """Open one of the step's dropdowns (by the start of its name; the nth of them) and print its list as the page draws
     it, then close it: what a scan has to read from. Picks nothing."""
@@ -121,7 +153,13 @@ def cmd_searchtry(args) -> int:
 def register(sub) -> None:
     """Add the probes to live_form.py's commands."""
     sub.add_parser("look", help="the form tab's headings and buttons, pressing nothing").set_defaults(func=cmd_look)
-    sub.add_parser("questions", help="each field's question in full, pressing nothing").set_defaults(func=cmd_questions)
+    p = sub.add_parser("row", help="the plan row of a question, never its value")
+    p.add_argument("question", help="the start of the question")
+    p.set_defaults(func=cmd_row)
+    p = sub.add_parser("details",help="which applicant details jobwatch holds (names only)")
+    p.add_argument("--show", action="append", help="print this one detail's value (your console only; repeatable)")
+    p.set_defaults(func=cmd_details)
+    sub.add_parser("questions",help="each field's question in full, pressing nothing").set_defaults(func=cmd_questions)
     p = sub.add_parser("listprobe",help="open a dropdown, print its list as drawn, close it")
     p.add_argument("label", help="the start of the dropdown's name (Degree)")
     p.add_argument("nth", type=int, nargs="?", default=0)
