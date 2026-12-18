@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **the top of a tailored resume is no longer busy.** The model was asked for a headline with three to five focus
+  areas and a summary of 4 to 7 sentences. It is now asked for one line (the title and two focus areas) and about four
+  lines. resume-kit (the newer one) holds it to that, and also picks only the skill lines the posting calls for, with the
+  bullet saying what you lead first in each role. Your own headline and summary are never refused for length.
 - Changed: **the keyword pass no longer asks you to type what your facts already show.** A model judged each missing
   keyword only as "shown" or not, strictly, so work a fact plainly implies (an inference fleet with failover for "AI
   reliability engineering") landed in the same blank "your own words" box as a product you never used. Each keyword now

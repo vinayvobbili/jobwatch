@@ -360,8 +360,9 @@ shows `Resume: <file>.pdf`). The command line has
 - Each job gets a resume-kit version named from the company and title (`initech-staff-data-engineer`). The
   first press drafts it; later presses rebuild it without redrafting, so edits you made to the version in
   resume-kit are kept.
-- A draft's headline and summary are the ones of the version it extends. jobwatch writes nothing for you: tailor
-  them in resume-kit with facts you've confirmed, then press **Rebuild resume**.
+- A draft's headline and summary start as your general resume's. A model then writes them for the posting from your
+  facts, short enough to read at a glance (one line of headline, about four lines of summary), and resume-kit checks
+  them. Where none passes, the Prepare dialog asks you to approve or edit them.
 - **The keywords you confirmed go on by themselves** when the posting asks for them, in each resume tailored or rebuilt
   before you apply, and the result names them (with a resume-kit that has `auto-terms`). One you take off a version, or
   ignore or mark a gap for the job, stays off; one that would push the resume past its page target comes off again.

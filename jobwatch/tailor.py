@@ -32,6 +32,7 @@ from .store import PROD_STATE_ENV, STAGES, Store
 NAME_MAX = 40
 TITLE_MAX = 80
 DRAFT_TIMEOUT = 60
+PICK_TIMEOUT = 120    # `resume draft` itself: a newer resume-kit asks a model which skill lines and bullets to show
 BUILD_TIMEOUT = 300   # rendering needs node and LibreOffice, a few seconds when they're warm
 RESUME_KIT = "https://github.com/vinayvobbili/resume-kit"
 SETUP = (f"Tailoring needs resume-kit ({RESUME_KIT}): set it up following its README (your facts in its content "
@@ -194,13 +195,13 @@ def _draft(cfg: Config, store: Store, argv: list[str], name: str, title: str, jo
     except Exception:  # the reading is a help: a model or catalog trouble never stops a draft
         rows = []
     if not rows:
-        return _run(plain, DRAFT_TIMEOUT, stdin=job.to_text())
+        return _run(plain, PICK_TIMEOUT, stdin=job.to_text())
     with tempfile.TemporaryDirectory(prefix="jobwatch-terms-") as tmp:
         file = Path(tmp) / "terms.json"
         file.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
-        done = _run([*plain, "--terms", str(file)], DRAFT_TIMEOUT, stdin=job.to_text())
+        done = _run([*plain, "--terms", str(file)], PICK_TIMEOUT, stdin=job.to_text())
     if done.returncode and "--terms" in done.stderr:  # an older resume-kit
-        return _run(plain, DRAFT_TIMEOUT, stdin=job.to_text())
+        return _run(plain, PICK_TIMEOUT, stdin=job.to_text())
     return done
 
 

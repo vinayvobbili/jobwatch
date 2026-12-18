@@ -34,12 +34,15 @@ PROMPT = """You write the headline and summary at the top of a resume, for one j
 Use ONLY facts in the RESUME below. Never add a number, tool, employer, title, rank or claim the resume doesn't show,
 never inflate one, and don't copy the posting's wording unless the resume shows the same thing.
 
-The headline is "TITLE  •  three to five focus areas", and TITLE must be exactly one of these titles:
+The headline is "TITLE  •  focus area  •  focus area": three parts, under 90 characters in all, so that it fits on one
+line of the page. TITLE must be exactly one of these titles:
 {titles}
-Pick the one closest to the posting; the focus areas are what the resume shows that this posting asks for.
+Pick the one closest to the posting; the two focus areas are short, and are what the resume shows that this posting
+asks for most.
 
-The summary is one paragraph of 4 to 7 sentences, under 900 characters, first person without "I" at the start, that
-leads with the experience this posting asks for most, then the rest, from the resume's own lines and numbers.
+The summary is one paragraph of 2 to 4 sentences, under 420 characters in all, so that it takes no more than four
+lines, first person without "I" at the start. It leads with the experience this posting asks for most and keeps only
+the strongest points, from the resume's own lines and numbers: the bullets below carry the rest.
 
 POSTING:
 <<<
