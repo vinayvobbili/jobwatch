@@ -13,7 +13,7 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 With sound (under 3 minutes, made from made-up data):
 
-https://github.com/user-attachments/assets/c88f3d87-22a6-4023-bb48-a60f3438471b
+https://github.com/user-attachments/assets/1608589b-479a-47e9-9f91-fdeb579048d7
 
 [▶ Watch on YouTube](https://youtu.be/B5aZlywJLfU)
 
