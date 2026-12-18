@@ -1450,8 +1450,11 @@ def tailor_resume(key: Key, anyway: Annotated[bool, Field(description=(
     keywords.total real keywords are in its text
     (before/first: earlier figures); keywords.hard lists what an application form screens on (degree level, years,
     clearance, work authorization, location), each meets, short or check; each keywords.missing has a sort:
-    supported (a fact shows it: show the person the evidence and plan.after, and add it with set_keyword only if
-    they agree), ask (nothing in their facts shows it: ask whether it is true of them), gap or ignored. Never call
+    supported or judged (a fact shows it, or a model read a fact as showing or implying it, with `said`, the line the
+    add confirms it with: show the person the evidence and plan.after, and add it with set_keyword only if they
+    agree), ask (nothing in their facts clearly shows it; `near` is the closest fact when a model named one: ask
+    whether it is true of them), absent (a product or credential none of their facts names, or a guardrail: a gap
+    unless they say otherwise), gap or ignored. Never call
     the figure a pass: no ATS has a keyword cutoff. `wording` is the headline and summary and whose they are: with
     auto_draft true they weren't written for this job (wording.why says whose), so show them to the person, who
     approves or edits them in jobwatch's Prepare dialog before the resume is sent. Needs resume-kit; the person

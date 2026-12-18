@@ -112,6 +112,7 @@ function tailorPanel(job) {
 // there's no keyword score to pass. `full` (the keyword pass dialog) shows all of it; the Prepare step what was read.
 const ATS_HARD = { meets: ["ok", "good"], short: ["short", "bad"], check: ["check", "warn"] };
 const ATS_KIND = { must: "asked for", nice: "nice to have", mentioned: "mentioned" };
+const ATS_FACTS_V = 2;  // the kind of verdict on your facts a check carries (atsjudgekeep.VERSION): older ones are judged again
 // {found, total, must: [found, total], todo: missing keywords to decide on, short: hard requirements you fall short of}
 function atsFigures(r) {
   const real = [...(r.found || []), ...(r.missing || [])], musts = real.filter(m => m.kind === "must");
@@ -194,10 +195,12 @@ function atsPanel(job, full = false) {
     b.onclick = () => choose(b, row, "ignore", m.term);
     return b;
   };
+  // A model unsure of it, but naming the fact that comes closest: the box starts from that fact's words, to edit
   const ask = m => {
-    const row = h("div", { class: "ats-row" });
+    const row = h("div", { class: "ats-row" }), near = m.near;
     const words = h("input", { type: "text", maxlength: 300, "aria-label": `Where and how ${m.term} is true of you`,
       placeholder: "If it's true of you: where and how, in your own words" });
+    if (near?.text) words.value = near.text;
     const yes = h("button", { class: "btn", type: "button", title: "Your words become the fact that backs it, and it goes on the " +
       "version's Key skills line; nothing is added without them" }, "Add with my words");
     yes.onclick = () => {
@@ -209,6 +212,9 @@ function atsPanel(job, full = false) {
     no.onclick = () => choose(no, row, "gap", m.term);
     fill(row, h("div", { class: "ats-term" }, h("span", { class: "ats-miss" }, m.term),
       h("span", { class: "muted small" }, `${ATS_KIND[m.kind]} · ${m.count}× in the posting`)),
+      near?.text ? h("div", { class: "ats-near small muted", title: "The fact that comes closest, as a model read it: not enough on " +
+        "its own, so the box starts from its words for you to edit" }, "closest fact", near.where ? ` (${near.where})` : "",
+        ": edit the box to say how it shows this") : null,
       h("div", { class: "ats-acts" }, words, yes, no, ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
     return row;
   };
@@ -232,24 +238,26 @@ function atsPanel(job, full = false) {
     if (r.score == null) return fill(out, stale, h("span", { class: "badge" }, "no keywords"), file, parser);
     if (!full) {
       const counts = [[(r.auto_added || []).length, "added from your facts"], [by("supported").length + by("judged").length, "your facts show"], [by("ask").length, "to ask you"],
-        [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+        [by("absent").length, "not in your facts"], [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
       return fill(out, stale, file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null, parser);
     }
     // same words in a fact: offered with Add all (added by itself when ats.auto_add is on); other words or a model's
     // reading: one collapsed block that needs a glance; nothing behind it: the questions
     const sup = by("supported").filter(m => m.literal), glance = [...by("supported").filter(m => !m.literal), ...by("judged")];
-    const judged = glance, asks = by("ask"), auto = r.auto_added || [];
+    const judged = glance, asks = by("ask"), absent = by("absent"), auto = r.auto_added || [];
     const addAll = sup.length > 1 ? (() => {
       const b = h("button", { class: "btn", type: "button", title: "Add every keyword in this group, each confirmed by the fact " +
         "shown with it, and rebuild the PDF" }, icon("plus", 13), `Add all ${sup.length}`);
       b.onclick = () => chooseAll(b, "add", sup.map(m => m.add), "Adding…");
       return b;
     })() : null;
-    // a check kept from before facts were judged: judge them now (the dialog runs the check again), shown as it comes
-    const judging = full && asks.length && !("facts_by" in r) && !r.older;
+    // the facts are still being judged (behind the check, or for one kept from before): shown as it comes
+    const judging = full && asks.length && !r.older && (r.facts_pending || r.facts_v !== ATS_FACTS_V);
     const askHead = judging ? "Missing, and no fact uses its words: is it true of you?"
-      : r.facts_by ? `Missing, and no fact shows it, in its words or others (as ${r.facts_by} read them): is it true of you?`
+      : r.facts_by ? `Missing, and your facts don't clearly show it (as ${r.facts_by} read them): is it true of you?`
       : "Missing, and no fact uses its words: is it true of you?";
+    const askNote = asks.some(m => m.near) ? "Where a fact comes close, the box starts from its words: edit them to say how, " +
+      "or mark it not true. Nothing is added until you press Add." : "Real gaps for now: none of your facts says them. Add one only if it's true; nothing is invented.";
     fill(out, stale, h("div", { class: "ats-groups" }, figure(r), file, hard(r),
       auto.length ? atsAutoGroup(auto, { choose }) : null,
       sup.length ? h("div", { class: "ats-group" }, h("div", { class: "ats-ghead" },
@@ -257,9 +265,10 @@ function atsPanel(job, full = false) {
       judged.length ? atsJudgedGroup(judged, r.facts_by, { choose, chooseAll, ignoreBtn, ATS_KIND }) : null,
       asks.length ? h("div", { class: "ats-group" }, h("h5", {}, askHead,
         judging ? h("span", { class: "small" }, " ", busyNote("Checking your facts for these in other words…")) : null),
-        h("p", { class: "muted small" }, "Real gaps for now: none of your facts says them. Add one only if it's true; nothing is invented."),
+        h("p", { class: "muted small" }, askNote),
         asks.map(ask)) : null,
-      !sup.length && !judged.length && !asks.length && (r.missing || []).length === by("gap").length ?
+      absent.length ? atsAbsentGroup(absent, r.facts_by, { choose, ATS_KIND }) : null,
+      !sup.length && !judged.length && !asks.length && !absent.length && (r.missing || []).length === by("gap").length ?
         h("p", { class: "small" }, "Nothing left to decide: every keyword is in the resume, a real gap or ignored.") : null,
       undoList("Real gaps (not true of you)", by("gap")), undoList("Not counted (no real requirement)", r.ignored || []),
       r.found.length ? h("div", { class: "ats-group ats-quiet" }, h("h5", {}, "In the resume"),
@@ -268,21 +277,38 @@ function atsPanel(job, full = false) {
       h("p", { class: "muted small" }, "Application systems screen people out on the form's questions (the hard requirements); " +
         "keywords decide where a recruiter's search ranks you. There's no keyword score to pass. Add a keyword only where it's true of you.")));
   };
+  // The check answers at once; a model judging the missing keywords against your facts may still be at work behind
+  // it (facts_pending). The page waits for that on one long request (/api/ats/facts holds until it's done), then
+  // checks again, which is cached by then. The word match shows meanwhile.
+  let awaiting = false;
+  const afterFacts = async r => {
+    if (!full || !r.facts_pending || awaiting) return;
+    awaiting = true;
+    try {
+      for (let i = 0; i < 3; i++) {
+        const w = await api("/api/ats/facts?wait=1&key=" + encodeURIComponent(job.key));
+        if (!w.pending) { await run(); break; }
+      }
+    } catch (e) { /* the word match stands; the next check asks again */ }
+    finally { awaiting = false; }
+  };
   const run = async () => {
     try {
       const r = await api("/api/ats?key=" + encodeURIComponent(job.key));
       keep(r);
       draw(r);
+      afterFacts(r);
       return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check", r.checks.join(" ")];
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
   };
   // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run.
-  // In the keyword pass, one kept from before facts were judged is checked again at once (cached after that).
+  // In the keyword pass, one kept from before facts were judged (or judged the older way) is checked again at once.
   const restore = () => {
     const r = job.prepare && job.prepare.ats;
     if (!r) return;
     draw(r);
-    if (full && !r.error && !r.older && !("facts_by" in r) && (r.missing || []).some(m => (m.sort || "ask") === "ask")) run();
+    if (full && !r.error && !r.older && (r.facts_pending || r.facts_v !== ATS_FACTS_V)
+        && (r.missing || []).some(m => (m.sort || "ask") === "ask")) run();
   };
   return { el: out, run, restore };
 }

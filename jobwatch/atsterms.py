@@ -10,8 +10,14 @@ is sorted into one of four, from your own files, with no model (and a fifth, jud
   rebuilds (tailor.add_term), still within the page target;
 - judged: no fact uses its words, but a model read one of your facts as showing it in other words, and quoted it
   (atsjudge.py, when a model answers). The quoted fact is the evidence; you add it with a click, as supported;
+  A model may also read a fact as implying it (the work it names, not by its name): judged too, with a proposed line
+  drawn from that fact, which your click confirms;
+- absent: a model found no fact shows it and it names a product, platform or credential none of your facts names
+  (a data platform you never used, a cloud certification), or it trips one of your guardrails. Listed out of the
+  way; you can still say it is true, in your own words;
 - ask: nothing in your files shows it in its words (nor, when a model answered, in others). Only you can say whether
-  it is true of you; your own words for where and how become the fact that backs it. Nothing is ever added for you;
+  it is true of you; your own words for where and how become the fact that backs it (a model's closest fact, when it
+  named one, is offered to start from). Nothing is ever added for you;
 - gap: you said it isn't true of you. Remembered for every job (a real gap stays one), and listed apart;
 - ignored: you said it is no real requirement of this posting (a team's name, a word the counter got wrong). It no
   longer counts, at this job; one ignored at LEARNED jobs or more stops counting anywhere, unless the skills catalog
@@ -36,7 +42,8 @@ from .store import Store
 
 SUPPORTED, ASK, GAP, IGNORED = "supported", "ask", "gap", "ignored"
 JUDGED = "judged"    # an ASK a model found a fact shows in other words (atsjudge.py)
-SORTS = (SUPPORTED, JUDGED, ASK, GAP)
+ABSENT = "absent"    # an ASK a model found no fact shows: a product or credential your facts don't name
+SORTS = (SUPPORTED, JUDGED, ASK, ABSENT, GAP)
 FILE = "ats-terms.json"
 LEARNED = 2          # a word ignored at this many jobs is no keyword anywhere (unless the catalog knows it)
 EVIDENCE = 2         # facts shown per keyword

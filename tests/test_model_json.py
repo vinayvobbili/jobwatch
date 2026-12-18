@@ -59,10 +59,13 @@ def test_atsai_terms():
 
 def test_atsjudge_shown_facts():
     facts = [{"id": "f1", "text": "Built a queue on Kafka for the billing team"}]
-    ok = fenced({"shown": [{"keyword": "Kafka", "fact": "f1", "quote": "queue on Kafka"}]})
-    assert atsjudge.parse(ok, ["Kafka"], facts) == {"Kafka": {"id": "f1", "quote": "queue on Kafka"}}
-    for bad in ("{oops", fenced({"shown": "Kafka"}), fenced({"shown": {"keyword": "Kafka"}}), fenced([])):
-        assert atsjudge.parse(bad, ["Kafka"], facts) == {}
+    ok = fenced({"keywords": [{"keyword": "Kafka", "verdict": "shown", "fact": "f1", "quote": "queue on Kafka"}]})
+    shown = {"Kafka": {"verdict": "shown", "id": "f1", "quote": "queue on Kafka", "wording": ""}}
+    assert atsjudge.parse(ok, ["Kafka"], facts) == shown
+    older = fenced({"shown": [{"keyword": "Kafka", "fact": "f1", "quote": "queue on Kafka"}]})  # before verdicts
+    assert atsjudge.parse(older, ["Kafka"], facts) == shown
+    for bad in ("{oops", fenced({"keywords": "Kafka"}), fenced({"shown": {"keyword": "Kafka"}}), fenced([])):
+        assert atsjudge.parse(bad, ["Kafka"], facts) is None
 
 
 def test_gapjudge_verdicts():

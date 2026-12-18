@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **the keyword pass no longer asks you to type what your facts already show.** A model judged each missing
+  keyword only as "shown" or not, strictly, so work a fact plainly implies (an inference fleet with failover for "AI
+  reliability engineering") landed in the same blank "your own words" box as a product you never used. Each keyword now
+  gets a verdict: shown or implied (one click adds it, with the fact and a line drawn only from it), unsure (the box
+  starts from the closest fact), or not in your facts (a product or credential none of them names, or a guardrail:
+  collapsed out of the way, still overridable). One call per job, kept; the page shows the word match at once and the
+  verdicts when they land. Guardrails always win; nothing is added without your click.
 - Changed (with the next shortlist-ai): a years requirement partly met counts for the share of the years you have
   (5 of 10 is half, 9 of 10 nearly all) and never caps a fit score. `jobwatch scores --recompute --years-short` works
   those scores out again with no model call; `--save FILE` and `--since FILE` show what moved.

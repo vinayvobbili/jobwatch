@@ -56,6 +56,7 @@ from . import (
     appstatus,
     askedpay,
     ats,
+    atsjudge,
     autofill,
     autoread,
     backup,
@@ -226,6 +227,7 @@ TAB_CALLS = ("/api/digest", "/api/queue", "/api/applications", "/api/interviews"
 PREP_SAVE_MAX = 2 * 1024 * 1024  # the edits to one prep sheet
 BRIEFS_KEPT = 4  # the morning briefs whose words are still held, for the audio asked for after them
 EVENT_PING = 15  # seconds between keep-alive comments on /events
+ATS_FACTS_WAIT = 60  # seconds /api/ats/facts?wait=1 holds for the model judging a job's missing keywords
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
 GZIP_TYPES = ("text/html", "application/json", "text/calendar", "text/javascript", "text/css")  # what compresses well
 IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background scorer works through
@@ -3450,12 +3452,25 @@ class App:
 
         def run(cfg, store):
             try:
-                return ats.check(cfg, store, key)
+                return ats.check(cfg, store, key, wait=False)  # the facts are judged behind it: facts_pending
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except ValueError as e:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
+
+    def get_ats_facts(self, q) -> dict:
+        """{pending}: whether the model is still judging the job's missing keywords against your facts (atsjudge.py),
+        for the page to check again once it's done. ?wait=1 holds the answer until it is, up to ATS_FACTS_WAIT."""
+        key, wait = (q.get("key") or [""])[0], (q.get("wait") or [""])[0] == "1"
+
+        def where(cfg, store):
+            try:
+                return atsjudge.where(store, store.find(key)[0])
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+        # the store is closed again before the wait: nothing is held while the model answers
+        return {"pending": atsjudge.running_at(self._with_store(where), ATS_FACTS_WAIT if wait else 0)}
 
     def post_ats_term(self, body) -> dict:
         """What the person chose for one missing keyword (add, confirm with their own words, remove, ignore, gap,
@@ -3465,8 +3480,8 @@ class App:
             key, action, said = str(body.get("key") or ""), str(body.get("action") or ""), str(body.get("said") or "")
             try:
                 if isinstance(terms := body.get("terms"), list):
-                    return ats.act_all(cfg, store, key, action, [str(t) for t in terms], said=said)
-                return ats.act(cfg, store, key, action, str(body.get("term") or ""), said=said)
+                    return ats.act_all(cfg, store, key, action, [str(t) for t in terms], said=said, wait=False)
+                return ats.act(cfg, store, key, action, str(body.get("term") or ""), said=said, wait=False)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except ValueError as e:
@@ -4312,6 +4327,7 @@ ROUTES = {
     ("POST", "/api/tailor"): App.post_tailor,
     ("POST", "/api/tailor/wording"): App.post_tailor_wording,
     ("GET", "/api/ats"): App.get_ats,
+    ("GET", "/api/ats/facts"): App.get_ats_facts,
     ("POST", "/api/ats/term"): App.post_ats_term,
     ("GET", "/api/prepare"): App.get_prepare,
     ("POST", "/api/prepare/open"): App.post_prepare_open,

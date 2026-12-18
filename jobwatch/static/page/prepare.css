@@ -181,8 +181,15 @@
 .ats-ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .ats-ghead h5 { margin: 0; }
 .ats-judged .ats-ev q { font-style: italic; }
-.ats-auto > summary, .ats-glance > summary { cursor: pointer; padding: 6px 0; font-size: 13.5px; }
-.ats-auto[open] > summary, .ats-glance[open] > summary { margin-bottom: 6px; }
+.ats-how.implied { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ats-said { padding-left: 12px; line-height: 1.45; }
+.ats-near { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.ats-auto > summary, .ats-glance > summary, .ats-absent > summary { cursor: pointer; padding: 6px 0; font-size: 13.5px; }
+.ats-auto[open] > summary, .ats-glance[open] > summary, .ats-absent[open] > summary { margin-bottom: 6px; }
+.ats-absent-row { padding: 6px 12px; margin-bottom: 6px; }
+.ats-absent-row .ats-term { flex-wrap: wrap; }
+.ats-absent-row .ats-inline { margin-left: auto; }
+.ats-absent-row .ats-acts:has(> input[hidden]) { display: none; }
 .ats-glance .ats-ghead { justify-content: flex-end; }
 .ats-plan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
 .ats-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
