@@ -16,7 +16,15 @@
   roles, so a company whose recent ones all miss your filters is never suggested. This takes the companies seen only
   there, keeps the AI and security ones (a model judges, from company names and public job text), reads each one's own
   board (only when it is verifiably theirs) and reports those with an open job that passes your filters, however old.
-  Nothing is added to your watchlist. `--explain COMPANY` lists every role the fund's board itself shows for it.
+  The command adds nothing. `--explain COMPANY` lists every role the fund's board itself shows for it.
+- New: **that now happens by itself.** With `suggestions.auto_watch` on and a `vc:` board watched, a scheduled check
+  (the page's, or `jobwatch run`) does it once a week, after the check, and watches the boards verified as theirs that
+  have `min_jobs` matching jobs, never a staffing firm's or one on `never_watch`. Activity says which and why;
+  `suggestions.vc_gap: false` turns it off.
+- Fixed: a board entry that differs only in letter case from a watched one is now recognised as watched where the job
+  system ignores case (Greenhouse, Ashby and others), and `find --add` no longer renames a watched board to the name it
+  was looked up by. `jobwatch discard source:board` also takes the exact entry of a board you no longer watch, and
+  drops the jobs saved under it except the ones you acted on or noted.
 - Fixed: looking for the board of a company with brackets in its name ("[24]7") no longer fails.
 - Fixed: self-identification answers on a multi-step form: sex asked inside a long legal paragraph (told by its Female /
   Male choices), race choices that all end in the same "(United States of America)", and a veteran status of "None" on

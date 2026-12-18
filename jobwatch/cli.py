@@ -149,6 +149,7 @@ from . import (
     titleorder,
     travel,
     variants,
+    vcauto,
     vcgapcli,
     whynot,
 )
@@ -419,7 +420,14 @@ def _watch(args, query: str, boards: list[tuple[str, str]]):
     name = args.name or ("" if ":" in query or "/" in query else query)
     path = config.locate(args.config)
     own = config.gets_own_data(path)
-    cfg = config.add_board(path, f"{source}:{board}", name)
+    entry = f"{source}:{board}"
+    there = next((b for b in (config.load(path).boards if path.is_file() else ())
+                  if sources.entry_key(b.entry) == sources.entry_key(entry)), None)
+    # another spelling of the board never changes it, and a name looked up never renames one that has a name
+    if there and (there.entry != entry or (there.name and not args.name)):
+        print(f"    Already watched as {there.label} ({there.entry}): nothing changed.")
+        return
+    cfg = config.add_board(path, entry, name)
     print(f"    Watching {source}:{board}{f' as {name}' if name else ''} ({cfg.path}; the old file is kept as "
           f"{cfg.path.name}.bak): `jobwatch fetch` reads it.")
     if own:
@@ -563,8 +571,15 @@ def cmd_run(args, cfg, store):
     print(report.fetch_summary(fetch_all(cfg, store)), file=sys.stderr)
     if args.notify:
         print(_morning(args, cfg, store))
+    else:
+        _write(_digest(args, cfg, store), args.out)
+    if args.dry_run:
         return
-    _write(_digest(args, cfg, store), args.out)
+    try:  # weekly, and takes minutes: after the digest is out (see vcauto.py)
+        for f in vcauto.run(cfg, store, by="cli"):
+            print(f"Now watching {f.name} ({f.entry}), seen only on your VC lists until now", file=sys.stderr)
+    except Exception as e:  # tried again tomorrow: the digest is done
+        print(f"vc-gap: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def cmd_score(args, cfg, store):
@@ -2954,12 +2969,19 @@ def cmd_discard(args, cfg, store):
     from . import challenge, discard
     from .watch import ACTIVITY_LINES
 
-    p = discard.plan(cfg, store, challenge.board_named(cfg, args.board))
+    p = discard.unwatched(cfg, store, args.board) or discard.plan(cfg, store, challenge.board_named(cfg, args.board))
     plural = lambda n: f"{n:,} job{'s' * (n != 1)}"  # noqa: E731
-    print(f"{p.label} ({p.entry}): {plural(p.saved)} saved")
-    print(f"  your filters would not keep: {len(p.drop):,}")
-    print(f"  pass your filters: {p.kept:,}  (Today shows these, and scoring reads them)")
-    print(f"  left alone (acted on, noted or scored): {p.left:,}")
+    if p.unwatched:
+        print(f"{p.entry} (not on your watchlist): {plural(p.saved)} saved")
+        print(f"  to drop: {len(p.drop):,}")
+        print(f"  left alone (you acted on or noted them): {p.left:,}")
+        for key, title in p.held:
+            print(f"    {title}  {key}")
+    else:
+        print(f"{p.label} ({p.entry}): {plural(p.saved)} saved")
+        print(f"  your filters would not keep: {len(p.drop):,}")
+        print(f"  pass your filters: {p.kept:,}  (Today shows these, and scoring reads them)")
+        print(f"  left alone (acted on, noted or scored): {p.left:,}")
     print(f"  scored: {p.scored:,} of the {p.saved:,}")
     if not p.drop:
         print("Nothing to drop.")
@@ -2967,14 +2989,16 @@ def cmd_discard(args, cfg, store):
     if not args.apply:
         for key, title in p.drop:
             print(f"  {title}  {key}")
-        print("Nothing changed: add --apply to drop these (after a copy of the database). A check saves them again "
-              "if the board still lists them: read it narrower first (a plain word in your location filters, or "
-              "max_pages).")
+        print("Nothing changed: add --apply to drop these (after a copy of the database)." + ("" if p.unwatched else
+              " A check saves them again if the board still lists them: read it narrower first (a plain word in your "
+              "location filters, or max_pages)."))
         return
     print(f"Copy of the database: {discard.apply(store, p)}")
     print(f"Dropped {plural(len(p.drop))}.")
-    store.log("boards", f"Dropped {plural(len(p.drop))} {p.label}'s read saved that your filters would not keep",
-              by="cli", detail=[f"{title}  {key}" for key, title in p.drop[:ACTIVITY_LINES]])
+    what = (f"saved under {p.entry}, a board that isn't on your watchlist" if p.unwatched
+            else f"{p.label}'s read saved that your filters would not keep")
+    store.log("boards", f"Dropped {plural(len(p.drop))} {what}", by="cli",
+              detail=[f"{title}  {key}" for key, title in p.drop[:ACTIVITY_LINES]])
 
 
 def cmd_snooze(args, cfg, store):
@@ -5730,8 +5754,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("discard", help="the jobs a board's read saved that your filters would not keep (a portal with "
                        "thousands of listings saves them all): listed, and dropped with --apply, after a copy of the "
                        "database. A job you acted on, noted, queued or scored stays. Read-only without --apply")
-    p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as the watchlist has it")
-    p.add_argument("--apply", action="store_true", help="drop them: copy the database first, then VACUUM")
+    p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as the watchlist has it; or the exact "
+                   "source:board of one that is off the watchlist (all its jobs go but those you acted on or noted)")
+    p.add_argument("--apply", action="store_true", help="drop them, after a copy of the database")
     p.set_defaults(func=cmd_discard, read_only=True)
 
     p = sub.add_parser("search-words", help="words a board's own search is asked for too, for a board with more roles "

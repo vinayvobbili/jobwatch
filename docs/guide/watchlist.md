@@ -100,6 +100,7 @@ suggestions:                              # Companies to watch
   min_jobs: 2                             # matching jobs that make a company worth watching
   never_watch: []                         # companies auto_watch leaves alone (agencies, colleges and staffing_firms are anyway)
   watch_always: []                        # companies auto_watch watches even with no matching job today
+  vc_gap: true                            # with auto_watch: weekly, watch verified boards of companies seen only on VC lists
 slow_boards:                              # a board this slow to read is read less often
   seconds: 120
   every_days: 2                           # 0: every board on every check

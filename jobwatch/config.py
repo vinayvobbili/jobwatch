@@ -24,7 +24,7 @@ from ruamel.yaml.util import load_yaml_guess_indent
 from . import GUIDE, degrees, dupes, titlematch
 from .filters import Filters, staffing_source
 from .score import Provider, check_prompts
-from .sources import SOURCES
+from .sources import SOURCES, entry_key
 
 DEFAULT_PATHS = (Path("jobwatch.yaml"), Path.home() / ".config" / "jobwatch" / "config.yaml")
 DEFAULT_STATE = Path.home() / ".local" / "share" / "jobwatch" / "state.db"
@@ -585,12 +585,15 @@ class Suggestions:
     min_jobs: int = 2         # matching jobs that make a company worth watching on their own
     never_watch: tuple[str, ...] = ()  # companies auto_watch leaves alone (agencies and colleges it tells itself)
     watch_always: tuple[str, ...] = ()  # companies auto_watch watches whether or not a job of theirs passes today
+    vc_gap: bool = True       # with auto_watch: once a week, watch the boards VC lists don't show enough of (vcauto.py)
 
 
 def _suggestions(raw, path: Path) -> Suggestions:
     raw = _section(raw, "suggestions", Suggestions, path, "{half_life: 30, limit: 10}")
     if not isinstance(raw.get("auto_watch", False), bool):
         raise ConfigError(f"{path}: suggestions.auto_watch is true or false, got {raw['auto_watch']!r}")
+    if not isinstance(raw.get("vc_gap", True), bool):
+        raise ConfigError(f"{path}: suggestions.vc_gap is true or false, got {raw['vc_gap']!r}")
     never = raw.get("never_watch") or []
     if not isinstance(never, list) or not all(isinstance(n, str) and n.strip() for n in never):
         raise ConfigError(f"{path}: suggestions.never_watch is a list of company names, got {never!r:.80}")
@@ -606,7 +609,8 @@ def _suggestions(raw, path: Path) -> Suggestions:
         min_jobs=_between(raw.get("min_jobs", Suggestions.min_jobs), "suggestions.min_jobs", path, 1, 20,
                           "matching jobs that make a company worth watching"),
         never_watch=tuple(n.strip() for n in never),
-        watch_always=tuple(n.strip() for n in always))
+        watch_always=tuple(n.strip() for n in always),
+        vc_gap=raw.get("vc_gap", True))
 
 
 @dataclass(frozen=True)
@@ -1851,16 +1855,22 @@ def add_board(path: Path, entry: str, name: str = "", careers: str = "",
     """Add a board ("greenhouse:stripe", as find_board gives it) to the watchlist, creating the file if needed.
     careers: the company's own careers site, for a board whose hosted job pages are offline. search_words: words its
     own search is asked for too (None: left as they are; []: none). Adding one that's already there only updates its
-    name, careers link and search words, when given; the rest of its entry is kept."""
+    name, careers link and search words, when given; the rest of its entry is kept. Where the job system ignores letter
+    case (sources.CASE_BLIND), an entry differing only in that is already there: it keeps its spelling and its name."""
     # checks the careers link and the search words too
     new = _board({"board": entry, "careers": careers, "search_words": search_words}, path)
     companies = _companies(path)
     at = next((i for i, e in enumerate(companies) if _same(e, new, path)), None)
+    respelled = at is None
+    if respelled:
+        at = next((i for i, e in enumerate(companies)
+                   if entry_key(_board(e, path, strict=False).entry) == entry_key(new.entry)), None)
     if at is None:
         companies.append(_item(Board(new.source, new.board, name, new.careers, search_words=new.search_words)))
     elif name or new.careers or search_words is not None:
         old = _board(companies[at], path, strict=False)
-        companies[at] = _item(Board(new.source, new.board, name or old.name, new.careers or old.careers, old.filters,
+        name = old.name if respelled else name or old.name
+        companies[at] = _item(Board(old.source, old.board, name, new.careers or old.careers, old.filters,
                                     old.max_pages, old.search_words if search_words is None else new.search_words,
                                     old.words_only))
     return save(path, {"companies": companies})
@@ -2435,6 +2445,9 @@ scoring:
 #                          # you marked in staffing_firms
 #   watch_always: [Initech]  # companies auto_watch watches even when none of their jobs passes your filters today
 #                          # (a good role there later is then seen); never_watch and staffing_firms win
+#   vc_gap: true           # with auto_watch and a vc: board: once a week, after a scheduled check, read the own boards
+#                          # of the AI and security companies seen only there (see `jobwatch vc-gap`) and watch the
+#                          # ones verified as theirs that have min_jobs matching jobs
 
 # A board this slow to read is read less often (0 days: every board on every check; `fetch --all` reads them all):
 # slow_boards:

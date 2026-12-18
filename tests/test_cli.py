@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from jobwatch import cli, config
+from jobwatch import cli, config, suggest
 from jobwatch.store import Store
 
 
@@ -66,6 +66,22 @@ def test_find_add_takes_a_source_board_entry_as_exactly_that_board(web, watchlis
     web.calls.clear()
     run(capsys, "find", "Greenhouse Umbrella")  # nor is the vendor's board guessed from a name that starts so
     assert api.format("greenhouse") not in web.calls
+
+
+def test_find_add_knows_a_watched_board_in_another_letter_case(web, watchlist, capsys):
+    """Ashby and Greenhouse read a board's name in any case: the same board must not be added a second time, or take
+    the name it was looked up by. Lever tells the cases apart."""
+    api = "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true"
+    web.responses[api.format("ACME")] = web.responses[api.format("acme")]
+    before = watchlist.read_text()
+    out = run(capsys, "-c", str(watchlist), "find", "greenhouse:ACME", "--add", "--name", "Hooli").out
+    assert "Already watched as" in out and "(greenhouse:acme): nothing changed" in out
+    assert watchlist.read_text() == before
+    cfg = config.add_board(watchlist, "greenhouse:Acme", "Hooli")  # nor through add_board (the page, MCP)
+    assert [b.entry for b in cfg.boards].count("greenhouse:acme") == 1
+    assert not any(b.name == "Hooli" or b.entry == "greenhouse:Acme" for b in cfg.boards)
+    assert suggest.watched(cfg.boards, "Hooli", "greenhouse:ACME")
+    assert not suggest.watched(config.add_board(watchlist, "lever:globex").boards, "Hooli", "lever:GLOBEX")
 
 
 def test_hidden_says_what_the_filters_hide(web, watchlist, capsys):

@@ -110,12 +110,12 @@ class Watching:
     asking about a company is a few set lookups instead of comparing its name with every board's."""
 
     def __init__(self, boards):
-        self.entries = {b.entry for b in boards}
+        self.entries = {sources.entry_key(b.entry) for b in boards}
         self.names = {n for b in boards for n in (linkedin._bare(b.name or b.board), linkedin._bare(b.board)) if n}
         self.keys = {k: b for b in reversed(boards) if b.name and (k := dupes.name_key(b.name))}
 
     def has(self, name: str, entry: str = "") -> bool:
-        return (bool(entry and entry in self.entries) or linkedin._bare(name) in self.names
+        return (bool(entry and sources.entry_key(entry) in self.entries) or linkedin._bare(name) in self.names
                 or dupes.name_key(name) in self.keys)
 
     def board_for(self, name: str) -> Board | None:

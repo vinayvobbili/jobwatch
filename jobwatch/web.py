@@ -147,6 +147,7 @@ from . import (
     typed,
     uilog,
     updatecheck,
+    vcauto,
     videos,
     watchfile,
     writers,
@@ -597,6 +598,7 @@ class Refresher:
             return None
         t = threading.Thread(target=self.app.morning_digest, name="jobwatch-digest", daemon=True)
         t.start()
+        threading.Thread(target=self.app.vc_gap, name="jobwatch-vcgap", daemon=True).start()
         return t
 
     def _run(self):
@@ -2786,6 +2788,13 @@ class App:
                 cfg, store, scheduled=True, port=self.port, wait=lambda: self.scorer.wait(morning.SCORE_WAIT)))
         except Exception as e:  # a notification that can't show (no permission, not a Mac) is tried at the next check
             uilog.say(f"jobwatch: the morning digest failed: {type(e).__name__}: {e}")
+
+    def vc_gap(self):
+        """The weekly look past the VC lists (see vcauto.py), when it's due, after a scheduled check; never raises."""
+        try:
+            self._with_store(lambda cfg, store: vcauto.run(cfg, store))
+        except Exception as e:  # tried again tomorrow
+            uilog.say(f"jobwatch: the weekly vc-gap failed: {type(e).__name__}: {e}")
 
     def get_contact(self, q) -> dict:
         """Whom to contact about a job: who its posting and your notes name, who you know there and LinkedIn searches

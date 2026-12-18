@@ -3948,6 +3948,17 @@ def board_entry(text: str) -> tuple[str, str] | None:
     return (source, board) if source in SOURCES and board and not board.startswith("//") else None
 
 
+# Job systems that read a board's name the same in any letter case (tried live: Lever, Rippling, Gem and Workable
+# don't), and the ones whose board is a host name
+CASE_BLIND = frozenset({"greenhouse", "ashby", "smartrecruiters", "workday", "recruitee", "icims", "jibe", "sitemap"})
+
+
+def entry_key(entry: str) -> str:
+    """A watchlist entry as compared with another: two with the same key are one board."""
+    source, _, board = entry.partition(":")
+    return f"{source}:{board.casefold()}" if source in CASE_BLIND else entry
+
+
 def _first_word(words: list[str]) -> str:
     """A name's first word, as a board to guess; '' when it is an ATS's own name with more of the company's name
     after it, which would find the ATS vendor's board ("Greenhouse Initech" is not Greenhouse)."""

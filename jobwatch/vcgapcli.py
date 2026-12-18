@@ -31,7 +31,9 @@ def add_parser(sub):
                        "companies seen only there whose boards aren't watched, asks a model which are AI or security "
                        "companies (company names and public job text only), finds each one's own board (taken only "
                        "when it is verifiably theirs), reads it, and reports those with an open job that passes your "
-                       "filters, however old. Nothing is added to the watchlist or written to the database.")
+                       "filters, however old. Nothing is added to the watchlist or written to the database. With "
+                       "suggestions.auto_watch on, scheduled checks also run this weekly and watch the boards found "
+                       "(suggestions.vc_gap: false turns that off).")
     p.add_argument("--out", metavar="FILE", help="write the report to FILE")
     p.add_argument("--format", choices=["md", "json"], default="md")
     p.add_argument("--limit", type=int, default=None, metavar="N", help="look at N of the AI and security companies "

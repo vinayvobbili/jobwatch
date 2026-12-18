@@ -75,6 +75,28 @@ def test_apply_drops_only_those_after_a_copy_and_says_so_in_activity(watchlist, 
     assert "Nothing to drop" in out  # again: nothing more
 
 
+def test_an_entry_off_the_watchlist_loses_all_but_what_was_acted_on(watchlist, store, capsys):
+    """A board added by mistake under another spelling of a watched one ("Globex" beside "globex"): its jobs go, scored
+    ones too, and the watched board's stay."""
+    store.sync("lever", "Globex", [posting("1", "Platform Engineer", "Globex", "lever"),
+                                   posting("2", "Data Engineer", "Globex", "lever"),
+                                   posting("3", "Sales Engineer", "Globex", "lever")])
+    store.save_score("lever:Globex:2", "resume.yaml", {"score": 40})
+    store.set_status(["lever:Globex:3"], "applied")
+    out = run(capsys, "-c", str(watchlist), "discard", "lever:Globex").out
+    assert "lever:Globex (not on your watchlist): 3 jobs saved" in out and "to drop: 2" in out
+    out = run(capsys, "-c", str(watchlist), "discard", "lever:Globex", "--apply").out
+    assert "Dropped 2 jobs" in out
+    assert {k for k in keys(store) if k.startswith("lever:")} == {"lever:globex:9", "lever:Globex:3"}
+    assert not store.db.execute("SELECT 1 FROM scores WHERE key='lever:Globex:2'").fetchone()
+
+
+def test_a_miscased_entry_with_nothing_saved_never_means_the_watched_board(watchlist, store):
+    with pytest.raises(SystemExit, match="nothing is saved under lever:GLOBEX"):
+        cli.main(["-c", str(watchlist), "discard", "lever:GLOBEX", "--apply"])
+    assert "lever:globex:9" in keys(store)
+
+
 def test_an_unknown_board_is_named(watchlist, store):
     with pytest.raises(SystemExit, match="no watched board named Hooli"):
         cli.main(["-c", str(watchlist), "discard", "Hooli"])
