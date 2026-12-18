@@ -60,9 +60,26 @@ def test_a_description_is_the_first_bullets_as_written_and_never_cut_mid_bullet(
     got = workhistory.describe(many).split("\n")
     assert len(got) == 2  # a third would pass the 1000-character limit
     assert all(x.startswith("- Bullet") and x.endswith("word") for x in got)  # whole bullets only
-    assert len(workhistory.describe(["Short"] * 9).split("\n")) == workhistory.DESCRIPTION_BULLETS
+    assert len(workhistory.describe([f"Point {i}" for i in range(9)]).split("\n")) == workhistory.DESCRIPTION_BULLETS
     assert workhistory.describe(None) == "" and workhistory.describe({"a": "", "b": None}) == ""
     assert workhistory.describe(["One line"]) == "- One line"
+
+
+def test_one_bullet_written_twice_goes_once_and_a_tailored_resume_picks_the_bullets(tmp_path):
+    bullets = {"long": "Built the fraud alert pipeline that cut review time for the Globex risk team by half",
+               "short": "Built the fraud alert pipeline, cutting review time by half",
+               "other": "Ran the on-call rotation for eight engineers"}
+    assert workhistory.describe(bullets).split("\n") == [f"- {bullets['long']}", f"- {bullets['other']}"]
+    (tmp_path / "profile.yaml").write_text(yaml.safe_dump({"roles": [
+        {"id": "globex", "title": "SRE", "org": "Globex", "dates": "2019 - 2022", "bullets": bullets}]}), encoding="utf-8")
+    (tmp_path / "variants").mkdir()
+    (tmp_path / "variants" / "base.yaml").write_text("roles:\n  globex: [long, other]\n", encoding="utf-8")
+    (tmp_path / "variants" / "initech.yaml").write_text(
+        "extends: base\noutput: jordan_initech\nroles:\n  globex: [other, short, long]\n", encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    for picks in (workhistory.tailored(profile, "jordan_initech", "none"), workhistory.tailored(profile, "", "initech")):
+        assert workhistory.load(profile, picks)[0]["description"].split("\n") == [f"- {bullets['other']}", f"- {bullets['short']}"]
+    assert workhistory.tailored(profile, "", "none") == {}
 
 
 def test_the_extension_gets_the_education_beside_the_work_history(watchlist):

@@ -1030,7 +1030,9 @@
   function mergeSent(earlier, now) {
     const pairs = now.pairs || [], files = now.files || [], boxes = now.boxes || [];
     const again = new Set([...(now.asked || []), ...pairs.map((p) => p.question)].map(normalize));
-    const kept = (earlier.files || []).filter((f) => !boxes.includes(f.kind) && !files.some((n) => n.kind === f.kind));
+    // an 'other' file (a certificate beside the resume) goes with the resume's box
+    const kept = (earlier.files || []).filter((f) => !boxes.includes(f.kind === 'other' ? 'resume' : f.kind) &&
+      !files.some((n) => n.name === f.name || (f.kind !== 'other' && n.kind === f.kind)));
     const copied = (f) => (f.b64 ? f : (earlier.files || []).find((e) => e.kind === f.kind && e.name === f.name && e.b64) || f);
     return {
       pairs: [...(earlier.pairs || []).filter((p) => !again.has(normalize(p.question))), ...pairs],
@@ -1038,6 +1040,21 @@
       cover: now.cover || (boxes.includes('letter') ? '' : earlier.cover || ''),
       missing: now.missing || [],
     };
+  }
+
+  /** The files of the resume and letter boxes ([{ kind, name, b64, main, cert }], as attached) as they are sent: one
+   * resume and one letter, the rest 'other', named and not copied. The resume is the one Fill attached as it, else the
+   * last whose name says resume or CV, else the first; a certificate Fill attached is never it. */
+  function pickSent(files) {
+    const out = [];
+    for (const [kind, says] of [['resume', /resume|(^| )cv( |$)/], ['letter', /cover|letter|motivation/]]) {
+      const mine = (files || []).filter((f) => f.kind === kind);
+      const able = mine.filter((f) => !f.cert);
+      const last = (test) => [...able].reverse().find(test);
+      const own = last((f) => f.main) || last((f) => says.test(normalize(String(f.name).replace(/[_.]+/g, ' ')))) || able[0];
+      for (const f of mine) out.push(f === own ? { kind, name: f.name, b64: f.b64 } : { kind: 'other', name: f.name, b64: '' });
+    }
+    return out;
   }
 
   /** What jobwatch recorded for a submitted application (/ext/submitted), line by line, with the required questions
@@ -1050,6 +1067,7 @@
     else if (file && file.name) out.push(`Resume: ${file.name}${file.how === 'different' ? ', attached on the form instead of the one jobwatch had' : ''}.`);
     else if (file) out.push('No resume seen on the form.');
     if (r && r.letter) out.push('Cover letter kept.');
+    if (r && (r.other || []).length) out.push(`Also on the form: ${r.other.join(', ')}.`);
     if (r && r.version) out.push(`resume-kit: ${r.version} marked applied.`);
     for (const w of (r && r.warnings) || []) out.push(w);
     if (missing && missing.length) out.push(`Required and still empty on the form: ${missing.join('; ')}`);
@@ -1905,7 +1923,7 @@
     return bounds;
   }
 
-  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, entrySchools, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField, entryOwn,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, pickSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, entrySchools, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField, entryOwn,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, listPagesLine, listFinishedText,importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

@@ -15,7 +15,7 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
-from . import tailor
+from . import certs, degrees, tailor
 from .config import Config
 from .models import Job
 from .package import MAX_FILE, MAX_TEXT, Package
@@ -39,6 +39,25 @@ def _files(body: dict) -> dict[str, tuple[str, bytes | None]]:
             data = b""
         out[f["kind"]] = (Path(str(f["name"])).name, data if 0 < len(data) <= MAX_FILE else None)
     return out
+
+
+def _others(cfg: Config, pkg: Package, files: dict, body: dict) -> list[str]:
+    """Keep what else was in the resume's box, as 'other'; the names of all of it. Only names come from the form: a
+    registered certificate (certs.py) or a file the package has is kept from here. A certificate that came as the
+    resume or letter (an older extension sends whichever file was last) is taken out of `files` and counted here."""
+    registered = {c["file"].name: c["file"] for c in certs.load(degrees.profile_file(cfg.path)) if c["file"]}
+    names = [Path(str(f.get("name") or "")).name for f in body.get("files") or []
+             if isinstance(f, dict) and f.get("kind") == "other"]
+    for kind, (name, data) in list(files.items()):
+        if name in registered and data in (None, registered[name].read_bytes()):
+            names.append(files.pop(kind)[0])
+    names = list(dict.fromkeys(n for n in names if n))
+    for name in names:
+        if path := registered.get(name):
+            pkg.mark_sent(pkg.attach(name, path.read_bytes(), "other"), "other")
+        elif pkg.file(name):
+            pkg.mark_sent(name, "other")
+    return names
 
 
 def _general(cfg: Config) -> Path | None:
@@ -144,6 +163,9 @@ def record(cfg: Config, store: Store, job: Job, body: dict) -> dict:
     applied), warnings}."""
     pkg = store.package(job.key)
     files = _files(body)
+    others = _others(cfg, pkg, files, body)
+    if str(body.get("resume") or "") in others:
+        body = {k: v for k, v in body.items() if k != "resume"}
     resume, kept = _resume(cfg, pkg, files, body)
     letter, warning = _letter(pkg, files, body)
     version, problem = mark_version(cfg, job, pkg.path(kept)) if kept else ("", "")
@@ -153,6 +175,8 @@ def record(cfg: Config, store: Store, job: Job, body: dict) -> dict:
         said.append(f"resume {resume['name']}" + (" (jobwatch has no copy)" if resume["how"] == "unknown" else ""))
     if letter:
         said.append("cover letter")
+    if others:
+        said.append(f"other files {' and '.join(others)}")
     _note(store, job.key, ", ".join(said))
-    return {"answers": answers, "resume": resume, "letter": letter, "version": version,
+    return {"answers": answers, "resume": resume, "letter": letter, "other": others, "version": version,
             "warnings": [w for w in (warning, problem) if w]}

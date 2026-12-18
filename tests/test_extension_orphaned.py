@@ -192,7 +192,7 @@ done({{ posted, listeners: listeners.size }});""")
 
 FORM_PAGE = """const on = [];
 let words = 'Apply for Platform Engineer';
-globalThis.JW = { successPhrases: () => ({}), newConfirmation: (before, t) => /thank you/i.test(t), formReplaced: () => false, isSubmitLabel: (l) => /submit/i.test(l), pageNames: () => ({ title: '', company: '' }) };
+globalThis.JW = { successPhrases: () => ({}), newConfirmation: (before, t) => /thank you/i.test(t), formReplaced: () => false, isSubmitLabel: (l) => /submit/i.test(l), pickSent: () => [], pageNames: () => ({ title: '', company: '' }) };
 globalThis.location = { href: 'https://careers.initech.example/openings/1', hostname: 'careers.initech.example' };
 globalThis.document = { title: '', body: { get innerText() { return words; } }, documentElement: { children: [] }, children: [],
   querySelector: () => null, querySelectorAll: () => [],

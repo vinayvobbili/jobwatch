@@ -52,6 +52,7 @@ from .resume import resume_text
 from .store import MANUAL, STAGES, Store
 from .watch import closed_why, save_job
 from .workhistory import load as load_work_history
+from .workhistory import tailored as work_bullets
 
 TOKEN_FILE = "extension-token"
 # The last parts of an application form's address after the posting's own (Lever's /apply, Ashby's /application):
@@ -359,6 +360,16 @@ def _job(job: Job, rec: dict, how: str = "") -> dict:
             "countries": legalanswers.job_countries(job)}
 
 
+def _work_history(cfg: Config, store: Store, job: Job | None) -> list[dict]:
+    """The profile's roles, each described by the bullets of this job's tailored resume when it has one."""
+    profile = degrees.profile_file(cfg.path)
+    picks = None
+    if job:
+        kept = store.package(job.key).resume()
+        picks = work_bullets(profile, kept.stem if kept else "", tailor.version_name(job))
+    return load_work_history(profile, picks)
+
+
 def context(cfg: Config, store: Store, url: str, company: str = "", title: str = "") -> dict:
     """What GET /ext/context answers (see API.md). `company` and `title` are what the page shows, to tell a job
     found on LinkedIn or Indeed from the company's own page for it (see `match`)."""
@@ -372,7 +383,7 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     # kit_ready: resume-kit is set up, so a job saved from the page could have one tailored (can_tailor needs the job)
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
-            "work_history": load_work_history(degrees.profile_file(cfg.path)),
+            "work_history": _work_history(cfg, store, job),
             "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job),
             "certifications": certs.for_form(degrees.profile_file(cfg.path)),
             "languages": languages.load(degrees.profile_file(cfg.path))}

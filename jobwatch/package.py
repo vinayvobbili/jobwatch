@@ -175,6 +175,8 @@ class Package:
         if kind not in (None, "resume", "letter", "other"):
             raise ValueError("kind must be resume, letter or other")
         if existing := self.same(data):
+            if kind and self.file(existing).get("kind") != kind:  # said again as another kind: that is what it is
+                self.mark(existing, kind=kind)
             return existing
         m = self._manifest()
         digest = hashlib.sha256(data).hexdigest()

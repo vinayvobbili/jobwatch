@@ -450,6 +450,7 @@ async function fillNow(tabId, items) {
       const which = it.which === 'general' ? 'general' : 'kept';
       if (!resumes[which]) resumes[which] = await fetchResume(url, tabId, which === 'general');
       out.resume = resumes[which];
+      out.main = true;
     }
     // a registered certificate file only, marked so the page never takes it for the resume it was sent
     if (it.source === 'cert' && it.kind === 'file') Object.assign(out, { resume: await fetchCert(it.certId), cert: true });

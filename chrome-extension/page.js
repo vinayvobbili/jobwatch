@@ -1090,6 +1090,7 @@
   const UPLOAD_ROWS = '[data-automation-id^="file-upload-item"], [data-automation-id="file-upload-successful"], [class*="uploaded" i], [class*="file-chip" i], [class*="filename" i], [class*="file-name" i]';
   const sentNow = new Map(); // "name|size" -> when attached by this script: its row may not be drawn yet
   const certFiles = new Set(); // "name|size" of certificate files attached: never kept as the resume sent
+  const mainFiles = new Set(); // "name|size" of the resume Fill attached: the resume, whatever else the box holds
 
   function leafTexts(row) {
     const out = [];
@@ -1445,6 +1446,7 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
         const had = alreadyThere(els[0], { name: item.resume.name, size: bytes.length });
         if (had) return { id: item.id, ok: true, picked: had, already: true };
         if (item.cert) certFiles.add(`${item.resume.name}|${bytes.length}`);
+        if (item.main) mainFiles.add(`${item.resume.name}|${bytes.length}`);
         await attachFile(els[0], new File([bytes], item.resume.name, { type: item.resume.type || 'application/octet-stream' }));
         return { id: item.id, ok: true, picked: item.resume.name };
       }
@@ -1618,31 +1620,39 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
 
   // --- the files put on the form ------------------------------------------------------------------
 
-  // The resume and the cover letter, noted as they are attached (by you or by Fill): many upload boxes empty their
-  // input once they have the file, so at Submit it would be gone. Only those two kinds are ever read.
+  // The files of the resume and cover letter boxes, noted as they are attached (by you or by Fill): many upload boxes
+  // empty their input once they have the file, so at Submit it would be gone. A box may hold several (a resume and
+  // certificates): every one is noted, and JW.pickSent says which is the resume. Only that one and the letter are sent.
   const SENT_MAX = 5 * 1024 * 1024; // a bigger file is named, not copied: the extension's own storage holds ~10 MB
-  const attached = new Map(); // 'resume' | 'letter' -> { input, name, size, at, b64 }
+  const attached = new Map(); // "kind|name|size" -> { input, kind, name, size, at, b64, main, cert }, as attached
 
   function remember(input, dropped) {
-    const file = dropped || (input.files && input.files[0]);
-    if (file && certFiles.has(`${file.name}|${file.size}`)) return;
-    const kind = JW.sentKind({ kind: 'file', question: questionOf(input) || hintOf(input), hint: hintOf(input), sections: sectionsOf(input) }, file && file.name);
-    if (!kind) return;
-    const had = attached.get(kind);
-    if (!file) { // taken out of its box
-      if (had && had.input === input) attached.delete(kind);
+    const files = dropped ? [dropped] : [...(input.files || [])];
+    if (!files.length) { // taken out of its box
+      for (const [key, f] of attached) if (f.input === input && !input.multiple) attached.delete(key);
       return;
     }
-    if (had && had.name === file.name && had.size === file.size && had.at === file.lastModified) {
-      had.input = input;
-      return;
+    const box = { kind: 'file', question: questionOf(input) || hintOf(input), hint: hintOf(input), sections: sectionsOf(input) };
+    for (const file of files) {
+      const kind = JW.sentKind(box, file.name);
+      if (!kind) continue;
+      const key = `${kind}|${file.name}|${file.size}`;
+      const own = `${file.name}|${file.size}`;
+      const had = attached.get(key);
+      if (had && had.at === file.lastModified) {
+        had.input = input;
+        continue;
+      }
+      // a box for one file: the new one takes the old one's place
+      if (!input.multiple) for (const [k, f] of attached) if (f.kind === kind && !f.input.multiple) attached.delete(k);
+      const entry = { input, kind, name: file.name, size: file.size, at: file.lastModified, b64: '', main: mainFiles.has(own), cert: certFiles.has(own) };
+      attached.delete(key);
+      attached.set(key, entry);
+      if (entry.cert || file.size > SENT_MAX) continue;
+      const reader = new FileReader();
+      reader.onload = () => { entry.b64 = String(reader.result).split(',')[1] || ''; };
+      reader.readAsDataURL(file);
     }
-    const entry = { input, name: file.name, size: file.size, at: file.lastModified, b64: '' };
-    attached.set(kind, entry);
-    if (file.size > SENT_MAX) return;
-    const reader = new FileReader();
-    reader.onload = () => { entry.b64 = String(reader.result).split(',')[1] || ''; };
-    reader.readAsDataURL(file);
   }
 
   const onAttach = (e) => {
@@ -1657,14 +1667,14 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
     }
   }
 
-  /** What is attached as the form goes: [{ kind, name, b64 }]. One taken off again (its box still there and empty,
-   * its name nowhere on the page) is forgotten. */
+  /** What is attached as the form goes: [{ kind: 'resume' | 'letter' | 'other', name, b64 }]. One taken off again (its
+   * box still there without it, its name nowhere on the page) is forgotten. */
   function sentFiles() {
     for (const input of document.querySelectorAll('input[type="file"]')) if (input.files && input.files[0]) remember(input);
-    for (const [kind, f] of attached) {
-      if (f.input.isConnected && !(f.input.files && f.input.files.length) && !JW.normalize(document.body.innerText).includes(JW.normalize(f.name).slice(0, 12))) attached.delete(kind);
+    for (const [key, f] of attached) {
+      if (f.input.isConnected && ![...(f.input.files || [])].some((x) => x.name === f.name) && !JW.normalize(document.body.innerText).includes(JW.normalize(f.name).slice(0, 12))) attached.delete(key);
     }
-    return [...attached].map(([kind, f]) => ({ kind, name: f.name, b64: f.b64 }));
+    return JW.pickSent([...attached.values()]);
   }
 
   // --- the person's own submit --------------------------------------------------------------------

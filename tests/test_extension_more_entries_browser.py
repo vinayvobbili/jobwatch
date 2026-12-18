@@ -26,7 +26,7 @@ PAGE = """<div data-automation-id="applyFlowPage"><h2>My Experience</h2>
 <label for="resume">Upload a file (5MB max)</label><input type="file" id="resume" multiple></div></div>
 <div role="group" aria-labelledby="web-h"><h3 id="web-h">Websites</h3><div id="web-list"></div><div><button type="button" id="add-web">Add</button></div></div>
 <div role="group" aria-labelledby="social-h"><h3 id="social-h">Social Network URLs</h3><label for="li">LinkedIn</label><input type="text" id="li"></div>
-<button type="button" data-automation-id="pageFooterNextButton">Save and Continue</button></div>"""
+<button type="button" data-automation-id="pageFooterNextButton">Save and Continue</button><button type="button" id="send">Submit</button></div>"""
 
 SCRIPT = r"""
 window.__pressed = [];
@@ -81,8 +81,10 @@ def done():
         page.route(URL, lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8",
                                                    body=f"<!doctype html><html><body>{PAGE}<script>{SCRIPT}</script></body></html>"))
         page.goto(URL)
+        page.evaluate("() => { window.__sent = []; window.chrome = { runtime: { id: 'test', sendMessage: (m) => { window.__sent.push(m); } } }; }")
         for s in ALL:
             page.add_script_tag(content=s)
+        page.evaluate("() => JWPage.watch()")  # as background.js does once the person has pressed Fill
         page.set_input_files("#resume", files=[{"name": "resume.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 made-up resume"}])
         got = page.evaluate("""async ([details, spoken, certs, pdf]) => {
   const read = async () => {
@@ -115,6 +117,8 @@ def done():
     pressed: window.__pressed.filter((id) => id.startsWith('add-') || id.includes('Footer')),
   };
 }""", [DETAILS, SPOKEN, CERTS, PDF])
+        page.click("#send")  # the person's own press: what would be recorded as sent
+        got["sent"] = page.evaluate("() => window.__sent.filter((m) => m.type === 'captured').pop().files.map((f) => [f.kind, f.name, !!f.b64])")
         b.close()
         return got
 
@@ -134,6 +138,8 @@ def test_one_website_entry_per_link_and_one_language_entry_per_language(done):
 def test_every_certificate_file_goes_beside_the_resume_once(done):
     assert done["files"] == ["resume.pdf", "initech-analyst.pdf", "globex-cloud.pdf"]
     assert done["needs"] == ["Certificate document needed: Umbrella Data Engineer"]
+    # recorded as sent: the resume is the resume, the certificates are named beside it and not copied
+    assert done["sent"] == [["resume", "resume.pdf", True], ["other", "initech-analyst.pdf", False], ["other", "globex-cloud.pdf", False]]
 
 
 def test_links_levels_and_the_profile_key(tmp_path):

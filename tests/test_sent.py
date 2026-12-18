@@ -100,6 +100,27 @@ def test_a_sent_auto_draft_is_no_longer_waiting_to_be_read(app):  # noqa: F811
     assert context["resume"]["auto_draft"] is False
 
 
+def test_a_certificate_beside_the_resume_is_never_the_resume(app):  # noqa: F811
+    profile = app.path.parent / "profile.yaml"
+    profile.write_text("certs:\n  initech-analyst: Initech Certified Analyst\n", encoding="utf-8")
+    (app.path.parent / "certs").mkdir()
+    (app.path.parent / "certs" / "initech-analyst.pdf").write_bytes(b"a certificate")
+    profile.write_text(profile.read_text(encoding="utf-8") + "cert_files: certs\n", encoding="utf-8")
+    _draft_kept(app)
+    # filed as the resume by mistake before: said again as 'other', it is that
+    _on_the_job(app, lambda s, pkg, rec: pkg.attach("initech-analyst.pdf", b"a certificate", "resume"))
+    _on_the_job(app, lambda s, pkg, rec: pkg.attach("initech-analyst.pdf", b"a certificate", "other"))
+    kept = _on_the_job(app, lambda s, pkg, rec: (pkg.resume().name, pkg.file("initech-analyst.pdf")["kind"]))
+    assert kept == ("jordan_initech.pdf", "other")
+    # an older extension sends whichever file was last as the resume; this one says 'other' and sends only its name
+    for files in ([_file("resume", "initech-analyst.pdf", b"a certificate")],
+                  [_file("resume", "jordan_initech.pdf", b"the draft"), _file("other", "initech-analyst.pdf")]):
+        got = app.ext_submitted({"url": FORM, "resume": "initech-analyst.pdf", "files": files})
+        assert got["other"] == ["initech-analyst.pdf"]
+        assert not got["resume"] or got["resume"]["name"] in ("", "jordan_initech.pdf")
+    assert _on_the_job(app, lambda s, pkg, rec: pkg.resume().name) == "jordan_initech.pdf"
+
+
 def test_a_resume_jobwatch_has_no_copy_of_is_named_not_swapped_for_another(app):  # noqa: F811
     _draft_kept(app)
     got = app.ext_submitted({"url": FORM, "files": [_file("resume", "from_my_desktop.pdf")]})

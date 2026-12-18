@@ -118,7 +118,7 @@ What jobwatch knows for the application on that page.
   that job's own place (the role's `location:`, else the place after the company in `org:`, else `""`); a month the
   profile doesn't give is `""`. `[]` when there is no profile. A form's split Month / Year date is filled from these,
   never from `answers`. `"description"` on a role fills the entry's Role Description: the role's first four `bullets:`
-  (profile.yaml) as written, one per line starting "- ", at most 1000 characters and never cut mid-bullet; `""` when the
+  (profile.yaml; those the job's tailored resume shows, when it has one, and never two wordings of one) as written, one per line starting "- ", at most 1000 characters and never cut mid-bullet; `""` when the
   role has no bullets, and the box is then left to the person, never written from the title. An entry is the form's own heading ("Work Experience 2", also when
   the heading sits beside the fields' box rather than around it), never the site's id counter; the person's "Add Another"
   is never pressed, and the next entry is read once it is on the page.
@@ -421,7 +421,9 @@ Sent after the person submits the form.
 `answers` is every question the form had answered, as sent, but passwords and private numbers and the voluntary
 self-identification questions. `files` are the resume and cover letter that were on the form (`b64` empty for a
 file over 5 MB, or one the browser couldn't hold: then only its name is known); `[]` says there was none, and
-`cover_text` may be left out. `resume` is the resume's name, all an older extension sends.
+`cover_text` may be left out. Any other file in the resume's box (a certificate) is `{"kind": "other", "name": ...}`,
+its name only: jobwatch keeps a registered certificate or a file it already has from its own copy, never counts it as
+the resume, and names them all in the reply's `other`. `resume` is the resume's name, all an older extension sends.
 
 →
 

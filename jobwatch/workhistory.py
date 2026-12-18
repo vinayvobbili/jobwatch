@@ -82,23 +82,81 @@ DESCRIPTION_BULLETS = 4   # a role's first bullets: the profile lists the strong
 DESCRIPTION_CHARS = 1000  # a form's Role Description box takes a few paragraphs, so a short one
 
 
-def describe(bullets) -> str:
+_SMALL = set("a an the and or of to in on for with by from that as at into".split())
+
+
+def _words(line: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", line.lower())) - _SMALL
+
+
+def _same_fact(a: str, b: str) -> bool:
+    """Whether two bullets are one, written twice: most of the shorter one's words are in the other (a short and a
+    long wording of the same sentence)."""
+    x, y = _words(a), _words(b)
+    least = min(len(x), len(y))
+    return x == y or (least >= 4 and len(x & y) / least >= 0.75)
+
+
+def describe(bullets, picks: list[str] | None = None) -> str:
     """A role's Role Description from the person's own confirmed bullets (profile `bullets:`, an id: text mapping or a
-    list): the first few, one per line, each as written and never cut; "" when the role has none. Nothing is written
-    that the profile doesn't say."""
-    texts = list(bullets.values()) if isinstance(bullets, dict) else bullets if isinstance(bullets, list) else []
+    list): the first few, one per line, each as written and never cut; "" when the role has none. `picks` are the
+    bullet ids a tailored resume shows for the role, in its order. Of two wordings of one bullet only the first goes.
+    Nothing is written that the profile doesn't say."""
+    if isinstance(bullets, dict):
+        texts = [bullets[i] for i in picks or [] if i in bullets] or list(bullets.values())
+    else:
+        texts = bullets if isinstance(bullets, list) else []
     lines: list[str] = []
-    for text in texts[:DESCRIPTION_BULLETS]:
+    for text in texts:
         line = " ".join(str(text or "").split())
-        if not line:
+        if not line or any(_same_fact(line, had) for had in lines):
             continue
-        if lines and sum(len(x) + 3 for x in lines) + len(line) > DESCRIPTION_CHARS:
+        full = len(lines) == DESCRIPTION_BULLETS
+        if full or (lines and sum(len(x) + 3 for x in lines) + len(line) > DESCRIPTION_CHARS):
             break
         lines.append(line)
     return "\n".join(f"- {x}" for x in lines)
 
 
-def from_profile(raw) -> list[dict]:
+def _variant(folder: Path, name: str) -> dict[str, list[str]]:
+    """{role id: the bullet ids shown} of resume-kit's version `name` (variants/<name>.yaml, with what it `extends:`
+    and `drop:`s); {} when there is none."""
+    chain, seen = [], set()
+    while name and name not in seen:
+        seen.add(name)
+        raw = _read(folder / f"{name}.yaml")
+        if not raw:
+            break
+        chain.append(raw)
+        name = str(raw.get("extends") or "")
+    roles: dict = {}
+    drop: set = set()
+    for v in reversed(chain):
+        roles.update(v["roles"] if isinstance(v.get("roles"), dict) else {})
+        drop.update(v.get("drop") or [])
+    return {r: [i for i in ids if i not in drop] for r, ids in roles.items() if isinstance(ids, list)}
+
+
+def tailored(profile: Path | None, resume_stem: str, version: str) -> dict[str, list[str]]:
+    """The bullets a job's tailored resume shows, by role id: those of the version beside `profile` that builds the
+    file called `resume_stem`, else of the version named `version`; {} when the job has neither."""
+    if not profile:
+        return {}
+    folder = profile.parent / "variants"
+    built = next((p.stem for p in sorted(folder.glob("*.yaml"))
+                  if resume_stem and _read(p).get("output") == resume_stem), "")
+    return _variant(folder, built or version)
+
+
+def _read(path: Path) -> dict:
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError, UnicodeDecodeError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def from_profile(raw, picks: dict | None = None) -> list[dict]:
     """Each role in a profile's `roles:` list as {title, company, location, description, start, end, current}."""
     roles = raw.get("roles") if isinstance(raw, dict) else None
     out = []
@@ -109,17 +167,11 @@ def from_profile(raw) -> list[dict]:
         start, end, current = parse_dates(r.get("dates") or "")
         out.append({"title": " ".join(str(r.get("title") or "").split()), "company": company,
                     "location": " ".join(str(r.get("location") or "").split()) or place,
-                    "description": describe(r.get("bullets")),
+                    "description": describe(r.get("bullets"), (picks or {}).get(r.get("id"))),
                     "start": start, "end": end, "current": current})
     return out
 
 
-def load(path: Path | None) -> list[dict]:
-    """The work history in the profile at `path`; [] when there is none or it doesn't read."""
-    if not path:
-        return []
-    try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError, UnicodeDecodeError):
-        return []
-    return from_profile(raw)
+def load(path: Path | None, picks: dict | None = None) -> list[dict]:
+    """The work history in the profile at `path`; [] when there is none or it doesn't read. `picks`: see tailored."""
+    return from_profile(_read(path), picks) if path else []
