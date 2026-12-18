@@ -68,12 +68,31 @@ ASKS_PERMITTED = re.compile(
 WANTS_DETAIL = re.compile(r"^(?:what|which|describe|explain|please (?:describe|explain|specify|list|select|state))\b"
                           r"|\b(?:status|type|basis|expir\w*)\b")
 SPONSOR_WORD = re.compile(r"\bsponsor\w*|\bvisas?\b|\bimmigration\b")
+SAYS_ANSWER = re.compile(r"\b(?:select|answer|choose|pick|mark|check|click|tick|respond)\w*(?: \w+){0,2} (yes|no)\b")
 
 
 def read_legal(question) -> str | None:
     """None: no question about the right to work. 'work_authorized': a yes means you may work. 'needs_sponsorship': a
     yes means you need the employer's help, now or later. '': one of these that can't be read safely (inverted, two
-    questions in one, about something else, or wording not known)."""
+    questions in one, about something else, or wording not known). A question followed only by what it means is read
+    alone (logic.js readLegal and plainRest)."""
+    raw = str(question or "")
+    cut = raw.find("?")
+    head = _read_one(raw[:cut + 1]) if cut > 0 and raw[cut + 1:].strip() else ""
+    return head if head and _plain_rest(head, raw[cut + 1:]) else _read_one(raw)
+
+
+def _plain_rest(head: str, rest: str) -> bool:
+    if "?" in rest:
+        return False
+    t = normalize(rest)
+    if LEGAL_INVERTED.search(t):
+        return False
+    says = SAYS_ANSWER.search(t)
+    return not says or (head == "needs_sponsorship" and says.group(1) == "yes" and bool(ASKS_SPONSOR.search(t)))
+
+
+def _read_one(question) -> str | None:
     t = normalize(question)
     if not LEGAL_TOPIC.search(t) or (LEGAL_ABOUT.search(t) and not LEGAL_PLAINLY.search(t)):
         return None

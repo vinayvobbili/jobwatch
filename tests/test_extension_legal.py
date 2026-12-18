@@ -51,6 +51,14 @@ WORDINGS = {
     "Will you require visa sponsorship now or in the future? Please answer yes or no.": NEEDS,
     "Will you be able to provide proof of eligibility to work in the US?": MAY,
     "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B)?": NEEDS,
+    # a question, then only what it means: read alone, unless the rest asks again or turns it around
+    ("Will you now or later require immigration support to keep U.S. work authorization? Support here covers any"
+     " certification or filing the employer makes for a temporary visa. If you will need such support, please answer"
+     " Yes."): NEEDS,
+    "Are you authorized to work in the US? Sponsorship is not offered for this role.": MAY,
+    "Are you authorized to work in the US? If not, will you require sponsorship.": LEFT,
+    "Will you require sponsorship? Answer No if you hold a green card.": LEFT,
+    "Do you require sponsorship? Have you ever been sponsored?": LEFT,
     # no legal question at all
     "How many years of experience do you have with Visa's card network?": OTHER,
     "Which sponsor of a project did you report to?": OTHER,
@@ -119,6 +127,20 @@ console.log(JSON.stringify({ rows: plan.map((r) => [r.id, r.key, r.value, r.sour
                             ["b", None, "Yes", "past", False, True],  # offered from the very same question, never ticked
                             ["c", None, "", "none", False, True]],
                    "blank": ["b", "c"], "unset": ["", False, True]}
+
+
+@needs_node
+def test_a_sponsorship_question_with_its_long_definition_after_it_gets_your_answer(tmp_path):
+    """Seen live: the question, then a paragraph on what "support" covers (naming "certification") and "please answer
+    Yes" if you need it, all in one label. Too long and naming another kind of help, it was left to the person."""
+    got = run_js(tmp_path, """
+const q = 'Will you now or later require immigration support to keep U.S. work authorization? Support here covers any '
+  + 'documentation, certification or filing the employer makes for any temporary visa status, including but not limited '
+  + 'to the usual student and specialty visas, now or in the future. If you will need such support or sponsorship, please answer "Yes."';
+const fields = [{ id: 'a', kind: 'combobox', question: q, options: ['Select One', 'Yes', 'No'], required: true, hint: '', autocomplete: '' }];
+const [row] = JW.buildPlan(fields, { needs_sponsorship: 'no', country: 'United States' }, [], {});
+console.log(JSON.stringify([row.key, row.value, row.checked]));""")
+    assert got == ["needs_sponsorship", "No", True]
 
 
 @needs_node

@@ -1041,3 +1041,21 @@ const items = [{ question: 'School or University', filled: false, result: { ok: 
   { question: 'From', filled: false, result: { ok: true } }, { question: 'Degree', filled: true, result: { ok: false, error: 'x' } }, { question: 'Title', filled: false }];
 console.log(JSON.stringify(JW.didntTake(items)));""")
     assert got == [{"question": "School or University", "error": 'No single entry in the list is "X": pick it yourself'}]
+
+
+@needs_node
+def test_an_education_entry_the_site_sorted_after_saving_keeps_its_own_degree(tmp_path):
+    """Seen live: after a save the second degree came back as Education 1. Each entry is the degree whose school it
+    shows (the list's shorter name for it too), an empty one the next degree no entry shows, and the GPA goes beside
+    its own school only."""
+    got = run_js(tmp_path, """
+const edu = [{ school: 'Springfield State University', degree: 'MS in Physics', level: "Master's", field: 'Physics', gpa: '3.9' },
+  { school: 'Globex Institute of Technology (GIT) Shelbyville', degree: 'BS in Chemistry', level: "Bachelor's", field: 'Chemistry', gpa: '' }];
+const f = (n, question, current) => ({ id: `${n}${question}`, kind: 'text', question, sections: [`Education ${n}`], filled: !!current, current: current || '' });
+const fields = [f(1, 'School or University', 'Globex Institute of Technology'), f(1, 'Overall Result (GPA)'),
+  f(2, 'School or University', 'Springfield State University at Springfield'), f(2, 'Overall Result (GPA)'), f(3, 'School or University')];
+const plan = JW.buildPlan(fields, {}, [], { education: edu });
+const gpa = (n) => plan.find((it) => it.edu === n && it.key === 'education.gpa');
+console.log(JSON.stringify({ map: [...JW.entrySchools(fields, edu)], one: gpa(1).value || '', two: gpa(2).value || '' }));""")
+    assert got["map"] == [[1, 1], [2, 0], [3, None]]
+    assert got["one"] == "" and got["two"] == "3.9"

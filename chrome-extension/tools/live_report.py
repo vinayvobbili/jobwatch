@@ -41,6 +41,8 @@ def same(value, current, kind: str = "") -> bool:
         return False
     if v == c:
         return True
+    if "," in str(value) and "," in str(current):  # a list of picks (Skills): the same entries in any order
+        return sorted(map(norm, str(value).split(","))) == sorted(map(norm, str(current).split(",")))
     if kind == "date":  # a month box reads "9" for the "09" typed in: compare the numbers
         return [int(n) for n in re.findall(r"\d+", v)] == [int(n) for n in re.findall(r"\d+", c)]
     if digits(value) and digits(value) == digits(current) and not re.sub(r"[\d\s/.-]", "", str(value)):
@@ -63,8 +65,10 @@ def expect(items: list[dict], context: dict) -> None:
         for own, (section, keys) in ENTRY_KEYS.items():
             n, key = it.get(own), keys.get(it.get("key") or "")
             rows = context.get(section) or []
-            if n and key and not it.get("value") and 0 < n <= len(rows):
-                it["meant"] = str(rows[n - 1].get(key) or "")
+            # the row on file the plan matched the entry to (a site may sort entries when it saves), else by number
+            at = it.get({"entry": "workRow", "edu": "eduRow"}.get(own, ""), (n or 0) - 1)
+            if n and key and not it.get("value") and 0 <= at < len(rows):
+                it["meant"] = str(rows[at].get(key) or "")
 
 
 def verdict(item: dict, suggested: set[str] = frozenset()) -> str:

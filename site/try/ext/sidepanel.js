@@ -1742,12 +1742,14 @@
     const got = await send({ type: 'growEntries', tabId });
     busy = false;
     if (state !== mine || !got.ok || got.off) return;
-    // read again after any press, not only after an entry was filled: one it pressed and couldn't fill shows as to fill
-    if (got.pressed || got.added.length) await scan();
+    // read again after any press, not only after an entry was filled: one it pressed and couldn't fill shows as to fill;
+    // and after certifications the form's list lacks were found, which the read before counted (seen live: every one on
+    // file missing from the list, and the panel still said "your profile has 3, the form 1" and offered to add 2)
+    const passed = (mine.addedEntries && mine.addedEntries.notInList) || [];
+    if (got.pressed || got.added.length || passed.length || (got.notInList || []).length) await scan();
     if (state) {
       // what the page refused on the first pass stays refused (Need you, with why), not "to fill" again after the read
       if (state !== mine) JWFill.carry([...mine.items, ...(got.tried || [])], state.items);
-      const passed = (mine.addedEntries && mine.addedEntries.notInList) || [];
       state.addedEntries = { added: got.added, stopped: got.stopped, notInList: [...passed, ...(got.notInList || [])] };
       // entries the profile has that the form still lacks: in Need you, with why, and no cheer
       state.lacking = [...JWFill.missing(state.items, entryCounts(state), got.stopped), ...(state.certNeeds || [])];

@@ -34,7 +34,10 @@ LIST_PROBE = """async ([label, nth]) => {
   b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
   return out; }"""
 
-SEARCH_OPTIONS = """() => [...document.querySelectorAll('[data-automation-id="promptOption"], [data-automation-id="promptLeafNode"], [role="option"]')]
+QUESTIONS = """() => [...document.querySelectorAll('[data-automation-id^="formField"]')].filter((f) => f.getClientRects().length)
+  .map((f) => (f.querySelector('legend, label')?.innerText || '').replace(/\\s+/g, ' ').trim()).filter(Boolean)"""
+
+SEARCH_OPTIONS ="""() => [...document.querySelectorAll('[data-automation-id="promptOption"], [data-automation-id="promptLeafNode"], [role="option"]')]
   .filter((n) => n.getClientRects().length && !n.closest('[data-automation-id="selectedItem"]'))
   .map((n) => `${n.getAttribute('data-automation-id') || n.getAttribute('role')}: ${n.textContent.replace(/\\s+/g, ' ').trim().slice(0, 90)}`)"""
 
@@ -61,6 +64,15 @@ def cmd_look(args) -> int:
             print(f"heading: {h}")
         for b in got["buttons"][:60]:
             print(f"button: {b}")
+    return 0
+
+
+def cmd_questions(args) -> int:
+    """Each field's question in full, as its label or legend says it (the report cuts them short), pressing nothing."""
+    attached, form_page = _form()
+    with attached() as (_browser, context, _worker, _s):
+        for i, q in enumerate(form_page(context).evaluate(QUESTIONS), 1):
+            print(f"{i}. {q}")
     return 0
 
 
@@ -109,7 +121,8 @@ def cmd_searchtry(args) -> int:
 def register(sub) -> None:
     """Add the probes to live_form.py's commands."""
     sub.add_parser("look", help="the form tab's headings and buttons, pressing nothing").set_defaults(func=cmd_look)
-    p = sub.add_parser("listprobe", help="open a dropdown, print its list as drawn, close it")
+    sub.add_parser("questions", help="each field's question in full, pressing nothing").set_defaults(func=cmd_questions)
+    p = sub.add_parser("listprobe",help="open a dropdown, print its list as drawn, close it")
     p.add_argument("label", help="the start of the dropdown's name (Degree)")
     p.add_argument("nth", type=int, nargs="?", default=0)
     p.set_defaults(func=cmd_listprobe)

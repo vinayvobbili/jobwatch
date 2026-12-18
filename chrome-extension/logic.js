@@ -168,6 +168,31 @@
    * 'needs_sponsorship' (yes means you need the employer's help, now or later), or '' when that can't be told safely:
    * inverted, two questions in one, about something else, or wording not known here. '' is never answered. */
   function readLegal(question) {
+    return readLegalOne(legalPart(question));
+  }
+
+  /** The words a question about the right to work is read by: the question alone when all after its question mark only
+   * says what it means (plainRest), else all of it. */
+  function legalPart(question) {
+    const raw = String(question == null ? '' : question);
+    const cut = raw.indexOf('?');
+    const head = cut > 0 && raw.slice(cut + 1).trim() ? readLegalOne(raw.slice(0, cut + 1)) : '';
+    return head && plainRest(head, raw.slice(cut + 1)) ? raw.slice(0, cut + 1) : raw;
+  }
+
+  // what a question's text may add after its question mark and still let the question be read alone: no second
+  // question, nothing turned around, and an instruction only "answer Yes if you require sponsorship" (seen live: a
+  // sponsorship question whose definition after it named "certification", and was left to the person)
+  const SAYS_ANSWER = /\b(?:select|answer|choose|pick|mark|check|click|tick|respond)\w*(?: \w+){0,2} (yes|no)\b/;
+  function plainRest(head, rest) {
+    if (rest.includes('?')) return false;
+    const t = normalize(rest);
+    if (LEGAL_INVERTED.test(t)) return false;
+    const says = t.match(SAYS_ANSWER);
+    return !says || (head === 'needs_sponsorship' && says[1] === 'yes' && ASKS_SPONSOR.test(t));
+  }
+
+  function readLegalOne(question) {
     const t = normalize(question);
     if (!LEGAL_TOPIC.test(t) || (LEGAL_ABOUT.test(t) && !LEGAL_PLAINLY.test(t))) return null;
     if (LEGAL_INVERTED.test(t) || LEGAL_OTHER.test(t)) return '';
@@ -261,8 +286,11 @@
     const words = normalize(q).split(' ').filter(Boolean).length;
     const limit = f.kind === 'textarea' ? 8 : 30;
     // a legal question is answered by its own plain words or not at all: not from a field's name, nor a long one
-    const legal = q ? readLegal(q) : null;
-    if (legal === '' || (legal && words > limit)) return { key: null, sure: false };
+    const part = q ? legalPart(q) : '';
+    const legal = q ? readLegalOne(part) : null;
+    const partWords = normalize(part).split(' ').filter(Boolean).length;
+    if (legal === '' || (legal && partWords > limit)) return { key: null, sure: false };
+    if (legal && part !== q) return { key: legal, sure: true }; // a short question, then only what it means
     if (words && words <= limit) {
       const key = classify(q);
       if (key) return { key, sure: true };
@@ -649,6 +677,39 @@
     return out;
   }
 
+  /**
+   * Which degree on file each Education entry on the form is: the one whose school the page already shows there (by
+   * its name, or the list's own shorter or longer name for it), else the next degree no entry shows, in the profile's
+   * order. A site may sort the entries when it saves them (seen live: the second degree came back as Education 1, so
+   * the first degree's GPA would have gone beside the other school). Values are indexes into `education`: -1 for an
+   * entry showing a school the profile doesn't have, null for one beyond the degrees on file.
+   */
+  function entrySchools(fields, education) {
+    const shown = new Map(); // entry n -> the school the page shows ('' for none)
+    for (const f of fields) {
+      const e = f.kind !== 'date' ? educationEntry(f.sections, f.hint) : null;
+      if (!e) continue;
+      if (!shown.has(e.n)) shown.set(e.n, '');
+      if (educationKey(f.question, f.hint) === 'school' && f.filled && f.current) shown.set(e.n, f.current);
+    }
+    const same = (a, b) => {
+      const x = normalize(a);
+      const y = normalize(b);
+      return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) || similarity(a, b) >= 0.8);
+    };
+    const out = new Map();
+    const used = new Set();
+    for (const [n, school] of shown) {
+      if (!school) continue;
+      const i = education.findIndex((d, k) => !used.has(k) && same(d.school, school));
+      out.set(n, i); // -1: a school the profile doesn't have
+      if (i >= 0) used.add(i);
+    }
+    const free = education.map((_, k) => k).filter((k) => !used.has(k));
+    for (const n of [...shown.keys()].sort((a, b) => a - b)) if (!out.has(n)) out.set(n, free.length ? free.shift() : null);
+    return out;
+  }
+
   // --- files the page lists as uploaded ------------------------------------------------------------------
 
   const FILE_EXT = '(?:pdf|docx?|rtf|txt|odt|pages)';
@@ -992,6 +1053,7 @@
   function planRows(fields, details, answers, opts) {
     const history = (opts && opts.workHistory) || [];
     const roles = entryRoles(fields, history);
+    const schools = entrySchools(fields, (opts && opts.education) || []);
     const codeField = fields.find(isPhoneCode);
     return fields.map((f) => {
       const rule = aiRule(f.question, f.help, f.options);
@@ -1040,6 +1102,7 @@
         item.entry = entry.n;
         item.key = `work.${wk}`;
         const role = roles.get(entry.n);
+        if (role) item.workRow = history.indexOf(role); // which role on file the entry is (the live check's report reads it)
         if (!role) {
           item.note = history.length ? `Work experience ${entry.n} names a job that isn't in your profile.` : 'Add your roles to your profile (profile.yaml) to fill work experience.';
           return item;
@@ -1065,8 +1128,14 @@
       if (school && ek) {
         item.edu = school.n;
         item.key = `education.${ek}`;
-        const edu = ((opts && opts.education) || [])[school.n - 1];
+        const at = schools.get(school.n);
+        const edu = at == null || at < 0 ? null : ((opts && opts.education) || [])[at];
+        if (edu) item.eduRow = at; // which degree on file the entry is (the live check's report reads it)
         if (f.filled) return item;
+        if (at === -1) {
+          item.note = `Education ${school.n} names a school that isn't in your profile.`;
+          return item;
+        }
         if (!edu) {
           item.note = f.typeahead ? 'A search box: type the first three letters of the name and press Enter to pick it.' : `Education ${school.n} isn't in your profile: yours to give.`;
           return item;
@@ -1790,7 +1859,7 @@
     return bounds;
   }
 
-  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { citeHash, markTone,answeredOnPage,icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, entrySchools, educationEntry, educationKey, degreeOption, didntTake, uploadedFiles, uploadedAlready, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, successPhrases, newConfirmation, isSubmitLabel,oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, checkListPages, listPagesLine, listFinishedText,importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

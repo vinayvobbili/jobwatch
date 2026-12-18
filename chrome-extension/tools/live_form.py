@@ -36,6 +36,7 @@ from pathlib import Path
 import live_probe
 import live_report
 import live_session
+import live_trash
 import real_chrome
 
 SIGN_IN_WAIT_S = 45 * 60
@@ -215,12 +216,18 @@ PRESS_USE = """(q) => { const rows = [...document.querySelectorAll('.row[data-ro
   return b ? 'done' : `no Use button (${rows.length} rows)`; }"""
 
 
-def press_fill(panel, say, use: tuple[str, ...] = ()) -> None:
-    """Fill this application (or Rescan, on a panel that read the form already), then a row's Use for each question in
-    `use` (a suggestion the person accepts), then the panel's Fill / Add N entries and fill them while it offers one."""
+def press_fill(panel, say, use: tuple[str, ...] = (), suggest: bool = False) -> None:
+    """Fill this application (or Rescan, on a panel that read the form already), then (`suggest`) the card's "Just this
+    form" and the drafts it puts in, then a row's Use for each question in `use` (a suggestion the person accepts), then
+    the panel's Fill / Add N entries and fill them while it offers one."""
     first = "#scan" if panel.locator("#scan").count() else "#rescan"
     say(f"pressing: {'Fill this application' if first == '#scan' else 'Rescan'}")
     press(panel, first, "reading the form")
+    if suggest and panel.locator("#suggest-once").count():
+        say("pressing: Just this form (suggest answers)")
+        panel.locator("#suggest-once").click()
+        time.sleep(1)
+        wait_panel(panel, "() => !document.querySelector('.drafting')", 600, "the suggestions")
     for q in use:
         say(f"pressing: Use on {q}: {panel.evaluate(PRESS_USE, q)}")
     for _ in range(3):
@@ -248,11 +255,39 @@ def cmd_start(args) -> int:
         s.extension_id = worker.url.split("/")[2]
         live_session.save(s)
         pair(worker, s)
-        page = form_page(context)
-        if not page.locator(FLOW).count():
-            print("WAITING FOR SIGN-IN: sign in in the live window; this waits until the application's steps show", flush=True)
-        page.wait_for_selector(FLOW, timeout=SIGN_IN_WAIT_S * 1000)
-        print(f"SIGNED IN: on step {step_name(page)}", flush=True)
+        enter_form(form_page(context))
+    return 0
+
+
+def enter_form(page) -> None:
+    """Wait for the application's steps. Signed in on the page that asks how to apply, press Apply Manually (it opens
+    the draft already saved; Autofill with Resume would upload a file, so it is never pressed)."""
+    def signed_out() -> bool:  # the site's Sign In button, or the flow's own sign-in step
+        return bool(page.locator('[data-automation-id="utilityButtonSignIn"]').count()) or "sign in" in step_name(page).lower()
+
+    def ready() -> bool:
+        return bool(page.locator(FLOW).count()) and not signed_out()
+
+    if not ready():
+        print("WAITING FOR SIGN-IN: sign in in the live window; this waits until the application's steps show", flush=True)
+    deadline = time.monotonic() + SIGN_IN_WAIT_S
+    while not ready():
+        if time.monotonic() > deadline:
+            raise SystemExit("no sign-in after the wait: run start again")
+        manual = page.locator('[data-automation-id="applyManually"]')
+        if not signed_out() and manual.count() and manual.first.is_visible():
+            print("signed in: pressing Apply Manually (opens the saved draft)", flush=True)
+            manual.first.click()
+            page.wait_for_selector(FLOW, timeout=60_000)
+            continue
+        page.wait_for_timeout(2000)
+    print(f"SIGNED IN: on step {step_name(page)}", flush=True)
+
+
+def cmd_enter(args) -> int:
+    """After a sign-in in the open window: into the application's steps (enter_form)."""
+    with attached(need_worker=False) as (_browser, context, _worker, _s):
+        enter_form(form_page(context))
     return 0
 
 
@@ -264,7 +299,7 @@ def cmd_fill(args) -> int:
         panel = panel_for(browser, worker, s.extension_id, page, s.devtools_port)
         wait_panel(panel, "() => !!document.querySelector('#scan, #rescan')", 60, "the panel to be ready")
         started = time.monotonic()
-        press_fill(panel, print, tuple(args.use or ()))
+        press_fill(panel, print, tuple(args.use or ()), args.suggest)
         print(f"filled in {time.monotonic() - started:.0f}s")
         return print_report(panel, page, args.only, args.reveal)
 
@@ -369,7 +404,9 @@ def cmd_refresh(args) -> int:
     if args.server:  # this checkout's server code too: the dev page started again on the same copy of your data
         s = live_session.load()
         live_session.stop_pid(s.dev_pid)
-        s.dev_pid = live_session.start_dev(s.dev_port, online=args.online)
+        if args.fresh_data:  # the window stays open: only the dev page's copy changes
+            live_session.copy_data()
+        s.dev_pid =live_session.start_dev(s.dev_port, online=args.online)
         live_session.save(s)
         print(f"dev page restarted (pid {s.dev_pid})")
     with attached() as (browser, context, worker, s):
@@ -445,12 +482,17 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--only", default="", help="verdicts to list, comma-separated (wrong,empty,needs-you)")
         p.add_argument("--reveal", action="store_true", help="print a wrong row's two values (your console only)")
         p.add_argument("--use", action="append", help="fill: press Use on the row of this question first (repeatable)")
+        p.add_argument("--suggest", action="store_true", help="fill: press the card's Just this form, wait for drafts")
         p.set_defaults(func=func)
+    live_trash.register(sub)
+    sub.add_parser("enter", help="after a sign-in in the open window: into the application's steps").set_defaults(
+        func=cmd_enter)
     sub.add_parser("next", help="the page's Save and Continue, never Submit").set_defaults(func=cmd_next)
     p = sub.add_parser("refresh", help="load this checkout's extension into the window")
     p.add_argument("--reload", action="store_true", help="reload the form's page too")
     p.add_argument("--server", action="store_true", help="restart the dev page on this checkout's code too")
     p.add_argument("--online", action="store_true", help="with --server: let it reach cloud models")
+    p.add_argument("--fresh-data", action="store_true", help="with --server: copy your data again first")
     p.set_defaults(func=cmd_refresh)
     p = sub.add_parser("structure", help="save the step's structure, values masked, in the private folder")
     p.add_argument("name")

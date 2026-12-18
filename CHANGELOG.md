@@ -8,6 +8,15 @@
   board (only when it is verifiably theirs) and reports those with an open job that passes your filters, however old.
   Nothing is added to your watchlist. `--explain COMPANY` lists every role the fund's board itself shows for it.
 - Fixed: looking for the board of a company with brackets in its name ("[24]7") no longer fails.
+- Fixed: **more of a multi-step form fill, checked on a live form again.** Education entries the site re-sorted after a
+  save are matched to your degrees by the school each one shows, so a GPA or field never lands beside another school.
+  Yes/no dropdowns whose own name is only "Select One" are read by the question in their legend (every one was "Select
+  One" and left empty). A sponsorship question followed by a paragraph saying what it means is read by the question
+  itself and answered from your settings; one with a second question or a turned-around instruction is still yours.
+  After Fill finds none of your certifications in the form's list, the panel stops offering to add entries for them.
+  The live check gains `questions`, `trash` (only an empty entry you agreed to take out), `fill --suggest` and
+  `refresh --server --fresh-data`; `scrub_structure.py` turns a saved step into a test fixture, and
+  `tests/test_live_shapes_browser.py` runs the real fill code on two such steps.
 - Fixed: **the extension's multi-step form fill, checked on a live form.** A Degree list read only the School's chosen entry
   as its choices; School and Field of Study were emptied again when the page picked the one matching entry itself; a
   certification the form's list lacks went in as the list's highlighted entry; "Filled 0" after Add Another. Lists

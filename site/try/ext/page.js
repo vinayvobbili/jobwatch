@@ -342,8 +342,19 @@
     }
     const wrap = el.closest('label');
     if (wrap && labelText(wrap)) return labelText(wrap);
-    if (el.getAttribute('aria-label')) return clean(el.getAttribute('aria-label'));
-    return nearby(el) || precedingText(el);
+    const aria = clean(el.getAttribute('aria-label') || '');
+    // a dropdown whose name is only what it shows ("Select One Required"): its question is the legend of its fieldset
+    // (seen live: a page of yes/no questions in rich-text legends, every one read as "Select One")
+    if (aria && !ownWordsOnly(el, aria)) return aria;
+    const legend = el.closest('fieldset')?.querySelector('legend');
+    if (legend && textOf(legend)) return textOf(legend);
+    return nearby(el) || precedingText(el) || aria;
+  }
+
+  /** Whether a name says nothing but the control's own shown text, maybe with "Required" after it. */
+  function ownWordsOnly(el, name) {
+    const own = clean(el.textContent || el.value || '');
+    return !!own && name.replace(/\s*\brequired\s*$/i, '').trim().toLowerCase() === own.toLowerCase();
   }
 
   // What an upload box's own button or status line says: never the question ("Attach", "Total 0 file selected")
