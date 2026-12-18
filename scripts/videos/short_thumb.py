@@ -1,5 +1,6 @@
-"""A Short's thumbnail: a designed 1080 x 1920 card, not a frame of the video. A few very big words, one question
-bubble, Pip and the jobwatch name, on the Shorts' background, readable at phone-grid size.
+"""A Short's thumbnail: a designed 1080 x 1920 card, not a frame of the video. A very big name, a smaller line under
+it, a chat (a question bubble and Pip's typing dots), Pip and the jobwatch name, on the Shorts' background, readable at
+phone-grid size.
 
     python scripts/videos/short_pip.py thumbnail [--out MP4]     # thumbnail.jpg beside the Short
 
@@ -21,22 +22,24 @@ SAFE_TOP, SAFE_BOTTOM = 285, 1635  # the middle 4:5
 
 @dataclass
 class Thumb:
-    """What a thumbnail says: the headline's lines (the last in the accent gradient), the question in the bubble, and
-    Pip's pose."""
+    """What a thumbnail says: the name in the biggest letters (accent gradient), the smaller lines under it, the
+    question in the chat bubble (Pip's typing dots answer it), and Pip's pose."""
 
-    lines: tuple
+    name: str
+    under: tuple
     question: str
     pose: str = "waving"
 
 
 def page(thumb: Thumb) -> str:
     """The thumbnail as HTML."""
-    *plain, last = (html.escape(line) for line in thumb.lines)
-    headline = "".join(f"<span>{line}</span>" for line in plain) + f"<span><b>{last}</b></span>"
+    under = "".join(f"<span>{html.escape(line)}</span>" for line in thumb.under)
     body = (f'<style>{CSS}</style><i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>'
             f'<div class="thumb"><div class="who"><img src="{art.ICON}" alt="">{art.store_assets.wordmark()}</div>'
-            f'<h1>{headline}</h1><div class="ask">{html.escape(thumb.question)}</div>'
-            f'<div class="mascotbox" data-pose="{thumb.pose}" data-size="500"></div></div>')
+            f'<h1><b>{html.escape(thumb.name)}</b></h1><p>{under}</p>'
+            f'<div class="ask">{html.escape(thumb.question)}</div>'
+            f'<div class="reply"><div class="mascotbox" data-pose="{thumb.pose}" data-size="440"></div>'
+            f'<div class="typing"><i></i><i></i><i></i></div></div></div>')
     return art.chrome(body, "bg")
 
 

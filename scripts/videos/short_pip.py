@@ -69,7 +69,8 @@ SPEC = build.Spec(slug="jobwatch-short-05-ask-pip", narration=NARRATION, headlin
                   stickers=stickers, seconds=SECONDS, poster=("answer", -0.3), address=ADDRESS,
                   rings={"pip": [("fab", 0.3, 1.5)], "where": [("where", 0.5)]},
                   end_headline="Your job hunt,<br><b>answered.</b>", end_link=LINK, burn_captions=True,
-                  thumbnail=short_thumb.Thumb(("Ask your", "job hunt", "anything"), "What's coming up?"))
+                  thumbnail=short_thumb.Thumb("Ask Pip", ("anything about", "your job hunt"),
+                                              "What's coming up?"))
 
 
 def story(t: page.Take, seconds: dict) -> None:

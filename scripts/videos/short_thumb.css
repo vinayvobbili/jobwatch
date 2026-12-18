@@ -6,17 +6,26 @@
 .thumb .who img { width: 96px; height: 96px; border-radius: 24px; background: #fff; padding: 6px;
                   box-shadow: 0 0 60px rgb(176 92 246 / .7); }
 .thumb .who b { background: var(--grad); -webkit-background-clip: text; color: transparent; }
-.thumb h1 { position: static; width: auto; margin: 34px 0 0; font-size: 190px; line-height: .98; letter-spacing: -.045em;
-            filter: drop-shadow(0 10px 30px rgb(10 6 40 / .7)); }
-.thumb h1 span { display: block; white-space: nowrap; }
+.thumb h1 { position: static; width: auto; margin: 56px 0 0; font-size: 280px; line-height: 1; letter-spacing: -.055em;
+            white-space: nowrap; filter: drop-shadow(0 12px 34px rgb(10 6 40 / .75)); }
 /* the padding holds the descenders: a clipped gradient is painted only inside the box */
-.thumb h1 b { display: inline-block; padding: 0 .06em .16em; margin-bottom: -.12em;background: linear-gradient(90deg, #ffd166, #ff8ad8);
-              -webkit-background-clip: text; color: transparent; }
-.thumb .ask { position: relative; margin-top: 46px; padding: 30px 52px; border-radius: 56px; font-size: 66px; font-weight: 800;
-              white-space: nowrap; color: #1d1650;
-              background: linear-gradient(180deg, #fff 45%, #e6ddff);
-              box-shadow: 0 24px 60px rgb(5 4 30 / .55), 0 0 0 7px #a78bfa, 0 0 80px rgb(176 92 246 / .8); }
-.thumb .ask::after { content: ""; position: absolute; left: 50%; bottom: -38px; margin-left: -34px; width: 68px; height: 40px;
-                     background: #e6ddff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.thumb .mascotbox { margin-top: auto; height: 420px; display: flex; align-items: flex-end; justify-content: center; }
-.thumb .mascotbox .mascot { width: 440px; height: auto; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .5)); }
+.thumb h1 b { display: inline-block; padding: 0 .06em .14em; margin-bottom: -.1em;
+              background: linear-gradient(90deg, #ffd166, #ff8ad8); -webkit-background-clip: text; color: transparent; }
+.thumb p { margin: 30px 0 0; font-size: 100px; line-height: 1.12; font-weight: 800; letter-spacing: -.03em;
+           filter: drop-shadow(0 8px 22px rgb(10 6 40 / .7)); }
+.thumb p span { display: block; white-space: nowrap; }
+/* the chat: the question on the right, as the panel draws yours; Pip below on the left with the typing dots */
+.thumb .ask { align-self: flex-end; margin: 52px 70px 0 0; padding: 30px 50px; border-radius: 56px 56px 12px 56px;
+              font-size: 64px; font-weight: 800; white-space: nowrap; color: #fff;
+              background: linear-gradient(180deg, rgb(255 255 255 / .22), transparent 55%), linear-gradient(100deg, #6d5cff, #b14cf0);
+              box-shadow: 0 24px 60px rgb(5 4 30 / .55), 0 0 0 5px rgb(233 225 255 / .85), 0 0 80px rgb(176 92 246 / .8); }
+.thumb .reply { position: relative; align-self: stretch; margin-top: auto; height: 450px; }
+.thumb .mascotbox { position: absolute; left: 80px; bottom: 0; width: 440px; }
+.thumb .mascotbox .mascot { width: 440px; height: auto; display: block; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .5)); }
+.thumb .typing { position: absolute; left: 570px; top: 80px; display: flex; gap: 30px; padding: 52px 58px;
+                 border-radius: 70px; background: linear-gradient(180deg, #fff 45%, #e6ddff);
+                 box-shadow: 0 24px 60px rgb(5 4 30 / .55), 0 0 60px rgb(176 92 246 / .7); }
+.thumb .typing::before { content: ""; position: absolute; left: -38px; bottom: 6px; width: 70px; height: 62px;
+                         background: #e9e1ff; clip-path: polygon(0 100%, 55% 0, 100% 75%); }
+.thumb .typing i { width: 52px; height: 52px; border-radius: 50%; background: #6d4ce8; }
+.thumb .typing i:nth-child(2) { opacity: .65; } .thumb .typing i:nth-child(3) { opacity: .35; }
