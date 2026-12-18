@@ -34,6 +34,8 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 |---|---|
 | `stories.py` | The tour, every scene's narration and mouse actions (`Scene`), the page helpers |
 | `tutorials.py` | The seven tutorials |
+| `ask_pip.py` | The tour's Ask Pip scene: the chat opened on the Interviews tab, one question, the answer streaming in |
+| `insert_scene.py` | Adds one new scene to a rendered video without recording the others again (`python scripts/videos/insert_scene.py jobwatch-demo ask-pip --old DIR/jobwatch-demo --out NEWDIR --as-of 2026-12-11`) |
 | `extension.py` | The extension's demo: its answers, its "check" tags, the panel docked beside a LinkedIn list |
 | `beside.py` | An application's form and the side panel recorded side by side, so the tags sit inside the form |
 | `realpages.py` | The company's pages from a real Chromium: the job posting (recorded), the side panel coming in beside the application, and the forms in the opening's "same form" picture. Nothing of a company's page is drawn |

@@ -30,7 +30,7 @@ def stories():
     finally:
         sys.path.remove(str(VIDEOS))
         for name in ("common", "pictures", "cards", "stories", "tutorials", "extension", "install_card", "realpages",
-                     "frame", "apply_demo"):
+                     "frame", "apply_demo", "ask_pip"):
             sys.modules.pop(name, None)
 
 
@@ -63,15 +63,15 @@ def test_the_tour_and_the_seven_tutorials_are_here(stories):
 
 def test_every_video_fits_its_length(stories):
     for name, video in all_videos(stories).items():
-        # the tour: 2:00 to 2:15 with Prepare in it; 04, which walks through applying, has it too
-        limit = {"jobwatch-demo": 135, "jobwatch-04-applying": 135}.get(name, 120)
+        # the tour: 2:15 to 2:30 with Prepare and Ask Pip in it; 04, which walks through applying, has Prepare too
+        limit = {"jobwatch-demo": 150, "jobwatch-04-applying": 135}.get(name, 120)
         assert estimated_length(stories, video) <= limit, name
         assert video.max_seconds <= limit
 
 
 def test_the_tour_is_about_two_minutes(stories):
     """It grew from a minute and a half when each change of place got its bridge and the end its next step."""
-    assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 135
+    assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 150
 
 
 def test_installing_names_both_ways_and_shows_no_command(stories):

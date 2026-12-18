@@ -70,9 +70,10 @@ CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-hav
           "Want me to compare their gaps with your resume?")
 
 
-def canned_chat(text: str = CANNED, wait: float = 0, status: str = ""):
-    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds (saying
-    `status` while it waits, as the server says what it waits for). With llm.order in the watchlist, Claude passes
+def canned_chat(text: str = CANNED, wait: float = 0, status: str = "", every: float = 0):
+    """Answer every chat with `text`, streamed a word at a time as a model would (`every` seconds apart, for a
+    recording), after `wait` seconds (saying `status` while it waits, as the server says what it waits for). With
+    llm.order in the watchlist, Claude passes
     (its cap spent) and the next cloud step answers, so the panel shows both; no model is called."""
     def reply(backend, system, messages, **settings):
         if status:
@@ -80,6 +81,7 @@ def canned_chat(text: str = CANNED, wait: float = 0, status: str = ""):
         time.sleep(wait)
         for word in text.split(" "):
             yield word + " "
+            time.sleep(every)
         if backend == "claude":
             yield {"backend": "claude", "model": "claude-sonnet-5-5", "input_tokens": 3210,  # made-up usage
                    "output_tokens": 412, "tokens_per_sec": 61.5}

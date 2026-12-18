@@ -5,6 +5,7 @@ Short, plain sentences. Show the page and the side panel, never a command: insta
 
 from __future__ import annotations
 
+import ask_pip
 from apply_demo import COMPANY, TITLE
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
@@ -561,8 +562,9 @@ VIDEOS: dict[str, Video] = {
          Scene("Your application shows up in Applications, with your next move first.", tracking, start="applied",
                name="tracking", demo="more"),
          Scene("Interviews shows what's next, with your prep sheet.", interviews,
-               start="interviews", name="interviews", demo="more")],
-        demo="apply", extension=True, max_seconds=135,
+               start="interviews", name="interviews", demo="more"),
+         ask_pip.scene()],
+        demo="apply", extension=True, max_seconds=150,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
         closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS),
         closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "
