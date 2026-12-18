@@ -535,7 +535,9 @@
     if (/\b(school|university|college|institution)\b/.test(q) && !/\b(country|state|city|location)\b/.test(q)) return 'school';
     if (/^degree( type| level)?$|\bdegree\b/.test(q) && !/\b(field|major)\b/.test(q)) return 'degree';
     if (/\b(field of study|major|discipline|area of study|subject)\b/.test(q)) return 'field';
+    if (/\b(gpa|grade point|overall result|grade average|cumulative grade)\b/.test(q)) return 'gpa';
     const h = String(hint || '');
+    if (/gradeaverage/i.test(h)) return 'gpa';
     if (/schoolname/i.test(h)) return 'school';
     if (/--degree\b|\bdegree\b/i.test(h)) return 'degree';
     if (/fieldofstudy/i.test(h)) return 'field';
@@ -571,12 +573,17 @@
   function educationValue(key, edu, f) {
     if (key === 'school') return { value: edu.school || '', note: edu.school ? '' : 'Your profile gives no school for this degree.' };
     if (key === 'field') return { value: edu.field || '', note: edu.field ? '' : 'Your profile gives no field of study for this degree.' };
+    if (key === 'gpa') return { value: edu.gpa || '', note: edu.gpa ? '' : 'Your profile gives no GPA for this degree (gpa: under it in profile.yaml).' };
     // a list of options: the one at this level; a list not read yet (a button that opens it) is handed the level to match
     if (f.options && f.options.length) {
       const i = degreeOption(edu.level, f.options, edu.degree);
       if (i >= 0) return { value: f.options[i], note: '' };
       const j = optionIndex(edu.degree, f.options);
-      return j >= 0 ? { value: f.options[j], note: '' } : { value: '', note: edu.level ? `No single choice in the list is a ${edu.level} degree: pick it yourself.` : 'Your profile names no degree level: pick it yourself.' };
+      if (j >= 0) return { value: f.options[j], note: '' };
+      // none or several by their words: which one is the profile's degree is a judgement, asked of a model (POST
+      // /ext/pick, background.js pickChoices); the note stands only if no model picks one
+      const want = [edu.degree, edu.level && !String(edu.degree || '').includes(edu.level) ? `(${edu.level})` : ''].filter(Boolean).join(' ');
+      return { value: '', pick: want || null, note: edu.level ? `No single choice in the list is a ${edu.level} degree: pick it yourself.` : 'Your profile names no degree level: pick it yourself.' };
     }
     return { value: edu.level || '', note: edu.level ? '' : 'Your profile names no degree level: pick it yourself.' };
   }
@@ -758,7 +765,7 @@
 
   // Answered from the person's own stored answers or not at all, never by a model (jobwatch's autofill.py keeps the
   // same list for choices and one-line facts).
-  const OFF_LIMITS = /\b(age|how old|years old|date of birth|birth|pronouns?|gender|sex|sexual|transgender|race|ethnic\w*|veteran|military|disabilit\w*|neurodiver\w*|communities|salary|compensation|pay|authori[sz]ed|authori[sz]ation to work|work authori[sz]ation|sponsor\w*|visa|citizen\w*|work permit|eligible to work|right to work|clearance|relocat\w*|consent|agree|acknowledge|certify|attest|privacy (?:policy|notice)|terms|signature|background check|drug|convicted|criminal|felony|non ?compete|referred|how did you hear|identify)\b/;
+  const OFF_LIMITS = /\b(age|how old|years old|date of birth|birth|pronouns?|gender|sex|sexual|transgender|race|ethnic\w*|veteran|military|disabilit\w*|neurodiver\w*|communities|salary|compensation|pay|authori[sz]ed|authori[sz]ation to work|work authori[sz]ation|sponsor\w*|visa|citizen\w*|work permit|eligible to work|right to work|clearance|relocat\w*|consent|agree|acknowledge|certify|attest|privacy (?:policy|notice)|terms|signature|background check|drug|convicted|criminal|felony|non ?compete|referred|how did you hear|identify|address|street|apartment|suite|phone|extension|mobile|e ?mail|zip|postal|postcode|middle name|preferred name)\b/; // the last: your own contact facts, never drafted (seen live: "Suggest answers" for Address Line 2 and Phone Extension)
 
   const ESSAY_WORDS = 25; // an earlier answer longer than this is an essay: support for a draft, never pasted in
 
@@ -871,7 +878,7 @@
   function autoDraftable(item, facts) {
     const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select', 'combobox'] : ['textarea'];
     const question = normalize(item.question);
-    return kinds.includes(item.kind) && (item.kind !== 'combobox' || !!(item.options && item.options.length)) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
+    return kinds.includes(item.kind) && (item.kind !== 'combobox' || !!(item.options && item.options.length)) && !item.key && !item.legal && !item.entry && !item.edu && !item.cert && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
       !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !(OFF_LIMITS.test(question) || PAY_ASKED.test(question)));
   }
 
@@ -1013,7 +1020,13 @@
         item.key = `cert.${ck}`;
         const c = ((opts && opts.certifications) || [])[cert.n - 1];
         if (f.filled) return item;
-        if (!c) { item.note = `Certification ${cert.n} isn't in your profile: yours to give.`; return item; }
+        if (!c) {
+          item.note = opts && opts.certsLeftOut
+            ? `None of your other certifications is in this form's list: take Certification ${cert.n} out with the page's trash icon, or give one yourself.`
+            : `Certification ${cert.n} isn't in your profile: yours to give.`;
+          return item;
+        }
+        item.certId = c.id; // which certification on file the entry is (grow-entries.js: one the form's list lacks is passed over)
         const got = C.certValue(ck, c, f);
         Object.assign(item, { note: got.note || '', leave: !!got.leave });
         if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'cert', value: got.value, checked: true });
@@ -1046,6 +1059,9 @@
       // An Education entry's school, degree and field of study come from the profile's education, entry n from school n.
       const school = !entry && f.kind !== 'date' ? educationEntry(f.sections, f.hint) : null;
       const ek = school ? educationKey(f.question, f.hint) : null;
+      // the entry's own detail no profile field holds (a GPA, "Overall Result"): never an earlier form's answer or a
+      // draft, which would make one up (seen live: a drafted "Overall Result" on a live form's Education entry)
+      if (school && !ek) return Object.assign(item, { edu: school.n, note: f.required ? `Education ${school.n}: jobwatch has no answer for this on file.` : '' });
       if (school && ek) {
         item.edu = school.n;
         item.key = `education.${ek}`;
@@ -1058,6 +1074,7 @@
         const got = educationValue(ek, edu, f);
         item.note = got.note || (f.typeahead ? 'A search box: jobwatch types the first three letters, presses Enter and picks the one match.' : '');
         if (got.value && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'education', value: got.value, checked: true });
+        else if (got.pick) item.pick = got.pick;
         return item;
       }
       if (f.kind === 'date' || entryOwn(f.question, f.sections, f.hint)) return item; // a date outside a work entry, or the entry's own detail: yours to give

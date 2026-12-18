@@ -93,6 +93,19 @@ console.log(JSON.stringify([n, after.map((r) => !!r.result)]));""")
 
 
 @needs_node
+def test_rows_fill_put_in_still_count_as_filled_after_the_form_is_read_again(tmp_path):
+    """Seen live: "Filled 0; 11 need you" under six work entries Add Another had added and filled: the read after it
+    saw those boxes as already answered, and only refusals were carried over."""
+    got = run_js(tmp_path, """
+const title = (id, entry, extra) => ({ id, kind: 'text', key: 'work.title', entry, question: 'Job Title', ...extra });
+const before = [title('0:f1', 1, { value: 'SRE', result: { ok: true } }), title('0:f2', 2, { value: 'Analyst', result: { ok: true } })];
+const after = [title('0:f40', 1, { value: '', filled: true }), title('0:f41', 2, { value: '', filled: true }), title('0:f42', 3, { value: '', filled: true })];
+const n = JWFill.carry(before, after);
+console.log(JSON.stringify([n, after.map((r) => !!(r.result && r.result.ok)), JWFill.outcome(after).text]));""")
+    assert got == [2, [True, True, False], "Filled! Nicely done."]
+
+
+@needs_node
 def test_a_school_is_the_one_list_entry_that_starts_with_its_whole_name(tmp_path):
     """Seen live: the profile's school against a list of "<State> A&T State University" and "<State> State University
     at <Town>" was refused. The longer name that starts with the whole profile name is the one; A&T is not."""

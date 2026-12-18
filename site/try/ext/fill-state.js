@@ -63,7 +63,8 @@
   }
 
   /** The same field across two reads of the form (its id may change when entries are added before it). */
-  const sig = (it) => [it.kind, it.key || '', it.entry || '', it.edu || '', String(it.question || '').replace(/\s+/g, ' ').trim(), String(it.value || '')].join('|');
+  const place = (it) => [it.kind, it.key || '', it.entry || '', it.edu || '', it.cert || '', String(it.question || '').replace(/\s+/g, ' ').trim()].join('|');
+  const sig = (it) => `${place(it)}|${String(it.value || '')}`;
 
   /** After the form is read again, a row the page refused before keeps that result (so it stays in Need you, with why,
    * and is not counted as "to fill" again) while it is still empty and its answer unchanged. Rows that can't be told
@@ -71,16 +72,33 @@
   function carry(before, after) {
     const old = new Map();
     const twice = new Set();
+    const took = new Map(); // what Fill put in, by the field alone: the read after it shows the box answered
+    const tookTwice = new Set();
     for (const it of before || []) {
-      if (!it.result || it.result.ok || it.result.kept) continue;
+      if (!it.result || it.result.kept) continue;
+      if (it.result.ok) {
+        const f = place(it);
+        if (took.has(f)) tookTwice.add(f);
+        took.set(f, it.result);
+        continue;
+      }
       const k = sig(it);
       if (old.has(k)) twice.add(k);
       old.set(k, it.result);
     }
     let n = 0;
     for (const it of after || []) {
+      if (it.result) continue;
+      const f = place(it);
+      // a box Fill (or Add Another's fill) answered is still counted as filled after the read: the read sees it answered
+      // and the count said "Filled 0" under a form full of entries (seen live on a multi-step application form)
+      if (it.filled && took.has(f) && !tookTwice.has(f)) {
+        it.result = took.get(f);
+        n++;
+        continue;
+      }
       const k = sig(it);
-      if (it.result || it.filled || twice.has(k) || !old.has(k)) continue;
+      if (it.filled || twice.has(k) || !old.has(k)) continue;
       it.result = old.get(k);
       n++;
     }

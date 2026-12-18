@@ -80,10 +80,13 @@ document.querySelectorAll('[data-automation-id="multiSelectContainer"] input').f
   const holder = box.closest('[data-automation-id="multiSelectContainer"]');
   document.querySelectorAll('ul.results').forEach((u) => u.remove());
   const ul = document.createElement('ul'); ul.className = 'results'; ul.setAttribute('role', 'listbox');
+  const take = (t) => { const p = document.createElement('div'); p.setAttribute('data-automation-id', 'selectedItem'); p.textContent = t; holder.prepend(p); box.value = ''; box.style.display = 'none'; ul.remove(); };
   setTimeout(() => {
-    for (const t of window.__lists[holder.dataset.list].filter((x) => x.toLowerCase().startsWith(box.value.toLowerCase()))) {
+    const hits = window.__lists[holder.dataset.list].filter((x) => x.toLowerCase().startsWith(box.value.toLowerCase()));
+    if (hits.length === 1) return take(hits[0]); // a search only one entry answers: the page picks it, no list shown
+    for (const t of hits) {
       const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('data-automation-id', 'promptOption'); li.textContent = t;
-      li.addEventListener('click', () => { const p = document.createElement('div'); p.setAttribute('data-automation-id', 'selectedItem'); p.textContent = t; holder.prepend(p); box.value = ''; box.style.display = 'none'; ul.remove(); });
+      li.addEventListener('click', () => take(t));
       ul.append(li);
     }
     holder.after(ul);
@@ -172,8 +175,10 @@ def test_dates_description_school_degree_and_field_are_filled_and_nothing_but_th
 
 def test_a_month_year_text_box_is_typed_and_an_ambiguous_school_is_left_to_the_person(browser):
     """One MM/YYYY box takes the key presses too. A school list with two entries of the same name cannot be told apart:
-    nothing is picked, the box is emptied, and the panel gets the reason (Need you), never a guess."""
-    got = fill(browser, page_html(SINGLE), lists={"schoolName": ["Springfield State University", "Springfield State University"]})
+    nothing is picked, the box is emptied, and the panel gets the reason (Need you), never a guess. A field of study
+    only one entry answers is picked by the page itself, no list shown (seen on a live form): that pill is kept."""
+    lists = {"schoolName": ["Springfield State University", "Springfield State University"], "fieldOfStudy": ["Computer Science", "Physics"]}
+    got = fill(browser, page_html(SINGLE), lists=lists)
     assert got["twoText"] == ["01/2018", "03/2022"]
     assert got["school"] is None and got["field"] == "Computer Science"
     assert [u["question"] for u in got["untaken"]] == ["School or University"] and "pick it yourself" in got["untaken"][0]["error"]

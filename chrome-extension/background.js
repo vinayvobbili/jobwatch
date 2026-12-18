@@ -15,6 +15,7 @@ import * as autoReader from './auto-reader.js';
 import { keepTyped } from './learn-keep.js';
 import { readProfile } from './profile-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
+import { pickChoices, pickListed } from './pick.js';
 
 const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
@@ -24,6 +25,7 @@ const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'fill-check.js', 'add-entry.js',
 const PENDING_MAX_MS = 30 * 60 * 1000;
 const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits
+const ATS_TIMEOUT_MS = 3 * 60 * 1000; // the first check of a job asks a model for the posting's terms
 const POSTING_TIMEOUT_MS = 90 * 1000; // jobwatch looks for the job's company board and scores it before it answers
 const POSTING_SLOW = "It may still be filling the job in: open jobwatch's Today to see, then press Read posting again if it isn't.";
 const pendingKey =(tabId) => `pending:${tabId}`;
@@ -262,9 +264,16 @@ async function where(tabId) {
  * Scan every frame, gather what jobwatch knows, and build the review rows. Fields another tool
  * (Simplify, Chrome autofill, a password manager) already filled come back as "filled" and start unticked.
  */
-async function analyze(tabId) {
+async function analyze(tabId, skip) {
   const url = await tabUrl(tabId);
   const settings = await getSettings();
+  // the certifications on file this form's list lacks (grow-entries.js found them): left out of every read of this form,
+  // so entry n stays the certification Add Another filled it with
+  const skipKey = `certSkip:${tabId}`;
+  if (skip === undefined) {
+    const kept = (await chrome.storage.session.get(skipKey))[skipKey];
+    skip = kept && kept.url === url ? kept.ids : [];
+  }
   if (!settings.token) throw new Expected('Pair the extension with jobwatch first: run "jobwatch", then paste its token into this extension\'s options.');
 
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => (globalThis.JWPage ? globalThis.JWPage.scan() : null) });
@@ -287,10 +296,11 @@ async function analyze(tabId) {
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: ctx.certifications || [] });
+  const certs = (ctx.certifications || []).filter((c) => !skip.includes(c.id));
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length });
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
+  await pickChoices(items, settings); // a list whose words don't say which choice is the profile's: the model picks (pick.js)
   // a form with a certifications section: each registered certificate file goes in its documents box, the rest are listed
-  const certs = ctx.certifications || [];
   const docs = globalThis.JWCerts.documents(items, certs, items.some((it) => it.cert) || 'cert' in addable);
   items.push(...docs.rows);
   const addOff = (await chrome.storage.local.get('addEntries')).addEntries === false;
@@ -373,7 +383,26 @@ async function tailor(tabId) {
   return { resume: r.resume, checked: r.ok, pages: r.pages, problems: r.problems || [], isNew: r.new };
 }
 
+/** Fill the rows chosen; a certification entry's (with an answer for its name) after the rest, name first
+ * (grow-entries.js certsFirst): a certification the form's list lacks is passed over for the next one on file. */
 async function fill(tabId, items) {
+  const named = new Set(items.filter((it) => it.cert && it.key === 'cert.name' && it.certId).map((it) => it.cert));
+  const later = items.filter((it) => it.cert && named.has(it.cert));
+  const now = items.filter((it) => !(it.cert && named.has(it.cert)));
+  const { results } = now.length ? await fillNow(tabId, now) : { results: [] };
+  if (!later.length) return { results };
+  const url = await tabUrl(tabId);
+  const kept = (await chrome.storage.session.get(`certSkip:${tabId}`))[`certSkip:${tabId}`];
+  const before = kept && kept.url === url ? kept.ids : [];
+  const got = await globalThis.JWGrow.certsFirst({
+    read: (skip) => analyze(tabId, [...before, ...(skip || [])]),
+    fill: async (rows) => (await fillNow(tabId, rows.map(({ id, kind, value, source, certId, question }) => ({ id, kind, value, source, certId, question })))).results,
+  }, later);
+  if (got.skip.length) await chrome.storage.session.set({ [`certSkip:${tabId}`]: { url, ids: [...before, ...got.skip] } });
+  return { results: [...results, ...got.results], notInList: got.notInList };
+}
+
+async function fillNow(tabId, items) {
   const url = await tabUrl(tabId);
   const byFrame = new Map();
   const resumes = {}; // the job's own and the general one, each fetched once
@@ -390,12 +419,29 @@ async function fill(tabId, items) {
     if (!byFrame.has(+frame)) byFrame.set(+frame, []);
     byFrame.get(+frame).push(out);
   }
+  const done = await fillFrames(tabId, byFrame);
+  // a search box whose list words the answer its own way: the model picks the entry, and Fill picks that one (pick.js)
+  return { results: await pickListed(items, done, await getSettings(), (rows) => fillFrames(tabId, framesOf(rows))) };
+}
+
+function framesOf(rows) {
+  const byFrame = new Map();
+  for (const it of rows) {
+    const [frame, id] = it.id.split(':');
+    if (!byFrame.has(+frame)) byFrame.set(+frame, []);
+    byFrame.get(+frame).push({ ...it, id });
+  }
+  return byFrame;
+}
+
+/** Fill each frame's rows (page.js), the results with their "frame:field" ids. */
+async function fillFrames(tabId, byFrame) {
   const done = [];
   for (const [frameId, list] of byFrame) {
     const [r] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: (l) => globalThis.JWPage.fill(l), args: [list] });
     for (const res of r.result) done.push({ ...res, id: `${frameId}:${res.id}` });
   }
-  return { results: done };
+  return done;
 }
 
 /**
@@ -404,16 +450,21 @@ async function fill(tabId, items) {
  */
 async function growEntries(tabId) {
   if ((await chrome.storage.local.get('addEntries')).addEntries === false) return { added: [], stopped: '', off: true };
-  return globalThis.JWGrow.grow({
-    read: () => analyze(tabId),
+  const url = await tabUrl(tabId);
+  const kept = (await chrome.storage.session.get(`certSkip:${tabId}`))[`certSkip:${tabId}`];
+  const before = kept && kept.url === url ? kept.ids : [];
+  const got = await globalThis.JWGrow.grow({
+    read: (skip) => analyze(tabId, [...before, ...(skip || [])]),
     press: async (frameId, kind) => {
       const target = { tabId, frameIds: [frameId] };
       await chrome.scripting.executeScript({ target, files: ['add-entry.js'] });
       const [r] = await chrome.scripting.executeScript({ target, func: (k) => globalThis.JWAdd.press(k), args: [kind] });
       return (r && r.result) || { ok: false, error: 'The page did not answer.' };
     },
-    fill: async (items) => (await fill(tabId, items.map(({ id, kind, value, source, certId }) => ({ id, kind, value, source, certId })))).results,
+    fill: async (items) => (await fillNow(tabId, items.map(({ id, kind, value, source, certId, question }) => ({ id, kind, value, source, certId, question })))).results,
   });
+  if (got.skip && got.skip.length) await chrome.storage.session.set({ [`certSkip:${tabId}`]: { url, ids: [...before, ...got.skip] } });
+  return got;
 }
 
 /** The form's structure with every value and name removed (structure.js), one block per frame that has fields: text for
@@ -472,7 +523,9 @@ const oldJobwatch = (e, what) => (e instanceof ApiError && e.message === 'not fo
 async function ats(tabId) {
   const settings = await pairedSettings();
   try {
-    return await api('/ext/ats', { method: 'POST', body: await where(tabId), settings });
+    // a job checked the first time waits on a model for the posting's terms (seen live: past the 20 s every other call
+    // gets, "jobwatch took too long to answer"); the answer is kept, so a check again is quick
+    return await api('/ext/ats', { method: 'POST', body: await where(tabId), settings, timeout: ATS_TIMEOUT_MS });
   } catch (e) {
     throw oldJobwatch(e, 'ATS check');
   }

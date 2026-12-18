@@ -1634,7 +1634,7 @@
     if ($('summary-line')) $('summary-line').textContent = JWFill.still(mine.fillStage);
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites, certId }, i) => ({ id, kind, value, source, which, certId,
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites, certId, cert, key, question }, i) => ({ id, kind, value, source, which, certId, cert, key, question,
       suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
     const stop = () => { busy = false; mine.filling = false; mine.fillStage = null; done('Fill'); };
     if (state !== mine) return stop();
@@ -1649,6 +1649,8 @@
       it.result = byId.get(it.id) || null;
       if (marked(it) && it.result && it.result.ok) it.onPage = true;
     }
+    // certifications the form's list lacks, passed over for the next one on file: named in the entries card
+    if (r.notInList && r.notInList.length) mine.addedEntries = { added: [], stopped: '', notInList: r.notInList };
     // still filling while Add Another adds the profile's other entries and fills them: the panel says so, and only
     // says how it went once that is over too (it said "Filled! Nicely done." here before, with entries still going in)
     const adding = only ? 0 : entriesToAdd(mine);
@@ -1696,7 +1698,7 @@
     Object.assign(now, { filling: Date.now(), fillStage: { answers: late.length } });
     render();
     busy = true;
-    const r = await send({ type: 'fill', tabId, items: late.map(({ id, kind, value, source, which, certId }) => ({ id, kind, value, source, which, certId })) });
+    const r = await send({ type: 'fill', tabId, items: late.map(({ id, kind, value, source, which, certId, cert, key, question }) => ({ id, kind, value, source, which, certId, cert, key, question })) });
     busy = false;
     Object.assign(now, { filling: false, fillStage: null });
     if (state !== now || !r.ok) return;
@@ -1738,7 +1740,8 @@
     if (state) {
       // what the page refused on the first pass stays refused (Need you, with why), not "to fill" again after the read
       if (state !== mine) JWFill.carry([...mine.items, ...(got.tried || [])], state.items);
-      state.addedEntries = { added: got.added, stopped: got.stopped };
+      const passed = (mine.addedEntries && mine.addedEntries.notInList) || [];
+      state.addedEntries = { added: got.added, stopped: got.stopped, notInList: [...passed, ...(got.notInList || [])] };
       // entries the profile has that the form still lacks: in Need you, with why, and no cheer
       state.lacking = [...JWFill.missing(state.items, entryCounts(state), got.stopped), ...(state.certNeeds || [])];
       render();

@@ -298,6 +298,14 @@ Rescan button sits next to the headline, highlighted when the page changed. Cert
 form's certifications section (name, issuer, number, issued and expiry months; an expired one keeps its real dates)
 and upload a certificate file only when one is registered in the profile, else "Certificate document needed" is
 listed. One new file, `certs.js`, loaded by the service worker (no new content script match or permission).
+• (added 2026-12-18, checked on a live application form) A list that names your degree, school or field of study its own
+way ("MS" for a Master of Science, a school without its campus) is picked by jobwatch's model, the person's model
+order (a local model by default), and marked "check it"; a pattern answers only when no model can. Search boxes that
+the page answers by picking the one entry itself are now taken as filled (School and Field of Study were left empty
+before). A certification the form's list lacks is passed over and the next one fills that entry; the panel names the
+ones left out. GPA fills from the profile; Skills boxes take each skill in turn; the extension no longer suggests a
+past answer for contact details (address, phone, middle or preferred name). "Filled 0" after Add Another is fixed. One
+new file, `pick.js`, loaded by the service worker, and one new jobwatch endpoint, `POST /ext/pick` (no new permission).
 
 ### What's new (0.17.0), the text for the release notes or the listing
 

@@ -234,7 +234,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                 "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
-                "ai-rules", "profile-read")
+                "ai-rules", "profile-read", "pick")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
@@ -1558,6 +1558,11 @@ class App:
             body.get("others"), str(body.get("company") or ""), str(body.get("title") or ""), body.get("options"),
             body.get("many") is True, body.get("short") is True, str(body.get("help") or ""),
             body.get("no_ai") is True))
+
+    def ext_pick(self, body) -> dict:
+        """Which choice of each of a form's lists states a fact of the profile, as a model judges (optionpick.py)."""
+        from . import optionpick
+        return optionpick.pick(self._cfg(), body.get("asks"))
 
     def ext_ats(self, body) -> dict:
         """The ATS check of the resume kept for the job on the extension's page (see autofill.ats_check)."""
@@ -4881,7 +4886,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
                                                        "/ext/resume-score", "/ext/cover-pdf", "/ext/learn",
-                                                       "/ext/interviewer-profile"):
+                                                       "/ext/interviewer-profile", "/ext/pick"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -4894,6 +4899,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/add-applications": app.ext_add_applications,
                             "/ext/resume-score": app.ext_resume_score,
                             "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn,
+                            "/ext/pick": app.ext_pick,
                             "/ext/interviewer-profile": lambda b: interviewerweb.ext_profile(app, b)}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)

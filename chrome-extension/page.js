@@ -569,8 +569,12 @@
   }
 
   const MENUS = '[role="listbox"], [class*="menu" i]';
-  // the dropdown menus on screen: a site's own navigation "menu" holds no options, so it isn't one
-  const menusShown = () => [...document.querySelectorAll(MENUS)].filter((m) => visible(m) && (m.getAttribute('role') === 'listbox' || m.querySelector('[role="option"], [class*="option" i]')));
+  // the dropdown menus on screen: a site's own navigation "menu" holds no options, so it isn't one, nor is the list a
+  // search box shows its chosen entry in (a listbox always on the page): read as the nearest menu, a School's
+  // chosen pill was the Degree dropdown's one "option" below it, and no degree was ever picked (seen live)
+  const PICKED_LIST = '[data-automation-id="selectedItemList"]';
+  const menusShown = () => [...document.querySelectorAll(MENUS)].filter((m) => visible(m) && !m.matches(PICKED_LIST) &&
+    (m.getAttribute('role') === 'listbox' || m.querySelector('[role="option"], [class*="option" i]')));
   const opened = new WeakMap(); // combobox -> the menu that appeared when it was opened
 
   /** The id of the list a dropdown says is its own: on the box typed into, or (Paylocity) on the box around it. */
@@ -1500,7 +1504,8 @@ button:focus-visible{outline:2px solid #0969da;outline-offset:1px}button.ok{colo
       }
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
       const text = els[0].tagName === 'INPUT' ? JW.oneLine(value) : value;
-      if (reg.search) return { id: item.id, ...(await globalThis.JWWorkday.search(els[0], text)) }; // Workday's search box: three letters, Enter, the entry
+      if (reg.search && globalThis.JWWorkday.takesMany(els[0])) return { id: item.id, ...(await globalThis.JWWorkday.searchMany(els[0], value)) }; // Skills: one entry per item
+      if (reg.search) return { id: item.id, ...(await globalThis.JWWorkday.search(els[0], text, item.exact === true)) }; // Workday's search box: three letters, Enter, the entry
       if (reg.monthbox) return { id: item.id, ...(await fillMonthBox(els[0], text)) }; // a MM/YYYY box takes key presses
       if (suggestBox(els[0])) return { id: item.id, ...(await fillSuggested(els[0], text)) };
       if (els[0].closest('[data-automation-id^="formField"]')) return { id: item.id, ...(await fillWorkdayText(els[0], text)) };

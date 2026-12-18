@@ -94,25 +94,78 @@ globalThis.JWWorkday = (() => {
     el.blur();
   }
 
-  /** Pick `want` in the search box `el`: { ok, picked } or { ok: false, error }. */
-  async function search(el, want) {
+  /** Close the open list (Escape), the box keeping its text. */
+  async function shut(el) {
+    ['keydown', 'keyup'].forEach((t) => keyEvent(el, t, 'Escape', 'Escape', 27));
+    await waitFor(() => !options().length, 600);
+  }
+
+  /** Take out a chosen entry that appeared in `box` during a search jobwatch then gave up on (the page's own pick of
+   * its highlighted entry), with the pill's own remove button. "" when none is left, else the text of one that is. */
+  async function unpick(box, before) {
+    for (const pill of [...box.querySelectorAll(PILL)].filter((p) => !before.has(p))) {
+      const x = pill.querySelector('[data-automation-id="DELETE_charm"], [aria-label*="delete" i], [aria-label*="remove" i]');
+      if (x) press(x);
+    }
+    await waitFor(() => ![...box.querySelectorAll(PILL)].some((p) => !before.has(p) && p.isConnected), 800);
+    const left = [...box.querySelectorAll(PILL)].find((p) => !before.has(p) && p.isConnected);
+    return left ? textOf(left) : '';
+  }
+
+  /** The words a list may know the name by, after its whole self: its longest words first ("Springfield" of "Globex
+   * University of Springfield"), never a word every school or certification shares. */
+  const COMMON = /^(university|universit\w*|college|institute|school|of|the|and|for|technology|technological|science|sciences|state|national|certified|certification|certificate|professional|associate|international|engineering|bachelor|master|degree|in|at)$/i;
+  const keyWords = (want) => [...new Set(String(want).split(/[^A-Za-z0-9&]+/).filter((w) => w.length >= 4 && !COMMON.test(w)))]
+    .sort((a, b) => b.length - a.length).slice(0, 2);
+  const MAX_CHOICES = 60;
+  const textOf = (n) => String(n.textContent || '').replace(/\s+/g, ' ').trim();
+
+  /**
+   * Pick `want` in the search box `el`: { ok, picked } or { ok: false, error, choices }. First the first three letters
+   * (a long list shows its best matches), then the whole name, then its own words (a list that names a school or a
+   * certification its own way: "listed nothing" for the whole name was seen live on a School and a
+   * Certification box). With no entry that is the name, `choices` holds every entry these searches listed, for the
+   * model to judge (pick.js); the box is left empty meanwhile. `exact` (the model's pick) searches that entry's words
+   * only.
+   */
+  async function search(el, want, exact = false) {
     const box = el.closest('[data-automation-id="multiSelectContainer"]') || el.parentElement;
     const before = new Set(options());
+    const pillsBefore = new Set(box.querySelectorAll(PILL));
+    const seen = new Map(); // every entry listed, by its words
     let rows = [];
-    // first the first three letters (a long list shows its best matches), then the whole name when that was not enough
-    for (const text of [want.slice(0, FIRST), want]) {
+    const tries = exact ? [want] : [want.slice(0, FIRST), want, ...keyWords(want)];
+    for (const [k, text] of tries.entries()) {
+      // the last search's list closed first: Enter in an open list picks its highlighted entry instead of searching
+      // (seen live: a certification the list lacks went in as the list's highlighted one)
+      if (k) await shut(el);
       type(el, text);
       enter(el);
-      await waitFor(() => options().some((n) => !before.has(n)), 5000);
+      const added = () => [...box.querySelectorAll(PILL)].find((p) => !pillsBefore.has(p) && p.isConnected);
+      await waitFor(() => options().some((n) => !before.has(n)) || added(), 5000);
+      // a search only one entry answers is picked by the page itself, no list shown (seen live: a whole school or field
+      // of study name): that pill is the answer when it is the name, else it comes out again
+      const own = added();
+      if (own) {
+        const t = textOf(own);
+        if (choose([t], want) >= 0) return { ok: true, picked: t };
+        if (t && seen.size < MAX_CHOICES) seen.set(norm(t), t);
+        await unpick(box, pillsBefore);
+        continue;
+      }
       await wait(150); // the rest of the list is drawn with the first row
       rows = options();
+      rows.forEach((n) => seen.size < MAX_CHOICES && textOf(n) && seen.set(norm(textOf(n)), textOf(n)));
       if (choose(rows.map((n) => n.textContent), want) >= 0 || want.length <= FIRST) break;
       rows.forEach((n) => before.add(n));
     }
     const i = choose(rows.map((n) => n.textContent), want);
     if (i < 0) {
       await close(el);
-      return { ok: false, error: rows.length ? `No single entry in the list is "${want}": pick it yourself` : `The page listed nothing for "${want}": pick it yourself` };
+      const stray = await unpick(box, pillsBefore);
+      const choices = [...seen.values()].filter((t) => !/^no (items|results)/i.test(t));
+      const error = choices.length ? `No entry in the page's list is plainly "${want}": pick it yourself` : `The page listed nothing for "${want}": pick it yourself`;
+      return { ok: false, choices, error: stray ? `${error} (the page put in "${stray}" by itself, which jobwatch could not take out: remove it)` : error };
     }
     const picked = String(rows[i].textContent || '').replace(/\s+/g, ' ').trim();
     press(rows[i].matches(LEAF) ? rows[i] : rows[i].querySelector(LEAF) || rows[i]); // the entry's own box, as a person's click lands on it
@@ -122,5 +175,23 @@ globalThis.JWWorkday = (() => {
     return { ok: true, picked };
   }
 
-  return { search, choose };
+  /** A box that takes many entries (Workday's Skills: formField-skills): each of `want`'s comma, semicolon or line
+   * separated items searched and picked in turn, as a person adds them one by one. { ok, picked } when any went in,
+   * the ones the list lacks said in `missed`; { ok: false, error } when none did. */
+  async function searchMany(el, want) {
+    const items = [...new Set(String(want).split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean))].slice(0, 30);
+    const picked = [];
+    const missed = [];
+    for (const item of items) {
+      const got = await search(el, item, true);
+      (got.ok ? picked : missed).push(got.ok ? got.picked : item);
+    }
+    if (!picked.length) return { ok: false, error: `The page's list has none of these: ${missed.join(', ')}: pick them yourself` };
+    return { ok: true, picked: picked.join(', '), ...(missed.length ? { missed, note: `Not in the page's list: ${missed.join(', ')}` } : {}) };
+  }
+
+  /** Whether `el` is a search box that takes many entries: Workday names the field formField-skills. */
+  const takesMany = (el) => !!el.closest('[data-automation-id="formField-skills"]');
+
+  return { search, searchMany, takesMany, choose };
 })();

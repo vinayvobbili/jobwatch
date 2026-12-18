@@ -250,6 +250,23 @@ set up (`/ext/tailor`). `404` when jobwatch doesn't track the job (see above); `
 panel, when the job has no posting text (press **Save this posting to jobwatch**) or there is no resume or no way to
 read it. Only shown when `/ext/ping`'s `features` has `ats`.
 
+### `POST /ext/pick`
+
+`{"asks": [{"question": "Degree", "want": "MS in Computer Science (Master's)", "options": ["Master of Arts", "Master of
+Science"]}]}`: for a list whose words don't say which entry is the profile's (a Degree list with several "Master"
+entries, a school or certification a search box's list names its own way), a model picks the entry that states the
+fact, or none. One call for every ask, through `llm.order` when it is set, else the chat backend (a public user's
+default: the local model); each answer is kept by a hash of the question, the fact and the entries, so a list seen again
+is answered at once.
+
+```json
+{"picks": [{"index": 1, "option": "Master of Science", "by": "Claude"}]}
+```
+
+In the order asked; `index` is `-1` (and `option` empty) when no entry fits or several fit equally. `note` says why
+nothing was picked when no model could answer. The panel fills a picked entry like any answer from the profile, saying
+who picked it; an unpicked list stays the person's. Only used when `/ext/ping`'s `features` has `pick`.
+
 ### `POST /ext/cover`
 
 `{"url": "<the page's address>", "company": "", "title": "", "tone": "direct", "emphasis": "my deploy work"}`

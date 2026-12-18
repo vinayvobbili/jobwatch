@@ -111,6 +111,7 @@ class State:
     def __init__(self) -> None:
         self.contexts: list[dict] = []  # /ext/context: the query of each call (url, company, title)
         self.ats_calls: list[dict] = []  # /ext/ats: what the extension sent
+        self.picks: dict[str, str] = {}  # /ext/pick: the entry the "model" picks for a fact; none for the rest
         self.covers: list[dict] = []  # /ext/cover: what the extension sent
         self.tailors: list[dict] = []  # /ext/tailor: what the extension sent
         self.tailored = False  # after /ext/tailor: the resume is the job's own, and the ATS check says so
@@ -261,6 +262,14 @@ def _handler(state: State):
                                     else ("Remote", "worked remotely for three years") if remote else ("", ""))
                 cites = [{"kind": "story", "id": "on-call", "quote": fact, "at": ""}] if "on-call" in fact else []
                 self._json(200, {"answer": answer, "fact": fact, "model": "fake-model", "cites": cites})
+            elif self.path == "/ext/pick":  # the model's pick of a list's entry: state.picks maps a fact to the entry
+                picks = []
+                for ask in body.get("asks") or []:
+                    want = state.picks.get(ask.get("want"))
+                    options = ask.get("options") or []
+                    i = options.index(want) if want in options else -1
+                    picks.append({"index": i, "option": want if i >= 0 else "", "by": "fake-model" if i >= 0 else ""})
+                self._json(200, {"picks": picks})
             elif self.path in ("/ext/ats", "/ext/cover", "/ext/tailor"):
                 feature = {"/ext/ats": "ats", "/ext/cover": "cover"}.get(self.path)
                 if feature and feature not in state.features:  # an older jobwatch has no such call

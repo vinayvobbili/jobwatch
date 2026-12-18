@@ -10,20 +10,25 @@ globalThis.JWEntries = (() => {
     return node;
   };
 
+  const KINDS = { work: 'Work Experience', education: 'Education', cert: 'Certification' }; // grow-entries.js's sections
+
   /** One line for an entry: "Work Experience 2: Site Reliability Engineer, Globex (6 of 6 boxes filled; From, To need
    * you)": a required box left empty is said here too, never hidden behind a full count. */
   function line(e) {
     const who = [e.title, e.company].filter(Boolean).join(', ');
     const open = (e.open || []).length ? `; ${e.open.join(', ')} need${e.open.length === 1 ? 's' : ''} you` : '';
-    return `${e.kind === 'education' ? 'Education' : 'Work Experience'} ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled${open})`;
+    if (e.empty) return `${KINDS[e.kind] || 'Work Experience'} ${e.n}: ${e.empty}`; // added, then nothing on file fit it
+    return `${KINDS[e.kind] || 'Work Experience'} ${e.n}${who ? `: ${who}` : ''} (${e.filled} of ${e.of} boxes filled${open})`;
   }
 
-  /** The card, or null when nothing was added and nothing stopped it. */
-  function card({ added = [], stopped = '' } = {}) {
-    if (!added.length && !stopped) return null;
+  /** The card, or null when nothing was added and nothing stopped it. `notInList`: certifications on file the form's
+   * list has no entry for, so none was added for them. */
+  function card({ added = [], stopped = '', notInList = [] } = {}) {
+    if (!added.length && !stopped && !notInList.length) return null;
     return el('section', { id: 'added-entries', className: 'meta' },
       added.length ? el('div', { className: 'q', textContent: `Added ${added.length} ${added.length === 1 ? 'entry' : 'entries'} with the page's Add Another` }) : null,
       added.length ? el('ul', {}, ...added.map((e) => el('li', { textContent: line(e) }))) : null,
+      notInList.length ? el('div', { className: 'meta', textContent: `Not in this form's certification list, so no entry for: ${notInList.map((c) => c.name).join('; ')}.` }) : null,
       added.length ? el('div', { className: 'meta', textContent: "To take one out, use the page's own trash icon: jobwatch never deletes." }) : null,
       stopped ? el('div', { className: 'meta warnline', textContent: `Stopped adding entries: ${stopped}` }) : null);
   }

@@ -8,6 +8,14 @@
   board (only when it is verifiably theirs) and reports those with an open job that passes your filters, however old.
   Nothing is added to your watchlist. `--explain COMPANY` lists every role the fund's board itself shows for it.
 - Fixed: looking for the board of a company with brackets in its name ("[24]7") no longer fails.
+- Fixed: **the extension's multi-step form fill, checked on a live form.** A Degree list read only the School's chosen entry
+  as its choices; School and Field of Study were emptied again when the page picked the one matching entry itself; a
+  certification the form's list lacks went in as the list's highlighted entry; "Filled 0" after Add Another. Lists
+  that name your degree, school or field their own way ("MS" for a Master of Science) are now picked by a model
+  (`POST /ext/pick`, your model order; a local model by default, a pattern only when no model answers) and marked
+  "check it". GPA fills from `education[].gpa`; contact details (address, phone) are never offered from past answers.
+  `chrome-extension/tools/live_form.py` runs the extension on a live application form in a test window (your sign-in, a
+  copy of your data, never Submit) and reports each field as filled, wrong, empty or needs you.
 - New: **Today's Where chip for your own area.** Beside Any, Remote and On-site or hybrid, a chip named after the first
   place in `filters.locations` (say **Boulder**) shows the jobs that name one of your places, on-site, hybrid or remote.
   Nationwide "Remote" and jobs elsewhere (a nearby-office company's too) are hidden in that view only; your filters and

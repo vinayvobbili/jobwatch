@@ -1020,11 +1020,18 @@ console.log(JSON.stringify([JW.degreeOption("Bachelor's", list), JW.degreeOption
 
 
 @needs_node
-def test_education_fields_are_told_apart_and_the_average_is_never_one_of_them(tmp_path):
+def test_education_fields_are_told_apart_and_the_average_comes_only_from_the_profile(tmp_path):
+    """Seen live: a drafted "Overall Result (GPA)" on a live form's Education entry. The average is the profile's `gpa:`
+    for that degree, else the person's: never a draft or an earlier form's answer."""
     got = run_js(tmp_path, """
-console.log(JSON.stringify([['School or University'], ['Degree'], ['Field of Study'], ['Overall Result (GPA)'], ['School Country'],
-  ['', 'education-1--schoolName']].map(([q, h]) => JW.educationKey(q, h))));""")
-    assert got == ["school", "degree", "field", None, None, "school"]
+const keys = [['School or University'], ['Degree'], ['Field of Study'], ['Overall Result (GPA)'], ['School Country'],
+  ['', 'education-1--schoolName']].map(([q, h]) => JW.educationKey(q, h));
+const gpa = { id: 'g', kind: 'text', question: 'Overall Result (GPA)', sections: ['Education 1'], hint: '' };
+const plan = (edu) => JW.buildPlan([gpa], {}, [{ question: 'Overall Result (GPA)', answer: '4.0' }], { education: edu })[0];
+const on = plan([{ school: 'Globex State University', degree: 'BS', level: "Bachelor's", field: '', gpa: '3.5' }]);
+const off = plan([{ school: 'Globex State University', degree: 'BS', level: "Bachelor's", field: '', gpa: '' }]);
+console.log(JSON.stringify([keys, on.value, on.source, off.value, JW.autoDraftable(off)]));""")
+    assert got == [["school", "degree", "field", "gpa", None, "school"], "3.5", "education", "", False]
 
 
 @needs_node
