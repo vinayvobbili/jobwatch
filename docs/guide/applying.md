@@ -74,7 +74,7 @@ Apply next puts the queue in the order to apply, first one first. Jobs are compa
 5. Pay. The posted pay against your pay floor: pay that starts above it first, then a range that reaches it, then no pay posted, then pay under it. With no floor set, pay does not count.
 6. Fit score. The higher fit score first. A job that has not been scored yet comes after the scored ones.
 7. Hard gaps. Fewer hard gaps first: a hard gap is a specific tool, skill or credential your resume lacks, which years of experience cannot stand in for.
-8. Must-have gaps. Fewer missing must-haves first.
+8. Must-have gaps. Fewer must-haves not fully met first.
 9. Posting date, then the job's key. The newer posting first; and when even that is equal, the key, so the order is the same every time.
 
 **Held back, and postings to check**
