@@ -77,9 +77,9 @@ def test_the_extension_gets_the_education_beside_the_work_history(watchlist):
     finally:
         store.close()
     assert got["education"] == [
-        {"school": "Springfield State University", "degree": "MS in Cybersecurity", "level": "Master's", "field": "Cybersecurity", "year": "2019"},
-        {"school": "Springfield College", "degree": "Bachelor of Science in Computer Science", "level": "Bachelor's", "field": "Computer Science", "year": "2017"},
-        {"school": "Initech Academy", "degree": "Certificate", "level": "", "field": "Networking", "year": ""}]  # no level is made up
+        {"school": "Springfield State University", "degree": "MS in Cybersecurity", "level": "Master's", "field": "Cybersecurity", "year": "2019", "gpa": ""},
+        {"school": "Springfield College", "degree": "Bachelor of Science in Computer Science", "level": "Bachelor's", "field": "Computer Science", "year": "2017", "gpa": ""},
+        {"school": "Initech Academy", "degree": "Certificate", "level": "", "field": "Networking", "year": "", "gpa": ""}]  # no level is made up
 
 
 def test_the_extension_gets_the_work_history_beside_the_watchlist(watchlist):
