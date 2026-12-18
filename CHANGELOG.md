@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **Companies to watch no longer asks for a link your saved jobs already hold.** A job that came in from a job
+  site can have the company's own job link as its second link or in its posting text. Those links are now tried first,
+  and a board is taken only when it lists the job or names the company as the employer.
 - New: **you can review what the extension learned from you.** The side panel's "Learned from you" section lists each
   question you answered by hand, the answer kept, and what it replaced. Edit changes what later forms are offered and
   "Don't reuse" (with Undo) offers it no more; neither changes the record of what you sent with the application.

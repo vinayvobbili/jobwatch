@@ -2877,6 +2877,17 @@ class Store(NoteEntries):
             return bool(self.db.execute("UPDATE unwatched SET dismissed_at=COALESCE(dismissed_at, ?) "
                                         "WHERE company=?", (_now(), company)).rowcount)
 
+    def set_unwatched_links_read(self, company: str, mark: str):
+        """Keep on a company with no board found which saved links were tried (suggestlinks.mark)."""
+        with self.db:
+            self.db.execute("UPDATE unwatched SET found_by=? WHERE company=? AND entry=''", (mark, company))
+
+    def second_links(self, keys: list[str]) -> dict[str, str]:
+        """{key: second link (alert_url)} for those of these jobs that have one."""
+        marks = ",".join("?" * len(keys))
+        return {r["key"]: r["alert_url"] for r in self.db.execute(
+            f"SELECT key, alert_url FROM jobs WHERE alert_url IS NOT NULL AND key IN ({marks})", keys)}
+
     def set_unwatched_looked(self, company: str):
         """A check looked for which board this company's jobs are on (see suggest.auto_watch), found or not."""
         with self.db:

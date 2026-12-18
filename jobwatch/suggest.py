@@ -4,10 +4,11 @@ good its jobs; alerts and HN posts show which.
 
 Each job that comes in that way is recorded with its company (a thread's new posts only when they pass the
 filters: a thread has hundreds). Its board is kept when it's known: the board the job itself was found on (the
-alert import matched it there, its link was to one, or the HN post links to one), else a board found under the
+alert import matched it there, its link was to one, or the HN post links to one), else one a saved link of its
+jobs is on (a second link, or a link in the posting's text: see suggestlinks.py), else a board found under the
 company's name, the way `jobwatch find` looks (each source's official API; robots.txt for any page). A company is
-looked for once: what's found, or that nothing was, is kept in the state file. jobwatch never reads LinkedIn or
-Indeed for it.
+looked for once: what's found, or that nothing was, is kept in the state file, and looked for again only when
+its jobs bring other links. jobwatch never reads LinkedIn or Indeed for it.
 
 Companies are ranked by how many of their jobs pass the watchlist's filters, a recent one counting more than an
 old one. A company with an application in flight (applied to, and no no heard yet) comes first, whatever the
@@ -34,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from urllib.parse import urlparse
 
-from . import config, dupes, linkedin, repostsites, sources
+from . import config, dupes, linkedin, repostsites, sources, suggestlinks
 from .config import Board, Config
 from .filters import excluded_company, reject_reason, staffing_firm
 from .localday import local_day
@@ -67,6 +68,7 @@ class Suggestion:
     weight: float = 0.0          # the ranking: each job counts 1, halving every half_life days since it came in
     engaged: list[Job] = field(default_factory=list)  # the person's applications there in flight (ENGAGED)
     looked_at: str | None = None  # when a check last looked for which board its jobs are on (see auto_watch)
+    links_read: bool = False  # its saved links have been tried (see look_in_links)
 
     @property
     def sample_titles(self) -> list[str]:
@@ -203,15 +205,45 @@ def rescan(cfg: Config, store: Store) -> int:
     return len(noted - {r["company"] for r in store.unwatched(dismissed=True) if r["dismissed_at"]})
 
 
+def _company_jobs(s: Suggestion) -> list[Job]:
+    return list({j.key: j for j in [*s.engaged, *s.jobs]}.values())
+
+
+def look_in_links(store: Store, s: Suggestion, get=None, page=None) -> bool:
+    """Look for a company's board among the links saved with its jobs (see suggestlinks.py), once for this
+    Suggestion, and keep it. Returns whether it was found there."""
+    if s.links_read:
+        return False
+    s.links_read = True
+    jobs = _company_jobs(s)
+    links = suggestlinks.board_links(store, jobs)
+    titles = list(dict.fromkeys(j.listed_title for j in jobs if j.title))
+    if not (entry := links and suggestlinks.find_in_links(s.name, links, titles, get, page)):
+        return False
+    s.entry, s.found_by = entry, "posting"
+    store.set_unwatched_board(s.company, s.entry, s.found_by)
+    return True
+
+
+def _keep_links_read(store: Store, s: Suggestion):
+    """No board, and these links didn't give one: not to be tried again (see suggestlinks.mark)."""
+    if links := suggestlinks.board_links(store, _company_jobs(s)):
+        store.set_unwatched_links_read(s.company, suggestlinks.mark(links))
+
+
 def look_up(store: Store, s: Suggestion, page=None):
-    """Look for a company's board under its name, as `jobwatch find` does, and keep what's found (or that nothing
-    was), so it's never looked for again."""
+    """Look for a company's board: among its jobs' saved links, else under its name, as `jobwatch find` does. What's
+    found (or that nothing was) is kept, so it's not looked for again."""
+    if look_in_links(store, s, page=page):
+        return
     hits = []
     for name in [] if repostsites.listed(s.name, repostsites.sites(store)) else linkedin.company_names(s.name):
         if hits := sources.probe(name, None, page):
             break
     s.entry, s.found_by = (f"{hits[0][0]}:{hits[0][1]}", "name") if hits else ("", None)
     store.set_unwatched_board(s.company, s.entry, s.found_by)
+    if not s.entry:
+        _keep_links_read(store, s)
 
 
 def _age(at: str, now: datetime) -> float:
@@ -244,6 +276,11 @@ def suggestions(cfg: Config, store: Store, limit: int | None = None, look: bool 
                               last_seen=local_day((jobs or row["jobs"])[0][1]),
                               weight=sum(0.5 ** (_age(at, now) / half_life) for _, at in jobs), engaged=mine,
                               looked_at=row["looked_at"]))
+    # None found earlier, with links saved that haven't been tried: not looked for yet, after all
+    for s in out:
+        if s.entry == "" and (links := suggestlinks.board_links(store, _company_jobs(s))) \
+                and s.found_by != suggestlinks.mark(links):
+            s.entry = None
     out.sort(key=lambda s: s.name.lower())
     out.sort(key=lambda s: (bool(s.engaged), s.weight, s.last_seen), reverse=True)
     if not look:
@@ -306,6 +343,8 @@ def accept(cfg: Config, store: Store, which: str, page=None, create: bool = Fals
         store.set_unwatched_board(s.company, s.entry, s.found_by)
     if s.entry is None:
         look_up(store, s, page)
+    elif not s.entry and not look_in_links(store, s, page=page):
+        _keep_links_read(store, s)
     if not s.entry:
         raise BoardNotFound(s.name)
     return config.add_board(cfg.path, s.entry, s.board_name), s
@@ -375,7 +414,7 @@ def dismiss(store: Store, which: str) -> Suggestion:
     return s
 
 
-def _titled_on(entry: str, titles: list[str], get=None) -> bool:
+def titled_on(entry: str, titles: list[str], get=None) -> bool:
     """Is one of these job titles open on that board? Listed only: nothing is read in full."""
     source, _, board = entry.partition(":")
     src = sources.SOURCES.get(source)
@@ -393,11 +432,14 @@ def _titled_on(entry: str, titles: list[str], get=None) -> bool:
 
 
 def find_job_board(store: Store, s: Suggestion, get=None, page=None):
-    """Work out the board a company's jobs are on, and keep it as the one they're on: from where its jobs link (a
-    careers site on the company's own domain included), else by checking that the board found under its name has
-    one of its titles. Robots.txt is kept to, and LinkedIn and Indeed are never read, as for any page."""
+    """Work out the board a company's jobs are on, and keep it as the one they're on: from its jobs' saved links (see
+    look_in_links), from where its jobs link (a careers site on the company's own domain included), else by checking
+    that the board found under its name has one of its titles. Robots.txt is kept to, and LinkedIn and Indeed are
+    never read, as for any page."""
     from .alerts import UNREAD_SITES, Robots  # alerts imports this module
 
+    if look_in_links(store, s, get, page):
+        return
     jobs = [*s.jobs, *s.engaged]
     titles = list(dict.fromkeys(j.listed_title for j in jobs if j.title))  # as a board would list them
     robots = Robots(page)
@@ -410,14 +452,14 @@ def find_job_board(store: Store, s: Suggestion, get=None, page=None):
         except sources.SourceError:
             continue
         for source, board, listed in hits:
-            if listed and _titled_on(f"{source}:{board}", titles, get):
+            if listed and titled_on(f"{source}:{board}", titles, get):
                 s.entry, s.found_by = f"{source}:{board}", "posting"
                 store.set_unwatched_board(s.company, s.entry, s.found_by)
                 return
     if s.entry is None:
         look_up(store, s, page)
     long_titles = [t for t in titles if len(dupes.title_key(t)[0].split()) >= GUESS_TITLE_WORDS]
-    if s.entry and s.found_by == "name" and long_titles and _titled_on(s.entry, long_titles, get):
+    if s.entry and s.found_by == "name" and long_titles and titled_on(s.entry, long_titles, get):
         s.found_by = "posting"
         store.set_unwatched_board(s.company, s.entry, s.found_by)
 
