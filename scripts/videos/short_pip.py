@@ -37,7 +37,7 @@ NARRATION = {
     "answer": "Ask what's coming up. It answers from your own applications: interviews, and an offer to decide on.",
     "reads": "It reads your jobs, applications and resume. It cannot apply or send anything.",
     "where": "Run it on a model on your computer, or on Claude if you choose.",
-    "end": "jobwatch is a free, open source job search tool. Get it on GitHub.",
+    "end": "jobwatch is a free, open source job search tool.",  # the address is on the card, not spoken
 }
 HEADLINES = {
     "hook": "Your job hunt<br><b>can answer you.</b>",

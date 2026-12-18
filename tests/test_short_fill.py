@@ -39,8 +39,9 @@ def test_beats_run_back_to_back_and_their_cues_cover_the_spoken_line(short):
     assert total == pytest.approx(sum(b.seconds for b in beats))
     assert all(b.seconds * layout.FPS == pytest.approx(round(b.seconds * layout.FPS)) for b in beats)
     assert all(b.seconds >= spoken[b.key] for b in beats)  # a beat never ends before its voice does
-    for beat in beats:
-        assert beat.cues[0][0] == 0 and beat.cues[-1][1] == pytest.approx(spoken[beat.key])
+    for i, beat in enumerate(beats):
+        lead = 0.0 if i else fill.build.INTRO_SECONDS  # the first line waits for the opening chime
+        assert beat.cues[0][0] == lead and beat.cues[-1][1] == pytest.approx(lead + spoken[beat.key])
         assert all(len(text) <= fill.CUE_CHARS for _, _, text in beat.cues)
     ring = beats[1].rings[0].box  # the panel's button, in the frame's pixels
     assert ring["x"] == pytest.approx(layout.PAGE_AT[0] + 30 * layout.SCALE)

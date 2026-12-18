@@ -24,6 +24,7 @@ import contextlib
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -843,6 +844,14 @@ def check_frame_sizes(frames: Path, steps: list) -> None:
                     assert image.size == size, f"{step.key}: {path.name} is {image.size}, not {size}"
 
 
+def video_chimes():
+    """scripts/videos/chimes.py: the opening and closing chimes every video shares."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "videos"))
+    import chimes
+
+    return chimes
+
+
 def make_tts(voice: str):
     import slidecast
 
@@ -923,14 +932,16 @@ def record(target: Path, voice: str = "kokoro", headless: bool = True, playwrigh
         # from this Playwright, since a second sync Playwright can't start inside it.
         browser = playwright.chromium.launch()
         scope.callback(browser.close)
-        # An upbeat composed bed (fast beats, ducked hard under the voice), punchy intro and outro stings, -16 LUFS.
-        # The intro sting plays over the silent title card (no lead_in: nothing is spoken until the problem scene).
+        # An upbeat composed bed (fast beats, ducked hard under the voice), the videos' rising and falling chimes,
+        # -16 LUFS. The intro sting plays over the silent title card (no lead_in: nothing is spoken until the problem
+        # scene).
+        up, down = video_chimes().write(work)
         reel = slidecast.Reel(width=SIZE[0], height=SIZE[1], fps=FPS, tts=tts,
                               renderer=slidecast.PlaywrightRenderer(browser=browser),
                               music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
                                                     style="upbeat"),
-                              intro=slidecast.Sting("compose", volume=0.5),
-                              outro=slidecast.Sting("compose", volume=0.7),
+                              intro=slidecast.Sting(str(up), volume=0.75),
+                              outro=slidecast.Sting(str(down), volume=0.7),
                               lead_in=0, loudness=-16)
         icon = store_assets.data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png")
         chrome = rec.chrome_frame(icon, FORM_URL)

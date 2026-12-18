@@ -29,10 +29,9 @@ def fill(folder: Path, music) -> Path:
 
 
 def test_an_explicit_folder_without_the_files_is_an_error_naming_them(music, tmp_path):
-    (tmp_path / "music_bed.wav").write_bytes(b"x")
     with pytest.raises(SystemExit) as stop:
         music.music_dir(tmp_path)
-    assert "intro_sting.wav" in str(stop.value) and "--no-music" in str(stop.value)
+    assert "music_bed.wav" in str(stop.value) and "--no-music" in str(stop.value)
 
 
 def test_the_first_folder_that_has_the_set_is_used_and_nothing_is_composed(music, tmp_path):
@@ -60,14 +59,3 @@ def test_a_silent_opening_fails_the_check_and_a_chime_passes(music, tmp_path):
     with pytest.raises(SystemExit):
         music.check_opening(clip("quiet.wav", "anullsrc=r=44100:cl=mono"))
     assert music.check_opening(clip("tone.wav", "sine=frequency=440:sample_rate=44100")) > music.SILENT_DB
-
-
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
-def test_trim_sting_cuts_a_long_sting_to_the_asked_length(music, tmp_path):
-    long = tmp_path / "long.wav"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
-                    "-t", "5", str(long)], check=True)
-    short = music.trim_sting(long, tmp_path / "out" / "short.wav", seconds=2.5)
-    length = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                             str(short)], capture_output=True, text=True, check=True).stdout
-    assert abs(float(length) - 2.5) < 0.1

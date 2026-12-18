@@ -21,10 +21,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import captions  # noqa: E402
+import chimes  # noqa: E402
 import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
 import short_thumb  # noqa: E402
+from chimes import INTRO_SECONDS, OUTRO_SECONDS  # noqa: E402
 from common import EXTENSION_TOOLS  # noqa: E402
 
 sys.path.insert(0, str(EXTENSION_TOOLS))
@@ -34,6 +36,7 @@ SHORTS = Path.home() / "work" / "shorts"
 BACKGROUND_FPS = 10
 CUE_CHARS = 44  # a caption is at most this many letters: one or two short lines on a phone
 END_FLOOR = 4.0
+CHIME_GAP = 0.3  # quiet between the last word and the closing chime (as slidecast's own)
 
 
 @dataclass
@@ -73,14 +76,17 @@ def cues_for(text: str, spoken: float) -> list:
 
 
 def plan(spec: Spec, marks: dict, spoken: dict) -> tuple[list, float]:
-    """The beats on the Short's clock, and the seconds they add up to (the end card comes after)."""
+    """The beats on the Short's clock, and the seconds they add up to (the end card comes after). The first beat
+    starts with the opening chime, its line and captions after it."""
     beats, clock = [], 0.0
     notes = {b["name"]: b for b in marks["boxes"]}
     for mark in marks["beats"]:
         key = mark["key"]
-        seconds = frames_of(max(mark["end"] - mark["start"], spoken[key] + 0.4))
+        lead = 0.0 if beats else INTRO_SECONDS
+        seconds = frames_of(max(mark["end"] - mark["start"], lead + spoken[key] + 0.4))
+        cues = [(lead + a, lead + b, text) for a, b, text in cues_for(spec.narration[key], spoken[key])]
         beat = art.Beat(key, mark["focus"], clock, seconds, spec.headlines[key], spec.poses[key],
-                        cues_for(spec.narration[key], spoken[key]), spec.stickers(key), address=spec.address)
+                        cues, spec.stickers(key), address=spec.address)
         for name, at, *until in spec.rings.get(key, []):  # (box name, seconds in[, seconds until])
             beat.rings.append(art.Ring(layout.to_frame(notes[name]["box"]), at=at, until=until[0] if until else None))
         beats.append(beat)
@@ -98,11 +104,14 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     spoken = {key: (tts.synthesize(text, work / f"measure-{key}.wav") or 0.0) if text else 0.0
               for key, text in narration.items()}  # an empty line is silent: the end card speaks only on screen
     if not (reuse and (work / "marks.json").exists()):
-        seconds = {k: spec.seconds[k] if spoken[k] + 0.5 < spec.seconds[k] else spoken[k] + 0.5 for k in spec.seconds}
+        seconds = {k: max(spec.seconds[k], spoken[k] + 0.5 + (INTRO_SECONDS if i == 0 else 0.0))
+                   for i, k in enumerate(spec.seconds)}
         record(work, seconds)
     marks = json.loads((work / "marks.json").read_text())
     beats, total = plan(spec, marks, spoken)
-    end_seconds = frames_of(max(spoken["end"] + 0.9, END_FLOOR))
+    # the end card runs until the closing chime, which starts after the last word, has rung out
+    end_seconds = frames_of(max(spoken["end"] + CHIME_GAP + OUTRO_SECONDS, END_FLOOR))
+    up, down = chimes.write(work)  # every Short opens and closes on them: there is no way to leave one out
     ffmpeg = slidecast.find_ffmpeg()
     clips = work / "clips"
     shutil.rmtree(clips, ignore_errors=True)
@@ -129,17 +138,24 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
                                   renderer=slidecast.PlaywrightRenderer(browser=browser),
                                   music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=2.5, duck=True,
                                                         style="upbeat"),
+                                  intro=slidecast.Sting(str(up), volume=0.75),
+                                  outro=slidecast.Sting(str(down), volume=0.7),
                                   lead_in=0, loudness=-16, close_on_title=False)
-            for beat, clip in zip(beats, files, strict=True):
+            # the first beat in two: its opening silent under the chime, then its line over the rest
+            opening, rest = layers.split(files[0], INTRO_SECONDS)
+            reel.add_clip(opening, "", min_duration=INTRO_SECONDS)
+            reel.add_clip(rest, narration[beats[0].key], tail_pad=0.0,
+                          min_duration=beats[0].seconds - INTRO_SECONDS)
+            for beat, clip in zip(beats[1:], files[1:], strict=True):
                 reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
             reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else [],
                                            spec.end_link),
-                              narration["end"], seconds=end_seconds, tail_pad=0.6 if narration["end"] else 0.0,
-                              min_duration=end_seconds)
+                              narration["end"], seconds=end_seconds, min_duration=end_seconds)
             out.parent.mkdir(parents=True, exist_ok=True)
             reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
         finally:
             browser.close()
+    print(f"heard: {chimes.check(out, up, down)}", flush=True)
     cues = [(beat.start + a, beat.start + b, text) for beat in beats for a, b, text in beat.cues]
     cues += [(total + a, total + b, text) for a, b, text in end_cues]
     out.with_suffix(".vtt").write_text(captions.vtt(cues), encoding="utf-8")

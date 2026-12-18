@@ -39,7 +39,7 @@ from pathlib import Path
 
 import real_chrome
 import store_assets
-from demo_video import make_tts, sentence_lines
+from demo_video import make_tts, sentence_lines, video_chimes
 from pip_slide import Slide, end_slide, slide_html
 
 REPO_DIR = store_assets.REPO_DIR
@@ -910,6 +910,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                                             marks["durations"][beat["key"]], out)
     target.parent.mkdir(parents=True, exist_ok=True)
     tts = make_tts(voice)
+    up, down = video_chimes().write(work)
     with sync_playwright() as p:
         essay = essay_stills(work, p)  # the take never shows the essay come in close up: a headless window does
         edits = edit_stills(work, p)  # nor an edit feeding a later draft
@@ -919,8 +920,8 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                                   renderer=slidecast.PlaywrightRenderer(browser=browser),
                                   music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
                                                         style="upbeat"),
-                                  intro=slidecast.Sting("compose", volume=0.5),
-                                  outro=slidecast.Sting("compose", volume=0.7), lead_in=0, loudness=-16,
+                                  intro=slidecast.Sting(str(up), volume=0.75),
+                                  outro=slidecast.Sting(str(down), volume=0.7), lead_in=0, loudness=-16,
                                   close_on_title=False)
             reel.add_animated(sentence_lines(slide_html(SLIDES["title"])), seconds=SLIDES["title"].seconds,
                               min_duration=SLIDES["title"].seconds)

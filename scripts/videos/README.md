@@ -27,7 +27,7 @@ scripts/videos/make-videos jobwatch-demo --clips-only --scene apply    # record 
 ```
 
 Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME.mp4`, its poster, and for the tour a
-1440p `jobwatch-demo-youtube.mp4`. Music: `slidecast compose -o scripts/demo/out` writes the bed and stings that
+1440p `jobwatch-demo-youtube.mp4`. Music: `slidecast compose -o scripts/demo/out` writes the bed that
 `build.py` reads by default.
 
 | File | What it holds |
@@ -58,7 +58,8 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `narration_check.py` | Does each video say what its script says (lengths, and with `media-text` the words): `python scripts/videos/narration_check.py --out DIR` |
 | `prepare_demo.py` | Made-up answers for the Prepare dialog (no resume-kit, no model) |
 | `short_fill.py` | YouTube Short 1, "One-press Fill on a form" (1080 x 1920, about 33 s): story, narration, captions and the build (`python scripts/videos/short_fill.py build`, then `--reuse-recording` to redo the look without filming again) |
-| `short_build.py` | What every Short shares: the beats on the clock, the layers, voice and music, the poster and the `.vtt` (the caption track to upload; burned-in captions are off unless `--burn-captions`). Each Short opens with a hook line about the pain, then the feature. `dry` records a still after each beat |
+| `short_build.py` | What every Short shares: the beats on the clock, the layers, voice and music (every Short opens and closes on the chimes, and the build fails if the finished sound lacks one), the poster and the `.vtt` (the caption track to upload; burned-in captions are off unless `--burn-captions`). Each Short opens with a hook line about the pain, then the feature. `dry` records a still after each beat |
+| `chimes.py` | The videos' two chimes, four bells rising to open and falling to close (`python scripts/videos/chimes.py VIDEO.mp4` measures a finished video's) |
 | `short_page.py` | The pictures of a Short about jobwatch's own page: the seeded demo on a port of its own, recorded at the card's size with the page zoomed |
 | `short_score.py`, `short_resume.py`, `short_prep.py` | Shorts 2 to 4 (fit score and why, tailored resume and the ATS check, interview prep and a mock interview): each one's story, narration and build (`python scripts/videos/short_score.py build`) |
 | `short_pip.py` | Short 5, Ask Pip: the button, one question and its canned answer, what the chat reads and where its model runs; captions burned in, the address to get jobwatch on the end card (`python scripts/videos/short_pip.py build`) |

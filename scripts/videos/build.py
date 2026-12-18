@@ -22,6 +22,7 @@ from pathlib import Path
 import band
 import captions
 import cards
+import chimes
 import extension
 import frame
 import narration_check
@@ -38,7 +39,7 @@ from common import (
     problem_seconds,
     seconds_to_say,
 )
-from music import check_opening, music_dir, trim_sting
+from music import check_opening, music_dir
 from playwright.sync_api import sync_playwright
 from slidecast import MLXKokoroTTS, Music, Reel, Sting
 from slidecast.recorder import Recorder
@@ -157,11 +158,11 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     tts =MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
     options = {}
     if music:
+        up, down = chimes.write(where / "work")
         options = {"music": Music(str(music / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
                                   duck_db=16),
-                   "intro": Sting(str(music / "intro_sting.wav"), volume=0.75),
-                   "outro": Sting(str(trim_sting(music / "outro_sting.wav", where / "work" / "outro_short.wav")),
-                                  volume=0.7)}
+                   "intro": Sting(str(up), volume=0.75),
+                   "outro": Sting(str(down), volume=0.7)}
     reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME,
                 close_on_title=False, **options)  # the video ends on its own closing card, with the next step
     reel.title_card(cards.title_card(video.subtitle, thumb_art.art(video.name)), seconds=TITLE_SECONDS)
@@ -229,9 +230,9 @@ def main() -> None:
     ap.add_argument("--scene", action="append", metavar="NAME",
                     help="with --dry or --clips-only: just the scenes of this name (repeatable)")
     ap.add_argument("--music", type=Path, default=None, metavar="DIR",
-                    help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/, "
-                         "else ~/.cache/jobwatch-videos/music, composed there with `slidecast compose` if missing)")
-    ap.add_argument("--no-music", action="store_true", help="render silent, with no bed or stings")
+                    help="the folder with music_bed.wav (default: the demo's out/, else "
+                         "~/.cache/jobwatch-videos/music, composed there with `slidecast compose` if missing)")
+    ap.add_argument("--no-music", action="store_true", help="render silent, with no bed or chimes")
     ap.add_argument("--keep-as", default="", metavar="TAG",
                     help="keep the last render as NAME.old-TAG.mp4 (and its poster, captions) instead of .old-N")
     args = ap.parse_args()

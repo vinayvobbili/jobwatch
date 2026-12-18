@@ -48,6 +48,15 @@ def corner_mask(path: Path, size: tuple[int, int], radius: int) -> Path:
     return path
 
 
+def split(clip: Path, at: float) -> tuple[Path, Path]:
+    """A silent clip cut in two at `at` seconds (to the frame): NAME-a.mp4 and NAME-b.mp4 beside it."""
+    parts = clip.with_stem(clip.stem + "-a"), clip.with_stem(clip.stem + "-b")
+    for out, window in zip(parts, (["-t", f"{at:.3f}"], ["-ss", f"{at:.3f}"]), strict=True):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clip), *window, "-c:v", "libx264", "-preset",
+                        "medium", "-crf", "15", "-pix_fmt", "yuv420p", "-an", str(out)], check=True, timeout=900)
+    return parts
+
+
 def compose(out: Path, *, seconds: float, fps: int, background: Path, background_fps: int, overlay: Path,
             start: float, recording: Path | None = None, recording_start: float = 0.0,
             mask: Path | None = None) -> Path:

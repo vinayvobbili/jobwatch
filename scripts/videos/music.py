@@ -1,8 +1,9 @@
-"""The videos' music: the bed and the two stings that `slidecast compose` writes (the same bytes every time).
+"""The videos' music bed, as `slidecast compose` writes it (the same bytes every time). The opening and closing
+chimes are chimes.py's.
 
-A render without them is silent where it should chime, so a missing set is an error, never a quiet fallback: the
-builder finds the set (an explicit folder, the repo's demo out/, or a stable cache that a fresh worktree shares),
-composes it into the cache when nobody has it, and checks the finished video's first seconds are not silent."""
+A render without it is silent where it should play, so a missing bed is an error, never a quiet fallback: the builder
+finds it (an explicit folder, the repo's demo out/, or a stable cache that a fresh worktree shares), composes it into
+the cache when nobody has it, and checks the finished video's first seconds are not silent."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-FILES = ("music_bed.wav", "intro_sting.wav", "outro_sting.wav")
+FILES = ("music_bed.wav",)
 REPO_OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
 HOME = Path.home() / ".cache" / "jobwatch-videos" / "music"
 SILENT_DB = -60.0  # the opening of a video with its sting measures about -20 dB; no music at all, about -91
@@ -33,7 +34,7 @@ def compose(folder: Path) -> None:
 
 def music_dir(requested: Path | None = None, make: Callable[[Path], None] = compose,
               candidates: tuple[Path, ...] | None = None) -> Path:
-    """The folder holding the three files. An explicit `requested` folder must have them (exit with the missing
+    """The folder holding the bed. An explicit `requested` folder must have them (exit with the missing
     names otherwise); with none, the repo's out/ or the cache, and the cache is composed when neither has them."""
     if requested is not None:
         if not complete(requested):
@@ -50,15 +51,6 @@ def music_dir(requested: Path | None = None, make: Callable[[Path], None] = comp
     make(target)
     if not complete(target):
         sys.exit(f"music files still missing in {target} after `slidecast compose`; pass --no-music to render silent.")
-    return target
-
-
-def trim_sting(source: Path, target: Path, seconds: float = 2.5, fade: float = 1.2) -> Path:
-    """A copy of a sting cut to `seconds`, fading out over its last `fade`. The reel holds its last card for the whole
-    outro sting, so a shorter one keeps the closing card from lingering."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source), "-t",
-                    f"{seconds}", "-af", f"afade=t=out:st={seconds - fade}:d={fade}", str(target)], check=True)
     return target
 
 

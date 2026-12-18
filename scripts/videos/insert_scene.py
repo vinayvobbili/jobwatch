@@ -21,6 +21,7 @@ from pathlib import Path
 import build
 import captions
 import cards
+import chimes
 import frame
 import narration_check
 import time_machine
@@ -111,12 +112,13 @@ def join(video: Video, where: Path, music: Path, old_poster: Path, youtube: bool
     speech = [captions.seconds_of(s.with_suffix(".wav")) if line.strip() else 0.0
               for line, s in zip(lines, segments, strict=True)]
     out = where / f"{video.name}.mp4"
+    up, down = chimes.write(work)
     media.concat(segments, work / "_concat.mp4", ffmpeg=ffmpeg)
     media.mix_music(
         work / "_concat.mp4", out,
         Music(str(music / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True, duck_db=16),
-        intro=Sting(str(music / "intro_sting.wav"), volume=0.75),
-        outro=Sting(str(build.trim_sting(music / "outro_sting.wav", work / "outro_short.wav")), volume=0.7),
+        intro=Sting(str(up), volume=0.75),
+        outro=Sting(str(down), volume=0.7),
         loudness=-16, ffmpeg=ffmpeg, speech=spans(lines, lengths, speech))
     poster = where / f"{video.name}_poster.jpg"
     shutil.copyfile(old_poster, poster)
