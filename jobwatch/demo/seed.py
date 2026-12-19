@@ -200,10 +200,12 @@ TRACK = {
 # -- the tutorials' extras (seed(..., more=True)): comps, contacts, interviews, a package, prep sheets and stories,
 # all made up, in a separate folder so the README demo's scenes stay as they are.
 
-MORE_WATCHLIST = """\
+MORE_PAY = """\
 pay:
   target: 170000-230000
   floor: 180000
+"""
+MORE_WATCHLIST = MORE_PAY + """\
 connections: connections/Connections.csv
 stories: stories.yaml
 prep:
@@ -612,8 +614,10 @@ def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = Fa
     if rejected:
         rejections(config.load(out / "jobwatch.yaml"), store)
     if insights:
-        with (out / "jobwatch.yaml").open("a") as f:
-            f.write(INSIGHT_PAY)
+        # one `pay:` in the file, whatever the extras wrote: a key twice makes the page's Save fail
+        text = (out / "jobwatch.yaml").read_text()
+        (out / "jobwatch.yaml").write_text(text.replace(MORE_PAY, INSIGHT_PAY) if MORE_PAY in text
+                                           else text + INSIGHT_PAY)
         insights_demo(config.load(out / "jobwatch.yaml"), store)
         ingested_demo(store, rid)
     settle_dates(store)

@@ -85,6 +85,7 @@ from . import (
     extension_folder,
     failures,
     fitstanding,
+    floorpreview,
     followup,
     hardreqs,
     ics,
@@ -2430,6 +2431,16 @@ class App:
         limit = int((q.get("limit") or ["100"])[0])
         return self._with_store(lambda cfg, store: hidden(cfg, store, kind, limit))
 
+    def get_floors(self, q) -> dict:
+        """How many open jobs each pay floor would keep (floorpreview.preview). floor: one more to count, as typed;
+        listed: "Only jobs that list pay" as ticked (1 or 0), saved or not. Changes nothing."""
+        typed, listed = (q.get("floor") or [""])[0], (q.get("listed") or [""])[0]
+        if (typed and not typed.isdecimal()) or listed not in ("", "0", "1"):
+            raise ApiError("floor is a whole number; listed is 0 or 1")
+
+        floor, ticked = int(typed) if typed else None, listed == "1" if listed else None
+        return self._with_store(lambda cfg, store: floorpreview.preview(cfg, store, floor, ticked))
+
     def get_brief(self, q) -> dict:
         """Today's morning brief (daybrief.py): its sentences, an id to ask for its audio by, and `voice`: "kokoro"
         when this computer makes the sound (POST /api/brief/audio), else null and the page reads it with a browser
@@ -4334,6 +4345,7 @@ ROUTES = {
     ("GET", "/api/contact"): App.get_contact,
     ("POST", "/api/contact"): App.post_contact,
     ("GET", "/api/hidden"): App.get_hidden,
+    ("GET", "/api/floors"): App.get_floors,
     ("GET", "/api/queue"): App.get_queue,
     ("GET", "/api/counts"): App.get_counts,
     ("GET", "/api/pace"): App.get_pace,

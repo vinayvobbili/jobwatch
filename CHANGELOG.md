@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **see what each pay floor keeps, where you set it** (Settings > Your search, and the Pay part of Today's
+  Filters). A bar for no floor and a few floors around yours shows how many open jobs each keeps and the difference
+  from your saved one, counted by the same filters that hide jobs. Click a bar to put it in the field; nothing changes
+  until you save.
+- Fixed: Save failed on the demo page (the sample watchlist named `pay` twice).
 - Changed: **jobwatch no longer confirms a keyword by itself.** With `ats: {auto_add: facts}`, only a keyword you
   already confirmed goes on a resume without a click. A new one that a fact says in the same words now waits for your
   click, with the fact shown. Keywords an earlier version confirmed this way are still in resume-kit's `terms.yaml`

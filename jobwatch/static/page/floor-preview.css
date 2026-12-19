@@ -1,0 +1,28 @@
+/* What each pay floor keeps (floor-preview.js): a row per floor, its bar as long as the jobs it keeps. */
+.fp { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel-solid); max-width: 640px; }
+.fp-head { display: flex; align-items: center; gap: 6px; font-weight: 650; font-size: 13px; }
+.fp-head svg { color: var(--accent); }
+.fp-head .muted { margin-left: auto; font-weight: 400; font-size: 12px; }
+.fp-bars { display: grid; gap: 4px; }
+.fp.counting .fp-bars { opacity: .55; }
+.fp-row { display: grid; grid-template-columns: 88px minmax(60px, 1fr) 58px 58px; align-items: center; gap: 10px;
+  width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: 9px; background: none; box-shadow: none;
+  color: var(--text); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.fp-row:hover { background: var(--accent-soft); }
+.fp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fp-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.fp-floor { font-weight: 600; white-space: nowrap; }
+.fp-track { height: 12px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+.fp-track i { display: block; height: 100%; border-radius: 99px; transition: width .35s ease;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, var(--accent), var(--accent-2)); opacity: .6; }
+.fp-row.saved .fp-track i, .fp-row.on .fp-track i { opacity: 1; }
+.fp-kept { text-align: right; }
+.fp-delta { text-align: right; font-size: 12px; color: var(--muted); }
+.fp-delta.up { color: var(--good); font-weight: 650; }
+.fp-delta.down { color: var(--bad); font-weight: 650; }
+.fp-delta.is-now { justify-self: end; padding: 0 7px; border-radius: 99px; font-weight: 650; color: var(--accent-text);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.fp-note { margin: 0; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .fp-track i { transition: none; } }

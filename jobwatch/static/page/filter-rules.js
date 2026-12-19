@@ -119,7 +119,8 @@ const FILTER_GROUPS = {
     h("div", { style: "margin-top:6px" }, inp.country), homeField(inp), nearOfficesField(inp)] },
   pay: { keys: ["min_salary", "require_salary"], fields: inp => [
     filterLabel("Minimum pay per year" + payIn(), "jobs that don't list pay still show"), inp.minPay,
-    h("label", { class: "row" }, inp.requirePay, h("span", { class: "hint" }, "Only show jobs that list pay"))] },
+    h("label", { class: "row" }, inp.requirePay, h("span", { class: "hint" }, "Only show jobs that list pay")),
+    floorPreview(inp.minPay, inp.requirePay)] },
   age: { keys: ["max_age_days"], fields: inp => [filterLabel(AGE_LIMIT_LABEL, AGE_LIMIT_HINT), inp.maxAgeEl,
     h("div", { class: "help" }, AGE_LIMIT_HELP)] },
   fit: { keys: ["min_fit"], fields: inp => [fitField(inp)] },

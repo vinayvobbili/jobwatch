@@ -273,8 +273,8 @@ function renderSettings() {
         "One per line. Their jobs anywhere show, to ask the recruiter about working from that office; " +
         "`jobwatch offices` finds the ones that have posted jobs in your places."),
       field("Minimum pay per year" + payIn(), h("div", { class: "stack" }, minPay,
-        h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay"))),
-        "Jobs that don't list pay still show, unless ticked."),
+        h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay")), floorPreview(minPay, requirePay)),
+        "Jobs that don't list pay still show, unless ticked.", "wide"),
       field(AGE_LIMIT_LABEL, inp.maxAgeEl, AGE_LIMIT_HELP, "wide"),
       field("Minimum fit score", h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
         "Hides jobs scored below it; jobs not scored yet still show."),
