@@ -57,11 +57,11 @@ jobwatch-mcp = "jobwatch.mcp_server:main"
 packages = ["jobwatch"]
 
 [tool.hatch.build.targets.sdist]
-# The demo and tutorial videos (in site/); GitHub Pages serves them.
+# The demo and tutorial videos and their posters (in site/); GitHub Pages serves them.
 # Without this the sdist was 74 MB against an 864 kB wheel. tests/test_sdist.py guards it.
 # site/try/ext/ is copies of chrome-extension/'s scripts, made by scripts/try_demo.py build: the sdist has the source.
 # .test_durations (1 MB) is only CI's guide for splitting the tests over its runners.
-exclude = ["**/*.gif", "**/*.mp4", "site/try/ext", ".test_durations"]
+exclude = ["**/*.gif", "**/*.mp4", "site/**/*.jpg", "site/try/ext", ".test_durations"]
 
 [tool.ruff]
 line-length = 120

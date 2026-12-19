@@ -84,25 +84,40 @@ def lines(text: str, most: int, accent: bool = False) -> str:
 
 
 # how many letters a line holds on each card, for its type size and width
-TITLE_SUBTITLE_MOST = 26  # the title card's subtitle sits beside its picture, in a narrower column
+TITLE_SUBTITLE_MOST = 21 # the title card's subtitle sits beside its picture, large enough to read in the README's grid
 SUBTITLE_MOST, TAGLINE_MOST, CLOSING_MOST, HOW_MOST, BRIDGE_MOST = 62, 46, 38, 68, 24
 
 
-def title_card(subtitle: str, picture: str) -> str:
+PLAY_CSS = """
+.play { position: absolute; right: 340px; bottom: 45px; width: 210px; height: 210px;
+  filter: drop-shadow(0 14px 26px rgb(0 0 0 / .55)); }
+.length { position: absolute; right: 36px; bottom: 36px; padding: 10px 24px; border-radius: 16px;
+  background: rgb(0 0 0 / .82); color: #fff; font-size: 62px; font-weight: 700; line-height: 1.2; }
+"""
+PLAY_BUTTON = """<svg class="play" viewBox="0 0 200 200"><defs><linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9d4f5"/></linearGradient></defs>
+<circle cx="100" cy="100" r="94" fill="url(#gloss)" stroke="#7c5cff" stroke-width="8"/>
+<path d="M78 56 L150 100 L78 144 Z" fill="#4a2fd0" stroke="#4a2fd0" stroke-width="10" stroke-linejoin="round"/></svg>"""
+
+
+def title_card(subtitle: str, picture: str, length: str = "") -> str:
     """The opening card, shown silent for about 3 s, and so a video's thumbnail (GitHub shows the first frame): Pip and
-    the wordmark with the subtitle on the left, `picture` (thumb_art.art(name): what the video is about) on the right."""
+    the wordmark with the subtitle on the left, `picture` (thumb_art.art(name): what the video is about) on the right.
+    With `length` ("1:50") it is a web page's picture of the video: a play button and that length on top."""
     css = """
-    body { display: flex; align-items: center; justify-content: center; gap: 70px; padding: 0 90px 40px; }
-    .copy { flex: 0 0 800px; }
+    body { display: flex; align-items: center; justify-content: center; gap: 40px; padding: 0 60px 30px; }
+    .copy { flex: 0 0 990px; }
     .brand { display: flex; align-items: center; gap: 26px; }
-    h1 { font-size: 118px; letter-spacing: -.03em; line-height: 1; }
-    p { font-size: 56px; margin-top: 40px; color: #e3e0f7; line-height: 1.3; font-weight: 600; }
-    .art { flex: 0 0 900px; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .4)); }
-    .art svg { width: 900px; height: auto; display: block; }
+    h1 { font-size: 140px; letter-spacing: -.03em; line-height: 1; }
+    p { font-size: 96px; margin-top: 44px; color: #fff; line-height: 1.16; font-weight: 800; letter-spacing: -.015em; }
+    .art { flex: 0 0 770px; filter: drop-shadow(0 30px 50px rgb(0 0 0 / .4)); }
+    .art svg { width: 770px; height: auto; display: block; }
     """
-    drawing, mascot = pip("waving", 230)
+    drawing, mascot = pip("waving", 250)
     body = (f'<div class="copy"><div class="brand">{mascot}<h1>job{THEME.accent("watch")}</h1></div>'
             f'<p>{lines(subtitle, TITLE_SUBTITLE_MOST)}</p></div><div class="art">{picture}</div>')
+    if length:
+        css, body = css + PLAY_CSS, f'{body}{PLAY_BUTTON}<span class="length">{length}</span>'
     return _page(css, body, drawing)
 
 

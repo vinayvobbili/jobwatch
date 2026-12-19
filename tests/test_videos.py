@@ -137,11 +137,12 @@ def test_the_tours_poster_is_its_title_card_not_a_frame_of_the_render(tmp_path, 
     framed = []
     monkeypatch.setattr(publish, "frame", lambda source, dest, at, width: framed.append((source.name, dest.name)))
     cards = type(sys)("swap_title_card")
-    cards.card_picture = lambda name, out: out
+    cards.card_picture = lambda name, out, length="": out
+    monkeypatch.setattr(publish, "seconds", lambda video: 110.2)
     monkeypatch.setitem(sys.modules, "swap_title_card", cards)
     publish.poster("jobwatch-demo", tmp_path / "jobwatch-demo.mp4", tmp_path)
     publish.poster("jobwatch-04-applying", tmp_path / "jobwatch-04-applying.mp4", tmp_path)
-    assert framed == [("card.png", "jobwatch-demo.jpg"), ("jobwatch-04-applying.mp4", "jobwatch-04-applying.jpg")]
+    assert framed == [("card.png", "jobwatch-demo.jpg"), ("card.png", "jobwatch-04-applying.jpg")]
 
 
 def test_publishing_cannot_put_back_an_old_shorter_render_or_drop_its_captions(tmp_path, monkeypatch):

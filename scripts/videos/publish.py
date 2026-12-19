@@ -1,10 +1,13 @@
 """Copy the rendered videos into the repo's site/ folder, their one home (posters too).
 
     python scripts/videos/publish.py [--out DIR]
+    python scripts/videos/publish.py --posters-only    # redraw the pictures after a change to the title card
+    python scripts/videos/publish.py --thumbnails DIR  # the same cards without the play button, to upload on YouTube
 
 Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
-(a poster frame, 960 wide;the tour's poster is its title card picture, drawn afresh, which needs Playwright). Each
-video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those.
+(a 1280 x 720 poster drawn from the video's title card with a play button and its length, which needs Playwright).
+Each video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those. The README
+shows the posters through GitHub's image cache: after redrawing them, raise the `?v=` on its image addresses.
 GitHub Pages serves site/; the README links the files there
 (https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. The README's animated
 demo, site/demo.gif, is its own recording: scripts/videos/gif.py.
@@ -50,16 +53,21 @@ def run(cmd: list[str]) -> None:
 
 
 def poster(name: str, video: Path, root: Path = ROOT) -> None:
-    """The picture beside a video's mp4. The tour's is drawn from its title card (thumb_art.py's picture), not read
-    off the video: the tour's render can open on an older, plain card. A tutorial's is its video's frame at 1.5 s."""
-    dest = target(name, root).with_suffix(".jpg")
-    if name != TOUR:
-        frame(video, dest, 1.5, 960)  # sharp in the README's two-column grid on a retina screen
-        return
+    """The picture beside a video's mp4, drawn from its title card (cards.title_card), not read off the video (a
+    render can open on an older card), with a play button and the video's length so it reads as a video."""
+    draw(name, target(name, root).with_suffix(".jpg"), clock(seconds(video)))
+
+
+def clock(length: float) -> str:
+    return f"{round(length) // 60}:{round(length) % 60:02d}"
+
+
+def draw(name: str, dest: Path, length: str = "") -> None:
+    """`name`'s title card at 1280 x 720 (YouTube's thumbnail size)."""
     import swap_title_card
 
     with tempfile.TemporaryDirectory() as tmp:
-        frame(swap_title_card.card_picture(name, Path(tmp) / "card.png"), dest, 0, 960)
+        frame(swap_title_card.card_picture(name, Path(tmp) / "card.png", length), dest, 0, 1280)
 
 
 def seconds(video: Path) -> float:
@@ -85,7 +93,25 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--captions-only", action="store_true", help="copy only the captions (the .vtt files)")
     ap.add_argument("--shorter-ok", action="store_true", help="publish a render much shorter than site/'s copy")
+    ap.add_argument("--posters-only", action="store_true", help="only redraw site/'s pictures from the title cards")
+    ap.add_argument("--thumbnails", type=Path, metavar="DIR",
+                    help="only draw YouTube thumbnails into DIR (no play button: YouTube adds its own)")
     args = ap.parse_args(argv)
+    if args.thumbnails:
+        import thumb_art
+
+        args.thumbnails.mkdir(parents=True, exist_ok=True)
+        for name in thumb_art.THUMBS:
+            draw(name, args.thumbnails / f"{name}.jpg")
+            print(f"drew {name}'s thumbnail")
+        return
+    if args.posters_only:
+        import thumb_art
+
+        for name in thumb_art.THUMBS:
+            poster(name, target(name))
+            print(f"drew {name}'s poster")
+        return
     names = ([TOUR] if (args.out / TOUR / f"{TOUR}.mp4").exists() else []) + tutorial_names(args.out)
     if not args.shorter_ok and (short := much_shorter(args.out, names)):
         raise SystemExit("\n".join([*short, "Nothing published. Check --out; --shorter-ok if the cut is meant."]))

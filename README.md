@@ -17,20 +17,20 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 <table>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/B5aZlywJLfU"><img src="https://vinayvobbili.github.io/jobwatch/jobwatch-demo.jpg" width="400" alt="Video: the full tour"><br><b>Full tour</b></a><br>2:47</td>
-<td align="center" width="50%"><a href="https://youtu.be/cEMEMSc0jfY"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-01-getting-started.jpg" width="400" alt="Video: getting started"><br><b>Getting started</b></a><br>1:50</td>
+<td align="center" width="50%"><a href="https://youtu.be/B5aZlywJLfU"><img src="https://vinayvobbili.github.io/jobwatch/jobwatch-demo.jpg?v=2" width="400" alt="Video: the full tour"><br><b>Full tour</b></a></td>
+<td align="center" width="50%"><a href="https://youtu.be/cEMEMSc0jfY"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-01-getting-started.jpg?v=2" width="400" alt="Video: getting started"><br><b>Getting started</b></a></td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/jKg6kQv1zRI"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-02-daily-routine.jpg" width="400" alt="Video: your daily routine"><br><b>Daily routine</b></a><br>1:55</td>
-<td align="center" width="50%"><a href="https://youtu.be/KobZq4U9P6Q"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-03-where-the-ai-runs.jpg" width="400" alt="Video: where the AI runs"><br><b>Where the AI runs</b></a><br>1:16</td>
+<td align="center" width="50%"><a href="https://youtu.be/jKg6kQv1zRI"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-02-daily-routine.jpg?v=2" width="400" alt="Video: your daily routine"><br><b>Daily routine</b></a></td>
+<td align="center" width="50%"><a href="https://youtu.be/KobZq4U9P6Q"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-03-where-the-ai-runs.jpg?v=2" width="400" alt="Video: where the AI runs"><br><b>Where the AI runs</b></a></td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/wC_5XKZ6qlQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-04-applying.jpg" width="400" alt="Video: applying"><br><b>Applying</b></a><br>2:22</td>
-<td align="center" width="50%"><a href="https://youtu.be/qmLw7GJMcxc"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-05-tracking.jpg" width="400" alt="Video: tracking applications"><br><b>Tracking</b></a><br>1:11</td>
+<td align="center" width="50%"><a href="https://youtu.be/wC_5XKZ6qlQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-04-applying.jpg?v=2" width="400" alt="Video: applying"><br><b>Applying</b></a></td>
+<td align="center" width="50%"><a href="https://youtu.be/qmLw7GJMcxc"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-05-tracking.jpg?v=2" width="400" alt="Video: tracking applications"><br><b>Tracking</b></a></td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/UgZR6iPOwvQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-06-interview-prep.jpg" width="400" alt="Video: interview prep"><br><b>Interview prep</b></a><br>1:14</td>
-<td align="center" width="50%"><a href="https://youtu.be/w7HE9gjp-Ew"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-07-comps-and-contacts.jpg" width="400" alt="Video: comps and who you know"><br><b>Comps and contacts</b></a><br>1:11</td>
+<td align="center" width="50%"><a href="https://youtu.be/UgZR6iPOwvQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-06-interview-prep.jpg?v=2" width="400" alt="Video: interview prep"><br><b>Interview prep</b></a></td>
+<td align="center" width="50%"><a href="https://youtu.be/w7HE9gjp-Ew"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-07-comps-and-contacts.jpg?v=2" width="400" alt="Video: comps and who you know"><br><b>Comps and contacts</b></a></td>
 </tr>
 </table>
 
