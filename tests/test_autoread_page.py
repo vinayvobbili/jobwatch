@@ -158,9 +158,14 @@ def test_settings_offers_it_off_with_the_limits_in_plain_words_and_the_risk_note
         assert "LinkedIn may restrict accounts that look automated. These limits keep reading slow and small; you can turn it off anytime." in text
         assert "a random 2 to 3 minutes apart" in text and "At most 25 pages a day for each site, reads and re-checks together" in text
         assert "never more than 50 a day in all" in text
-        assert "at the first sign of trouble" in text
-        assert "re-checks the LinkedIn and Indeed jobs you already have, for a posting taken down" in text
-        assert "never saves the posting again or changes its score" in text and "Pages a day for each site" in text
+        assert "at the first sign of trouble" in text and "Pages a day for each site" in text
+        # the longer story, what a re-check does, is a click away: Settings keeps a card's long lead in "How it works"
+        card.get_by_role("button", name="How it works").click()
+        about = page.locator(".set-about-dialog")
+        sync_api.expect(about).to_contain_text("re-checks the LinkedIn and Indeed jobs you already have, for a posting taken down")
+        sync_api.expect(about).to_contain_text("never saves the posting again or changes its score")
+        page.keyboard.press("Escape")
+        sync_api.expect(about).to_have_count(0)
         card.locator("input[type=number]").first.fill("10")
         sync_api.expect(card.locator("#autoread-words")).to_contain_text("At most 10 pages a day for each site")
         assert page.errors == []
