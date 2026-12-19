@@ -88,8 +88,14 @@ TITLE_SUBTITLE_MOST = 21 # the title card's subtitle sits beside its picture, la
 SUBTITLE_MOST, TAGLINE_MOST, CLOSING_MOST, HOW_MOST, BRIDGE_MOST = 62, 46, 38, 68, 24
 
 
+# With the button: the words and picture sit high (GitHub's control bar covers the bottom third of a player) and apart,
+# clear of the middle. The words are thumb_art.LINES, at the same size.
 PLAY_CSS = """
-.play { position: absolute; right: 340px; bottom: 45px; width: 210px; height: 210px;
+body { padding: 20px 50px 0; gap: 270px; align-items: flex-start; }
+.copy { flex-basis: 780px; }
+p { margin-top: 10px; line-height: 1.1; }
+.art { margin-top: 170px; }
+.play { position: absolute; left: 855px; top: 435px; width: 210px; height: 210px;
   filter: drop-shadow(0 14px 26px rgb(0 0 0 / .55)); }
 .length { position: absolute; right: 36px; bottom: 36px; padding: 10px 24px; border-radius: 16px;
   background: rgb(0 0 0 / .82); color: #fff; font-size: 62px; font-weight: 700; line-height: 1.2; }
@@ -100,10 +106,11 @@ PLAY_BUTTON = """<svg class="play" viewBox="0 0 200 200"><defs><linearGradient i
 <path d="M78 56 L150 100 L78 144 Z" fill="#4a2fd0" stroke="#4a2fd0" stroke-width="10" stroke-linejoin="round"/></svg>"""
 
 
-def title_card(subtitle: str, picture: str, length: str = "") -> str:
+def title_card(subtitle: str | tuple[str, ...], picture: str, length: str = "", button: bool = False) -> str:
     """The opening card, shown silent for about 3 s, and so a video's thumbnail (GitHub shows the first frame): Pip and
     the wordmark with the subtitle on the left, `picture` (thumb_art.art(name): what the video is about) on the right.
-    With `length` ("1:50") it is a web page's picture of the video: a play button and that length on top."""
+    With `button` or `length` it has a play button in its very middle, and `length` ("1:50") in the corner: with both
+    it is a web page's picture of the video, with the button alone the first frame of a player that draws none."""
     css = """
     body { display: flex; align-items: center; justify-content: center; gap: 40px; padding: 0 60px 30px; }
     .copy { flex: 0 0 990px; }
@@ -114,10 +121,15 @@ def title_card(subtitle: str, picture: str, length: str = "") -> str:
     .art svg { width: 770px; height: auto; display: block; }
     """
     drawing, mascot = pip("waving", 250)
+    button = button or bool(length)
+    words = (lines(subtitle, TITLE_SUBTITLE_MOST) if isinstance(subtitle, str)
+             else "".join(f'<span class="ln">{html.escape(line)}</span>' for line in subtitle))
     body = (f'<div class="copy"><div class="brand">{mascot}<h1>job{THEME.accent("watch")}</h1></div>'
-            f'<p>{lines(subtitle, TITLE_SUBTITLE_MOST)}</p></div><div class="art">{picture}</div>')
+            f'<p>{words}</p></div><div class="art">{picture}</div>')
+    if button:
+        css, body = css + PLAY_CSS, body + PLAY_BUTTON
     if length:
-        css, body = css + PLAY_CSS, f'{body}{PLAY_BUTTON}<span class="length">{length}</span>'
+        body += f'<span class="length">{length}</span>'
     return _page(css, body, drawing)
 
 

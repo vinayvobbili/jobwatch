@@ -47,6 +47,21 @@ def test_a_thumbnail_is_the_first_frame_and_the_length_and_sound_stay(copies, tm
     assert streams == ["video", "audio"]
 
 
+def test_new_uploads_replace_the_old_ones_everywhere_or_not_at_all(tmp_path):
+    spec = importlib.util.spec_from_file_location("swap_uploads", SCRIPT.with_name("swap_uploads.py"))
+    uploads = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uploads)
+    (tmp_path / "docs" / "guide").mkdir(parents=True)
+    (tmp_path / "jobwatch" / "data").mkdir(parents=True)
+    for name in ("README.md", "docs/guide/a.md", "jobwatch/data/videos.json"):
+        (tmp_path / name).write_text("see user-attachments/assets/aaa ")
+    with pytest.raises(SystemExit):
+        uploads.swap([("aaa", "bbb"), ("typo", "ccc")], tmp_path)
+    assert "aaa" in (tmp_path / "README.md").read_text()
+    assert len(uploads.swap([("aaa", "bbb")], tmp_path)) == 3
+    assert (tmp_path / "docs" / "guide" / "a.md").read_text() == "see user-attachments/assets/bbb "
+
+
 def test_a_small_video_is_copied_and_an_original_is_never_written_over(copies, tmp_path):
     source = tmp_path / "a.mp4"
     source.write_bytes(b"x" * 100)

@@ -46,7 +46,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `swap_title_card.py` | Gives already-rendered videos their title card picture without recording again (`python scripts/videos/swap_title_card.py OUTDIR`, then `--promote`, then `publish.py`) |
 | `pictures.py` | The opening's original drawings (a stale spreadsheet, job-board cards, a form typed again, a laptop and a cloud...) on made-up data; no real site's logo or page |
 | `review_frames.py` | Stills at every scene change of a rendered video, to review it as a first-time viewer (`python scripts/videos/review_frames.py VIDEO.mp4 OUTDIR`) |
-| `github_copies.py` | Copies under GitHub's 10 MB attachment limit (`python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 ... --thumbs DIR`, DIR/NAME.jpg shown as the first frame); after changing the players of README.md or a guide page, `python scripts/check_videos.py --page URL --play --ours OUTDIR` |
+| `github_copies.py` | Copies under GitHub's 10 MB attachment limit (`python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 ... --thumbs DIR`, DIR/NAME.jpg shown as the first frame, from `publish.py --first-frames DIR`); `swap_uploads.py OLD=NEW ...` points the players at new uploads; after changing the players of README.md or a guide page, `python scripts/check_videos.py --page URL --play --ours OUTDIR` |
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
 | `apply_demo.py` | The demo the applying scenes run on: the job whose Apply button is pressed is the one whose page opens |
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |

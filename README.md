@@ -16,13 +16,13 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/fbf0efd2-1bab-4ed9-8802-0fe9df417ec6
+https://github.com/user-attachments/assets/7beb4f1f-8e45-41c9-a044-44a5c29f8650
 
 <b>Full tour</b>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/175dd343-bd37-4cef-8863-4c6264cf12ed
+https://github.com/user-attachments/assets/d5a84148-a60a-4eb9-9178-a4ad1097c0f9
 
 <b>Getting started</b>
 </td>
@@ -30,13 +30,13 @@ https://github.com/user-attachments/assets/175dd343-bd37-4cef-8863-4c6264cf12ed
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/109b8d1d-4f38-4bcf-b6d3-ee9fa3702b1a
+https://github.com/user-attachments/assets/98bf4fd6-e833-4781-81a2-1b4cc3dec34b
 
 <b>Daily routine</b>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/62614693-f356-41d3-ae08-502a4bb1870e
+https://github.com/user-attachments/assets/b06cee25-9273-496d-9562-0e116a017a27
 
 <b>Where the AI runs</b>
 </td>
@@ -44,13 +44,13 @@ https://github.com/user-attachments/assets/62614693-f356-41d3-ae08-502a4bb1870e
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/fd399660-1328-44f1-9f59-6cd003310cfc
+https://github.com/user-attachments/assets/5337c459-2515-4676-a564-f5097bba6775
 
 <b>Applying</b>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/899f9e8c-8ce4-48d3-941a-6a2401fae3e9
+https://github.com/user-attachments/assets/99e3ef8c-bc07-42fb-9296-b3c2064f7180
 
 <b>Tracking</b>
 </td>
@@ -58,13 +58,13 @@ https://github.com/user-attachments/assets/899f9e8c-8ce4-48d3-941a-6a2401fae3e9
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/a8d1faf7-929e-409f-9874-9bbd2dbd9bb6
+https://github.com/user-attachments/assets/9583c7ae-4cd2-4166-baab-7d78d8b0feba
 
 <b>Interview prep</b>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/810db1e8-ef20-4df5-a022-dbf81cb395cf
+https://github.com/user-attachments/assets/582c2f5c-97eb-47ed-983e-cbc09b865e4b
 
 <b>Comps and contacts</b>
 </td>
