@@ -144,6 +144,30 @@ def test_the_tours_poster_is_its_title_card_not_a_frame_of_the_render(tmp_path, 
     assert framed == [("card.png", "jobwatch-demo.jpg"), ("jobwatch-04-applying.mp4", "jobwatch-04-applying.jpg")]
 
 
+def test_publishing_cannot_put_back_an_old_shorter_render_or_drop_its_captions(tmp_path, monkeypatch):
+    """A title-card swap over stale renders once published a 72 s video over the 118 s one, and lost the captions."""
+    spec = importlib.util.spec_from_file_location("publish", VIDEOS / "publish.py")
+    publish = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publish)
+    name = "jobwatch-02-daily-routine"
+    where = tmp_path / "out" / name
+    where.mkdir(parents=True)
+    (where / f"{name}.mp4").write_text("72.5")
+    dest = publish.target(name, tmp_path)
+    dest.parent.mkdir(parents=True)
+    dest.write_text("118.6")
+    monkeypatch.setattr(publish, "seconds", lambda video: float(video.read_text()))
+    assert publish.much_shorter(tmp_path / "out", [name], tmp_path) == [f"{name}: 72.5 s would replace 118.6 s"]
+
+    monkeypatch.syspath_prepend(str(VIDEOS))
+    import swap_title_card
+
+    (where / f"{name}.vtt").write_text("captions")
+    (where / f"{name}.new.mp4").write_text("118.6")
+    swap_title_card.promote(tmp_path / "out", name)
+    assert (where / f"{name}.vtt").read_text() == "captions"
+
+
 def test_a_new_render_keeps_the_last_one_aside(tmp_path):
     spec = importlib.util.spec_from_file_location("build", VIDEOS / "build.py")
     build = importlib.util.module_from_spec(spec)

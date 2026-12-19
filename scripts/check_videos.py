@@ -1,7 +1,7 @@
-"""Check every video the README shows on GitHub: it downloads, plays to the end, and is the file we made.
+"""Check every video a guide page shows on GitHub: it downloads, plays to the end, and is the file we made.
 
-    python scripts/check_videos.py                        # the repo page, logged out
-    python scripts/check_videos.py --page URL             # another page (a guide page, or the README on a branch)
+    python scripts/check_videos.py                        # docs/guide/the-page.md on GitHub, logged out
+    python scripts/check_videos.py --page URL             # another guide page, or one on a branch
     python scripts/check_videos.py --play                 # and play each one in a fresh, signed-out Chrome
 
 GitHub renders each user-attachments link as a <video> whose src is a short-lived signed URL, so the page is
@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = "https://github.com/vinayvobbili/jobwatch"
+PAGE = "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/the-page.md"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 ASSET = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 

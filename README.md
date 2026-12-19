@@ -30,43 +30,6 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 </tr>
 </table>
 
-<details>
-<summary>Or play them here, without leaving the page</summary>
-
-**Full tour**
-
-https://github.com/user-attachments/assets/1608589b-479a-47e9-9f91-fdeb579048d7
-
-**Getting started**: install, the four onboarding steps, Today.
-
-https://github.com/user-attachments/assets/15e49d04-1c99-413f-a743-99a1340505b8
-
-**Your daily routine**: 30 minutes a day, 15 on Today and 15 on Queue.
-
-https://github.com/user-attachments/assets/c29c1a9d-ff8e-4b52-9982-8af16c4438ba
-
-**Where the AI runs**: what leaves your computer.
-
-https://github.com/user-attachments/assets/be5e8da6-b1c2-4300-bd90-6ce7a84bf8a0
-
-**Applying**: the queue, job-alert emails, status emails, companies to watch.
-
-https://github.com/user-attachments/assets/3c043a13-c2c1-4631-a49a-584ee5ca10b5
-
-**Tracking applications**: stages, follow-ups, the calendar feed, Interviews.
-
-https://github.com/user-attachments/assets/c2690d96-4639-416a-87b7-dea637bf07cf
-
-**Interview prep**: prep sheets, drafted answers, a mock interview, a drill video.
-
-https://github.com/user-attachments/assets/b6d419d2-3676-43b2-a292-3da9c9cc3460
-
-**Comps and who you know**: pay and company health side by side.
-
-https://github.com/user-attachments/assets/b1733ed2-8100-4d20-9c90-2437d01c5a8f
-
-</details>
-
 ## Get started
 
 Mac or Linux, in a terminal (no AI or account needed):

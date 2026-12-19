@@ -62,12 +62,33 @@ def poster(name: str, video: Path, root: Path = ROOT) -> None:
         frame(swap_title_card.card_picture(name, Path(tmp) / "card.png"), dest, 0, 960)
 
 
+def seconds(video: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+                         capture_output=True, text=True, check=True).stdout
+    return float(out.strip())
+
+
+def much_shorter(out: Path, names: list[str], root: Path = ROOT) -> list[str]:
+    """The renders under 80% as long as the copy they would replace: most likely an old render left in `out`."""
+    found = []
+    for name in names:
+        dest = target(name, root)
+        if dest.exists():
+            new, old = seconds(out / name / f"{name}.mp4"), seconds(dest)
+            if new < 0.8 * old:
+                found.append(f"{name}: {new:.1f} s would replace {old:.1f} s")
+    return found
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--captions-only", action="store_true", help="copy only the captions (the .vtt files)")
+    ap.add_argument("--shorter-ok", action="store_true", help="publish a render much shorter than site/'s copy")
     args = ap.parse_args(argv)
     names = ([TOUR] if (args.out / TOUR / f"{TOUR}.mp4").exists() else []) + tutorial_names(args.out)
+    if not args.shorter_ok and (short := much_shorter(args.out, names)):
+        raise SystemExit("\n".join([*short, "Nothing published. Check --out; --shorter-ok if the cut is meant."]))
     for name in names:
         video = args.out / name / f"{name}.mp4"
         captions = args.out / name / f"{name}.vtt"

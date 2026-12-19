@@ -73,10 +73,10 @@ def test_the_videos_file_is_well_formed():
 
 
 def test_the_videos_file_and_the_readme_list_the_same_videos():
-    """The README keeps its GitHub-hosted videos (they play inline there): the file holds the same addresses, so the two
-    never drift when one is changed."""
-    readme = set(ASSET.findall((ROOT / "README.md").read_text(encoding="utf-8")))
-    ours = {v["github"] for v in videos.load()}
+    """The README's grid links each video on YouTube: the file holds the same ids, so the two never drift when one is
+    changed."""
+    readme = set(re.findall(r'href="https://youtu\.be/([\w-]{11})"', (ROOT / "README.md").read_text(encoding="utf-8")))
+    ours = {v["youtube"] for v in videos.load()}
     assert len(readme) == 8, "the demo and the seven tutorials"
     assert ours == readme, {"only in the file": ours - readme, "only in the README": readme - ours}
 

@@ -71,7 +71,11 @@ def promote(outdir: Path, name: str) -> Path:
     new, new_poster = where / f"{name}.new.mp4", where / f"{name}_poster.new.jpg"
     if not new.is_file():
         raise SystemExit(f"{new} is missing: make it first")
+    captions = where / f"{name}.vtt"
+    text = captions.read_bytes() if captions.is_file() else None
     build.keep_old(where, name, TAG)
+    if text is not None:
+        captions.write_bytes(text)  # sound and timing are unchanged, so the new render keeps them for publish.py
     new.rename(where / f"{name}.mp4")
     if new_poster.is_file():
         new_poster.rename(where / f"{name}_poster.jpg")

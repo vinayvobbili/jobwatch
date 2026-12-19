@@ -1,49 +1,106 @@
 WEBVTT
 
-00:00:03.000 --> 00:00:04.707
-Forty applications.
+00:00:03.000 --> 00:00:05.299
+Applying has a lot of steps.
 
-00:00:04.707 --> 00:00:07.403
-The same questions every time.
+00:00:05.299 --> 00:00:09.650
+Most forms ask for the same details, again and again.
 
-00:00:07.403 --> 00:00:09.650
-Twenty hours of retyping.
+00:00:10.080 --> 00:00:11.363
+Meet jobwatch.
 
-00:00:10.080 --> 00:00:12.855
+00:00:11.363 --> 00:00:15.305
 Your job hunt shouldn't be a full-time job.
 
-00:00:13.280 --> 00:00:17.480
-Queued jobs wait on the Queue tab, with warnings to check first.
+00:00:15.720 --> 00:00:20.999
+Jobs you queue on Today wait on the Queue tab, in the order to apply to them.
 
-00:00:18.560 --> 00:00:20.354
-Found a job somewhere else?
+00:00:20.999 --> 00:00:24.495
+The steps on the left are the routine for each job.
 
-00:00:20.354 --> 00:00:23.610
-Add it with a link, or the company and the title.
+00:00:28.120 --> 00:00:29.791
+Know someone there?
 
-00:00:28.720 --> 00:00:30.527
-On the company's own form,
+00:00:29.791 --> 00:00:32.957
+Ask for a referral before you apply.
 
-00:00:30.527 --> 00:00:35.392
-the extension fills what it can from your details and earlier answers.
+00:00:32.957 --> 00:00:35.420
+It beats a cold application.
 
-00:00:35.392 --> 00:00:37.060
-It never presses Submit.
+00:00:35.720 --> 00:00:37.995
+Before you apply, press Prepare.
 
-00:00:37.060 --> 00:00:39.770
-You check every field, and you send it.
+00:00:37.995 --> 00:00:43.044
+It can build a resume tailored to this job from facts you've confirmed,
 
-00:00:41.280 --> 00:00:46.663
-On a LinkedIn list, it reads the jobs and says how many jobwatch already had.
+00:00:43.044 --> 00:00:48.093
+check it against the posting, and draft a cover letter for you to edit.
 
-00:00:46.663 --> 00:00:49.530
-Read the same list again, and it says so.
+00:00:48.093 --> 00:00:50.795
+Tailoring needs the resume-kit add-on.
 
-00:00:53.200 --> 00:00:57.678
+00:00:53.840 --> 00:00:56.790
+To apply to a job, click Apply.
+
+00:00:58.480 --> 00:01:02.322
+It opens the posting on the company's own job board.
+
+00:01:02.322 --> 00:01:06.755
+To fill the form quickly, use the jobwatch Chrome extension.
+
+00:01:07.600 --> 00:01:12.075
+Click the jobwatch icon in your toolbar to open the panel.
+
+00:01:12.600 --> 00:01:18.505
+On the company's own form, the extension needs one press: Fill this application.
+
+00:01:18.505 --> 00:01:20.940
+Your sure answers go straight in.
+
+00:01:20.940 --> 00:01:25.517
+The rest it suggests, writes onto the form, and tags to check.
+
+00:01:25.517 --> 00:01:29.060
+Essays are drafted from your resume and stories.
+
+00:01:29.060 --> 00:01:33.193
+The extension attaches the resume tailored for this job.
+
+00:01:33.193 --> 00:01:37.474
+If you haven't prepared one, it builds one while it fills.
+
+00:01:37.474 --> 00:01:40.205
+Your pay figure waits for your click.
+
+00:01:40.205 --> 00:01:43.600
+Press Submit, and jobwatch records it for you.
+
+00:01:43.920 --> 00:01:46.364
+Change an answer before you send it,
+
+00:01:46.364 --> 00:01:49.895
+and jobwatch drafts your next one from your version.
+
+00:01:50.920 --> 00:01:52.361
+On a job list page,
+
+00:01:52.361 --> 00:01:57.595
+the extension reads the jobs and says which ones are new to jobwatch.
+
+00:01:57.920 --> 00:02:02.794
 Companies whose jobs keep turning up, but whose board you don't watch,
 
-00:00:57.678 --> 00:00:59.150
+00:02:02.794 --> 00:02:04.395
 are suggested on Today.
 
-00:01:01.040 --> 00:01:06.415
-Job alerts and replies from application emails come in from your own mailbox.
+00:02:05.760 --> 00:02:09.499
+And job alerts can come in from your own mailbox.
+
+00:02:09.499 --> 00:02:13.010
+Setup is a one-time step, covered in the docs.
+
+00:02:14.800 --> 00:02:17.579
+Try Prepare on one queued job.
+
+00:02:17.579 --> 00:02:19.525
+Next, watch Tracking.
