@@ -522,6 +522,10 @@ _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
                   ("interview_rounds", "final", "INTEGER NOT NULL DEFAULT 0"))  # the last round of the process
 # What fills such a column in the rows already there (the default fits the others)
 _LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
+# Every table, index and trigger a state file has, each made by name `IF NOT EXISTS`: a file holding all of them (and
+# every later column) needs no change, so opening it takes no write lock.
+_FULL_SCHEMA = _SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA
+_SCHEMA_NAMES = frozenset(re.findall(r"CREATE (?:TABLE|INDEX|TRIGGER) IF NOT EXISTS (\w+)", _FULL_SCHEMA))
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
 
 
@@ -755,40 +759,9 @@ class Store(NoteEntries):
         except sqlite3.OperationalError:  # another connection is switching it, or using it: a later open will
             pass
         copymark.register(path, self.db)  # a copy made by jobwatch's helpers: nothing may be shown from this process
-        older =not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
-        self.db.executescript(_SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA)
-        have = {r["name"] for r in self.db.execute("PRAGMA table_info(jobs)")}
-        with self.db:
-            for column, backfill in _ADDED.items():
-                if column not in have:
-                    try:
-                        self.db.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
-                    except sqlite3.OperationalError as e:  # another connection (a page's thread) added it just now
-                        if "duplicate column" not in str(e):
-                            raise
-                        continue
-                    if backfill:
-                        self.db.execute(backfill)
-            activity_keyless = "job_keys" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activity)")}
-            if activity_keyless:
-                try:
-                    self.db.execute("ALTER TABLE activity ADD COLUMN job_keys TEXT NOT NULL DEFAULT '[]'")
-                except sqlite3.OperationalError as e:  # another connection added it just now
-                    activity_keyless = False
-                    if "duplicate column" not in str(e):
-                        raise
-            for table, column, kind in _LATER_COLUMNS:
-                if column not in {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}:
-                    try:
-                        self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
-                    except sqlite3.OperationalError as e:  # another connection added it just now
-                        if "duplicate column" not in str(e):
-                            raise
-                        continue
-                    if (table, column) in _LATER_BACKFILLS:
-                        self.db.execute(_LATER_BACKFILLS[table, column])
-            if older:  # a state file from before suggestions: what alerts and `add` brought in so far counts
-                self._backfill_unwatched()
+        activity_keyless = False
+        if not self._schema_current():
+            activity_keyless = self._migrate()
         if activity_keyless:  # rows from before they kept their jobs: the ones they name, when one job matches
             try:
                 actjobs.backfill(self.db)
@@ -818,6 +791,42 @@ class Store(NoteEntries):
                 self.migrate_notes()
             except Exception as e:  # the notes stay as text, which every reader still reads; the next open tries again
                 print(f"jobwatch: notes not split into entries yet: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def _columns(self, table: str) -> set[str]:
+        return {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}
+
+    def _schema_current(self) -> bool:
+        """Whether the file already has every table, index, trigger and later column: then opening it only reads."""
+        if not _SCHEMA_NAMES <= {r["name"] for r in self.db.execute("SELECT name FROM sqlite_master")}:
+            return False
+        return (set(_ADDED) <= self._columns("jobs") and "job_keys" in self._columns("activity")
+                and all(column in self._columns(table) for table, column, _ in _LATER_COLUMNS))
+
+    def _migrate(self) -> bool:
+        """Make the tables a new file lacks and add an older one's columns, in one write transaction: the page's
+        threads and a command can open the same file at once, and DDL from two connections interleaved fails with
+        "database schema has changed" (CI, 12/19). BEGIN IMMEDIATE takes the write lock before the schema is read, so
+        the second opener waits (BUSY), then finds everything made. Returns whether activity rows lacked their jobs."""
+        older = not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
+        with self.db:  # (executescript leaves the transaction open; the block commits it, or rolls it back)
+            self.db.executescript("BEGIN IMMEDIATE;\n" + _FULL_SCHEMA)
+            have = self._columns("jobs")
+            for column, backfill in _ADDED.items():
+                if column not in have:
+                    self.db.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
+                    if backfill:
+                        self.db.execute(backfill)
+            activity_keyless = "job_keys" not in self._columns("activity")
+            if activity_keyless:
+                self.db.execute("ALTER TABLE activity ADD COLUMN job_keys TEXT NOT NULL DEFAULT '[]'")
+            for table, column, kind in _LATER_COLUMNS:
+                if column not in self._columns(table):
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                    if (table, column) in _LATER_BACKFILLS:
+                        self.db.execute(_LATER_BACKFILLS[table, column])
+            if older:  # a state file from before suggestions: what alerts and `add` brought in so far counts
+                self._backfill_unwatched()
+        return activity_keyless
 
     def forget_guessed_boards(self, source: str) -> int:
         """Forget the boards of one source that were only found under a company's name, so each is looked for again

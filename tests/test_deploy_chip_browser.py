@@ -28,13 +28,14 @@ CHANGES = ["Show pay on the card", "Add the Globex board", "Calmer spinners"]
 
 @pytest.fixture
 def open_page(browser, watchlist, web, popped, monkeypatch):
-    """open_page(role, behind): the page served with that role, prod `behind` commits; the Playwright page."""
+    """open_page(role, behind, chrome=…): the page served with that role, prod `behind` commits (`chrome`: those of
+    them that change the extension, as (short id, title)); the Playwright page."""
     made = []
     monkeypatch.setattr("jobwatch.web.App._fetch_quietly", lambda self, tree: None)
 
-    def start(role, behind=(), checks=None):
+    def start(role, behind=(), checks=None, chrome=()):
         monkeypatch.setattr(deploy, "status", lambda tree, target=deploy.REF, fetch=True: deploy.Status(
-            tree, "a" * 40, "Start the watcher", target, "b" * 40, list(behind)))
+            tree, "a" * 40, "Start the watcher", target, "b" * 40, list(behind), chrome=list(chrome)))
         # never GitHub: by default a checkout with no CI, where everything waiting can be deployed
         monkeypatch.setattr(deploy, "ci_checks",
                             lambda tree, base, target: checks or cichecks.Checks("none", reason="no CI here"))
@@ -164,12 +165,11 @@ def test_an_extension_folder_left_behind_is_said_in_the_bar(open_page, monkeypat
 def test_an_extension_update_says_to_reload_before_and_after(open_page, monkeypatch, tmp_path):
     monkeypatch.setenv(deploy.STATE_ENV, str(tmp_path / "state" / "deploys.json"))
     monkeypatch.setattr(extension_folder, "sync", lambda tree, commit, move=True: None)
-    page = open_page("prod", CHANGES)
-    page.evaluate("deployInfo.chrome = [['abc1234', 'Calmer spinners']]; deployInfo.page = null")
+    # in the server's answer, not set in the page: the page asks again as the window opens (and every few seconds
+    # while it's open), and each answer replaces what the page holds
+    page = open_page("prod", CHANGES, chrome=[("abc1234", "Calmer spinners")])
     page.locator("#deployChip .deploy-what").click()
     dialog = page.get_by_role("dialog", name="New updates")
-    sync_api.expect(dialog.get_by_role("note")).to_have_count(0)  # the server's answer has no extension change
-    page.evaluate("deployInfo.chrome = [['abc1234', 'Calmer spinners']]; deployRepaint()")
     sync_api.expect(dialog.get_by_role("note")).to_contain_text("Reload the extension after this update")
     sync_api.expect(dialog.locator("li", has_text="Calmer spinners").locator(".dp-ext")).to_have_count(1)
     sync_api.expect(dialog.locator(".dp-ext")).to_have_count(1)

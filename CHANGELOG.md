@@ -11,6 +11,8 @@
 - New: **the update window says when the extension needs a reload**, and marks the updates that change it. After the
   deploy a **Reload the extension** button stays in the top bar until you say you did. An update that only changes the
   extension now raises the update button instead of waiting for the daily deploy.
+- Fixed: opening a new or older state file from the page and a command at the same moment could fail with "database
+  schema has changed". Its tables and columns are now added one opener at a time, and an up-to-date file is only read.
 - Fixed: **Extension not updated** no longer shows for changes Chrome never runs (tools, documents, comment lines), and
   its window now says what to do, since reloading alone can't help while the folder is behind.
 - Fixed: **an update now reaches the folder the browser extension is loaded from.** A deploy moved only prod, so
