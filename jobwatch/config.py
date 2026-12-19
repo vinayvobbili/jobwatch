@@ -2037,7 +2037,7 @@ def load(explicit: str | Path | None = None) -> Config:
     today =_whole(display.get("today", 10), "display.today", path, "0 shows every match")
     chips = display.get("today_defaults") or {}
     if not isinstance(chips, dict) or set(chips) - {"fit", "pay", "posted"}:
-        raise ConfigError(f"{path}: display.today_defaults is {{fit: 80, pay: 250000, posted: 7}}, got {chips!r}")
+        raise ConfigError(f"{path}: display.today_defaults is {{fit: 80, pay: 175000, posted: 7}}, got {chips!r}")
     today_posted = _whole(chips.get("posted", Config.today_posted), "display.today_defaults.posted", path,
                           "0 starts on Any")
     today_fit = _whole(chips.get("fit", 0), "display.today_defaults.fit", path, "0 starts on Any")
@@ -2229,7 +2229,7 @@ filters:
 #   today: 10            # how many picks a day; 0 shows every match
 #   company: matches     # a company's page lists the open roles your filters pass; all lists every one
 #   list: table          # Today and the Queue as a plain table (sort, pick columns, download CSV); cards is the default
-#   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
+#   today_defaults: {fit: 80, pay: 175000}   # the Fit score and Top pay chips Today opens on (0: Any)
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
 #   style: calm          # calm: soft and muted. mono: black and white, no Pip or pictures. vivid: full colour
 #   mascot: false        # a quiet page: no Pip, the little bird at the top right of each tab and on empty pages

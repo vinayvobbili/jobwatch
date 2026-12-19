@@ -791,7 +791,7 @@ def company_history(job: Job, applications: list[tuple[Job, dict]]) -> str | Non
 
 def place_problem(job: Job, f: Filters, fit: dict | None = None) -> str | None:
     """Why the job's place is not one of the person's (see filters.place_rejection), or None when it is, or when
-    it can't be judged: a job added by hand has its place as typed ("Remote (NC)"), which the rules can't read.
+    it can't be judged: a job added by hand has its place as typed ("Remote (CO)"), which the rules can't read.
     `fit`: the job's fit score, or just its stored reading (Store.reading_of), for the states the posting limits to."""
     if job.source == MANUAL or not job.locations:
         return None

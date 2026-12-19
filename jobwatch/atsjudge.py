@@ -2,7 +2,7 @@
 
 The word match (atsterms.py) finds a keyword only where a fact uses its words or a narrower name for it
 (data/related.yaml), so a fact about a vector-search pipeline doesn't show "retrieval systems" to it, and a fact about
-an inference fleet with failover doesn't show "AI reliability engineering". Here a model reads the keywords nothing
+a billing service with failover doesn't show "service reliability". Here a model reads the keywords nothing
 matched against your facts (resume-kit's profile.yaml), in one call per job, and gives each one a verdict:
 
   shown    a fact describes the same thing or a kind of it;
@@ -51,10 +51,10 @@ SYSTEM = """You check a person's resume facts against keywords from a job postin
 Give each keyword one verdict:
 - shown: a fact describes the same thing or a specific kind of it. "A vector-search RAG pipeline" shows "retrieval \
 systems"; "a pytest suite run on every merge" shows "automated testing".
-- implied: a fact shows the person doing the work the keyword names, though not by that name. Running an inference \
-fleet with automatic failover across hosts is reliability engineering for AI; publishing open-source packages is work \
-with open-source technologies; mapping reviews to a regulator's framework is regulatory compliance work. The fact \
-must show them doing it, not only something nearby.
+- implied: a fact shows the person doing the work the keyword names, though not by that name. Keeping a billing \
+service up with automatic failover across two regions is service reliability work; maintaining a React Native shopping \
+app is work with mobile technologies; preparing a food plant's records for a safety inspector is regulatory compliance \
+work. The fact must show them doing it, not only something nearby.
 - absent: no fact shows it, and it names a specific product, platform, vendor, certification, license or credential \
 that no fact names (a cloud the facts never use, a certificate they don't list).
 - unsure: anything else. Building a cache doesn't show "agent memory", using one cloud doesn't show another, and \
@@ -64,9 +64,9 @@ Never guess and never assume what a fact leaves out.
 
 For shown and implied, give the fact's id; a quote, the words of the fact that show it copied exactly (a few words \
 to a sentence, never reworded); and a wording, one short line the person could confirm of how it is true of them, \
-written as a resume line (at most 20 words, starting with a verb, no "I" or "you"; for example "Ran an on-prem LLM \
-inference fleet with automatic failover across hosts"), using only what that fact says (no tool, name, figure or \
-claim the fact doesn't have). For unsure, give the \
+written as a resume line (at most 20 words, starting with a verb, no "I" or "you"; for example "Kept the \
+billing service at 99.9% uptime with automatic failover across two regions"), using only what that fact \
+says (no tool, name, figure or claim the fact doesn't have). For unsure, give the \
 closest fact's id and quote when one comes near, else leave them empty. For absent, say why in a few words.
 
 {guard}

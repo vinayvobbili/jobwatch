@@ -352,7 +352,7 @@ ENTITIES = ("This role is eligible for full-time remote work in one of our entit
 ])
 def test_a_state_list_in_the_posting_text_leaves_out_a_remote_job_for_another_home_state(text, states):
     j = job(locations=["United States (Remote)", "Canada"], remote=True, description=text)
-    assert reject_reason(j, Filters(locations=HOME, home_state="NC")) == f"remote only in {states}"
+    assert reject_reason(j, Filters(locations=HOME, home_state="VT")) == f"remote only in {states}"
     assert reject_reason(j, Filters(locations=HOME, home_state=states.split(", ")[0])) is None  # a listed state
 
 
@@ -366,7 +366,7 @@ def test_a_state_list_in_the_posting_text_leaves_out_a_remote_job_for_another_ho
 ])
 def test_a_state_mention_in_the_text_that_is_not_a_residency_list_changes_nothing(text):
     j = job(locations=["United States (Remote)"], remote=True, description=text)
-    assert reject_reason(j, Filters(locations=HOME, home_state="NC")) is None
+    assert reject_reason(j, Filters(locations=HOME, home_state="VT")) is None
 
 
 def test_home_state_is_a_us_state():

@@ -19,8 +19,8 @@
   lines. resume-kit (the newer one) holds it to that, and also picks only the skill lines the posting calls for, with the
   bullet saying what you lead first in each role. Your own headline and summary are never refused for length.
 - Changed: **the keyword pass no longer asks you to type what your facts already show.** A model judged each missing
-  keyword only as "shown" or not, strictly, so work a fact plainly implies (an inference fleet with failover for "AI
-  reliability engineering") landed in the same blank "your own words" box as a product you never used. Each keyword now
+  keyword only as "shown" or not, strictly, so work a fact plainly implies (a billing service with failover for "service
+  reliability") landed in the same blank "your own words" box as a product you never used. Each keyword now
   gets a verdict: shown or implied (one click adds it, with the fact and a line drawn only from it), unsure (the box
   starts from the closest fact), or not in your facts (a product or credential none of them names, or a guardrail:
   collapsed out of the way, still overridable). One call per job, kept; the page shows the word match at once and the
@@ -576,7 +576,7 @@
 
 - New: **the extension attaches the cover letter as a PDF** on a form whose cover letter box is a file upload. Press
   Cover letter, edit the draft, then Attach as a PDF (made by resume-kit with your resume's letterhead). Fixed: a
-  location box that spells the state out ("Springfield, North Carolina, United States") now matches "Springfield, NC" and the
+  location box that spells the state out ("Springfield, Colorado, United States") now matches "Springfield, CO" and the
   row reads Filled; the extension's wordmark is "job" in the text colour and "watch" in the gradient.
 - New: **employers near you.** The first run's Where to look step, `jobwatch discover` and the new `jobwatch nearby`
   look up employers near your places from public lists, starting with Medicare's list of hospitals. Each is a chip

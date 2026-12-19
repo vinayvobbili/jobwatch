@@ -122,9 +122,9 @@ def test_todays_quick_narrowing(tmp_path):
         "onsite": {"where": "onsite", "fit": 0, "pay": 0, "posted": 0},
         "fit70": {"where": "any", "fit": 70, "pay": 0, "posted": 0},
         "fit70hide": {"where": "any", "fit": 70, "pay": 0, "posted": 0, "noScore": "hide"},
-        "pay250": {"where": "any", "fit": 0, "pay": 250000, "posted": 0},
+        "pay190": {"where": "any", "fit": 0, "pay": 190000, "posted": 0},
         "week": {"where": "any", "fit": 0, "pay": 0, "posted": 3},
-        "all": {"where": "remote", "fit": 80, "pay": 250000, "posted": 3},
+        "all": {"where": "remote", "fit": 80, "pay": 190000, "posted": 3},
         "boards": {"where": "any", "fit": 0, "pay": 0, "posted": 0, "source": "board"},
         "yours": {"where": "any", "fit": 0, "pay": 0, "posted": 0, "source": "yours"},
     }
@@ -146,7 +146,7 @@ console.log(JSON.stringify(out));
         "onsite": ["city", "both", "nowhere"],
         "fit70": ["remote", "both"],                 # not scored yet still shows ...
         "fit70hide": ["remote"],                     # ... unless "No score yet" is Hide
-        "pay250": ["remote", "both", "nowhere"],     # no listed pay still shows
+        "pay190": ["remote", "both", "nowhere"],     # no listed pay still shows
         "week": ["remote", "both", "nowhere"],       # posted within 3 days; no date and no ingest time shows
         "all": ["remote", "both"],
         "boards": ["remote", "both", "nowhere"],     # any of its sources; none kept isn't hidden

@@ -156,7 +156,7 @@ def test_among_the_places_that_need_an_exception_the_usual_order_still_holds(set
 
 
 def test_a_job_added_by_hand_or_with_no_place_is_not_judged(setup):
-    typed = job(1, place="Remote (NC)")
+    typed = job(1, place="Remote (CO)")
     typed.source = "manual"
     got = go(setup, entry(typed, fit=70), entry(job(2), fit=99), entry(job(3, place=BAD), fit=99))
     assert keys(got) == ["2", "1", "3"]

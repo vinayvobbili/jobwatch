@@ -29,8 +29,8 @@ def add_to(watchlist, text):
 def test_today_defaults_start_on_any_and_are_whole_numbers(watchlist):
     cfg = config.load(watchlist)
     assert (cfg.today_fit, cfg.today_pay) == (0, 0)
-    cfg = add_to(watchlist, "display:\n  today_defaults: {fit: 80, pay: 250000}\n")
-    assert (cfg.today_fit, cfg.today_pay) == (80, 250000)
+    cfg = add_to(watchlist, "display:\n  today_defaults: {fit: 80, pay: 175000}\n")
+    assert (cfg.today_fit, cfg.today_pay) == (80, 175000)
     watchlist.write_text(watchlist.read_text().replace("fit: 80", "fit: high"))
     with pytest.raises(config.ConfigError, match=r"display\.today_defaults\.fit must be a whole number"):
         config.load(watchlist)

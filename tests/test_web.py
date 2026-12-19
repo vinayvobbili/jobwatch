@@ -320,7 +320,7 @@ def test_a_filter_change_shows_at_once(app, watchlist, web):
     """The Filters dialog saves through the settings API: the next digest uses the new filters."""
     app.post_fetch({})
     before = {j["title"] for j in app.get_digest({})["jobs"]}
-    filters = {**app.get_settings({})["filters"], "min_salary": 250_000}
+    filters = {**app.get_settings({})["filters"], "min_salary": 260_000}
     app.post_settings({"filters": filters})
     after = {j["title"] for j in app.get_digest({})["jobs"]}
     assert before - after == {"Senior Software Engineer, Platform", "Machine Learning Engineer"}

@@ -166,7 +166,7 @@ def _day(value: str | None) -> str | None:
 
 def located(job: Job, where: tuple[str, ...] | list[str]) -> bool:
     """Whether the job's location holds any of the texts, whole words in any case ("lakeside" finds "Lakeside, MO"
-    and "NC" finds "Fairview, NC", not "Financial Center"). No text: every job."""
+    and "CO" finds "Boulder, CO", not "Concord"). No text: every job."""
     if not (terms := [w.strip() for w in where if w.strip()]):
         return True
     return any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", place, re.I) for w in terms for place in job.places)

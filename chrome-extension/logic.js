@@ -433,7 +433,7 @@
     for (const [code, name] of STATES) {
       if (v === code) out.add(name);
       if (v === name) out.add(code);
-      // "springfield nc" reads "Springfield, North Carolina, United States" on the page: city plus the state, either way written
+      // "springfield co" reads "Springfield, Colorado, United States" on the page: city plus the state, either way written
       if (v.endsWith(` ${code}`) && v.length > code.length + 1) out.add(`${v.slice(0, -code.length)}${name}`);
       if (v.endsWith(` ${name}`)) out.add(`${v.slice(0, -name.length)}${code}`);
     }

@@ -855,7 +855,7 @@ jobwatch company acme --status new --status queued   # only jobs in these status
 jobwatch company acme --status new --keys            # just their keys, one a line, for scripts
 jobwatch company acme --where Denver --where "Fort Collins"   # only jobs placed in either: every one, none cut
 jobwatch company acme --title engineer --title analyst   # only jobs whose title holds either word (any case)
-jobwatch company acme --where remote --count         # just how many; `jobwatch list --where NC` works across companies
+jobwatch company acme --where remote --count         # just how many; `jobwatch list --where CO` works across companies
 jobwatch company "Acme Tech Group" --staffing        # mark it a staffing firm (--no-staffing: it isn't one)
 ```
 
@@ -875,7 +875,7 @@ in those statuses, every one of them, closed postings and the roles your filters
 prints just their keys, one a line (a company that matches nothing is an error, a status with no jobs prints nothing),
 the way to feed `jobwatch mark` or a script. Each job's status line ends with where it is (" · Denver, CO"; two
 places, then "+N"). `--where TEXT` (repeat it for any of several) lists only the jobs whose location holds the text as
-a whole word in any case (`NC` finds "Fairview, NC", not "Financial Center"; `remote` finds the remote ones), every one
+a whole word in any case (`CO` finds "Boulder, CO", not "Concord"; `remote` finds the remote ones), every one
 like `--status`, and combines with it; `--count` prints just how many jobs the view lists. The MCP tool is `get_company` (its `status` is the same).
 
 To find a job by something you wrote or were told rather than by company, search the notes:

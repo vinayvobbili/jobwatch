@@ -30,7 +30,7 @@ function filterInputs(f) {
     locations: area(f.locations, "remote\nNew York"),
     nearOffices: area(f.nearby_offices, "Initech\nGlobex"),
     country: countrySelect(f.remote_country),
-    home: h("input", { type: "text", placeholder: "e.g. NC", maxlength: 30 }),
+    home: h("input", { type: "text", placeholder: "e.g. CO", maxlength: 30 }),
     minPay: h("input", { type: "number", min: 0, step: 5000, placeholder: "e.g. 150000" }),
     requirePay: h("input", { type: "checkbox" }),
     minFit: h("input", { type: "range", min: 0, max: 100, step: 5, "aria-label": "Minimum fit score" }),

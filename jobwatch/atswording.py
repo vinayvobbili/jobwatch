@@ -1,7 +1,7 @@
 """The line proposed for a missing keyword a fact shows (atsjudge.py): kept only when it is drawn from that fact.
 
-A model reading your facts may offer a short line saying how a keyword is true of you ("Ran an on-prem LLM inference
-fleet with failover across hosts"). One click adds the keyword with that line as your confirmation (kept in
+A model reading your facts may offer a short line saying how a keyword is true of you ("Kept the billing service up
+with failover across two regions"). One click adds the keyword with that line as your confirmation (kept in
 resume-kit's terms.yaml as your words for it), so the line may say nothing the fact doesn't: every name and figure in
 it is the fact's (its role and employer included) or the keyword's, and so is every other word but the little ones a
 sentence needs and the plain verbs of doing (a word counts when it shares its stem with one of theirs: "lifting" for

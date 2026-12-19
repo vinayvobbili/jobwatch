@@ -65,7 +65,7 @@ def _words(title: str) -> set[str]:
 
 
 def same_title(a: str, b: str) -> bool:
-    """Titles of one job on two sites: the same words, leaving out what's in brackets ("(Remote - NC)",
+    """Titles of one job on two sites: the same words, leaving out what's in brackets ("(Remote - CO)",
     "[123]") and allowing one extra or missing word."""
     x, y = _words(a), _words(b)
     return bool(x and y) and len(x ^ y) <= 1 and len(x & y) >= 2

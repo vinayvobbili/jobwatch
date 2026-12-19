@@ -29,7 +29,7 @@ def initech(watchlist):
     store.sync("ashby", "initech", [
         board_job("a1", "Platform Engineer", ["Springfield, MO"]),
         board_job("a2", "Data Analyst", ["Lakeside, MO"]),
-        board_job("a3", "Data Lead", ["Springfield, MO", "Lakeside, MO", "Fairview, NC"]),
+        board_job("a3", "Data Lead", ["Springfield, MO", "Lakeside, MO", "Fairview, CO"]),
         board_job("a4", "Cloud Engineer", ["Boulder, CO"], remote=True)])
     store.set_closed(store.find("ashby:initech:a2")[0].key, True)
     store.add("Initech", "Staff Engineer", status="applied", applied="2026-09-01")
@@ -41,9 +41,10 @@ def initech(watchlist):
 
 
 def test_located_matches_whole_words_in_any_case():
-    job = board_job("x", "Engineer", ["Fairview, NC", "Financial Center, OH"])
-    assert company.located(job, ["fairview"]) and company.located(job, ["NC"]) and company.located(job, ["nc"])
+    job = board_job("x", "Engineer", ["Fairview, CO", "Financial Center, OH"])
+    assert company.located(job, ["fairview"]) and company.located(job, ["CO"]) and company.located(job, ["co"])
     assert not company.located(job, ["fair"]) and not company.located(job, ["Fin"])
+    assert not company.located(board_job("z", "Engineer", ["Concord, NH"]), ["CO"])
     assert company.located(job, ["Dallas", "Financial Center"])  # any of them
     assert company.located(job, []) and company.located(job, [" "])  # no text: every job
     assert company.located(board_job("y", "Engineer", ["Boulder, CO"], remote=True), ["remote"])
