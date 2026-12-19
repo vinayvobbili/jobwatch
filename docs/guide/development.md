@@ -7,7 +7,7 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev,mcp]'
 .venv/bin/ruff check . && .venv/bin/python -m pytest -q
 ```
 
-CI runs ruff and the whole suite, in parallel (pytest-xdist, in the `dev` extra), on Python 3.11 and 3.13, with the
+CI runs ruff and the whole suite, in parallel (pytest-xdist, in the `dev` extra), on Python 3.11 and 3.15, with the
 browser tests required (a missing Chromium fails instead of skipping). `scripts/check` is the quick check before a push
 (it needs [uv](https://docs.astral.sh/uv/), which fetches the Python): ruff, the **smoke tests** on 3.13, then the
 privacy audit. `git config core.hooksPath .githooks` runs it before every push. The audit is never optional: it runs

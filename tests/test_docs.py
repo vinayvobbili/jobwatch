@@ -16,7 +16,8 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 def anchors(path: Path) -> set[str]:
     text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)  # no headings in code
     heads = re.findall(r"^#{1,6} (.+?)\s*$", text, re.M)
-    return {re.sub(r"[^\w\- ]", "", re.sub(r"`|\*\*", "", h)).strip().lower().replace(" ", "-") for h in heads}
+    slugs = {re.sub(r"[^\w\- ]", "", re.sub(r"`|\*\*", "", h)).strip().lower().replace(" ", "-") for h in heads}
+    return slugs | set(re.findall(r'<a id="([\w-]+)"></a>', text))  # the README's folded sections have these
 
 
 def targets(path: Path):

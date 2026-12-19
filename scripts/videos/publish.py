@@ -6,11 +6,12 @@
 
 Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
 (a 1280 x 720 poster drawn from the video's title card with a play button and its length, which needs Playwright).
-Each video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those. The README
-shows the posters through GitHub's image cache: after redrawing them, raise the `?v=` on its image addresses.
-GitHub Pages serves site/; the README links the files there
-(https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. The README's animated
-demo, site/demo.gif, is its own recording: scripts/videos/gif.py.
+Each video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those. PyPI's page
+(docs/pypi-videos.html) shows the posters: after redrawing them, raise the `?v=` on its image addresses.
+GitHub Pages serves site/; that page links the files there
+(https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. README.md plays uploads
+made from these (github_copies.py --thumbs). The animated demo, site/demo.gif, is its own recording:
+scripts/videos/gif.py.
 """
 
 from __future__ import annotations

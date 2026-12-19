@@ -1,5 +1,5 @@
 """The "About this tab" dialog's data: every tab of the page has an entry in TAB_INFO, the videos a tab names are in
-data/videos.json, that list and the README's video links are the same set, and the guide pages a tab links to are
+data/videos.json, that list and the README's videos are the same set, and the guide pages a tab links to are
 there. Plain tests (no browser); tests/test_tab_info_browser.py opens each tab's dialog and checks what it shows."""
 
 from __future__ import annotations
@@ -73,12 +73,15 @@ def test_the_videos_file_is_well_formed():
 
 
 def test_the_videos_file_and_the_readme_list_the_same_videos():
-    """The README's grid links each video on YouTube: the file holds the same ids, so the two never drift when one is
-    changed."""
-    readme = set(re.findall(r'href="https://youtu\.be/([\w-]{11})"', (ROOT / "README.md").read_text(encoding="utf-8")))
-    ours = {v["youtube"] for v in videos.load()}
-    assert len(readme) == 8, "the demo and the seven tutorials"
-    assert ours == readme, {"only in the file": ours - readme, "only in the README": readme - ours}
+    """The README plays each video from its GitHub upload, and PyPI's copy of the grid links each on YouTube: the file
+    holds the same addresses and ids, so they never drift when one is changed."""
+    pypi = (ROOT / "docs" / "pypi-videos.html").read_text(encoding="utf-8")
+    for text, found, key in (((ROOT / "README.md").read_text(encoding="utf-8"), ASSET.pattern, "github"),
+                             (pypi, r'(?<=href="https://youtu\.be/)[\w-]{11}', "youtube")):
+        there = set(re.findall(found, text))
+        ours = {v[key] for v in videos.load()}
+        assert len(there) == 8, "the demo and the seven tutorials"
+        assert ours == there, {"only in the file": ours - there, "only in the page": there - ours}
 
 
 def test_a_typo_in_a_youtube_id_is_no_id(monkeypatch):

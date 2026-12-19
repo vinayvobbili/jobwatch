@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "jobwatch"
 version = "0.17.0"
 description = "Watch company job boards (Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Jibe, Rippling, Google Careers, Amazon, Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, careers sites with a job sitemap) and Hacker News' Who is hiring, get a ranked daily digest of new matches (optionally fit-scored against your resume), and track every application. Never auto-applies."
-readme = "README.md"
+dynamic = ["readme"]  # README.md, with the videos PyPI can show: hatch_build.py
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -19,6 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.15",
     "Environment :: Console",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
@@ -52,6 +53,8 @@ browser = ["playwright>=1.49"]
 [project.scripts]
 jobwatch = "jobwatch.cli:main"
 jobwatch-mcp = "jobwatch.mcp_server:main"
+
+[tool.hatch.metadata.hooks.custom]
 
 [tool.hatch.build.targets.wheel]
 packages = ["jobwatch"]

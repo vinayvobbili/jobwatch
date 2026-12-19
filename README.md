@@ -9,30 +9,70 @@
 Watch the job boards of the companies you care about and get a short, ranked digest of **new** roles that
 match you, optionally fit-scored against your resume. jobwatch finds and ranks. It never applies for you.
 
-<p align="center">
-<a href="https://youtu.be/B5aZlywJLfU"><img src="https://vinayvobbili.github.io/jobwatch/demo.gif" width="640" alt="jobwatch: watch boards, rank by fit, ask about your jobs, track applications, prep for interviews"></a>
-</p>
-
-<p align="center"><b>▶ 8 videos with sound</b>: the full tour and 7 how-tos, made from made-up data (<a href="https://www.youtube.com/playlist?list=PLSQHCXnLXiGw">playlist</a>)</p>
+<!-- videos -->
+<p align="center"><b>▶ 8 videos with sound</b>: the full tour and 7 how-tos, made from made-up data</p>
 
 <table>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/B5aZlywJLfU"><img src="https://vinayvobbili.github.io/jobwatch/jobwatch-demo.jpg?v=2" width="400" alt="Video: the full tour"><br><b>Full tour</b></a></td>
-<td align="center" width="50%"><a href="https://youtu.be/cEMEMSc0jfY"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-01-getting-started.jpg?v=2" width="400" alt="Video: getting started"><br><b>Getting started</b></a></td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/fbf0efd2-1bab-4ed9-8802-0fe9df417ec6
+
+<b>Full tour</b>
+</td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/175dd343-bd37-4cef-8863-4c6264cf12ed
+
+<b>Getting started</b>
+</td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/jKg6kQv1zRI"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-02-daily-routine.jpg?v=2" width="400" alt="Video: your daily routine"><br><b>Daily routine</b></a></td>
-<td align="center" width="50%"><a href="https://youtu.be/KobZq4U9P6Q"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-03-where-the-ai-runs.jpg?v=2" width="400" alt="Video: where the AI runs"><br><b>Where the AI runs</b></a></td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/109b8d1d-4f38-4bcf-b6d3-ee9fa3702b1a
+
+<b>Daily routine</b>
+</td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/62614693-f356-41d3-ae08-502a4bb1870e
+
+<b>Where the AI runs</b>
+</td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/wC_5XKZ6qlQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-04-applying.jpg?v=2" width="400" alt="Video: applying"><br><b>Applying</b></a></td>
-<td align="center" width="50%"><a href="https://youtu.be/qmLw7GJMcxc"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-05-tracking.jpg?v=2" width="400" alt="Video: tracking applications"><br><b>Tracking</b></a></td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/fd399660-1328-44f1-9f59-6cd003310cfc
+
+<b>Applying</b>
+</td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/899f9e8c-8ce4-48d3-941a-6a2401fae3e9
+
+<b>Tracking</b>
+</td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="https://youtu.be/UgZR6iPOwvQ"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-06-interview-prep.jpg?v=2" width="400" alt="Video: interview prep"><br><b>Interview prep</b></a></td>
-<td align="center" width="50%"><a href="https://youtu.be/w7HE9gjp-Ew"><img src="https://vinayvobbili.github.io/jobwatch/tutorials/jobwatch-07-comps-and-contacts.jpg?v=2" width="400" alt="Video: comps and who you know"><br><b>Comps and contacts</b></a></td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/a8d1faf7-929e-409f-9874-9bbd2dbd9bb6
+
+<b>Interview prep</b>
+</td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/810db1e8-ef20-4df5-a022-dbf81cb395cf
+
+<b>Comps and contacts</b>
+</td>
 </tr>
 </table>
+
+<p align="center"><sub>Also as a <a href="https://www.youtube.com/playlist?list=PLSQHCXnLXiGw">YouTube playlist</a></sub></p>
+<!-- /videos -->
 
 ## Get started
 
@@ -102,7 +142,7 @@ Already have Python? `pipx install jobwatch` works too.
 <details>
 <summary><b>Why trust it</b>: tests, the scoring eval, how it works, its limits</summary>
 
-- About 7,400 tests in 350 modules, none touching the network; CI runs ruff and the suite on Python 3.11 and 3.13,
+- About 7,400 tests in 350 modules, none touching the network; CI runs ruff and the suite on Python 3.11 and 3.15,
   and pushes run smoke tests and a privacy audit first.
 - Fit scoring was checked on a small eval of 29 expected verdicts: the suggested 16 GB model (Qwen3.5-9B, 4-bit)
   agreed on 28, Gemma 4 12B on 29. Only the 16 GB row of the model table was tested.
@@ -128,7 +168,9 @@ Already have Python? `pipx install jobwatch` works too.
 - Fit scores are an LLM's judgment, checked against your resume's text, not against how a recruiter reads it.
 - The always-on service needs launchd, systemd or Task Scheduler; elsewhere run `jobwatch ui` when you want the page.
 
-## What it does
+<a id="what-it-does"></a>
+<details>
+<summary><b>What it does</b>: boards watched, fit scores, resumes, form filling, tracking, interviews, offers</summary>
 
 | | |
 |---|---|
@@ -150,7 +192,11 @@ Files stay on your computer. Fit scores and chat on the Claude API or Antigravit
 
 **Meet Pip**, the page's little bird, named for the first crack a hatching chick makes in its egg.
 
-## Why it doesn't auto-apply
+</details>
+
+<a id="why-it-doesnt-auto-apply"></a>
+<details>
+<summary><b>Why it doesn't auto-apply</b>: what mass applications cost, what gets a call instead</summary>
 
 Tools that auto-apply to hundreds of jobs rarely work: recruiters recognize mass applications, some companies cap
 how many roles one person can apply to, and forms ask legal questions (work authorization, export control,
@@ -158,12 +204,17 @@ signatures) that you answer yourself. jobwatch makes sure you never miss a role 
 [Getting more interviews](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/more-interviews.md)
 has what moves an application from the pile to a recruiter's call.
 
-## The guide
+</details>
+
+<details>
+<summary><b>The guide</b>: full docs, development, license, privacy, support</summary>
 
 Everything else is in [the guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/README.md).
 [Development](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/development.md) covers tests and
 releases. MIT licensed.
 [Privacy](https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data), [support](https://github.com/vinayvobbili/jobwatch/issues).
+
+</details>
 
 If jobwatch helps your search, a ⭐ on GitHub is how I know: jobwatch has no usage tracking, so stars are the
 only count of who uses it. If it landed you an interview, a [$1 coffee](https://ko-fi.com/vinayvobbili) says so too.

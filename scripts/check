@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # What runs before every push (the pre-push hook): ruff, a fast smoke subset of the tests, and the privacy audit.
-# The full suite runs in CI (3.11 and 3.13), or here with --full. The audit is the one part that is never optional.
+# The full suite runs in CI (3.11 and 3.15), or here with --full. The audit is the one part that is never optional.
 # Needs uv (https://docs.astral.sh/uv/), which downloads each Python on first use.
 # Each version gets its own environment (.venv-py3.13, ...), so the .venv you work in is left alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# CI's matrix (.github/workflows/ci.yml) is 3.11 and 3.13; the local check runs the newest only, for speed.
+# CI's matrix (.github/workflows/ci.yml) is 3.11 and 3.15; the local check runs 3.13 only, for speed.
 VERSIONS=(3.13)
 
 usage() {
@@ -52,8 +52,8 @@ for v in "${VERSIONS[@]}"; do
   echo "== Python $v"
   env=".venv-py$v"
   uv venv --quiet --allow-existing --python "$v" "$env"
-  # hatchling: tests/test_sdist.py builds the sdist
-  VIRTUAL_ENV="$env" uv pip install --quiet -e ".[dev,mcp]" hatchling
+  # hatchling: tests/test_sdist.py builds the sdist; readme_renderer shows its description as PyPI does
+  VIRTUAL_ENV="$env" uv pip install --quiet -e ".[dev,mcp]" hatchling "readme-renderer[md]"
   # The page's tests drive Chromium: fetch it (a no-op once present), and make a missing browser a failure, never a skip.
   "$env/bin/python" -m playwright install chromium
   "$env/bin/ruff" check .

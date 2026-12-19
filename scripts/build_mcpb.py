@@ -39,7 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MCPB = "@anthropic-ai/mcpb@2.1.2"  # pinned: the official CLI that validates the manifest
 PYPI = "https://pypi.org/simple"
 FILES = ("manifest.json", "pyproject.toml", "server.py", "icon.png", ".python-version")  # from desktop/
-WHEEL_SOURCES = ("pyproject.toml", "README.md", "LICENSE")  # with the package folder, what a wheel is built from
+# with the package folder, what a wheel is built from
+WHEEL_SOURCES = ("pyproject.toml", "README.md", "LICENSE", "hatch_build.py", "docs/pypi-videos.html")
 MEMBER = re.compile("|".join([*map(re.escape, FILES), r"uv\.lock", r"wheels/[\w.+-]+\.whl"]))  # all it may hold
 PRIVATE_FILE = re.compile(r"(?:^|/)(?:\.env(?:\.[\w-]+)?|\.netrc|\.pypirc|id_rsa|id_ed25519|jobwatch\.yaml)$"
                           r"|\.(?:pem|key|p12|pfx|db|sqlite3?)$", re.I)

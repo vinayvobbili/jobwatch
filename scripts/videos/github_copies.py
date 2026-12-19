@@ -1,9 +1,12 @@
 """Copies of rendered videos small enough to attach on GitHub (10 MB on a free account), at the same frame size.
 
-    python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 [VIDEO.mp4 ...]
+    python scripts/videos/github_copies.py OUTDIR VIDEO.mp4 [VIDEO.mp4 ...] [--thumbs DIR]
 
 A video already under the limit is copied as it is. A bigger one is encoded again with x264 in two passes, at the
 bit rate that fills the limit, keeping its frame size so text stays readable. Originals are never written to.
+
+With --thumbs, DIR/<the video's name>.jpg covers the picture for the first tenth of a second: GitHub's player shows
+a video's first frame before it is played. Sound and length stay as they were.
 Needs ffmpeg on the PATH.
 """
 
@@ -18,6 +21,8 @@ from pathlib import Path
 
 LIMIT = 9_800_000  # bytes: under GitHub's 10 MB with room for the container
 AUDIO_KBPS = 96
+COVER_SECONDS = 0.1  # how long the thumbnail covers the picture at the start
+TRIES = 3  # encodes of one video before giving up on the limit
 
 
 def video_kbps(seconds: float, limit: int = LIMIT) -> int:
@@ -31,25 +36,41 @@ def duration(video: Path) -> float:
     return float(out.strip())
 
 
-def encode(source: Path, out: Path, kbps: int) -> None:
-    base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source), "-c:v", "libx264",
-            "-preset", "slow", "-b:v", f"{kbps}k", "-pix_fmt", "yuv420p"]
+def cover(thumb: Path) -> list[str]:
+    """ffmpeg's arguments that lay `thumb`, scaled to the frame, over the first COVER_SECONDS of the picture."""
+    graph = (f"[1:v][0:v:0]scale=rw:rh[t];"
+             f"[0:v:0][t]overlay=eof_action=repeat:enable='lt(t,{COVER_SECONDS})'[v]")
+    return ["-i", str(thumb), "-filter_complex", graph, "-map", "[v]"]
+
+
+def encode(source: Path, out: Path, kbps: int, thumb: Path | None = None) -> None:
+    picture = [*cover(thumb)] if thumb else ["-map", "0:v:0"]
+    base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source), *picture,
+            "-c:v", "libx264", "-preset", "slow", "-b:v", f"{kbps}k", "-pix_fmt", "yuv420p"]
     with tempfile.TemporaryDirectory() as tmp:
         log = str(Path(tmp) / "pass")
         subprocess.run([*base, "-pass", "1", "-passlogfile", log, "-an", "-f", "null", os.devnull], check=True)
-        subprocess.run([*base, "-pass", "2", "-passlogfile", log, "-c:a", "aac", "-b:a", f"{AUDIO_KBPS}k",
-                        "-movflags", "+faststart", str(out)], check=True)
+        subprocess.run([*base, "-pass", "2", "-passlogfile", log, "-map", "0:a?", "-c:a", "aac",
+                        "-b:a", f"{AUDIO_KBPS}k", "-movflags", "+faststart", str(out)], check=True)
 
 
-def copy_for_github(source: Path, outdir: Path, limit: int = LIMIT) -> Path:
+def copy_for_github(source: Path, outdir: Path, limit: int = LIMIT, thumbs: Path | None = None) -> Path:
     out = outdir / source.name
     if out.resolve() == source.resolve():
         raise SystemExit(f"{source}: the copy would overwrite the original")
+    thumb = thumbs / f"{source.stem}.jpg" if thumbs else None
+    if thumb and not thumb.is_file():
+        raise SystemExit(f"{thumb}: no thumbnail for {source.name}")
     outdir.mkdir(parents=True, exist_ok=True)
-    if source.stat().st_size <= limit:
+    if not thumb and source.stat().st_size <= limit:
         shutil.copyfile(source, out)
     else:
-        encode(source, out, video_kbps(duration(source), limit))
+        kbps = video_kbps(duration(source), limit)
+        for _ in range(TRIES):
+            encode(source, out, kbps, thumb)
+            if out.stat().st_size <= limit:
+                break
+            kbps = int(kbps * limit / out.stat().st_size * 0.98)  # x264 can overshoot a short video's bit rate
     if out.stat().st_size > limit:
         raise SystemExit(f"{out}: still {out.stat().st_size / 1e6:.1f} MB")
     return out
@@ -59,9 +80,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", type=Path)
     ap.add_argument("videos", type=Path, nargs="+")
+    ap.add_argument("--thumbs", type=Path, help="a folder of NAME.jpg, each shown as NAME.mp4's first frame")
     args = ap.parse_args(argv)
     for source in args.videos:
-        out = copy_for_github(source, args.out)
+        out = copy_for_github(source, args.out, thumbs=args.thumbs)
         print(f"{out}  {source.stat().st_size / 1e6:.1f} MB -> {out.stat().st_size / 1e6:.1f} MB")
     return 0
 
