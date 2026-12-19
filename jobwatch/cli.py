@@ -3917,7 +3917,7 @@ def _switch_steps(staged: list[Path]) -> str:
 
 def cmd_deploy(args):
     """`jobwatch deploy`: move the prod page to the newest tested commit of origin/main (see deploy.py)."""
-    from . import deploy, service
+    from . import deploy, extension_folder, service
 
     if args.untested and args.if_idle:
         raise SystemExit("jobwatch: --untested is a choice you make yourself: the --if-idle job never takes it")
@@ -3960,6 +3960,9 @@ def cmd_deploy(args):
             if st.behind and not st.ahead:
                 print(deploy.test_lines(deploy.ci_checks(prod, st.commit, st.target_commit, target != deploy.REF)))
             print(deploy.environment(prod, reference).line())
+            folder = extension_folder.sync(prod, st.commit, move=False)
+            if folder and folder.line:
+                print(folder.line)
             return
         if args.if_idle and not args.dry_run:
             free, since = deploy.idle(deploy.used_file(config.load(cfg_path).state), args.idle_minutes)
@@ -3977,6 +3980,15 @@ def cmd_deploy(args):
         print(r.line)
         if r.ci:
             print(r.ci)
+        if folder := r.extension:  # after the result, so it is what is read last
+            if folder.line:
+                print(folder.line)
+            if folder.stale:
+                _deploy_activity(cfg_path, "Extension folder not updated: it still has older code", ok=False,
+                                 detail=[folder.line], by=by)
+            elif folder.reload:
+                _deploy_activity(cfg_path, "Extension folder updated: reload the extension in chrome://extensions",
+                                 detail=[folder.line], by=by)
         if r.deployed:
             said = " without passed tests" if r.untested else ""
             _deploy_activity(cfg_path, f"Deployed prod{said}: {deploy.plural(len(r.changes), 'change')}",

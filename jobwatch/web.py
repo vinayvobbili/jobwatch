@@ -81,6 +81,7 @@ from . import (
     dupes,
     editor,
     estimate,
+    extension_folder,
     failures,
     fitstanding,
     followup,
@@ -3813,9 +3814,10 @@ class App:
     def get_deploy(self, q) -> dict:
         """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, their test
         state (`tests`, from GitHub, read behind the answer), and the deploy the page started (running, its exit code
-        and its last lines). The commits are read from git here, no network: origin is fetched behind the answer at
-        most every half hour, or every minute when asked with ?fresh=1 (the dialog is open). Nothing on any other
-        page (dev, or a page not run as prod)."""
+        and its last lines), and `extension`: what to say when the extension's folder lacks code this page's version
+        has. The commits are read from git here, no network: origin is fetched behind the answer at most every half
+        hour, or every minute when asked with ?fresh=1 (the dialog is open). Nothing on any other page (dev, or a page
+        not run as prod)."""
         if self.role != "prod":
             return {"role": self.role}
         out = {"role": "prod", "behind": 0, "changes": [], "commit": "", "error": ""}
@@ -3829,6 +3831,9 @@ class App:
                 seen = {"behind": 0 if st.ahead or st.dirty else len(st.behind), "changes": st.behind[:50],
                         "commit": st.commit[:7], "title": deploy.short(st.title, 80),
                         "page": st.page, "range": (st.commit, st.target_commit)}
+                folder = extension_folder.sync(tree, st.commit, move=False)  # only looks: the deploy moves it
+                if folder and folder.stale:
+                    seen["extension"] = folder.line
             except deploy.DeployError as e:
                 seen = {"error": str(e)}
             self._deploy_seen = (now, seen)

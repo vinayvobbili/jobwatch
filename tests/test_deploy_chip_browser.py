@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import cichecks, deploy, devmode
+from jobwatch import cichecks, deploy, devmode, extension_folder
 from jobwatch.web import serve
 
 from .conftest import TOKEN
@@ -146,6 +146,19 @@ def shots(page, name):
         page.emulate_media(color_scheme=theme)
         page.evaluate("t => document.documentElement.dataset.theme = t", theme)
         page.screenshot(path=str(Path(folder) / f"{name}-{theme}.png"))
+
+
+def test_an_extension_folder_left_behind_is_said_in_the_bar(open_page, monkeypatch):
+    words = "Extension folder NOT updated: /code/jobwatch is on branch topic, so it was left alone."
+    monkeypatch.setattr(extension_folder, "sync", lambda tree, commit, move=True: extension_folder.Note(
+        Path("/code/jobwatch/chrome-extension"), stale=True, line=words))
+    page = open_page("prod")
+    page.locator("#extensionChip button").click()
+    sync_api.expect(page.get_by_role("dialog", name="Extension not updated")).to_contain_text(words)
+    shots(page, "extension-behind")
+    page.keyboard.press("Escape")
+    sync_api.expect(page.get_by_role("dialog")).to_have_count(0)
+    assert page.errors == []
 
 
 NOTES = ["globex-board: Cards show the pay range: no more digging through the posting",

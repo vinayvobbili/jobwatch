@@ -98,6 +98,13 @@ A deploy:
    prod's Python, so they pick the new code up on their next run;
 4. prints what changed and adds a line to Activity ("Deployed prod: 3 changes").
 
+**The browser extension.** If you load it unpacked, you load it from your main checkout's `chrome-extension/`, not from
+prod. So a deploy (the button's and the daily one, also when there is nothing new for prod) fast-forwards your main
+checkout to the commit prod runs, when that checkout is on `main` with no changes of its own, and Activity says to
+reload the extension in chrome://extensions when its files changed. Otherwise the checkout is left alone: the deploy
+says why in its output and in Activity, and while the folder is behind, the page shows **Extension not updated** in the
+top bar (`jobwatch deploy --status` says it too). `--rollback` doesn't move the main checkout back.
+
 The last ten deploys are kept in `~/.local/state/jobwatch/deploys.json` (`$JOBWATCH_DEPLOY_STATE`) for `--rollback`,
 which skips the gate: those commits passed it when they were deployed.
 

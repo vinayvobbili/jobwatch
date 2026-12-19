@@ -15,6 +15,8 @@ detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves
 - Only commits that change what prod or the extension runs are updates (`used`): ones to tests, scripts, docs and the
   like are not listed, and while there are no others nothing is offered, moved or restarted. They come along with the
   next update.
+- Chrome loads the extension from the main checkout, not prod, so a deploy (also one with nothing new) fast-forwards
+  that checkout to prod's commit when it is on main and clean, and says so when it can't (extension_folder.py).
 - `--dry-run` lists what would deploy, `--status` how far prod is behind, `--rollback` goes back to the commit deployed
   before (the last KEPT deploys are kept in a small JSON file, history_path()).
 - `--if-idle` (the daily job at DEPLOY_HOUR) skips when the page was used in the last IDLE_MINUTES: the prod page
@@ -51,7 +53,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
-from . import cichecks
+from . import cichecks, extension_folder
 
 PROD_LABEL = "io.github.jobwatch.ui"
 DEPLOY_LABEL = "io.github.jobwatch.deploy"
@@ -527,6 +529,7 @@ class Result:
     held: bool = False    # there are changes, and none of them may be taken without `untested`
     failed: bool = False  # ... and the newest of them failed its tests
     untested: bool = False   # deployed though its tests hadn't passed, because that was asked for
+    extension: extension_folder.Note | None = None  # where the extension's folder stands now
 
 
 def choose(tree: Path, st: Status, untested: bool,
@@ -567,7 +570,8 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
     if st.dirty or st.ahead:
         raise DeployError(st.line())
     if not st.behind:
-        return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit)
+        return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit,
+                      extension=None if dry_run else extension_folder.sync(tree, st.commit))
     commit, said_ci, warning, checks = choose(tree, st, untested, check or ci_checks)
     if not commit:
         newest = checks.changes[0] if checks.changes else None
@@ -576,7 +580,8 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         again = "jobwatch deploy --untested" + ("" if target == REF else f" {target}")
         return Result(False, f"Held back: {why}, so prod stays at {st.commit[:7]}. To deploy it all the same: {again}",
                       st.behind, commit=st.commit, previous=st.commit, ci=said_ci, held=True,
-                      failed=bool(newest and newest.state == cichecks.FAILED))
+                      failed=bool(newest and newest.state == cichecks.FAILED),
+                      extension=None if dry_run else extension_folder.sync(tree, st.commit))
     changes = [title for _, title, update in commits(tree, st.commit, commit) if update]
     n = len(changes)
     if dry_run:
@@ -594,10 +599,11 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         raise GateFailed(said)
     git(tree, "checkout", "--detach", "--quiet", commit)
     record(history, commit, st.commit, "untested" if warning else "deploy", now)
+    extension = extension_folder.sync(tree, commit)  # before the restart, so the page that comes up sees it done
     after = restart() if restart else ""
     line = f"Deployed prod: {plural(n, 'change')} ({st.commit[:7]} to {commit[:7]})"
     return Result(True, line + (f"; {after}" if after else "") + f"\n{changes_text(changes)}", changes, said,
-                  commit, st.commit, said_ci, untested=bool(warning))
+                  commit, st.commit, said_ci, untested=bool(warning), extension=extension)
 
 
 def rollback(tree: Path, *, history: Path, restart: Callable[[], str] | None = None,

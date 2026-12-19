@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **an update now reaches the folder the browser extension is loaded from.** A deploy moved only prod, so
+  reloading the unpacked extension after pressing the update button could load old code. A deploy now also
+  fast-forwards your main checkout (when it is on main and clean), and when it can't, its output, Activity and the top
+  bar say the extension was not updated and why.
 - Fixed: **Companies to watch no longer asks for a link your saved jobs already hold.** A job that came in from a job
   site can have the company's own job link as its second link or in its posting text. Those links are now tried first,
   and a board is taken only when it lists the job or names the company as the employer.

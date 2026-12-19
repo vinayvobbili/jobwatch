@@ -203,6 +203,7 @@ async function checkDeploy() {
   try { deployInfo = await api(watched() ? "/api/deploy?fresh=1" : "/api/deploy"); } catch { return; }
   deployInfo.at = Date.now();  // the test runs' seconds are as of now: the page counts on from here
   drawDeployChip();
+  drawExtensionChip(deployInfo);
   if (deployRepaint) deployRepaint();
   if (deployCard && deployCard.el.isConnected) deployCard.paint();
   // again soon while GitHub hasn't answered or a test run is going; an open dialog or card looks more often
