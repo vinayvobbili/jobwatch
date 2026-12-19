@@ -18,13 +18,13 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 
 https://github.com/user-attachments/assets/7beb4f1f-8e45-41c9-a044-44a5c29f8650
 
-<b>Full tour</b>
+<b>Full tour</b><br><br>
 </td>
 <td align="center" width="50%">
 
 https://github.com/user-attachments/assets/d5a84148-a60a-4eb9-9178-a4ad1097c0f9
 
-<b>Getting started</b>
+<b>Getting started</b><br><br>
 </td>
 </tr>
 <tr>
@@ -32,13 +32,13 @@ https://github.com/user-attachments/assets/d5a84148-a60a-4eb9-9178-a4ad1097c0f9
 
 https://github.com/user-attachments/assets/98bf4fd6-e833-4781-81a2-1b4cc3dec34b
 
-<b>Daily routine</b>
+<b>Daily routine</b><br><br>
 </td>
 <td align="center" width="50%">
 
 https://github.com/user-attachments/assets/b06cee25-9273-496d-9562-0e116a017a27
 
-<b>Where the AI runs</b>
+<b>Where the AI runs</b><br><br>
 </td>
 </tr>
 <tr>
@@ -46,13 +46,13 @@ https://github.com/user-attachments/assets/b06cee25-9273-496d-9562-0e116a017a27
 
 https://github.com/user-attachments/assets/5337c459-2515-4676-a564-f5097bba6775
 
-<b>Applying</b>
+<b>Applying</b><br><br>
 </td>
 <td align="center" width="50%">
 
 https://github.com/user-attachments/assets/99e3ef8c-bc07-42fb-9296-b3c2064f7180
 
-<b>Tracking</b>
+<b>Tracking</b><br><br>
 </td>
 </tr>
 <tr>
@@ -60,13 +60,13 @@ https://github.com/user-attachments/assets/99e3ef8c-bc07-42fb-9296-b3c2064f7180
 
 https://github.com/user-attachments/assets/9583c7ae-4cd2-4166-baab-7d78d8b0feba
 
-<b>Interview prep</b>
+<b>Interview prep</b><br><br>
 </td>
 <td align="center" width="50%">
 
 https://github.com/user-attachments/assets/582c2f5c-97eb-47ed-983e-cbc09b865e4b
 
-<b>Comps and contacts</b>
+<b>Comps and contacts</b><br><br>
 </td>
 </tr>
 </table>
