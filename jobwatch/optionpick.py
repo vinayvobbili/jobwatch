@@ -30,7 +30,7 @@ SYSTEM = ("You fill in a job application for a person, and a wrong answer is wor
           "question you get the person's own fact and the form's numbered choices. Pick the one choice that states "
           "the very same fact in the form's own words: the same degree at the same level (an abbreviation such as MS "
           "for a Master of Science is fine; a degree the list knows only by another name of the same degree, such as "
-          "a Bachelor of Technology under Bachelor of Engineering, is the same degree; when the list holds one degree "
+          "an Artium Baccalaureus under Bachelor of Arts, is the same degree; when the list holds one degree "
           "under several names, take the first of them), the same school under its official or common name (an "
           "entry naming the school without its campus, when the list names no campus of it, is the same school), the "
           "same field of study or the broader field the form's list files it under, the same certification by its "

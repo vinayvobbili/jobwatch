@@ -26,10 +26,10 @@ from jobwatch.web import App
 BACHELOR = "Bachelor of Science degree in Computer Science or a related technical/analytical discipline"
 DISTRIBUTED = "Strong distributed-systems background, including retries, idempotency, and recovery"
 
-MASTERS = parse_degree("MS in Computer Science, Security concentration")
+MASTERS = parse_degree("MS in Computer Science, Databases concentration")
 BACHELORS_CS = parse_degree("B.S. in Computer Science")
-BACHELORS_CIVIL = parse_degree("Bachelor of Technology, Civil Engineering")
-ASSIGNED = (MASTERS, BACHELORS_CIVIL)
+BACHELORS_CHEMICAL = parse_degree("Bachelor of Engineering, Chemical Engineering")
+ASSIGNED = (MASTERS, BACHELORS_CHEMICAL)
 
 
 def fit(gaps, met=5, total=10, **more):
@@ -48,11 +48,11 @@ def write_profile(tmp_path, education):
 
 def test_the_profile_s_education_is_read(tmp_path):
     path = write_profile(tmp_path, [
-        {"school": "Initech State University", "degree": "MS in Computer Science, Security concentration"},
-        {"school": "Globex Polytechnic", "degree": "Bachelor of Technology, Civil Engineering"}])
+        {"school": "Initech State University", "degree": "MS in Computer Science, Databases concentration"},
+        {"school": "Globex Polytechnic", "degree": "Bachelor of Engineering, Chemical Engineering"}])
     degrees = load(path)
     assert [(d.level, d.technical) for d in degrees] == [(2, True), (1, True)]
-    assert degrees[0].text == "MS in Computer Science, Security concentration"
+    assert degrees[0].text == "MS in Computer Science, Databases concentration"
 
 
 @pytest.mark.parametrize("education", [None, [], [{"school": "Initech State University"}],
@@ -144,15 +144,15 @@ def test_a_bachelors_requirement_is_met_by_a_bachelors():
 
 
 def test_or_a_related_discipline_takes_a_related_degree():
-    assert meets(BACHELOR, (BACHELORS_CIVIL,)) is BACHELORS_CIVIL  # any technical discipline
+    assert meets(BACHELOR, (BACHELORS_CHEMICAL,)) is BACHELORS_CHEMICAL  # any technical discipline
     electrical = parse_degree("B.E. in Electrical Engineering")
     assert meets("BS in Computer Science or a related field", (electrical,)) is electrical
-    assert meets("BS in Computer Science or a related field", (BACHELORS_CIVIL,)) is None
-    assert meets("BS in Computer Science or equivalent experience", (BACHELORS_CIVIL,)) is None
+    assert meets("BS in Computer Science or a related field", (BACHELORS_CHEMICAL,)) is None
+    assert meets("BS in Computer Science or equivalent experience", (BACHELORS_CHEMICAL,)) is None
 
 
 def test_a_field_the_profile_lacks_is_not_met():
-    assert meets("Bachelor's degree in Computer Science", (BACHELORS_CIVIL,)) is None
+    assert meets("Bachelor's degree in Computer Science", (BACHELORS_CHEMICAL,)) is None
     assert meets("Bachelor's degree in Nursing or a related field", (MASTERS,)) is None
     assert meets("Bachelor's degree in Nursing", (MASTERS,)) is None
 
@@ -163,7 +163,7 @@ def test_a_masters_requirement_is_not_met_by_a_bachelors():
 
 
 def test_a_degree_with_no_field_is_met_by_any_degree():
-    assert meets("Bachelor's degree", (BACHELORS_CIVIL,)) is BACHELORS_CIVIL
+    assert meets("Bachelor's degree", (BACHELORS_CHEMICAL,)) is BACHELORS_CHEMICAL
 
 
 def test_a_phd_requirement_is_never_met():
@@ -368,7 +368,7 @@ def test_today_shows_the_reconciled_fit(web, watchlist):
     jobs = {j["key"]: j for j in App(watchlist).get_digest({})["jobs"]}
     assert jobs["lever:globex:aaaa-1111"]["fit"]["gaps"] == [BACHELOR]  # no profile yet
     write_profile(watchlist.parent, [{"school": "Initech State University",
-                                      "degree": "MS in Computer Science, Security concentration"}])
+                                      "degree": "MS in Computer Science, Databases concentration"}])
     fitted = {j["key"]: j for j in App(watchlist).get_digest({})["jobs"]}["lever:globex:aaaa-1111"]["fit"]
     assert fitted["gaps"] == [] and fitted["must_haves_met"] == 2
     assert fitted["reconciled"] and "MS in Computer Science" in fitted["reconciled"][0]

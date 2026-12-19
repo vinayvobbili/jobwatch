@@ -122,7 +122,7 @@ def level_in(text: str) -> set[int]:
 
 
 def parse_degree(text: str) -> Degree | None:
-    """One degree line from the profile ("MS in Computer Science, Cybersecurity concentration"); None when it
+    """One degree line from the profile ("MS in Computer Science, Databases concentration"); None when it
     names no level jobwatch knows."""
     levels = level_in(text) | ({1} if _LEADING_BA_BE.match(text) else set())
     if not levels:
