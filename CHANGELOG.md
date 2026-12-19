@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **jobwatch no longer confirms a keyword by itself.** With `ats: {auto_add: facts}`, only a keyword you
+  already confirmed goes on a resume without a click. A new one that a fact says in the same words now waits for your
+  click, with the fact shown. Keywords an earlier version confirmed this way are still in resume-kit's `terms.yaml`
+  and are listed in `ats-auto.json` beside the state file: remove any that aren't true. A keyword you take off a
+  job's resume is also no longer put back there by itself.
 - New: **Prepare ends with a final check of what it made.** After a new resume or cover letter, it reads both the way
   a careful reader would (with resume-kit's `resume verify`, one model call): a summary claim your facts don't back,
   one fact told twice, a role that doesn't open with what the posting asks for, a phrase printed in three lines, a

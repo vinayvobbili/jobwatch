@@ -893,9 +893,9 @@ ATS_AUTO_ADD = ("off", "facts")
 
 
 def _ats_auto_add(raw, path: Path) -> str:
-    """ats.auto_add in the watchlist: `facts` puts a keyword on a tailored resume by itself when one of your confirmed
-    facts says it in the same words (atsauto.py), the default: it uses only your own confirmed facts and sends nothing
-    anywhere. `off` leaves every add to a click."""
+    """ats.auto_add in the watchlist: `facts` puts a keyword you already confirmed on a tailored resume by itself
+    (atsauto.py), the default: nothing is confirmed without your click, and nothing is sent anywhere. `off` leaves
+    every add to a click."""
     if raw is None:
         return "facts"
     if not isinstance(raw, dict) or set(raw) - {"auto_add"}:
@@ -2397,10 +2397,9 @@ scoring:
 # Its `resume` command is found on PATH; name it here when it isn't.
 # resume_kit: ~/tools/resume-kit/.venv/bin/resume
 
-# The ATS keyword check. auto_add: facts puts a keyword on a tailored resume by itself when one of your confirmed
-# facts says it in the same words (never one in other words, never one with a limit); each is listed in the check,
-# with an Undo. On by default (it uses only your own confirmed facts, and nothing leaves this computer); `off` makes
-# every add a click.
+# The ATS keyword check. auto_add: facts puts a keyword you already confirmed on a tailored resume by itself (never
+# one with a limit); each is listed in the check, with an Undo. A new keyword waits for your click, even when a fact
+# says it in the same words. On by default (nothing leaves this computer); `off` makes every add a click.
 # ats:
 #   auto_add: off
 

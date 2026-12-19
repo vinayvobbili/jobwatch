@@ -1,5 +1,5 @@
-"""Keywords your facts say in the same words go on a tailored resume by themselves (atsauto.py, ats.auto_add: facts):
-resume-kit is faked, as in test_tailor.py."""
+"""Keywords you confirmed go on a tailored resume by themselves and a new one waits for a click (atsauto.py,
+ats.auto_add: facts): resume-kit is faked, as in test_tailor.py."""
 
 import json
 import subprocess
@@ -44,8 +44,14 @@ def ctx(watchlist, web):
     App(watchlist).post_fetch({})
 
 
-def setup(watchlist, monkeypatch, facts, on=True, **kit_args):
+NOTHING = "terms: {}\n"
+CONFIRMED = "terms:\n  RAG:\n    said: Built RAG pipelines over support tickets\n"
+AGENTS = "  Agents:\n    said: Built agents for the support desk\n"
+
+
+def setup(watchlist, monkeypatch, facts, on=True, confirmed=CONFIRMED, **kit_args):
     (watchlist.parent / "profile.yaml").write_text(facts)
+    (watchlist.parent / "terms.yaml").write_text(confirmed)
     if not on:
         watchlist.write_text(watchlist.read_text() + "\nats:\n  auto_add: off\n")
     fake = CapKit(**kit_args)
@@ -55,14 +61,33 @@ def setup(watchlist, monkeypatch, facts, on=True, **kit_args):
     return cfg, Store(cfg.state), fake
 
 
-def test_a_keyword_a_fact_says_in_its_words_is_added_and_listed_with_its_evidence(ctx, watchlist, monkeypatch):
+def test_a_keyword_you_have_not_confirmed_waits_for_your_click(ctx, watchlist, monkeypatch):
+    facts = LITERAL.replace("Built RAG pipelines", "Filed requests in Azure RAG, a product")
+    cfg, store, fake = setup(watchlist, monkeypatch, facts, confirmed=NOTHING)
+    seen = []
+    run = tailor.subprocess.run
+
+    def spy(argv, *a, **kw):
+        seen.append(argv)
+        return run(argv, *a, **kw)
+    monkeypatch.setattr(tailor.subprocess, "run", spy)
+    got = tailor.tailor(cfg, store, "c1")
+    assert got["auto_added"] == [] and fake.terms == []
+    assert not any("add-term" in argv for argv in seen)  # nothing that could write a confirmation
+    rag = next(m for m in ats.check(cfg, store, "c1")["missing"] if m["add"] == "RAG")
+    assert rag["literal"] and "Azure RAG" in rag["evidence"][0]["text"]  # offered, with the fact to judge
+    ats.act(cfg, store, "c1", "add", "RAG")  # your click confirms it from that fact
+    assert fake.terms == ["RAG"] and any("--backed-by" in argv for argv in seen)
+
+
+def test_a_keyword_you_confirmed_is_added_and_listed_with_its_evidence(ctx, watchlist, monkeypatch):
     cfg, store, fake = setup(watchlist, monkeypatch, LITERAL)
     got = tailor.tailor(cfg, store, "c1")
     assert fake.terms and got["auto_added"] == fake.terms
     check = ats.check(cfg, store, "c1")
     added = check["auto_added"]
     assert [a["term"] for a in added] == fake.terms
-    assert added[0]["evidence"][0]["how"] == "same words" and "RAG pipelines" in added[0]["evidence"][0]["text"]
+    assert added[0]["evidence"][0]["how"] == "confirmed" and "RAG pipelines" in added[0]["evidence"][0]["text"]
     assert all(m["term"] != added[0]["for"] for m in check["missing"])  # printed: not a gap
 
 
@@ -97,7 +122,7 @@ def test_a_new_draft_is_given_the_checks_own_reading_of_the_posting_with_its_pat
 
 
 def test_a_keyword_a_fact_shows_only_in_other_words_is_not_added(ctx, watchlist, monkeypatch):
-    cfg, store, fake = setup(watchlist, monkeypatch, OTHER)
+    cfg, store, fake = setup(watchlist, monkeypatch, OTHER, confirmed=NOTHING)
     tailor.tailor(cfg, store, "c1")
     assert fake.terms == []
     rag = next(m for m in ats.check(cfg, store, "c1")["missing"] if m["term"] == "RAG and vector search")
@@ -106,7 +131,8 @@ def test_a_keyword_a_fact_shows_only_in_other_words_is_not_added(ctx, watchlist,
 
 def test_a_keyword_a_fact_says_only_inside_a_hyphenated_word_is_not_added(ctx, watchlist, monkeypatch):
     # 12/18: a fact about a "<term>-compatible" product put the term on a Key skills line as a skill of the person's own
-    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL.replace("Built RAG pipelines", "Built RAG-ready indexes"))
+    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL.replace("Built RAG pipelines", "Built RAG-ready indexes"),
+                             confirmed=NOTHING)
     tailor.tailor(cfg, store, "c1")
     assert fake.terms == []
     rag = next(m for m in ats.check(cfg, store, "c1")["missing"] if m["term"] == "RAG and vector search")
@@ -126,7 +152,8 @@ def test_a_keyword_with_a_limit_is_never_added_by_itself(ctx, watchlist, monkeyp
 
 
 def test_the_line_stops_at_its_cap(ctx, watchlist, monkeypatch):
-    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL + "      b_ag: Built agents for the support desk\n", cap=1)
+    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL + "      b_ag: Built agents for the support desk\n",
+                             confirmed=CONFIRMED + AGENTS, cap=1)
     tailor.tailor(cfg, store, "c1")
     assert len(fake.terms) == 1  # the second would be past the line's cap
     left = [m for m in ats.check(cfg, store, "c1")["missing"] if m["literal"]]
@@ -143,6 +170,9 @@ def test_undo_takes_it_off_and_it_is_not_added_again(ctx, watchlist, monkeypatch
     assert fake.terms == []
     ats.act(cfg, store, "c1", "add", term)  # your own click puts it back
     assert fake.terms == [term]
+    ats.act(cfg, store, "c1", "remove", term)  # and taken off after a click, it stays off too
+    tailor.tailor(cfg, store, "c1")
+    assert fake.terms == []
 
 
 @pytest.mark.parametrize("bad", ["facts please", 3, ["facts"]])

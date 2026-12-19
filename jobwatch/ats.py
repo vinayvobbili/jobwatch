@@ -594,7 +594,8 @@ def render(r: dict) -> str:
     label = {"must": "asked for", "nice": "nice to have", "mentioned": "mentioned"}
     sorts = {s: [m for m in r["missing"] if m.get("sort", atsterms.ASK) == s] for s in atsterms.SORTS}
     if r.get("auto_added"):
-        out += ["", f"Added from your facts ({len(r['auto_added'])}; take one off: `jobwatch ats KEY --remove TERM`):"]
+        out += ["", f"Added, you confirmed these before ({len(r['auto_added'])}; take one off: "
+                    "`jobwatch ats KEY --remove TERM`):"]
         for a in r["auto_added"]:
             out.append(f"  {a['term']}")
             out += [f"      {e['how']}: {e['where'] + ': ' if e['where'] else ''}{e['text']}" for e in a["evidence"]]

@@ -369,11 +369,12 @@ shows `Resume: <file>.pdf`). The command line has
   Nothing you haven't confirmed is added without your click. resume-kit judges each one first: it goes on only when
   the posting really asks for it (not a word of its equal-opportunity notice, like "gender identity"), and only on a
   skills line it reads true on.
-- **Keywords your own facts say in the same words go on by themselves** (on by default; it uses only your confirmed
-  facts and nothing leaves this computer). The keyword pass lists them under "Added from your facts", each with the fact
-  behind it and an Undo. The Key skills line holds 8 keywords, except that every must-have goes on it. A keyword no fact
-  says stays open as a real gap: add a fact for it only if it's true. To go back to a click for each, put
-  `ats: {auto_add: off}` in the watchlist.
+- **jobwatch never confirms a keyword by itself.** One you confirmed before goes on by itself (on by default; nothing
+  leaves this computer), and the keyword pass lists it under "Added, confirmed before" with what backs it and an Undo.
+  A new keyword waits for one click, even when a fact says it in the same words: the pass shows the fact, so you can
+  check the word means the same there (a product's name can hold it). The Key skills line holds 8 keywords, except that
+  every must-have goes on it. A keyword no fact says stays open as a real gap: add a fact for it only if it's true. To
+  go back to a click for each, put `ats: {auto_add: off}` in the watchlist.
 - Review the PDF (the link on the card) before you apply. If resume-kit says the page target or a fact check
   failed, the card shows what it said.
 - Tailoring ends with [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword): the posting's

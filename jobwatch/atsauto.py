@@ -1,16 +1,16 @@
-"""Keywords your facts say in the same words go on a tailored resume by themselves (setting ats.auto_add: facts).
+"""Keywords you already confirmed go on a tailored resume by themselves (setting ats.auto_add: facts).
 
-A keyword scanner matches words literally, so a keyword one of your confirmed facts already says ("Terraform" in a
-bullet the version left out) has to be printed to count, and a click on each is busywork. When the setting is on,
-tailor.tailor ends with `run`: each missing keyword the ATS check sorts as supported, with only literal evidence (the
-fact's own words, or a keyword you confirmed before), goes on the version's Key skills line (tailor.add_term, the same
-as the Add button).
+A keyword scanner matches words literally, so a keyword you confirmed (resume-kit's terms.yaml) that the posting asks
+for has to be printed to count, and a click on each is busywork. When the setting is on, tailor.tailor ends with `run`:
+each such missing keyword goes on the version's Key skills line (tailor.add_term, with nothing to confirm it with, so
+nothing is written to terms.yaml).
 
-Never added by itself: a keyword a fact shows only in other words or a model read into a fact (those wait for a glance),
-one with a limit (a personal project, coursework: the line prints the keyword alone), a nice-to-have past the
-line's cap of 8 (resume-kit says so in its plan; a must-have always goes on), and one you took off again. Each one
-added is kept here, with its evidence, so the check can list it with an Undo (`undo`; the Undo is act's "remove").
-Kept beside the store: ats-auto.json.
+jobwatch never confirms a keyword by itself. A word in a fact can mean something else there (a product's name, another
+company's "compatible" API), so a new keyword a fact says in the same words waits for your one click, the fact shown.
+Also never added by itself: a keyword with a limit (a personal project, coursework: the line prints the keyword alone),
+a nice-to-have past the line's cap of 8 (resume-kit says so in its plan; a must-have always goes on), and one you took
+off again. Each one added is kept here, with its evidence, so the check can list it with an Undo (`undo`; the Undo is
+act's "remove"). Kept beside the store: ats-auto.json.
 """
 
 from __future__ import annotations
@@ -34,6 +34,11 @@ def literal(m: dict) -> bool:
     ev = m.get("evidence") or []
     return m.get("sort") == atsterms.SUPPORTED and bool(ev) and all(e["how"] in LITERAL for e in ev) \
         and not m.get("limit")
+
+
+def yours(m: dict) -> bool:
+    """A literal keyword you confirmed yourself: the only kind added without a click."""
+    return literal(m) and all(e["how"] == "confirmed" for e in m["evidence"])
 
 
 def _path(store: Store) -> Path:
@@ -75,16 +80,14 @@ def _put(store: Store, key: str, row: dict) -> None:
 
 
 def undo(store: Store, key: str, term: str) -> bool:
-    """The term (as added, or as the posting names it) was taken off: remember it, so it is not added by itself again.
-    Whether it was one added by itself."""
+    """The term (as added, or as the posting names it) was taken off: remember it, so it is not added by itself again,
+    also when a click had put it on (it is confirmed now). Whether it was one added by itself."""
     row, k = kept(store, key), atsterms._key(term)
     hit = [a for a in row["added"] if k in (atsterms._key(a["term"]), atsterms._key(a["for"]))]
-    if not hit:
-        return False
     row["added"] = [a for a in row["added"] if a not in hit]
-    row["undone"] = sorted({*row["undone"], *(atsterms._key(a["term"]) for a in hit)})
+    row["undone"] = sorted({*row["undone"], k, *(atsterms._key(a["term"]) for a in hit)})
     _put(store, key, row)
-    return True
+    return bool(hit)
 
 
 def allow(store: Store, key: str, term: str) -> None:
@@ -104,7 +107,7 @@ def _room(plan: dict | None, must: bool = False) -> bool:
 
 
 def run(cfg: Config, store: Store, key: str) -> list[dict]:
-    """Add each keyword your facts say in the same words, within the line's cap, while the setting is on. Returns
+    """Add each missing keyword you already confirmed, within the line's cap, while the setting is on. Returns
     [{term, for, evidence}] added. A keyword resume-kit refuses (page target, fact check) is left for you."""
     if cfg.ats_auto_add != "facts":
         return []
@@ -115,7 +118,8 @@ def run(cfg: Config, store: Store, key: str) -> list[dict]:
     except ValueError:
         return []
     row = kept(store, job.key)
-    todo = [m for m in now["missing"] if literal(m) and atsterms._key(m["add"]) not in row["undone"]]
+    todo = [m for m in now["missing"]
+            if yours(m) and not {atsterms._key(m["add"]), atsterms._key(m["term"])} & set(row["undone"])]
     done: list[dict] = []
     while todo:
         asks = [{"term": m["add"], "near": next((e["id"] for e in m["evidence"] if e["id"]), "")} for m in todo]
@@ -127,9 +131,8 @@ def run(cfg: Config, store: Store, key: str) -> list[dict]:
         if not m:
             break  # the rest are past the cap, limited or already printed
         todo.remove(m)
-        ids = tuple(dict.fromkeys(e["id"] for e in m["evidence"] if e["id"] and e["how"] != "confirmed"))
         try:
-            tailor.add_term(cfg, store, job.key, m["add"], near=ids[0] if ids else "", backed_by=ids)
+            tailor.add_term(cfg, store, job.key, m["add"])  # no backed_by, no said: nothing gets confirmed here
         except tailor.TailorError:
             continue
         at = datetime.now().astimezone().isoformat(timespec="seconds")

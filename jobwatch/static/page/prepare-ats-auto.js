@@ -1,7 +1,7 @@
 "use strict";
-// The keyword pass's "Added from your facts" block (atsauto.py, setting ats.auto_add: facts): keywords one of your
-// confirmed facts says in the same words, put on the tailored resume by themselves because a scanner matches words
-// literally. Collapsed, with each keyword's evidence and an Undo; nothing here needs a click.
+// The keyword pass's "Added, confirmed before" block (atsauto.py, setting ats.auto_add: facts): keywords you already
+// confirmed, put on the tailored resume by themselves because a scanner matches words literally. Collapsed, with each
+// keyword's evidence and an Undo; nothing here needs a click.
 // `p` is what atsPanel lends: choose(btn, row, action, term, said, word).
 function atsAutoGroup(rows, p) {
   const one = a => {
@@ -16,7 +16,7 @@ function atsAutoGroup(rows, p) {
     return row;
   };
   return h("details", { class: "ats-group ats-auto" },
-    h("summary", {}, h("span", { class: "ats-pill good" }, "added"), h("b", {}, ` Added from your facts (${rows.length})`),
-      h("span", { class: "muted small" }, " · your facts say these in the same words; nothing to click")),
+    h("summary", {}, h("span", { class: "ats-pill good" }, "added"), h("b", {}, ` Added, confirmed before (${rows.length})`),
+      h("span", { class: "muted small" }, " · you confirmed these keywords yourself; nothing to click")),
     rows.map(one));
 }

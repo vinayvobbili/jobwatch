@@ -1,5 +1,5 @@
-"""The keyword pass's "Added from your facts" block in a real browser: a keyword one of your facts says in the same
-words is on the tailored resume with no click, listed collapsed with its evidence and an Undo. Faked as in
+"""The keyword pass's "Added, confirmed before" block in a real browser: a keyword you confirmed is on the tailored
+resume with no click, listed collapsed with its evidence and an Undo. Faked as in
 test_browser_prepare.py (resume-kit, the PDF reader); skipped where Playwright's browser isn't installed."""
 
 import pytest
@@ -44,6 +44,7 @@ def printed(steps, monkeypatch):  # noqa: F811
 
 def test_a_keyword_added_from_your_facts_is_listed_collapsed_and_undone(page, queued, watchlist, printed):  # noqa: F811
     (watchlist.parent / "profile.yaml").write_text(FACTS)
+    (watchlist.parent / "terms.yaml").write_text("terms:\n  RAG:\n    said: Built RAG pipelines over support tickets\n")
     watchlist.write_text(watchlist.read_text() + "\nats:\n  auto_add: facts\n")
     ok = {"X-Jobwatch-Token": TOKEN}
     assert request(queued, "POST", "/api/tailor", {"key": "ashby:initech:c1"}, headers=ok)[0] == 200
@@ -53,7 +54,7 @@ def test_a_keyword_added_from_your_facts_is_listed_collapsed_and_undone(page, qu
     sync_api.expect(ats_badge(card)).to_be_visible(timeout=15000)
     dialog = ats_dialog(page, card)
     block = dialog.locator("details.ats-auto")
-    assert "Added from your facts (1)" in block.locator("summary").inner_text()
+    assert "Added, confirmed before (1)" in block.locator("summary").inner_text()
     assert block.get_attribute("open") is None  # collapsed: nothing to click
     block.locator("summary").click()
     assert "Built RAG pipelines" in block.inner_text()
