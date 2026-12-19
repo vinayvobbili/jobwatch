@@ -6,6 +6,11 @@
  * jobwatch only once the page looks like a finished submission.
  */
 import './logic.js';
+import './logic-entries.js';
+import './logic-match.js';
+import './logic-rows.js';
+import './logic-plan.js';
+import './logic-pages.js';
 import './passive.js';
 import './read-posting.js';
 import './auto-read.js';
@@ -17,12 +22,18 @@ import { keepTyped, learnedAct, learnedKey, learnedList, noteLearned } from './l
 import { readProfile } from './profile-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
 import { pickChoices, pickListed } from './pick.js';
+import { matchedPast } from './past-match.js';
 
 const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
 const JWPassive = globalThis.JWPassive;
+// logic.js and its parts, in load order (the same list as manifest.json's, sidepanel.html's and options.html's)
+const LOGIC_SCRIPTS = ['logic.js', 'logic-entries.js', 'logic-match.js', 'logic-rows.js', 'logic-plan.js', 'logic-pages.js'];
+// page.js and its parts, in load order (page-see.js starts the object they share; page.js comes last)
+const FORM_SCRIPTS = ['page-see.js', 'page-sites.js', 'page-labels.js', 'page-combo.js', 'page-write.js', 'page-marks.js',
+  'page-submit.js', 'page.js'];
 // what is injected to read and fill a form (add-entry.js: only so a scan can say which sections have an Add button)
-const PAGE_SCRIPTS = ['logic.js', 'workday.js', 'fill-check.js', 'add-entry.js', 'page.js'];
+const PAGE_SCRIPTS = [...LOGIC_SCRIPTS, 'workday.js', 'fill-check.js', 'add-entry.js', ...FORM_SCRIPTS];
 const PENDING_MAX_MS = 30 * 60 * 1000;
 const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits
@@ -33,12 +44,14 @@ const pendingKey =(tabId) => `pending:${tabId}`;
 const ctxKey = (tabId) => `ctx:${tabId}`;
 const recordedKey = (tabId) => `recorded:${tabId}`; // what the last recorded application kept, until the panel's card is closed
 const readDoneKey = (tabId) => `readDone:${tabId}`; // a tab whose posting was read and given to jobwatch: it may be closed
+const formKey = (tabId) => `form:${tabId}`; // { host, at }: an application form was read or sent on the tab (see record)
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const tabId = msg.tabId || (sender.tab && sender.tab.id);
   handle(msg, tabId, sender)
     .then((r) => sendResponse({ ok: true, ...(r || {}) }))
-    .catch((e) => sendResponse({ ok: false, error: e instanceof ApiError || e.expected ? e.message : `Something went wrong: ${e.message}` }));
+    .catch((e) => sendResponse({ ok: false, error: e instanceof ApiError || e.expected ? e.message : `Something went wrong: ${e.message}`,
+      ...(e.blocked ? { blocked: e.blocked } : {}) }));
   return true;
 });
 
@@ -93,7 +106,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId), recordedKey(tabId), learnedKey(tabId)]);
+  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId), recordedKey(tabId), learnedKey(tabId), formKey(tabId)]);
   readTabEnded(tabId, 'The posting tab was closed before it was read.');
   autoReader.onTabRemoved(tabId);
   const id = panelWindows.get(tabId);
@@ -184,7 +197,7 @@ async function handle(msg, tabId, sender) {
     case 'typed': return sender.tab ? keepTyped(msg, sender) : {}; // from a form's page (learn.js), nowhere else
     case 'learned': return learnedList(tabId);
     case 'learnedAct': return learnedAct(msg);
-    case 'looksSubmitted':
+    case 'looksSubmitted': return record(tabId, true); // a thank-you phrase came up after Submit (page-submit.js)
     case 'markSubmitted': return record(tabId); // the panel's "Mark as applied" (panel-unsure.js)
     case 'formChanged': // for the side panel, which hears these straight from the content script
     case 'suggestion':
@@ -289,6 +302,17 @@ async function keepSections(tabId, url, now) {
 }
 
 /**
+ * The sites of frames the person sees that no frame's scan came from, and that the extension has no access to: the
+ * panel offers to allow each one (panel-frames.js, an optional host permission asked for on that click alone).
+ */
+async function framesToAllow(results) {
+  const origins = [...new Set(results.flatMap((r) => (r.result && r.result.blocked) || []))];
+  const out = [];
+  for (const o of origins) if (!(await chrome.permissions.contains({ origins: [`${o}/*`] }).catch(() => false))) out.push(o);
+  return out;
+}
+
+/**
  * Scan every frame, gather what jobwatch knows, and build the review rows. Fields another tool
  * (Simplify, Chrome autofill, a password manager) already filled come back as "filled" and start unticked.
  */
@@ -317,6 +341,10 @@ async function analyze(tabId, skip) {
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
     info = { company: info.company || r.result.info.company, title: info.title || r.result.info.title };
   }
+  const blocked = await framesToAllow(results);
+  if (!fields.length && blocked.length) {
+    throw Object.assign(new Expected(`The form is in a frame from ${JW.hostOf(blocked[0])}, which Chrome lets jobwatch read only once you allow that site.`), { blocked });
+  }
   if (!fields.length) throw new Expected('No form fields found on this page. Open the application form and try again.');
 
   // the page's company and title go along: on the company's own careers page of a job found on LinkedIn, they are what tells the job
@@ -324,7 +352,11 @@ async function analyze(tabId, skip) {
   const details = ctx.applicant || {};
   const resume = ctx.resume;
   const certs = (ctx.certifications || []).filter((c) => !skip.includes(c.id));
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length, languages: ctx.languages });
+  const planOpts = { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length, languages: ctx.languages };
+  let items = JW.buildPlan(fields, details, ctx.answers || [], planOpts);
+  // a question asked in other words than an earlier one: a model's kept verdict says which (past-match.js)
+  const mapped = await matchedPast(items, ctx.answers || [], settings);
+  if (mapped) items = JW.buildPlan(fields, details, ctx.answers || [], { ...planOpts, mapped });
   const more = globalThis.JWMore.plan(fields, details, ctx.languages); // the Websites and Languages entries wanted
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await pickChoices(items, settings); // a list whose words don't say which choice is the profile's: the model picks (pick.js)
@@ -333,11 +365,12 @@ async function analyze(tabId, skip) {
   items.push(...docs.rows);
   const addOff = (await chrome.storage.local.get('addEntries')).addEntries === false;
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
+  await formRead(tabId, url, JW.applicationForm(fields));
   // an empty Websites or Languages section Fill is about to add entries to is not "passed over"
   const headings = await keepSections(tabId, url, [...passed]);
   const coming = (s) => { const at = globalThis.JWMore.place([s]); return !!at && !addOff && more.counts[at.kind] > 0 && at.kind in addable; };
   return {
-    items, info, noAi, next,
+    items, info, noAi, next, blocked,
     job: ctx.job ? { title: ctx.job.title, company: ctx.job.company } : null,
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
@@ -675,7 +708,7 @@ const REPLY_OLD = 'This jobwatch is too old for Draft reply. Update jobwatch (pi
 /** What reply.js read in every frame of the tab (LinkedIn has put the thread in a frame as well as in the top page). */
 async function readFrames(tabId) {
   const t = { tabId, allFrames: true };
-  await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'reply.js'] });
+  await chrome.scripting.executeScript({ target: t, files: [...LOGIC_SCRIPTS, 'reply.js'] });
   const results = await chrome.scripting.executeScript({ target: t, func: () => (globalThis.JWReply ? globalThis.JWReply.read() : null) });
   return results.map((r) => r.result);
 }
@@ -721,7 +754,7 @@ async function fillReply(tabId, text, fingerprint, replace) {
   if (!JW.replyMode(await tabUrl(tabId))) throw new Expected(REPLY_PAGE);
   try {
     const t = { tabId, allFrames: true };
-    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'reply.js'] });
+    await chrome.scripting.executeScript({ target: t, files: [...LOGIC_SCRIPTS, 'reply.js'] });
     const done = await chrome.scripting.executeScript({ target: t, args: [text, { fingerprint, replace: !!replace }],
       func: (reply, opts) => (globalThis.JWReply ? globalThis.JWReply.fill(reply, opts) : { filled: false, reason: 'gone', error: 'Reload this page, then try again.' }) });
     return JW.pickFill(done.map((r) => r.result));
@@ -769,7 +802,7 @@ async function openCompany(tabId) {
     [LINKEDIN_KEY]: { id, at: Date.now() } });
   let pressed;
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['logic.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: LOGIC_SCRIPTS });
     [pressed] = await chrome.scripting.executeScript({ target: { tabId }, func: () => {
       const JW = globalThis.JW;
       const found = [...document.querySelectorAll('a, button')].filter((el) => el.getClientRects().length)
@@ -1191,6 +1224,7 @@ async function captured(tabId, msg, sender) {
   if (!(await getSettings()).token) return;
   const url = (sender.tab && sender.tab.url) || sender.url || '';
   const key = pendingKey(tabId);
+  await formRead(tabId, url, !!msg.applicant);
   const now = { url, info: msg.info || {} };
   const had = (await chrome.storage.session.get(key))[key];
   const fresh = had && Date.now() - had.at < PENDING_MAX_MS;
@@ -1236,23 +1270,41 @@ async function toast(tabId, text, ok, recorded) {
   }
 }
 
+/**
+ * An application form was read (analyze) or sent (captured) on the tab, at `url`: kept as { host, at }, so a thank-you
+ * page after the form's last step (a review page, with no name or resume box) still counts as an application. Any
+ * later step on the same site keeps it fresh; another site's form, or no form, leaves it as it was.
+ */
+async function formRead(tabId, url, applicant) {
+  const key = formKey(tabId);
+  const had = (await chrome.storage.session.get(key))[key];
+  const host = JW.hostOf(url);
+  if (applicant || (had && had.host === host)) await chrome.storage.session.set({ [key]: { host, at: Date.now() } });
+}
+
 const recording = new Set();
 
-async function record(tabId) {
+/** Record the tab's pending application. `auto`: the page looked like a confirmation, so only where an application
+ * form was read (formRead); elsewhere the pending one is held for the panel's "Did you submit?" card to ask. */
+async function record(tabId, auto) {
   if (recording.has(tabId)) return;
   recording.add(tabId);
   try {
-    await recordNow(tabId);
+    await recordNow(tabId, auto);
   } finally {
     recording.delete(tabId);
   }
 }
 
-async function recordNow(tabId) {
-  const stored = await chrome.storage.session.get([pendingKey(tabId), ctxKey(tabId)]);
+async function recordNow(tabId, auto) {
+  const stored = await chrome.storage.session.get([pendingKey(tabId), ctxKey(tabId), formKey(tabId)]);
   const pending = stored[pendingKey(tabId)];
   if (!pending || !pending.submitted || Date.now() - pending.at > PENDING_MAX_MS) return;
-  await chrome.storage.session.remove(pendingKey(tabId));
+  if (auto && !JW.formSeen(stored[formKey(tabId)], pending.url, Date.now())) {
+    if (!pending.held) await chrome.storage.session.set({ [pendingKey(tabId)]: { ...pending, held: true } });
+    return;
+  }
+  await chrome.storage.session.remove([pendingKey(tabId), formKey(tabId)]);
   chrome.runtime.sendMessage({ type: 'sent', tabId }).catch(() => {}); // no panel open
   const job = (stored[ctxKey(tabId)] || {}).job || {};
   const body = { url: pending.url, answers: pending.pairs, files: pending.files || [] };
@@ -1299,5 +1351,5 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     seen = !!tab && JW.looksSubmitted(`${tab.title || ''} ${(tab.url || '').replace(/[/_-]+/g, ' ')}`);
   }
-  if (seen) await record(tabId);
+  if (seen) await record(tabId, true);
 });

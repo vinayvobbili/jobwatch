@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Initech Careers</title>
+<style>body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }</style>
+</head>
+<body>
+<!-- Made up. Every step is a page load of its own (careers.initech.example).
+     /apply-pages: My Information (a name), then Review (a confirm box, no name or resume), then a thank-you page.
+     /alerts: job alerts by email, then "Thank you for your interest": a form, but not an application. -->
+<main id="app"></main>
+<script>
+const app = document.getElementById('app');
+const step = new URLSearchParams(location.search).get('step') || '1';
+const page = (html, next, button) => {
+  app.innerHTML = `${html}<form method="get" novalidate><input type="hidden" name="step" value="${next}">
+    <button type="submit" id="go">${button}</button></form>`;
+  const form = app.querySelector('form');
+  form.prepend(...app.querySelectorAll('.field'));
+};
+if (location.pathname === '/alerts') {
+  if (step === 'done') app.innerHTML = '<h2>Job alerts</h2><p>Thank you for your interest! New jobs will come by email.</p>';
+  else page('<h2>Get job alerts</h2><div class="field"><label for="email">Email</label> <input type="email" id="email"></div>', 'done', 'Submit');
+} else if (step === '1') {
+  page('<h2>My Information</h2><div class="field"><label for="first">First Name*</label> <input type="text" id="first"></div>', '2', 'Next');
+} else if (step === '2') {
+  page('<h2>Review</h2><div class="field"><label><input type="checkbox" id="sure"> I confirm my answers are true</label></div>', '3', 'Submit');
+} else {
+  app.innerHTML = '<h2>Application submitted</h2><p>Thank you for applying to Initech.</p>';
+}
+</script>
+</body>
+</html>

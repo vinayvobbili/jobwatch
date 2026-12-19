@@ -23,10 +23,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.ext_files import scripts
+
 sync_api = pytest.importorskip("playwright.sync_api")
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
-SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "workday.js", "fill-check.js", "page.js", "fill-state.js")]
+SCRIPTS = scripts("logic.js", "workday.js", "fill-check.js", "page.js", "fill-state.js")
 URL = "https://globex.wd1.myworkdayjobs.com/en-US/Careers/job/Springfield/Analyst_R2002/apply/applyManually"
 
 HISTORY = [

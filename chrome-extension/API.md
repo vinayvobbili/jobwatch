@@ -274,6 +274,26 @@ In the order asked; `index` is `-1` (and `option` empty) when no entry fits or s
 nothing was picked when no model could answer. The panel fills a picked entry like any answer from the profile, saying
 who picked it; an unpicked list stays the person's. Only used when `/ext/ping`'s `features` has `pick`.
 
+### `POST /ext/match`
+
+`{"questions": ["When could you start?"], "past": ["What is your notice period?", "Years of Python experience"]}`: the
+wording of a form's questions that no earlier question words exactly, and of the earlier questions jobwatch holds
+answers for (never an answer, a legal, secret or who-you-are question, or an id). A model says which earlier question
+each one asks again in other words, or none (`jobwatch/questionmatch.py`), through `llm.order` when it is set, else the
+chat backend (a public user's default: the local model). The reply never waits on the model: verdicts already kept
+(`question-matches.json` beside the store) come back at once, and the rest are asked in the background, all of a
+form's in one call.
+
+```json
+{"matches": [{"question": "When could you start?", "past": "What is your notice period?", "by": "Claude", "known": true}], "asking": 0}
+```
+
+In the order asked; `known` is false while no verdict is kept (the extension's word match answers meanwhile, and its
+next read of the form gets the verdict); `past` is empty for none. A match stays good while its earlier question is
+still sent; a "none" only while the earlier questions sent are the same. The extension offers a matched answer through
+the same checks as a match by words, unticked, its row saying which model matched it. An older jobwatch without the
+call (`404`) leaves the word match alone.
+
 ### `POST /ext/cover`
 
 `{"url": "<the page's address>", "company": "", "title": "", "tone": "direct", "emphasis": "my deploy work"}`
@@ -408,7 +428,10 @@ text. No name on the page: `400`.
 
 ### `POST /ext/submitted`
 
-Sent after the person submits the form.
+Sent after the person submits the form. A page that looks like a confirmation sends it by itself only on a tab where
+an application form (one with a name or a resume box) was read or sent, at that step or an earlier one on the same site
+(page loads between steps included); anywhere else the panel asks "Was this a job application?" and sends it only on
+**Mark as applied**.
 
 ```json
 {"url": "<the page's address>", "company": "Initech", "title": "Platform Engineer",

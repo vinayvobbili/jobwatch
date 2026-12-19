@@ -35,6 +35,7 @@ ROUTES = [
     (r"^/jobs/platform-engineer$", "job-posting.html"),  # the videos' job posting (careers.initech.example)
     (r"^/hostile$", "hostile.html"),  # a page that hides questions and fakes a Submit (careers.initech.example)
     (r"^/hostile-frame$", "hostile-frame.html"),  # the see-through frame it holds, from another site
+    (r"^/(apply-pages|alerts)$", "paged.html"),  # an application a page load per step, and a job-alerts form
     (r"^/initech/j/\w+/apply/?$", "workable.html"),
     (r"^/.+_JR-123-1/apply/applyManually$", "apply-steps.html"),  # a whole application, step by step
     (r"^/.+/apply/applyManually$", "workday.html"),  # Workday's My Experience step

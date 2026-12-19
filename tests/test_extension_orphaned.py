@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from .ext_files import names
 from .test_filltext import LINKEDIN_PAGE, REMOVED_LINKEDIN, SIGN_IN
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
@@ -32,7 +33,8 @@ function orphan() {
   old.id = undefined;
   old.sendMessage = () => { throw new Error('Extension context invalidated.'); };
 }
-const load = (path) => { delete require.cache[require.resolve(path)]; require(path); };
+// one script, or a list loaded in order as executeScript injects them (page.js and its parts)
+const load = (paths) => { for (const path of [].concat(paths)) { delete require.cache[require.resolve(path)]; require(path); } };
 const done = (out) => { console.log(JSON.stringify({ errors, ...out })); process.exit(0); };
 """
 
@@ -192,14 +194,14 @@ done({{ posted, listeners: listeners.size }});""")
 
 FORM_PAGE = """const on = [];
 let words = 'Apply for Platform Engineer';
-globalThis.JW = { successPhrases: () => ({}), newConfirmation: (before, t) => /thank you/i.test(t), formReplaced: () => false, isSubmitLabel: (l) => /submit/i.test(l), pickSent: () => [], pageNames: () => ({ title: '', company: '' }) };
+globalThis.JW = { successPhrases: () => ({}), newConfirmation: (before, t) => /thank you/i.test(t), formReplaced: () => false, isSubmitLabel: (l) => /submit/i.test(l), pickSent: () => [], pageNames: () => ({ title: '', company: '' }), applicationForm: () => true };
 globalThis.location = { href: 'https://careers.initech.example/openings/1', hostname: 'careers.initech.example' };
 globalThis.document = { title: '', body: { get innerText() { return words; } }, documentElement: { children: [] }, children: [],
   querySelector: () => null, querySelectorAll: () => [],
   addEventListener: (t, f) => on.push([t, f]), removeEventListener: (t, f) => { const i = on.findIndex((x) => x[0] === t && x[1] === f); if (i >= 0) on.splice(i, 1); } };
 globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
 globalThis.window.parent = globalThis.window;
-const PAGE = """ + json.dumps(str(EXT / "page.js")) + """;
+const PAGE = """ + json.dumps([str(EXT / n) for n in names("page.js")]) + """;
 // the person presses Enter in the form's box, which sends it (only a press of theirs counts: page.js onSubmit)
 const box = {}, form = { contains: (n) => n === box };
 const submit = () => {

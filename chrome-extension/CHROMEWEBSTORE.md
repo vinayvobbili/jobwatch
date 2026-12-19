@@ -271,6 +271,39 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (next submission, added 2026-12-19: weak spots)
+
+**One new optional host permission, `https://*/*` under `optional_host_permissions`: never asked at install, asked
+for one site at a time on the user's click** (see "Justification: optional host permission" below). No new required
+permission, content script match or data type. New files: `logic-match.js` (part of the logic scripts) and
+`past-match.js` (service worker); `panel-frames.js` and `panel-frames.css` (side panel); `logic.js`, `page.js` and
+`sidepanel.js` are now split into parts by feature (`logic-entries.js`, `logic-rows.js`, `logic-plan.js`,
+`logic-pages.js`; `page-see.js`, `page-sites.js`, `page-labels.js`, `page-combo.js`, `page-write.js`, `page-marks.js`,
+`page-submit.js`; `panel-base.js`, `panel-home.js`, `panel-rows.js`, `panel-resume.js`, `panel-summary.js`,
+`panel-drafts.js`, `panel-import.js`, `panel-fill.js`), injected or loaded the same way as before.
+
+• An earlier answer is found for a question put in other words ("When could you start?" gets your answer to "What is
+your notice period?"), and "Years of Java experience" no longer gets your Python years. Your own jobwatch asks a model
+(your model order; a model on your computer by default) which earlier question a form's question asks again, from the
+questions' wording alone: no answer, profile fact or id is sent. The form never waits for it: the words decide until
+the verdict is kept, and the next read of the form uses it. Such an answer is offered to check, never filled unasked.
+• An application is recorded by itself only after a form that asked for your name or a resume was read on that tab
+(at that step or an earlier one, across page loads). A job-alerts or contact form's "Thank you for your interest" now
+asks "Was this a job application?" instead of adding a job.
+• Forms drawn inside web components are read and filled like any other.
+• A form embedded from another site (an ATS form framed in a company's careers page) is named in the panel with an
+"Allow <site>" button; Chrome then asks the user for that one site, and the form is read again.
+
+### Justification: optional host permission (https://*/*, optional, per site)
+
+Optional, so nothing is granted at install. Some employers embed their application form in a frame from their
+applicant-tracking provider's site. Chrome lets the extension read and fill that frame only with access to that site,
+which the click on the toolbar icon does not give. When the side panel finds such a frame the user can see, it names the
+site and shows an "Allow <site>" button; only that press asks Chrome for access to that one site (Chrome shows its own
+prompt), and the form is then read and filled as on any other page. The extension never asks for all sites, and the
+access is used the same way as on the tab the user clicked: only when the user presses Fill. The user can remove it on
+the extension's details page at any time.
+
 ### What's new (next submission, added 2026-12-16 evening; not in the 0.17.0 zip built earlier that day)
 
 The next submission waits for the next jobwatch release (decided 2026-12-16): rebuild the zip with `tools/package.py`
@@ -490,11 +523,13 @@ Reads the address and title of tabs so the panel offers the right buttons for th
 
 The dashboard has one box for every match pattern, content-script sites included, capped at 1,000 characters. Paste this; the two longer blocks below are the full wording for a reviewer who asks.
 
-Local app (http://127.0.0.1/*, http://localhost/*; a small script also runs on these and *.localhost, for jobwatch's own page): the only network destination is the jobwatch app on the user's own computer. It supplies the user's details, answers and resume and receives job cards and applications. Nothing goes to the developer or a third party.
+Local app (http://127.0.0.1/*, http://localhost/*; a small script also runs on these and *.localhost, for jobwatch's own page): the only network destination is the jobwatch app on the user's own computer. It supplies the user's details and receives applications. Nothing goes to the developer or a third party.
 
-LinkedIn and Indeed (https://www.linkedin.com/*, https://*.indeed.com/*): the script acts only on a list of jobs, or a job page jobwatch opened with #rp-read or #rp-recheck (Read posting; opt-in automatic reads, off by default) and reads its description, or only its closed notice. On a list it reads only the cards drawn (title, company, place, pay, date), never profiles or account data. Messages: only on Draft reply. Passive mode is off by default. Read the jobs on this list runs only when pressed.
+LinkedIn and Indeed (https://www.linkedin.com/*, https://*.indeed.com/*): the script acts only on a list of jobs, or a job page jobwatch opened with #rp-read or #rp-recheck (Read posting; opt-in automatic reads, off by default) and reads its description, or only its closed notice. On a list it reads only the cards drawn (title, company, place, pay, date), never profiles or account data. Messages: only on Draft reply. Passive mode is off by default.
 
-Ladders and MyGreenhouse (theladders.com, my.greenhouse.io): no host access; activeTab only, on the tab where the user clicked the icon.
+Ladders and MyGreenhouse (theladders.com, my.greenhouse.io): no host access; activeTab only.
+
+Optional https://*/*: none at install. Only the panel's "Allow <site>" press asks Chrome for one site: that of a form framed in the page.
 
 ### Justification: host permissions (http://127.0.0.1/* and http://localhost/*)
 

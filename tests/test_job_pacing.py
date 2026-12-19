@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.ext_files import text as ext_text
+
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
@@ -161,6 +163,6 @@ def test_content_script_notes_jobs_once_opted_in(tmp_path):
 
 
 def test_side_panel_checkbox_starts_unticked_and_reads_only_an_explicit_true():
-    panel = (EXT / "sidepanel.js").read_text(encoding="utf-8")
+    panel = ext_text("sidepanel.js")
     assert "id: 'passive-on', type: 'checkbox', checked: false" in panel
     assert "on.checked = s.passiveOn === true" in panel

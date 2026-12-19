@@ -233,11 +233,20 @@ Nothing leaves your computer except to jobwatch, which runs on it. See [PRIVACY.
 
 ```
 manifest.json       Manifest V3: activeTab, alarms, idle, scripting, storage, sidePanel, tabs, http://127.0.0.1 / localhost, and
-                    a content script on linkedin.com / indeed.com job lists (passive mode)
+                    a content script on linkedin.com / indeed.com job lists (passive mode); optional https sites, asked
+                    for one at a time on the panel's "Allow <site>" press
 background.js       service worker; the only code that talks to jobwatch (API.md); opens the side panel when the
                     icon is clicked; keeps pending submissions per tab
-logic.js            classification, matching, option picking, the review plan; no DOM, tested with node
-page.js             content script per frame: scan, fill, read company and title, watch for the person's submit
+logic.js            classification and values; no DOM, tested with node. Its parts, loaded right after it everywhere:
+                    logic-entries.js (dates, work and education entries, past answers by words), logic-match.js
+                    (a model's kept question matches), logic-rows.js (row tiers and notes), logic-plan.js
+                    (the review plan), logic-pages.js (confirmations, postings, lists, the panel's helpers)
+page.js             content script per frame: scan, fill, frames, read the posting. Its parts, injected before it:
+                    page-see.js (visibility, shadow roots), page-sites.js (adapters), page-labels.js, page-combo.js,
+                    page-write.js, page-marks.js (on-page tags), page-submit.js (watching the person's submit)
+past-match.js       service worker: asks jobwatch which earlier question a form's question asks again (POST /ext/match)
+panel-frames.*      the panel's "Allow <site>" card for a form framed from another site (an optional host permission)
+panel-*.js          the side panel's parts by feature (base, home, rows, resume, summary, drafts, import, fill), sidepanel.js last
 job-lists.js        reads LinkedIn / Indeed / Ladders / MyGreenhouse job lists, paced like a person (PACING); a copy ships in jobwatch/static
 passive.js          content script on LinkedIn and Indeed: notes the job cards seen while browsing (passive mode)
 read-posting.js     content script on LinkedIn and Indeed: reads a job's description, only on a page opened with #rp-read (Read posting)

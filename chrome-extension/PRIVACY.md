@@ -151,6 +151,16 @@ company and job title, a cover letter you typed or pasted into the form, and a c
 files attached on it (no other file is read: not a photo or a transcript), so the application is recorded with what
 was sent; and the job cards of a list you import; and, when you press Draft reply, the text of the open LinkedIn conversation and the other person's name; and, when you press Fill this application, ATS check or Cover letter, the company and job title the page shows (so jobwatch can tell which of your jobs the page is). What jobwatch does with a draft request, such as which language
 model it asks, is set in jobwatch, not in the extension. The extension's authors run no server and receive nothing.
+With each read of a form it also sends jobwatch the wording of the form's questions and of the earlier questions you
+answered (never an answer, a legal or private-number question, your details or an id), so jobwatch's model can say
+which earlier question a question asks again in other words; that model is the one you set in jobwatch (the one on
+your computer by default).
+
+**A form framed from another site:** a form is read with the access Chrome gives the extension for the tab where you
+clicked its icon, which doesn't reach a frame from another site. When a form sits in such a frame (an employer's page showing its application form from another company's site), the side
+panel names that site with an **Allow** button, and only that press asks Chrome (which shows its own prompt) for that
+one site. It is then used like the tab you clicked, only when you press Fill; remove it on the extension's details
+page.
 
 **What it stores:**
 - **In Chrome, on this computer:** the server address and token you enter in the options page; the number of pages

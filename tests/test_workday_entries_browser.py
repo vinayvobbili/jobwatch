@@ -12,12 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.ext_files import scripts
 from tests.test_workday_real_shapes_browser import EDU, EDUCATION, SCRIPT, URL, date, text
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
-SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "workday.js", "fill-check.js", "page.js", "add-entry.js", "grow-entries.js", "fill-state.js")]
+SCRIPTS = scripts("logic.js", "workday.js", "fill-check.js", "page.js", "add-entry.js", "grow-entries.js", "fill-state.js")
 
 
 def role(title: str, company: str, start: tuple[str, str], end: tuple[str, str] | None) -> dict:

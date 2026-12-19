@@ -11,12 +11,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.ext_files import scripts
 from tests.test_workday_experience_browser import EDUCATION, HEAD, HISTORY, URL, _job
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
-SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "workday.js", "fill-check.js", "page.js", "add-entry.js", "grow-entries.js")]
+SCRIPTS = scripts("logic.js", "workday.js", "fill-check.js", "page.js", "add-entry.js", "grow-entries.js")
 THIRD = {"title": "Analyst", "company": "Umbrella", "location": "Boulder, CO",
          "start": {"month": "06", "year": "2012"}, "end": {"month": "12", "year": "2017"}, "current": False}
 

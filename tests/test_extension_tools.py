@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.ext_files import names as ext_names
+from tests.ext_files import text as ext_text
+
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 sys.path.insert(0, str(EXT / "tools"))
 import make_icons  # noqa: E402
@@ -42,8 +45,10 @@ def test_the_zip_holds_every_script_the_manifest_runs_and_the_panels_load(tmp_pa
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
     names = set(zipfile.ZipFile(package.build(tmp_path)).namelist())
     scripts = {js for script in manifest["content_scripts"] for js in script["js"]}
-    assert {"page-bridge.js", "read-posting.js", "passive.js", "job-lists.js", "logic.js"} <= scripts <= names
-    assert {"reply.js", "page.js", "lib.js"} <= names  # injected by the service worker, not named in the manifest
+    shown = {"page-bridge.js", "read-posting.js", "passive.js", "job-lists.js", *ext_names("logic.js")}
+    assert shown <= scripts <= names
+    # injected or loaded by a page, not named in the manifest
+    assert {"reply.js", "lib.js", *ext_names("page.js", "sidepanel.js")} <= names
 
 
 def test_the_zip_refuses_a_manifest_missing_a_content_script(tmp_path):
@@ -175,7 +180,7 @@ def test_pip_can_be_copied_from_the_page_and_has_every_pose_the_extension_asks_f
     shipped = (EXT / "pip.js").read_text(encoding="utf-8")
     asked = set()
     for name in ("sidepanel.js", "options.js"):
-        source = (EXT / name).read_text(encoding="utf-8")
+        source = ext_text(name)
         for call in re.findall(r"(?:\bpip|pipNote|JWPip\.mascot)\(([^()]*?'[a-z]+'[^()]*)", source):
             asked |= set(re.findall(r"'([a-z]+)'", call.split(",")[0]))
     assert {"waving", "dozing", "celebrating", "worried", "reading"} <= asked

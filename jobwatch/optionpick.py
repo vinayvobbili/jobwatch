@@ -78,25 +78,29 @@ def prompt(asks: list[dict]) -> str:
     return "\n\n".join(parts)
 
 
-def ask(cfg: Config, content: str) -> tuple[str, str]:
+def complete(cfg: Config, system: str, content: str, tokens: int, say: str) -> tuple[str, str]:
     """(the model's reply, who wrote it), through llm.order when it's set, else the chat backend. NoModel when none can
-    answer. Tests replace this."""
+    answer. questionmatch.py asks through this too."""
     from . import chat
 
     messages = [{"role": "user", "content": content}]
     try:
         if cfg.llm.order:
             from . import llmorder  # it reaches back to the scoring modules
-            prompt = llmorder.Prompt(SYSTEM, messages, TOKENS, say="Picking from a form's list")
-            text, got = llmorder.complete(cfg, prompt)
+            text, got = llmorder.complete(cfg, llmorder.Prompt(system, messages, tokens, say=say))
             return text, llmorder.who(got)
         c = cfg.chat
         chat.check(c.backend, c.keychain, c.key_command)
-        text = "".join(p for p in chat.reply(c.backend, SYSTEM, messages, model=c.model, max_tokens=TOKENS)
+        text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=tokens)
                        if isinstance(p, str))
         return text, chat.where(c.backend, c.model).get("label", c.backend)
     except Exception as e:  # no model, out of credit, a failed call: the person picks
         raise NoModel(f"{type(e).__name__}: {e}") from None
+
+
+def ask(cfg: Config, content: str) -> tuple[str, str]:
+    """The model's pick for `content` and who made it (complete). Tests replace this."""
+    return complete(cfg, SYSTEM, content, TOKENS, "Picking from a form's list")
 
 
 def parse(reply: str, asks: list[dict]) -> list[int]:

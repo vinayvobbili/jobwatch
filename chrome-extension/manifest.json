@@ -7,10 +7,11 @@
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "alarms", "idle", "scripting", "storage", "sidePanel", "tabs"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["https://*/*"],
   "content_scripts": [
     {
       "matches": ["https://www.linkedin.com/*", "https://*.indeed.com/*"],
-      "js": ["logic.js", "job-lists.js", "passive.js", "read-posting.js"],
+      "js": ["logic.js", "logic-entries.js", "logic-match.js", "logic-rows.js", "logic-plan.js", "logic-pages.js", "job-lists.js", "passive.js", "read-posting.js"],
       "run_at": "document_idle"
     },
     {

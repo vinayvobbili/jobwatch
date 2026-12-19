@@ -2,6 +2,7 @@
 # ruff: noqa: E501  (the cases are tables of form text)
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,6 +10,8 @@ from pathlib import Path
 import pytest
 
 from jobwatch import aimed
+from tests.ext_files import FORM_FILES, LOGIC_FILES, PANEL_FILES
+from tests.ext_files import text as ext_text
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -26,9 +29,26 @@ def run_js(tmp_path, body: str):
 @needs_node
 def test_every_script_parses():
     """A syntax error in a content script gives a panel that never opens, with no test failing elsewhere."""
-    for name in ("logic.js", "page.js", "sidepanel.js", "background.js", "lib.js", "options.js", "look.js", "job-lists.js", "passive.js", "read-posting.js", "page-bridge.js", "reply.js", "auto-read.js", "auto-reader.js", "panel-unsure.js", "learn.js", "learn-keep.js", "add-entry.js", "grow-entries.js", "panel-entries.js", "panel-passed.js", "list-pages.js", "workday.js", "fill-check.js", "fill-state.js", "structure.js", "profile-read.js", "profile-keep.js", "panel-profile.js", "panel-learned.js"):
-        r = subprocess.run(["node", "--check", str(EXT / name)], capture_output=True, text=True)
-        assert r.returncode == 0, f"{name}: {r.stderr}"
+    for path in sorted(EXT.glob("*.js")):
+        r = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+        assert r.returncode == 0, f"{path.name}: {r.stderr}"
+
+
+def test_split_scripts_load_with_all_their_parts_in_order():
+    """logic.js and page.js come in parts that must load together, in order, wherever they are loaded."""
+    worker = (EXT / "background.js").read_text(encoding="utf-8")
+
+    def listed(const: str) -> list[str]:
+        return re.findall(r"'([\w-]+\.js)'", re.search(rf"const {const} = \[(.*?)\];", worker, re.S).group(1))
+
+    assert listed("LOGIC_SCRIPTS") == list(LOGIC_FILES) and listed("FORM_SCRIPTS") == list(FORM_FILES)
+    assert re.findall(r"import '\./(logic[\w-]*\.js)'", worker) == list(LOGIC_FILES)
+    manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["content_scripts"][0]["js"][:len(LOGIC_FILES)] == list(LOGIC_FILES)
+    for page, parts in (("sidepanel.html", (*LOGIC_FILES, *PANEL_FILES)), ("options.html", LOGIC_FILES)):
+        tags = re.findall(r'<script src="([\w-]+\.js)"', (EXT / page).read_text(encoding="utf-8"))
+        assert [t for t in tags if t in parts] == list(parts), page
+    assert re.search(r"const PARTS = \[(.*?)\];", (EXT / "logic.js").read_text(encoding="utf-8")).group(1).count(".js") == len(LOGIC_FILES) - 1
 
 
 def test_the_manifest_asks_for_little():
@@ -39,6 +59,9 @@ def test_the_manifest_asks_for_little():
     # between two reads must survive the service worker stopping, and nothing is read while the person is busy on LinkedIn
     assert sorted(manifest["permissions"]) == ["activeTab", "alarms", "idle", "scripting", "sidePanel", "storage", "tabs"]
     assert sorted(manifest["host_permissions"]) == ["http://127.0.0.1/*", "http://localhost/*"]
+    # optional only: never asked at install, asked for one site at a time when the person presses "Allow <site>" on a
+    # form framed from another site (panel-frames.js), and only an https site
+    assert manifest["optional_host_permissions"] == ["https://*/*"] and "optional_permissions" not in manifest
     # the only things that run unprompted, on the two job sites and nowhere else: passive mode's card note-taker (off
     # unless ticked) and read-posting.js, which reads only a page whose address jobwatch's Read posting button added
     # #jobwatch-read to
@@ -46,7 +69,7 @@ def test_the_manifest_asks_for_little():
     # own page's Read posting request to the service worker, which refuses any page but the paired jobwatch
     assert [(c["matches"], c["js"]) for c in manifest["content_scripts"]] == [
         (["https://www.linkedin.com/*", "https://*.indeed.com/*"],
-         ["logic.js", "job-lists.js", "passive.js", "read-posting.js"]),
+         [*LOGIC_FILES, "job-lists.js", "passive.js", "read-posting.js"]),
         (["http://localhost/*", "http://*.localhost/*", "http://127.0.0.1/*"], ["page-bridge.js"])]
     # Ladders lists are read with activeTab (the icon click on that tab), like any other site: no host of its own
     assert "theladders" not in json.dumps(manifest)
@@ -604,7 +627,7 @@ def test_list_imports_run_one_per_tab_in_parallel():
     assert "case 'importState': return { running: [...listImports]" in src
     assert "listProgress(tabId, now ? JW.IMPORT_HIDDEN" in src and "document.visibilityState" in src
     assert "whileVisible(tabId, () => chrome.scripting.executeScript" in src
-    panel = (EXT / "sidepanel.js").read_text(encoding="utf-8")
+    panel = ext_text("sidepanel.js")
     assert "JW.progressIsMine(msg, importing)" in panel and "importOnOtherTab" not in panel + src
 
 

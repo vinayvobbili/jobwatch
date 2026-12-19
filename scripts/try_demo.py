@@ -26,9 +26,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "chrome-extension"
 SITE = ROOT / "site" / "try"
-COPIED = ("logic.js", "fill-check.js", "page.js", "pip.js", "pip.css", "style.css",  # the form's scripts, Pip
-          "sidepanel.html", "sidepanel.js", "auto-read.js", "look.js",
-          "panel-unsure.js", "panel-unsure.css", "panel-entries.js", "fill-state.js", "list-pages.js",
+# logic.js, page.js and sidepanel.js come in parts, each loaded in this order (background.js, sidepanel.html)
+LOGIC = ("logic.js", "logic-entries.js", "logic-match.js", "logic-rows.js", "logic-plan.js", "logic-pages.js")
+FORM = ("page-see.js", "page-sites.js", "page-labels.js", "page-combo.js", "page-write.js", "page-marks.js",
+        "page-submit.js", "page.js")
+PANEL = ("panel-base.js", "panel-home.js", "panel-rows.js", "panel-resume.js", "panel-summary.js", "panel-drafts.js",
+         "panel-import.js", "panel-fill.js", "sidepanel.js")
+COPIED = (*LOGIC, "fill-check.js", *FORM, "pip.js", "pip.css", "style.css",  # the form's scripts, Pip
+          "sidepanel.html", *PANEL, "auto-read.js", "look.js",
+          "panel-unsure.js", "panel-unsure.css", "panel-frames.js", "panel-frames.css", "panel-entries.js",
+          "fill-state.js", "list-pages.js",
           "panel-profile.js", "panel-passed.js", "panel-passed.css", "panel-learned.js", "panel-learned.css",
           "radar-spin.css")
 HOST = "jobwatch-try.localhost"
@@ -36,7 +43,7 @@ HOST = "jobwatch-try.localhost"
 # and panel-bg.js (the stand-in for the extension's service worker and jobwatch) comes in before the panel's scripts.
 POLICY = ('<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'none\'; '
           "img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'\">")
-LOGIC_TAG = '<script src="logic.js"></script>'
+LOGIC_TAG = f'<script src="{LOGIC[-1]}"></script>'  # the last of logic.js's parts
 
 
 def header(name: str) -> str:
@@ -46,7 +53,7 @@ def header(name: str) -> str:
 
 
 def demo_panel(html: str) -> str:
-    """sidepanel.html for the demo: its policy, and the stand-in service worker loaded right after logic.js."""
+    """sidepanel.html for the demo: its policy, and the stand-in service worker loaded right after logic.js's parts."""
     if LOGIC_TAG not in html or "<head>" not in html:
         raise ValueError("sidepanel.html changed shape: update try_demo.demo_panel")
     html = html.replace("<head>", f"<head>\n    {POLICY}", 1)

@@ -20,8 +20,9 @@ globalThis.JWUnsure = (() => {
     const box = document.getElementById('unsure');
     const session = globalThis.chrome?.storage?.session;
     const p = tabId && session ? (await session.get(key()))[key()] : null;
-    // only a form something was put in: a posting's own "Apply" button also counts as a press
-    const sent = !!p && p.submitted && !!p.pressedAt && Date.now() - p.at < MAX_MS && !!((p.pairs || []).length || (p.files || []).length);
+    // only a form something was put in: a posting's own "Apply" button also counts as a press. A thank-you page
+    // after a form with no name or resume box (background.js record, `held`) is asked about too, never recorded unasked
+    const sent = !!p && p.submitted && !!p.pressedAt && Date.now() - p.at < MAX_MS && !!((p.pairs || []).length || (p.files || []).length || p.held);
     const wait = sent ? p.pressedAt + AFTER_MS - Date.now() : 0;
     box.hidden = !sent || wait > 0;
     if (wait > 0) timer = setTimeout(draw, wait);
@@ -30,9 +31,11 @@ globalThis.JWUnsure = (() => {
       yes.disabled = true;
       chrome.runtime.sendMessage({ type: 'markSubmitted', tabId });
     });
-    const no = button('unsure-no', 'Not yet', () => session.set({ [key()]: { ...p, submitted: false } }));
+    const no = button('unsure-no', p.held ? 'No' : 'Not yet', () => session.set({ [key()]: { ...p, submitted: false } }));
     const words = Object.assign(document.createElement('div'), {
-      className: 'q', textContent: 'Did you submit? The page showed no confirmation jobwatch could read.',
+      className: 'q', textContent: p.held
+        ? 'Was this a job application? The page thanked you, but jobwatch read no name or resume box on this form.'
+        : 'Did you submit? The page showed no confirmation jobwatch could read.',
     });
     box.replaceChildren(words, yes, no);
   }

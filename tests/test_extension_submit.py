@@ -46,3 +46,32 @@ def test_a_stepped_submit_is_recorded_and_an_unconfirmed_one_is_offered(stack, e
     assert stack.server.submitted[0]["url"] == url
     panel.wait_for_selector("#unsure", state="hidden")
     page.close()
+
+
+def test_a_thank_you_records_by_itself_only_after_an_application_form(stack, ext, panels):  # noqa: F811
+    """demo/paged.html: an application whose name step was read pages earlier is recorded at its review page's thanks;
+    a job-alerts form's "Thank you for your interest" is asked about, never recorded unasked."""
+    url = stack.url("careers.initech.example", "/apply-pages")
+    page = open_form(stack, None, url)
+    panel = start_panel(stack, panels, url)  # reads My Information: a name field
+    page.fill("#first", "Jordan")
+    with page.expect_navigation():
+        page.click("#go")  # Next: a page load to Review, which has no name or resume box
+    harness.press_fill_this_application(panel)
+    with page.expect_navigation():
+        page.click("#go")
+    harness.wait_until(lambda: stack.server.submitted, 15, "the application to be recorded")
+    page.close()
+
+    stack.server.submitted.clear()
+    url = stack.url("careers.initech.example", "/alerts")
+    page = open_form(stack, None, url)
+    panel = start_panel(stack, panels, url)
+    page.fill("#email", "sam@example.com")
+    with page.expect_navigation():
+        page.click("#go")
+    panel.wait_for_selector("#unsure-yes", timeout=20000)
+    assert "Was this a job application?" in panel.inner_text("#unsure") and stack.server.submitted == []
+    panel.click("#unsure-yes")  # the person says it was: recorded, so a real one is never lost
+    harness.wait_until(lambda: stack.server.submitted, 15, "the application to be marked applied")
+    page.close()

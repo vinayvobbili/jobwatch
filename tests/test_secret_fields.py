@@ -15,6 +15,7 @@ from jobwatch.cli import main
 from jobwatch.config import Config
 from jobwatch.package import MANIFEST
 from jobwatch.store import Store
+from tests.ext_files import scripts
 
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 FAKE = "Plum-Teapot-0000"  # stands for the value that must show nowhere
@@ -214,8 +215,8 @@ def test_a_secret_field_is_not_read_from_the_page():
             pytest.skip(str(e))
         page = browser.new_page()
         page.set_content(FORM)
-        for name in ("logic.js", "page.js"):
-            page.add_script_tag(content=(EXT / name).read_text(encoding="utf-8"))
+        for script in scripts("logic.js", "page.js"):
+            page.add_script_tag(content=script)
         scanned = page.evaluate("() => JWPage.scan()")
         pairs = page.evaluate("() => JWPage.collect()")
         browser.close()
