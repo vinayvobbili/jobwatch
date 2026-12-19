@@ -3,7 +3,7 @@
     python scripts/videos/publish.py [--out DIR]
 
 Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
-(a poster frame, 640 wide; the tour's poster is its title card picture, drawn afresh, which needs Playwright). Each
+(a poster frame, 960 wide;the tour's poster is its title card picture, drawn afresh, which needs Playwright). Each
 video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only` copies only those.
 GitHub Pages serves site/; the README links the files there
 (https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. The README's animated
@@ -54,7 +54,7 @@ def poster(name: str, video: Path, root: Path = ROOT) -> None:
     off the video: the tour's render can open on an older, plain card. A tutorial's is its video's frame at 1.5 s."""
     dest = target(name, root).with_suffix(".jpg")
     if name != TOUR:
-        frame(video, dest, 1.5, 640)
+        frame(video, dest, 1.5, 960)  # sharp in the README's two-column grid on a retina screen
         return
     import swap_title_card
 

@@ -48,7 +48,7 @@ def card_picture(name: str, out: Path) -> Path:
 def poster(video: Path, out: Path) -> None:
     import publish
 
-    publish.frame(video, out, 1.5, 640)
+    publish.frame(video, out, 1.5, 960)
 
 
 def make(outdir: Path, name: str) -> Path:
