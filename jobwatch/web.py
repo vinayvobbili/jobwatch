@@ -2527,7 +2527,9 @@ class App:
             if part == "extra":
                 return cards
             said = applynext.order(cfg, store, entries).by_key()
-            return [{**c, "apply_next": said[c["key"]].to_dict()} for c in cards]
+            notes = {e.job.key: e.record.get("note") for e in entries}
+            return [{**c, "apply_next": said[c["key"]].to_dict(), "hold": applynext.hold(notes.get(c["key"]))}
+                    for c in cards]
         posts = self.posts
         out = self._with_store(run)
         self._queue_kept[part] = (posts, time.monotonic(), out)

@@ -66,6 +66,12 @@ async function renderQueue() {
   const paceEl = paceLine(h("div", { class: "pace" }), null);
   const list = h("div", { class: "cards grid-cards top-aligned" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   let rows = null, extra = null;  // the list, and the rest of each card once it has come
+  const heldHost = h("div", {});
+  // A hold made or lifted here: the list read (and so the one kept for the next visit) and the cards both learn it.
+  queueHeld = (key, patch) => {
+    for (const j of [...(rows || []), ...queueJobs]) if (j.key === key) Object.assign(j, patch);
+    drawQueue();
+  };
   // The title's second line: which order the cards are in, and the note that opens its rules (only in the Apply next order,
   // and not for a queue with nothing in it: there is no order to claim).
   const subText = h("span"), noteHost = h("span", { style: "display:contents" });
@@ -99,13 +105,23 @@ async function renderQueue() {
       fill(pager, null);
       return;
     }
-    const ordered = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
-      : queueView.sort === "next" ? queueJobs
-      : heldLast(queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs);
+    const sorted = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
+      : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
+    const ordered = sorted.filter(j => !onHold(j));  // held jobs have their own list, under this one (queue-hold.js)
+    const held = sorted.filter(onHold);
+    fill(heldHost, onHoldList(held));
     const table = jobsView() === "table";
-    queueOrder = table ? sheetOrder("queue", shownColumns("queue", jobColumns("queue")), ordered) : ordered;  // what Quick apply goes through
+    // what Quick apply goes through: the cards as shown, then the held jobs (it asks before applying to one)
+    queueOrder = [...(table ? sheetOrder("queue", shownColumns("queue", jobColumns("queue")), ordered) : ordered), ...held];
     list.classList.toggle("sheet-host", table);
     list.classList.toggle("grid-cards", !table);
+    if (!ordered.length && queueJobs.length) {
+      list.classList.remove("sheet-host");
+      fill(showing, null);
+      fill(list, h("p", { class: "muted held-all" }, "Every queued job is on hold. Bring one back from the list below."));
+      fill(pager, null);
+      return;
+    }
     if (table) {
       fill(showing, null);
       fill(list, jobSheet("queue", ordered, drawQueue, () => queueJobs));
@@ -154,7 +170,7 @@ async function renderQueue() {
       fill(heroHost, hero([[n, n === 1 ? "job queued" : "jobs queued", "lead"]]));
       fill(sortHost, n > 1 ? classed(panel(null, segmented([["next", "Apply next"], ["queued", "Oldest first"], ["worth", "Worth it"]], queueView.sort,
         k => { queueView.sort = k; remember("queue.sort", k); remember("sheet.sort.queue", ""); drawQueue(); })), "an-sort") : null);
-      fill(listHost, n ? [list, pager] : queueEmpty());
+      fill(listHost, n ? [list, pager, heldHost] : queueEmpty());
     }
     if (heads) drawQueue(); else drawLate(list, drawQueue);  // (the second call: the cards again, in place)
     quick.disabled = false;
@@ -243,7 +259,8 @@ function queueCard(job, i) {
   if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i);
   return jobCard(job, [
     ...preparedFoot([prepareButton(job), applyButton(job)],
-    [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
+    [closedState(job) === "closed" ? null : holdButton(job),
+      snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
       closedState(job) === "closed" ? skipClosedButton(job) : null,
       remove(),
       detailsButton(job)]),

@@ -70,6 +70,9 @@ RELEASE = re.compile(r"back in the queue|back in queue|in the queue again|off ho
 # words: static/page/note-hold.js).
 LIFTED = re.compile(r"(?:un-?hold|hold\s+lifted)\b", re.I)
 STARTS_HOLD = re.compile(r"hold\b", re.I)
+# the words a reason drops when shown after "On hold" ("HOLD: ...", "On hold ..."; "Hold off until May" keeps its own)
+HOLD_WORD = re.compile(r"^(?:on\s+hold\b|hold\b(?!\s+off))\s*[:,.–—-]*\s*", re.I)
+NOTE_LINE = re.compile(r"^(?:(\d{4}-\d{2}-\d{2})(?!\d)\s*[:–—-]?\s*)?(.*)$", re.S)  # (day, the rest)
 # where a note's lines start (Store.add_note), and a dated HOLD or UNHOLD written without the colon
 DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}(?::\s|\s+(?:un-?)?hold\b))", re.I)
 
@@ -172,16 +175,29 @@ def _ago(days: int) -> str:
 def held(note: str | None) -> str:
     """What the job's note says about being out of the queue now: the line that took it out ("Out of the queue 11/2:
     ... Next slot ~12/27."), or "" when the latest such line was lifted or there is none."""
-    why = ""
+    return _holding(note)[1]
+
+
+def hold(note: str | None) -> dict | None:
+    """The hold in force as the page and the order say it, {"day": the line's date or "", "text": its reason without
+    the word HOLD, "" when none was given}, or None when nothing holds the job."""
+    day, why = _holding(note)
+    return {"day": day, "text": HOLD_WORD.sub("", why)} if why else None
+
+
+def _holding(note: str | None) -> tuple[str, str]:
+    """(day, line) of the note line holding the job now, ("", "") when none does."""
+    found = ("", "")
     for line in DATED.split(note or ""):
-        text = re.sub(r"^\d{4}-\d{2}-\d{2}(?!\d)\s*[:–—-]?\s*", "", line.strip()).strip()
+        day, text = NOTE_LINE.match(line.strip()).groups()
+        text = text.strip()
         if LIFTED.match(text):
-            why = ""
+            found = ("", "")
         elif STARTS_HOLD.match(text) or HOLD.search(text):
-            why = text
+            found = (day or "", text)
         elif RELEASE.search(text):
-            why = ""
-    return why
+            found = ("", "")
+    return found
 
 
 def _recent(people: list[dict], setting: ApplyNext, today: date) -> list[dict]:
@@ -259,8 +275,8 @@ def _excluded(entry: Entry) -> str:
         return "Already applied: it is not in the queue"
     if closed_state(rec) == "closed":
         return "The posting is closed"
-    if why := held(rec.get("note")):
-        return f"On hold: {why}"
+    if found := hold(rec.get("note")):
+        return f"On hold: {found['text']}" if found["text"] else "On hold"
     if knockout.flagged(entry):
         hit = entry.knockouts[0]
         more = f" (and {len(entry.knockouts) - 1} more)" if len(entry.knockouts) > 1 else ""

@@ -68,7 +68,8 @@ function sheetTitle(j) {
 function sheetActions(j, lists) {
   const buttons = lists === "queue"
     ? appliedAlready(j) ? [queueRemove(j)]
-      : [prepareButton(j), applyButton(j), snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")),
+      : [prepareButton(j), applyButton(j), closedState(j) === "closed" ? null : holdButton(j),
+        snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")),
         closedState(j) === "closed" ? skipClosedButton(j) : null, queueRemove(j)]
     : appliedAlready(j) ? [] : todayDecisions(j);
   return h("div", { class: "sh-btns" }, buttons.filter(Boolean).map(iconOnly));

@@ -9,7 +9,7 @@ document.addEventListener("click", e => {
   setTimeout(() => { lastAct = null; });  // after the click's handlers have run (they read it before their first await)
 }, true);
 const BUSY = { queue: "Queuing…", apply: "Queuing…", skip: "Skipping…", snooze: "Snoozing…", applied: "Saving…",
-  remove: "Removing…" };
+  remove: "Removing…", hold: "Holding…" };
 const SLOW_MS = 30000;  // a request that takes this long is called failed, so the card isn't stuck dimmed for good
 const JOB_ROWS = ".card.job, tr.jrow";  // a job on Today or the Queue, as a card or a table row
 function pending(card, btn = lastAct, text = "") {
@@ -79,7 +79,8 @@ async function mark(job, status, note, label, undoStatus) {
     await api("/api/mark", { keys: job.keys || [job.key], status: undoStatus });
     render();
   } : null, TONES[status]);
-  if (!main.querySelector(JOB_ROWS) && (tab === "today" || tab === "queue")) {
+  // (a queue with only held jobs left has no rows either, but isn't cleared: drawQueue has said so)
+  if (!main.querySelector(JOB_ROWS) && (tab === "today" || (tab === "queue" && !queueJobs.length))) {
     const [title, text] = tab === "today"
       ? ["All caught up", "You've been through every match. New roles show up here when you check again."]
       : ["Queue cleared", "Every job you picked has been handled. Nicely done."];
@@ -97,7 +98,7 @@ async function mark(job, status, note, label, undoStatus) {
 // tooltip) of a button whose label is shorter than what it does.
 const ACT = { queue: ["bookmark", "Queue"], apply: ["external", "Apply"], skip: ["x", "Skip"], details: ["info", "Details"],
   score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], snooze: ["pause", "Snooze"],
-  remove: ["minus", "Remove", "Remove from queue"] };
+  remove: ["minus", "Remove", "Remove from queue"], hold: ["hand", "Hold"] };
 const actLabel = (kind, label = ACT[kind][1]) => [icon(ACT[kind][0], 14), h("span", { class: "label" }, label)];
 // An action as its icon alone (its look kept): the words stay as its name, and lead its tooltip.
 function iconOnly(b) {
@@ -109,9 +110,10 @@ function iconOnly(b) {
   return b;
 }
 // The foot of a queued job's card, one row where the card has the room: the actions that move it on (prepareButton's
-// Prepare or Review, then Apply), and the rest as icons at the right.
+// Prepare or Review, then Apply), and the rest as icons at the right (Hold keeps its word, to be found).
 function preparedFoot(main, side) {
-  return [h("div", { class: "f-main" }, main), h("div", { class: "f-side" }, side.filter(Boolean).map(iconOnly))];
+  const small = b => b.classList.contains("act-hold") ? b : iconOnly(b);
+  return [h("div", { class: "f-main" }, main), h("div", { class: "f-side" }, side.filter(Boolean).map(small))];
 }
 function actButton(kind, attrs = {}, label = ACT[kind][1]) {
   const { class: more, ...rest } = attrs;

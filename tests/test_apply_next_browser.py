@@ -29,7 +29,7 @@ INITECH = "ashby:initech:c1"              # posted today, pay above the floor; y
 ACME = "greenhouse:acme:101"              # 3 days old, but you applied at Acme this week and the fit is only fair
 GLOBEX_OLD = "lever:globex:bbbb-2222"     # 90 days old: check it is still open
 HOOLI = "manual:hooli:platform-engineer"  # no posting date, not scored
-UMBRELLA = "manual:umbrella:field-engineer"  # its note says it is out of the queue
+UMBRELLA = "manual:umbrella:field-engineer"  # its posting is closed
 ORDER = [GLOBEX_ML, INITECH, HOOLI, ACME, GLOBEX_OLD]
 NOTE = "Ordered by Apply next. Open (i) for the rules."
 
@@ -49,15 +49,19 @@ def watchlist(tmp_path):
 
 @pytest.fixture
 def queue(watchlist, jobs):
-    """Six queued jobs (one of them with its note out of the queue), three people at Globex and one at Initech, and an
+    """Six queued jobs (one of them with its posting closed), three people at Globex and one at Initech, and an
     application at Acme from this week."""
     cfg = config.load(watchlist)
     store = Store(cfg.state)
     try:
         rid = resume_id(cfg.resume)
         save_job(store, company="Hooli", title="Platform Engineer", status="queued")
-        save_job(store, company="Umbrella", title="Field Engineer", status="queued",
-                 note="2026-11-02: Out of the queue until January: a limit of two applications every 60 days.")
+        save_job(store, company="Umbrella", title="Field Engineer", status="queued")
+        closed = datetime.now(UTC).isoformat(timespec="microseconds")  # its posting is gone, seen twice
+        with store.db:
+            store.db.execute("UPDATE jobs SET closed=? WHERE key=?", (closed, UMBRELLA))
+            store.db.execute("INSERT INTO closed_confirmed (key, closed, confirmed_at, how) VALUES (?, ?, ?, 'page')",
+                             (UMBRELLA, closed, closed))
         save_job(store, company="Acme", title="Support Engineer", status="applied",
                  applied=(date.today() - timedelta(days=4)).isoformat())
         store.set_status([GLOBEX_ML, INITECH, ACME, GLOBEX_OLD], "queued")
@@ -184,8 +188,7 @@ def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_sa
     # not now: its own heading, with the reason on the card
     expect(page.locator(".an-sep h3")).to_have_text("Not now")
     expect(page.locator(".an-sep p")).to_have_text("Left out of the order, each with its reason.")
-    expect(said[UMBRELLA].locator(".an-line .an-why")).to_have_text(
-        "On hold: Out of the queue until January: a limit of two applications every 60 days.")
+    expect(said[UMBRELLA].locator(".an-line .an-why")).to_have_text("The posting is closed")
     # the Not now heading sits between the last ranked card and the first one that is not now
     order = page.evaluate("[...document.querySelectorAll('.cards > *')].map(e => e.className.split(' ')[0])")
     assert order == ["card"] * 5 + ["an-sep", "card"]
@@ -381,8 +384,12 @@ def test_a_queue_with_nothing_in_the_order_makes_no_claim_of_one(browser, server
             store.add_note(key, "Out of the queue until spring")
     finally:
         store.close()
-    page = open_queue(browser, server)
-    assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()] == ["–"] * 6
+    page = browser.new_page()
+    page.goto(f"http://127.0.0.1:{server}/#queue")
+    page.wait_for_load_state("networkidle")
+    # the held five are listed apart, so the closed posting is the only card, and it has no number
+    expect(page.locator(".held-job")).to_have_count(5)
+    assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()] == ["–"]
     expect(page.locator("main .pagehead .an-note")).to_have_count(0)
     expect(page.locator(".an-block-host")).to_have_count(0)
-    shut(page)
+    page.close()

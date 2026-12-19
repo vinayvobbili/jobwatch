@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from jobwatch import config
+from jobwatch import applynext, config
 from jobwatch.applynext import OLD_DAYS, Order, held, order
 from jobwatch.dupes import SAME_TITLE, Match
 from jobwatch.models import Job
@@ -401,6 +401,12 @@ def test_a_note_that_says_out_of_the_queue_makes_it_not_now_with_the_reason_unti
     assert held("2026-11-02: Posting text sent from the page. 2026-11-03: Put on hold until January") \
         == "Put on hold until January"
     assert held("") == "" and held(None) == ""
+    # as shown after "On hold": the word HOLD is not said twice, and the line's day is the day held
+    assert applynext.hold("2026-11-02: HOLD: waiting for a referral") == {
+        "day": "2026-11-02", "text": "waiting for a referral"}
+    assert applynext.hold("2026-11-02: HOLD") == {"day": "2026-11-02", "text": ""}
+    assert applynext.hold("Hold off until May")["text"] == "Hold off until May"
+    assert applynext.hold("2026-11-02: HOLD: ask 2026-11-03: UNHOLD") is None
 
 
 def test_only_the_lifting_phrases_lift_a_hold_and_a_note_about_the_resume_does_not():
