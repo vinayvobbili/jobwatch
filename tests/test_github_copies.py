@@ -75,4 +75,4 @@ def test_a_small_video_is_copied_and_an_original_is_never_written_over(copies, t
         copies.copy_for_github(source, tmp_path)
     assert source.read_bytes() == b"x" * 100
     ours = source.rename(tmp_path / "jobwatch-demo.mp4")  # ours go up under their titles, which the player shows
-    assert copies.copy_for_github(ours, tmp_path / "out").name == "Full tour.mp4"
+    assert copies.copy_for_github(ours, tmp_path / "out").name == "Full-tour.mp4"

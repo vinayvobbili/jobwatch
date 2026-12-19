@@ -16,48 +16,48 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/178a8306-0e04-4217-9c56-62223fe5c2b3
+https://github.com/user-attachments/assets/cdfde8ce-dcf7-41a4-b642-0372c0189f87
 
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/6642efe5-c3fe-4be4-861c-9c31ab9d479c
-
-</td>
-</tr>
-<tr>
-<td align="center" width="50%">
-
-https://github.com/user-attachments/assets/5ffe478b-bbc4-46d9-ac12-1785f5950334
-
-</td>
-<td align="center" width="50%">
-
-https://github.com/user-attachments/assets/e6412b01-77f7-4f5b-bab0-46501d612162
+https://github.com/user-attachments/assets/92513f34-0db1-4125-97fb-84101ce0191e
 
 </td>
 </tr>
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/ccf827f1-6f6f-4c1f-a16f-3147da94be73
+https://github.com/user-attachments/assets/f9b70bff-781f-4f54-9fe6-d7085fbf4cf9
 
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/7de046d1-0c47-4136-8793-1ea4c72aa57b
+https://github.com/user-attachments/assets/db201362-1e47-4c32-8319-a05973984112
 
 </td>
 </tr>
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/08381ca4-038d-4015-a184-a22da7a20703
+https://github.com/user-attachments/assets/43f647a5-7d5c-4b36-8412-30fc31721460
 
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/918eaf5e-3a15-4df6-a11c-293789028ecb
+https://github.com/user-attachments/assets/5ec7a084-26d2-4405-a985-f285348e1ffd
+
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/25277241-223c-4e11-9917-efef5171d210
+
+</td>
+<td align="center" width="50%">
+
+https://github.com/user-attachments/assets/ee7748ae-163b-4027-bb16-a1d6738ad3fc
 
 </td>
 </tr>

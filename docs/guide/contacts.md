@@ -5,7 +5,7 @@
 **Tutorial: Comps and who you know** (1¼ minutes): pay, career value and company health side by side, the
 weights, and the people you know at each company.
 
-https://github.com/user-attachments/assets/918eaf5e-3a15-4df6-a11c-293789028ecb
+https://github.com/user-attachments/assets/ee7748ae-163b-4027-bb16-a1d6738ad3fc
 
 A referral gets read before an application does. Download your LinkedIn data (Settings → Data privacy →
 Get a copy of your data) and upload the archive in `jobwatch ui`, or point `connections:` at the .zip or

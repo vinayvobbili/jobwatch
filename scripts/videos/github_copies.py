@@ -27,14 +27,14 @@ AUDIO_KBPS = 96
 COVER_SECONDS = 0.1  # how long the thumbnail covers the picture at the start
 TRIES = 3  # encodes of one video before giving up on the limit
 TITLES = {
-    "jobwatch-demo": "Full tour",
-    "jobwatch-01-getting-started": "Getting started",
-    "jobwatch-02-daily-routine": "Daily routine",
-    "jobwatch-03-where-the-ai-runs": "Where the AI runs",
+    "jobwatch-demo": "Full-tour",  # hyphens: GitHub turns a name's spaces into periods
+    "jobwatch-01-getting-started": "Getting-started",
+    "jobwatch-02-daily-routine": "Daily-routine",
+    "jobwatch-03-where-the-ai-runs": "Where-the-AI-runs",
     "jobwatch-04-applying": "Applying",
     "jobwatch-05-tracking": "Tracking",
-    "jobwatch-06-interview-prep": "Interview prep",
-    "jobwatch-07-comps-and-contacts": "Comps and contacts",
+    "jobwatch-06-interview-prep": "Interview-prep",
+    "jobwatch-07-comps-and-contacts": "Comps-and-contacts",
 }
 
 

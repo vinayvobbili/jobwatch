@@ -5,7 +5,7 @@
 **Tutorial: Comps and who you know** (1¼ minutes): pay, career value and company health side by side, the
 weights, and the people you know at each company.
 
-https://github.com/user-attachments/assets/918eaf5e-3a15-4df6-a11c-293789028ecb
+https://github.com/user-attachments/assets/ee7748ae-163b-4027-bb16-a1d6738ad3fc
 
 The **Comps** tab (and `jobwatch comps`) puts your live opportunities, the applications at screening,
 interviewing or offer, side by side as columns, best value first: pay as posted, place, fit score with
