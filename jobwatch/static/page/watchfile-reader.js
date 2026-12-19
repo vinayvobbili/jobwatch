@@ -41,7 +41,10 @@ function openWatchFile(opener) {
     "aria-label": "Your watchlist file", tabindex: "-1" });
   const close = () => {
     shade.remove(); document.removeEventListener("keydown", keys, true);
-    if (opener?.isConnected && opener !== document.body) opener.focus();
+    // Settings draws its header twice (a shell while it loads, then the page): a View pressed in the shell is gone by
+    // now, so focus goes to the View that replaced it rather than to nowhere
+    const back = opener?.isConnected ? opener : document.querySelector(".wf-view");
+    if (back && back !== document.body) back.focus();
   };
   const keys = e => {
     if (topDialog() !== shade) return;
