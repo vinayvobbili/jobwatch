@@ -62,7 +62,8 @@ SIZES = {"ultrawide": (2560, 1440), "monitor": (2400, 1300),
          "phone": (390, 844)}
 TABS = ("today", "interviews", "queue", "applied", "comps", "coaching/resume", "coaching/profile", "coaching/skills",
         "coaching/roles", "settings")
-ALL_TABS = (*TABS, "referrals", "company", "insights", "activity", "settings/ui")
+SETTINGS_SUBS = ("search", "goals", "today", "ai", "people", "alerts", "apply", "ui")  # Settings' sub-pages: SET_GROUPS
+ALL_TABS = (*TABS, "referrals", "company", "insights", "activity", *(f"settings/{s}" for s in SETTINGS_SUBS))
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
 
 CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-haves.\n"

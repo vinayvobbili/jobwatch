@@ -82,7 +82,7 @@ function refFirstRun() {
     h("ol", {},
       h("li", {}, "On LinkedIn, open Settings → Data privacy → Get a copy of your data and ask for your connections (the full archive also tells jobwatch " +
         "whom you talk to, so those people come first). LinkedIn emails you a .zip."),
-      h("li", {}, "Upload that .zip (or just its Connections.csv) in ", h("a", { href: "#settings/people" }, "Settings → People & pay"), "."),
+      h("li", {}, "Upload that .zip (or just its Connections.csv) in ", h("a", { href: "#settings/people" }, "Settings → People"), "."),
       h("li", {}, "Come back here: each company with a tracked job and someone you know gets a card, with its best-fitting jobs and those people.")),
     h("p", {}, "Someone who isn't on LinkedIn (a friend, an ex-colleague)? Add them by hand with ", h("b", {}, "Add a person"), " above: it works without any LinkedIn data."),
     h("p", { class: "small muted" }, "Companies and their jobs come from the boards you watch (",

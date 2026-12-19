@@ -771,7 +771,7 @@ console.log(JSON.stringify(out));
     assert out["hash"] == {"tab": "settings", "sub": "ai"}
     assert out["bare"] == {"tab": "settings", "sub": None} and out["bad"] == {"tab": "settings", "sub": None}
     assert out["today"] == {"tab": "today", "sub": None}
-    assert out["anchor"] == {"tab": "settings", "sub": "people", "card": "set-pay"}
+    assert out["anchor"] == {"tab": "settings", "sub": "goals", "card": "set-pay"}
     assert out["none"] is None and out["byCard"] == "ai"
 
 

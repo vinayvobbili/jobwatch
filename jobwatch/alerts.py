@@ -978,7 +978,7 @@ class _Resolver:
         self.store, self.lookups, self.remember = store, lookups, remember
         self.found_boards: dict[str, list[tuple[str, str, str]]] = {}
         # The boards already known for companies that aren't watched, whose slug the name may not give away
-        # ("doordashusa"), by company id: first the board one of the company's jobs added by hand or from an alert
+        # ("initechusa"), by company id: first the board one of the company's jobs added by hand or from an alert
         # links to (a posting's own link is the surest), then the one suggest.py found for it
         self.known: dict[str, str] = {}
         self.guessed: set[str] = set()     # companies whose board is a guess from the name: no job of theirs is on it

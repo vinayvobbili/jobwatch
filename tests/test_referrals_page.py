@@ -960,7 +960,7 @@ def test_with_no_linkedin_data_the_tab_explains_what_it_is_how_to_get_people_her
     sync_api.expect(page.locator(".ref-bar .ref-search")).to_have_count(0)  # no search or sorts over nothing: just the way to add someone
     sync_api.expect(page.locator(".ref-bar").get_by_role("button", name="Add a person")).to_be_visible()
     sync_api.expect(page.locator(".card.ref")).to_have_count(0)
-    first.get_by_role("link", name="Settings → People & pay").click()
+    first.get_by_role("link", name="Settings → People").click()
     sync_api.expect(page.get_by_role("heading", name="People you know")).to_be_visible()
     assert page.url.endswith("#settings/people")
     assert page.errors == []

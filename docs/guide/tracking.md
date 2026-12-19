@@ -751,7 +751,7 @@ Where it looks, in this order:
 2. **Their LinkedIn profile**, read in your own browser: open it and press **Read this profile** in the extension's side
    panel (Interviews). jobwatch never opens LinkedIn itself. Their current title is kept for every open application
    whose rounds name them (or whose saved profile link is theirs), and a profile read on purpose outranks the invite.
-3. **A web search**, only when you turn on Settings → People & pay → **Who's interviewing you** (`prep:
+3. **A web search**, only when you turn on Settings → People → **Who's interviewing you** (`prep:
    interviewer_search: true`). Off by default: the person's name and the company go to Anthropic, whose Claude searches
    the web for them. It needs a Claude API key, runs once a person, and counts against the credit caps.
 

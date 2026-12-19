@@ -14,17 +14,17 @@ from jobwatch.store import Store
 from jobwatch.web import ApiError, App
 
 BOARD = "globex.avature.net"
-LINK = f"https://{BOARD}/careers/JobDetail/Incident-Response-Sr-Staff-Engineer-19166/19166"
+LINK = f"https://{BOARD}/careers/JobDetail/Fraud-Analytics-Sr-Staff-Engineer-48213/48213"
 
 # What an Avature portal answers with, status 200, while it is down: a long page, mostly styles.
 MAINTENANCE = ("<html><head><title>Maintenance</title><style>"
                + "@font-face { font-family: 'Open Sans'; src: url('/fonts/open.woff') format('woff'); }\n" * 500
                + "</style></head><body><h1>We're sorry</h1><p>The system is currently undergoing maintenance. "
                "Please try again later.</p></body></html>")
-POSTING = ('<html><head><title>Incident Response Sr Staff Engineer</title>'
-           '<meta property="og:title" content="Incident Response Sr Staff Engineer"></head><body>'
-           '<script type="application/ld+json">{"@type": "JobPosting", "title": "Incident Response Sr Staff '
-           'Engineer", "description": "Lead incident response at Globex."}</script></body></html>')
+POSTING = ('<html><head><title>Fraud Analytics Sr Staff Engineer</title>'
+           '<meta property="og:title" content="Fraud Analytics Sr Staff Engineer"></head><body>'
+           '<script type="application/ld+json">{"@type": "JobPosting", "title": "Fraud Analytics Sr Staff '
+           'Engineer", "description": "Lead fraud analytics at Globex."}</script></body></html>')
 FILLED = "<html><head><title>Globex Careers</title></head><body><p>This position has been filled.</p></body></html>"
 
 
@@ -40,7 +40,7 @@ def store(cfg):
     s.close()
 
 
-def tracked(store, status="applied", source="avature", company=BOARD, pid="19166", url=LINK, title="Incident Response"):
+def tracked(store, status="applied", source="avature", company=BOARD, pid="48213", url=LINK, title="Fraud Analytics"):
     job = Job(source=source, company=company, id=pid, title=title, url=url, company_name="Globex")
     store.keep(job)
     store.set_status([job.key], status)
@@ -290,11 +290,11 @@ def test_the_popup_drops_a_posting_that_came_back(cfg, store):
 
 
 def test_recheck_reopens_whatever_is_not_positively_closed(cfg, store):
-    maint, back, real = (tracked(store, pid=p, url=LINK.replace("19166", p), title=t) for p, t in
-                         (("19166", "Maintenance victim"), ("19612", "Back again"), ("20001", "Really gone")))
+    maint, back, real = (tracked(store, pid=p, url=LINK.replace("48213", p), title=t) for p, t in
+                         (("48213", "Maintenance victim"), ("48219", "Back again"), ("20001", "Really gone")))
     for j in (maint, back, real):
         confirmed_closed(store, j)
-    pages = {"19166": MAINTENANCE, "19612": POSTING, "20001": sources.NotFound("gone")}
+    pages = {"48213": MAINTENANCE, "48219": POSTING, "20001": sources.NotFound("gone")}
 
     def get(url, *a, **k):
         answer = pages[url.rsplit("/", 1)[1]]

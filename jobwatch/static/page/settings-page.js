@@ -241,6 +241,7 @@ function renderSettings() {
       settings = await api("/api/settings");
       saveMsg.textContent = "Saved."; saveMsg.className = "small muted";
       pipNote({ saved: true });
+      summed(); showGroup(remembered("settings.tab", SET_GROUPS[0].id), { hash: false });  // the rail's lines say what's saved
       if (companies.length) toast("Saved. Look at the boards now?", startCheck, null, "Check now", 8000);
     } catch (e) { saveMsg.textContent = e.message; saveMsg.className = "small error"; pipNote({ error: true }); }
   };
@@ -256,33 +257,40 @@ function renderSettings() {
   companiesFold = foldSettingsCard(companiesCard, "companies", () => companies.length);
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
-    h("div", { class: "fields" },
+    // three columns side by side on a wide card: titles, then companies and places, then the limits
+    h("div", { class: "set-cols" }, h("div", { class: "fields" },
       h("div", { class: "field wide tr-field" }, inp.titles.el),  // its own heading (title-rules.js)
-      field("Leave out titles with", inp.exclude.el, "Whole words: “intern” leaves out Intern, not Internal Tools. " +
+      setGroupHead("x", "Leave out"),
+      field(withIcon("briefcase", "Leave out titles with"), inp.exclude.el, "Whole words: “intern” leaves out Intern, not Internal Tools. " +
         "End a word with … for its endings (recruit… is recruiter and recruiting).", "wide"),
-      field("Leave out postings that mention", inp.excludeText.el,
-        "Matched in the whole posting, as whole words; jobs listed without their text still show.", "wide"),
-      field("Leave out companies", inp.excludeCompanies,
+      field(withIcon("file", "Leave out postings that mention"), inp.excludeText.el,
+        "Matched in the whole posting, as whole words; jobs listed without their text still show.", "wide")),
+    h("div", { class: "fields" },
+      setGroupHead("building", "Companies"),
+      field(withIcon("building", "Leave out companies"), inp.excludeCompanies,
         "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
-      field("Places", h("div", { class: "stack" }, locations, h("span", { class: "small muted" }, PLACES_BUTTON_HELP), country),
+      field(withIcon("users", "Leave out departments"), departments, "One per line, for boards that list a department."),
+      setGroupHead("pin", "Where"),
+      field(withIcon("pin", "Places"), h("div", { class: "stack" }, locations, h("span", { class: "small muted" }, PLACES_BUTTON_HELP), country),
         "“remote”, or a city or state, one per line."),
-      field("Leave out departments", departments, "One per line, for boards that list a department."),
-      field("Your state", inp.home, "US only: remote jobs open only in other states are left out."),
-      field("Companies with an office near you", inp.nearOffices,
+      field(withIcon("flag", "Your state"), inp.home, "US only: remote jobs open only in other states are left out."),
+      field(withIcon("building", "Companies with an office near you"), inp.nearOffices,
         "One per line. Their jobs anywhere show, to ask the recruiter about working from that office; " +
-        "`jobwatch offices` finds the ones that have posted jobs in your places."),
-      field("Minimum pay per year" + payIn(), h("div", { class: "stack" }, minPay,
-        h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay")), floorPreview(minPay, requirePay)),
-        "Jobs that don't list pay still show, unless ticked.", "wide"),
-      field(AGE_LIMIT_LABEL, inp.maxAgeEl, AGE_LIMIT_HELP, "wide"),
-      field("Minimum fit score", h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
-        "Hides jobs scored below it; jobs not scored yet still show."),
-      field("Most travel you'll accept", inp.travel.el, "A job that requires more is left out of your picks, with " +
+        "`jobwatch offices` finds the ones that have posted jobs in your places.")),
+    h("div", { class: "fields" },
+      setGroupHead("gauge", "Limits"),
+      field(withIcon("plane", "Most travel you'll accept"), inp.travel.el, "A job that requires more is left out of your picks, with " +
         "Apply anyway on its card. “Up to” more is only flagged, so you can ask.", "wide"),
-      field("Warnings", flags.el,
-        "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide")));
-  filtersCard.classList.add("full");
+      field(withIcon("dollar", "Minimum pay per year" + payIn()), h("div", { class: "stack" }, minPay,
+        h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay")), floorPreview(minPay, requirePay)),
+        "Jobs that don't list pay still show, unless ticked."),
+      field(withIcon("clock", AGE_LIMIT_LABEL), inp.maxAgeEl, AGE_LIMIT_HELP),
+      field(withIcon("target", "Minimum fit score"), h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
+        "Hides jobs scored below it; jobs not scored yet still show."),
+      setGroupHead("flag", "Flags on queued jobs"),
+      field(withIcon("alert", "Warnings"), flags.el,
+        "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide"))));
 
   const keywordsCard = setCard("keywords", "Keywords", "jobs mentioning these rank higher; a title match counts double",
     kwRows, h("div", { class: "row kw-foot" },
@@ -298,17 +306,20 @@ function renderSettings() {
     filtersCard,
     keywordsCard,
     setCard("today", "Today's picks and your pace", null,
-      h("div", { class: "fields" },
-        field("Today shows the top", picksN, "In the order you sort by; 0 shows every match."),
-        field("Today opens on posted within (days)", postedN, "The Posted within chip Today starts on: 7 days unless " +
-          "you set it; 0 starts on Any. A choice you make there is kept in this browser."),
-        field("Best fit: days before older postings rank lower", grace, "A posting this new or newer isn't marked down."),
-        field("Best fit: points lost a day after that", perDay, "Taken off the posting's rank score, never its fit " +
+      h("div", { class: "set-cols" }, h("div", { class: "fields one" },
+        setGroupHead("star", "Today's picks"),
+        field(withIcon("star", "Today shows the top"), picksN, "In the order you sort by; 0 shows every match."),
+        field(withIcon("calendar", "Today opens on posted within (days)"), postedN, "The Posted within chip Today starts on: 7 days unless " +
+          "you set it; 0 starts on Any. A choice you make there is kept in this browser.")), h("div", { class: "fields one" },
+        setGroupHead("trenddown", "Best fit and a posting's age"),
+        field(withIcon("clock", "Best fit: days before older postings rank lower"), grace, "A posting this new or newer isn't marked down."),
+        field(withIcon("trenddown", "Best fit: points lost a day after that"), perDay, "Taken off the posting's rank score, never its fit " +
           "score or badge, so a month-old posting needs a clearly better fit than a fresh one. 0 turns this off."),
-        field("Best fit: days after which a posting sorts last", cutoff, "Older than this, a posting is listed below " +
-          "every younger one. 0: no cutoff."),
-        field("Applications a day", daily, "Today and the queue count them; 0 turns this off."),
-        field("At most", most, "Past this, a note says the rest can wait. Nothing is ever blocked."))),
+        field(withIcon("stop", "Best fit: days after which a posting sorts last"), cutoff, "Older than this, a posting is listed below " +
+          "every younger one. 0: no cutoff.")), h("div", { class: "fields one" },
+        setGroupHead("send", "Your pace"),
+        field(withIcon("send", "Applications a day"), daily, "Today and the queue count them; 0 turns this off."),
+        field(withIcon("gauge", "At most"), most, "Past this, a note says the rest can wait. Nothing is ever blocked.")))),
     writersCard(),
     prepareCard(),
     setCard("resume", "Your resume and fit scores", "optional",
@@ -337,13 +348,13 @@ function renderSettings() {
     incomingC,
     setCard("suggestions", "Companies to watch", "suggested from alerts, jobs you add and HN posts",
       h("div", { class: "fields" },
-        field("Recent counts more", halfLife, "Days: a job this old counts half as much as today's."),
-        field("Companies listed", sugLimit, "Today's panel shows up to 5 of them."))),
+        field(withIcon("clock", "Recent counts more"), halfLife, "Days: a job this old counts half as much as today's."),
+        field(withIcon("building", "Companies listed"), sugLimit, "Today's panel shows up to 5 of them."))),
     setCard("skills", "Skills to build", null,
       h("div", { class: "fields" },
-        field("How soon", timeline, "Courses longer than this are greyed."),
-        field("Programs near", near, "A city, for certificate programs nearby. Blank: your first place."),
-        field("Example jobs", exampleJobs, "Jobs listed with each skill."))),
+        field(withIcon("clock", "How soon"), timeline, "Courses longer than this are greyed."),
+        field(withIcon("pin", "Programs near"), near, "A city, for certificate programs nearby. Blank: your first place."),
+        field(withIcon("briefcase", "Example jobs"), exampleJobs, "Jobs listed with each skill."))),
     displayCard(s),
     uiCard(),
     updatesCard(),
@@ -353,28 +364,28 @@ function renderSettings() {
     autoreadC,
   ].filter(Boolean);
 
-  // A bar that stays on screen: a link to each card, what's unsaved, and Save.
-  // Sub tabs: one group of cards at a time. Every card stays in the page (just hidden), so Save reads all of them.
-  const tabEls = SET_GROUPS.map(g => h("button", { type: "button", role: "tab", id: "set-tab-" + g.id, "data-group": g.id,
-    "aria-controls": "set-panel", onclick: () => showGroup(g.id) }, g.label));
-  const tablist = h("div", { class: "links", role: "tablist", "aria-label": "Settings" }, tabEls);
-  tablist.addEventListener("keydown", e => {
-    const i = tabEls.findIndex(t => t.tabIndex === 0);
-    const to = { ArrowRight: (i + 1) % tabEls.length, ArrowLeft: (i - 1 + tabEls.length) % tabEls.length, Home: 0,
-      End: tabEls.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault(); showGroup(SET_GROUPS[to].id); tabEls[to].focus();
-  });
-  const bar = h("div", { class: "snav" }, tablist,
-    saveMsg, h("button", { class: "btn primary", onclick: save }, icon("check", 14), "Save settings"));
+  // Sub tabs on a rail beside the cards (settings-rail.js): one group of cards at a time, in the group's order, each
+  // with its place on the grid. Every card stays in the page (just hidden), so Save reads all of them.
+  const order = id => SET_GROUPS.findIndex(g => g.cards.includes(id)) * 100 + SET_GROUPS.flatMap(g => g.cards).indexOf(id);
+  cards.sort((a, b) => order(a.id.slice(4)) - order(b.id.slice(4)));
+  settingsDecorate(cards);
+  const rail = settingsRail(id => showGroup(id), saveMsg, save);
+  const summed = () => rail.summaries(settingsSummaries(settings, { companies: () => companies.length,
+    keywords: () => [...kwRows.querySelectorAll("input")].filter(i => i.value.trim()).length, first: () => aiS.first() }));
+  summed();
+  const banner = settingsBanner();
   const grid = h("div", { class: "settings-grid", id: "set-panel", role: "tabpanel" }, cards);
+  rangeFill(grid);
   function showGroup(id, { card = null, hash = true } = {}) {
     const g = SET_GROUPS.find(x => x.id === id) || SET_GROUPS[0];
-    for (const c of cards) c.hidden = !g.cards.includes(c.id.slice(4));
-    for (const t of tabEls) {
-      const on = t.dataset.group === g.id;
-      t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+    let i = 0;
+    for (const c of cards) {
+      c.hidden = !g.cards.includes(c.id.slice(4));
+      if (!c.hidden) c.style.setProperty("--i", i++);  // they rise in one after another
     }
+    rail.mark(g.id);
+    summed();
+    banner.show(g, rail.said(g.id));
     grid.setAttribute("aria-labelledby", "set-tab-" + g.id);
     remember("settings.tab", g.id);
     if (hash) history.replaceState(null, "", "#settings/" + g.id);
@@ -392,10 +403,9 @@ function renderSettings() {
   grid.addEventListener("input", dirty);
   grid.addEventListener("change", dirty);
   grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .kwx, .list-item .btn")) dirty(e); });
-  put(head, bar, grid,
-    h("div", { class: "row end" }, h("button", { class: "btn primary", onclick: save }, icon("check", 14), "Save settings")),
+  put(head, h("div", { class: "set-layout" }, rail, h("div", { class: "set-main" }, banner, grid)),
     // jobwatch has no usage tracking, so a star is the only way its author learns anyone uses it
-    h("p", { class: "small muted", style: "text-align:center;margin-top:24px" }, "Does jobwatch help your search? ",
+    h("p", { class: "small muted set-star" }, icon("star", 13), "Does jobwatch help your search? ",
       h("a", { href: STAR_URL, target: "_blank", rel: "noopener" }, "Star it on GitHub"),
       ": jobwatch has no usage tracking, so a star is the only way I know it helps. Landed an interview? ",
       h("a", { href: TIP_URL, target: "_blank", rel: "noopener" }, "Buy me a $1 coffee"), "."));

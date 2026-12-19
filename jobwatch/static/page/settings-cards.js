@@ -341,7 +341,7 @@ function applicantCard(s) {
       "Nothing here leaves this computer except into a form you're filling."),
     h("div", { class: "fields" },
       APPLICANT_TEXT.map(([k, label]) => field(label, text[k])),
-      field("Salary", salary, target ? "Left blank, your pay target (Settings > People & pay)." : "What to answer when asked."),
+      field("Salary", salary, target ? "Left blank, your pay target (Settings > Goals & pay)." : "What to answer when asked."),
       APPLICANT_YES_NO.map(([k, label]) => field(label, yesNo[k])),
       APPLICANT_EEO.map(([k, label]) => field(label, eeo[k],
         "Voluntary self-identification. Left blank: decline, the form's “I don't wish to answer”."))));

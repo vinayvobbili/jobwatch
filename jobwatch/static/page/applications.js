@@ -108,15 +108,17 @@ const LEAVES = [["in_progress/your_move", "Your move", "hot"], ["in_progress/ver
 const MOVE_RANK = { round: 0, followup: 1, reply: 2 };
 const byMove = (x, y) => MOVE_RANK[x.place.move.kind] - MOVE_RANK[y.place.move.kind] || (x.place.move.day || "").localeCompare(y.place.move.day || "");
 
-// Settings is split into sub tabs; every card stays in the page (hidden, not removed) so Save reads them all.
+// Settings is split into sub tabs; every card stays in the page (hidden, not removed) so Save reads them all. A tab's
+// cards show in this order; ids stay put so old links ("#settings/people", "#set-pay") keep working.
 const SET_GROUPS = [
-  { id: "search", label: "Your search", cards: ["goals", "companies", "filters", "keywords"] },
+  { id: "search", label: "Your search", cards: ["companies", "filters", "keywords", "suggestions"] },
+  { id: "goals", label: "Goals & pay", cards: ["goals", "pay", "skills"] },
   { id: "today", label: "Today & display", cards: ["today", "display"] },
-  { id: "ui", label: "UI", cards: ["ui", "updates"] },
-  { id: "ai", label: "AI & fit scores", cards: ["writers", "prepare", "resume", "stale", "providers", "prompts", "chat"] },
-  { id: "people", label: "People & pay", cards: ["people", "interviewer", "pay"] },
-  { id: "alerts", label: "Alerts & skills", cards: ["alerts", "incoming", "suggestions", "skills"] },
-  { id: "apply", label: "Applying", cards: ["applicant", "tailor", "extension", "autoread"] },
+  { id: "ai", label: "AI & fit scores", cards: ["resume", "stale", "writers", "providers", "chat", "prepare", "prompts"] },
+  { id: "people", label: "People", cards: ["people", "interviewer"] },
+  { id: "alerts", label: "Alerts & inbox", cards: ["alerts", "incoming"] },
+  { id: "apply", label: "Applying", cards: ["applicant", "extension", "tailor", "autoread"] },
+  { id: "ui", label: "Look & updates", cards: ["ui", "updates"] },
 ];
 // The sub tab a name points at: a tab id ("ai"), a card id ("pay") or a card's anchor ("set-pay"); null if none.
 function settingsGroupOf(name) {

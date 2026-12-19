@@ -327,7 +327,7 @@ function onboardWhere(ctx) {
       obCard(pal, { ic: "inbox", ac: "var(--tip-sky)", span: true, label: "Next step", title: "The rest come by email",
         why: "Jobs posted only on LinkedIn or Indeed reach jobwatch through your job-alert emails, and their companies " +
           "are watched too." },
-        h("p", { class: "ob-note" }, "The next step sets that up, or Settings → Alerts & skills any time."), null)),
+        h("p", { class: "ob-note" }, "The next step sets that up, or Settings → Alerts & inbox any time."), null)),
     onboardActions(ctx, async () => {}, pal));  // nothing to save: what's found, or named, is saved as it comes
 }
 

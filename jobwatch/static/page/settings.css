@@ -1,9 +1,7 @@
 /* Settings: two columns of cards (the long ones span both), each a grid of fields that fills its width */
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .settings-grid > .card { margin: 0; scroll-margin-top: calc(var(--head, 64px) + 64px); }
-/* the AI tiles want the width, the keywords lay out several to a row, and a card with no neighbour on its tab takes
-   the whole row rather than leave half of it empty */
-.settings-grid > .card.full, .settings-grid > :is(#set-resume, #set-keywords, #set-today, #set-people, #set-skills) { grid-column: 1 / -1; }
+/* how wide each card sits: settings-rail.css (SET_SPAN) */
 .kws { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 8px; margin: 4px 0 10px; }
 .kwi { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 5px; border-radius: 12px; border: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
@@ -110,7 +108,7 @@ label.check input { flex: none; width: auto; margin: 0; }
 .settings-grid > .card::after { content: ""; position: absolute; right: -40px; top: -40px; width: 130px; height: 130px;
   border-radius: 50%; background: var(--accent-soft); filter: blur(30px); opacity: .7; pointer-events: none; }
 .settings-grid > .card > * { position: relative; z-index: 1; }
-.settings-grid .fields, .set-panel { background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+.set-panel { background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
   border: 1px solid var(--line); border-radius: 14px; padding: 2px 14px 12px; margin-top: 4px; }
 .settings-grid .companies, .settings-grid .fields .fields { background: none; border: 0; padding: 0; }
 .qm { display: none; }

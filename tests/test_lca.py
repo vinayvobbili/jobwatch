@@ -280,10 +280,10 @@ def test_title_readings_drop_the_team_ids_and_filler():
     sw = frozenset({"software", "engineer"})
     team = frozenset({"software", "engineer", "platform"})
     assert lca.title_words("Senior Software Engineer, Platform") == [sw, team]
-    assert lca.title_words("Software Engineer Hybrid 19166") == [sw]
-    # the role can come after the team: "Incident Response, Sr Staff Engineer"
-    after = lca.title_words("Incident Response, Sr Staff Engineer")
-    assert after[-1] == frozenset({"incident", "response", "engineer"})
+    assert lca.title_words("Software Engineer Hybrid 48213") == [sw]
+    # the role can come after the team: "Fraud Analytics, Sr Staff Engineer"
+    after = lca.title_words("Fraud Analytics, Sr Staff Engineer")
+    assert after[-1] == frozenset({"fraud", "analytic", "engineer"})  # a plural read as its singular
     assert lca.title_words("SDE III") == [frozenset({"software", "engineer"})]
     assert lca.same_work([sw], [frozenset({"software", "development", "engineer"})])
     assert not lca.same_work([sw], [frozenset({"software", "quality", "assurance", "engineer", "lead"})])

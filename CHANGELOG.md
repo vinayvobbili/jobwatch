@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **Settings is laid out anew.** A menu down the left lists its sections, each with a line on what is set
+  (and Save under it); each section opens with a banner and a small picture, and its cards sit side by side in their
+  own colours, their questions under small headings. Pay and skills join your goals in a new Goals & pay section,
+  Companies to watch moves to Your search, and long explanations open from a "How it works" button. Old links to a
+  section or card still work.
 - Changed: **a queued job's card spells out Remove and Details**, as full buttons beside Hold. Remove stays quiet and
   turns red only under the pointer. Hold is now a calm blue with a pause icon everywhere, not red, and Snooze has a
   clock.

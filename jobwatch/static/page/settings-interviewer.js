@@ -1,4 +1,4 @@
-// Settings → People & pay → Who's interviewing you (interviewer.py): whether jobwatch may look an interviewer up on the
+// Settings → People → Who's interviewing you (interviewer.py): whether jobwatch may look an interviewer up on the
 // web when neither the invite nor their profile says what they do. Off by default: the name and the company leave this
 // computer (they go to Anthropic, whose Claude searches the web). Saved at once, as prep.interviewer_search.
 function interviewerCard() {

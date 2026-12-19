@@ -66,7 +66,7 @@ def triage_skip_first(rec, demo):
 
 def settings_people(rec, demo):
     demo.hide_path(rec.page)
-    rec.click(sub(rec, "People & pay"), after=0.8)
+    rec.click(sub(rec, "People"), after=0.8)
     rec.point_at("#set-people h3")
     rec.hold(1.2)
 

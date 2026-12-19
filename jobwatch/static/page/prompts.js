@@ -8,7 +8,8 @@ const PROMPT_GROUP_HUES = { "Fit scores": 0, "Chat": 40, "Interview prep": 120, 
   "Getting started": 320 };
 
 function promptsCard() {
-  const body = h("div", { class: "pr-body", "aria-busy": "true" }, promptSkeleton());
+  // (not "pr-body": Coaching's practice project has that class, laid out as a three-column grid)
+  const body = h("div", { class: "prompts-body", "aria-busy": "true" }, promptSkeleton());
   const el = setCard("prompts", "Prompts", "what each AI step is told",
     h("p", { class: "small muted lead" }, "Every prompt jobwatch sends a model, in plain text. Edit one and it's yours; ",
       "leave it and it gets better with each update. Every save is kept as a version you can compare or put back."),

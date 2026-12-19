@@ -33,6 +33,10 @@ function field(label, input, help, cls) {
     input, help ? h("div", { class: "help" }, help) : null);
   return f;
 }
+// A field's label with an icon before it, so a hand finds it without reading: field(withIcon("dollar", "Pay"), ...)
+function withIcon(name, text) { return [icon(name, 14), text]; }
+// A small heading inside a card's fields, over the ones that belong together; it takes the whole row.
+function setGroupHead(name, text) { return h("h4", { class: "set-group wide" }, icon(name, 14), text); }
 // Inputs for settings that may be left blank: blank is the default, shown as the placeholder.
 function numInput(value, placeholder, { min = 0, max, step = 1 } = {}) {
   const i = h("input", { type: "number", min, max, step, placeholder: placeholder ?? "" });
@@ -83,10 +87,10 @@ const SET_LOOK = {
   prompts: ["pencil", -20, "What the model is told"],
   providers: ["cloud", 75, "A free or paid API (OpenRouter, Groq, Google or any OpenAI-compatible one) for fit scores"],
   chat: ["send", 30, "The chat about your jobs"],pay: ["dollar", -60, "Expected pay"], alerts: ["inbox", 10, "Job-alert emails"],
-  incoming: ["inbox", 80, "Texts, WhatsApp, Gmail and LinkedIn"],
+  incoming: ["inbox", -100,"Texts, WhatsApp, Gmail and LinkedIn"],
   suggestions: ["plus", -10, "Companies worth watching"], skills: ["arrow", 55, "What to learn next"],
   display: ["refresh", -40, "Company pages, stories and files"], ui: ["sparkle", -90, "How the page looks and moves"],
-  applicant: ["users", 70, "Your details for application forms"],
+  applicant: ["users", -130,"Your details for application forms"],
   extension: ["send", -70, "Fill application forms from jobwatch"],
   updates: ["zap", 20, "What this page runs, and what is waiting"],
 };
@@ -404,7 +408,7 @@ function goalsForm(s) {
       h("button", { class: "btn small", type: "button", onclick: openReturnships }, icon("refresh", 14), "See return-to-work programs")),
       "Time off to raise a family, care for someone, study or get well? " +
       "Turn this on and return-to-work programs (returnships: paid roles for people coming back) show up with a " +
-      "Returnship badge, even when their title isn't one of yours."),
+      "Returnship badge, even when their title isn't one of yours.", "to-side"),
     // the free-text box, and the questions after it (onboarding puts the resume between them)
     aboutField: field("Tell me about yourself", about, "Who you are and what you want next, in your own words. It stays on this computer; " +
       "it goes to a model only if you ask for title suggestions."),
@@ -416,8 +420,9 @@ function goalsForm(s) {
       h("div", { class: "field" }, h("label", {}, "A startup or an established company?"),
         h("div", { class: "help" }, "Tap them best first. Comps counts it for a company whose stage it knows (from its Company health)."),
         stages.el),
-      field("Which track?", trackCtl, "Individual contributor, people manager, or either."),
-      field("How far ahead are you thinking?", horizon, "In your own words: how much risk you will take, and for how long.")],
+      // to-side: Settings puts these short ones beside the chips, in the card's side panel (splitCard)
+      field("Which track?", trackCtl, "Individual contributor, people manager, or either.", "to-side"),
+      field("How far ahead are you thinking?", horizon, "In your own words: how much risk you will take, and for how long.", "to-side")],
     values: () => merged(g, { about: textOf(about), company_kinds: kinds.value(), roles: roles.value(), stages: stages.value(),
       track: track === "either" ? null : track, horizon: textOf(horizon), returning: back.box.checked || null }),
   };
