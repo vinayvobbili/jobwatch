@@ -1,0 +1,20 @@
+/* Every spinner is jobwatch's radar, as on the web page (jobwatch/static/page/radar-spin.css): one ring, the sweep with
+   its trail, the dot, in the extension's violet gradient. The sizes are set where each spinner sits. */
+@property --radar-a { syntax: "<angle>"; inherits: false; initial-value: -47deg; }  /* at rest: the logo's sweep */
+@keyframes radar-sweep { to { --radar-a: 313deg; } }
+
+.spinner {
+  --radar-shape:
+    radial-gradient(circle closest-side, #000 0 17%, transparent 25%),
+    radial-gradient(circle closest-side, transparent 0 76%, rgba(0, 0, 0, .5) 82% 97%, transparent 100%),
+    conic-gradient(from var(--radar-a), transparent 0deg, rgba(0, 0, 0, .65) 110deg, #000 112deg 136deg, transparent 138deg);
+  display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-mask: var(--radar-shape); mask: var(--radar-shape); clip-path: circle(50%);
+  animation: radar-sweep 1.3s linear infinite; }
+button.busy .spinner { width: 12px; height: 12px; }
+.go.busy .spinner { background: #fff; }  /* on the solid primary button, */
+button.go.busy:disabled { opacity: .85; }  /* which is working, not unavailable: dimmed only a little */
+
+/* reduced motion: a still radar; the seconds beside it keep counting */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

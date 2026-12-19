@@ -8,12 +8,11 @@ on:
 permissions:
   contents: read
 
-# Every commit pushed to main gets a result of its own: `jobwatch deploy` takes only what passed, so a run on main is
-# never cancelled, nor left waiting behind another (a group per commit; a shared group would drop all but the newest
-# waiting run). On a pull request a newer push makes the older run moot: stop it.
+# A newer push to the same branch or pull request makes the older run moot: stop it. The newer commit holds the older
+# one, and `jobwatch deploy` takes only what passed (a cancelled run reads as not tested).
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

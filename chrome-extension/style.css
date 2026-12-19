@@ -55,23 +55,14 @@ button { font: inherit; cursor: pointer; }
 .ghost { background: var(--chip); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 7px 12px; }
 .ghost:hover { border-color: var(--accent); }
 .msg.working { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.spinner {
-  width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--soft); border-top-color: var(--accent);
-  border-right-color: var(--accent-2); animation: jw-spin .8s linear infinite;
-}
 .elapsed { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--accent); font-variant-numeric: tabular-nums; }
-@keyframes jw-spin { to { transform: rotate(360deg); } }
 /* how far jobwatch is with a list it is taking in */
 .importbar { width: 220px; max-width: 80%; height: 8px; margin: 4px auto; border-radius: 99px; background: var(--soft); overflow: hidden; }
 .importbar span { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--grad); transition: width .4s; }
-/* a button that is busy ("Drafting... 7s"): the same spinner and counter, small, inside it */
+/* a button that is busy ("Drafting... 7s"): the same spinner (radar-spin.css) and counter, small, inside it */
 button.busy { display: inline-flex; align-items: center; gap: 7px; }
-button.busy .spinner { width: 12px; height: 12px; }
 button.busy .elapsed { color: inherit; opacity: .8; }
-.go.busy .spinner { border-color: rgba(255, 255, 255, .35); border-top-color: #fff; border-right-color: rgba(255, 255, 255, .8); }
-/* reduced motion: the spinner stops turning and becomes a still dot; the counter is text and keeps ticking */
+/* reduced motion: nothing moves; the counter is text and keeps ticking */
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
-  .spinner { width: 8px; height: 8px; border: 0; background: var(--accent); }
-  .go.busy .spinner { background: #fff; }
 }
