@@ -135,7 +135,10 @@
 .set-cols > .fields + .fields { border-left: 1px solid var(--line); }
 .set-cols > .fields:first-child { padding-left: 0; } .set-cols > .fields:last-child { padding-right: 0; }
 .set-cols > .fields > .set-group:first-child { margin-top: 2px; }
-.set-cols > .fields.one { grid-template-columns: minmax(0, 1fr); }  /* one question a row: a long label stays on one line */
+.set-cols > .fields.one { grid-template-columns: minmax(0, 1fr); }
+/* a card in rows: a row that can grow long (.set-full) takes the whole width; rows part with a line */
+.settings-grid > .card > :is(.set-full, .set-cols) + :is(.set-full, .set-cols) { margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--line); }  /* one question a row: a long label stays on one line */
 /* a card split in two (SET_SPLIT): its main questions, and a side panel */
 .set-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .set-split-side { padding: 14px 16px 16px; border-color: color-mix(in srgb, var(--tone) 22%, var(--line)); }

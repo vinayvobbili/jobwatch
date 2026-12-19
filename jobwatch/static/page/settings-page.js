@@ -257,20 +257,23 @@ function renderSettings() {
   companiesFold = foldSettingsCard(companiesCard, "companies", () => companies.length);
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
-    // three columns side by side on a wide card: titles, then companies and places, then the limits
-    h("div", { class: "set-cols" }, h("div", { class: "fields" },
-      h("div", { class: "field wide tr-field" }, inp.titles.el),  // its own heading (title-rules.js)
+    // rows that can grow long (titles, words left out, flags) take the card's whole width, their chips and rule
+    // cards flowing across it; the short parts (companies, places, limits) sit three abreast between them
+    h("div", { class: "fields set-full" },
+      h("div", { class: "field wide tr-field" }, inp.titles.el)),  // its own heading (title-rules.js)
+    h("div", { class: "fields set-full" },
       setGroupHead("x", "Leave out"),
       field(withIcon("briefcase", "Leave out titles with"), inp.exclude.el, "Whole words: “intern” leaves out Intern, not Internal Tools. " +
         "End a word with … for its endings (recruit… is recruiter and recruiting).", "wide"),
       field(withIcon("file", "Leave out postings that mention"), inp.excludeText.el,
         "Matched in the whole posting, as whole words; jobs listed without their text still show.", "wide")),
-    h("div", { class: "fields" },
+    h("div", { class: "set-cols" }, h("div", { class: "fields" },
       setGroupHead("building", "Companies"),
       field(withIcon("building", "Leave out companies"), inp.excludeCompanies,
         "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
-      field(withIcon("users", "Leave out departments"), departments, "One per line, for boards that list a department."),
+      field(withIcon("users", "Leave out departments"), departments, "One per line, for boards that list a department.")),
+    h("div", { class: "fields" },
       setGroupHead("pin", "Where"),
       field(withIcon("pin", "Places"), h("div", { class: "stack" }, locations, h("span", { class: "small muted" }, PLACES_BUTTON_HELP), country),
         "“remote”, or a city or state, one per line."),
@@ -287,10 +290,11 @@ function renderSettings() {
         "Jobs that don't list pay still show, unless ticked."),
       field(withIcon("clock", AGE_LIMIT_LABEL), inp.maxAgeEl, AGE_LIMIT_HELP),
       field(withIcon("target", "Minimum fit score"), h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
-        "Hides jobs scored below it; jobs not scored yet still show."),
+        "Hides jobs scored below it; jobs not scored yet still show."))),
+    h("div", { class: "fields set-full" },
       setGroupHead("flag", "Flags on queued jobs"),
       field(withIcon("alert", "Warnings"), flags.el,
-        "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide"))));
+        "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide")));
 
   const keywordsCard = setCard("keywords", "Keywords", "jobs mentioning these rank higher; a title match counts double",
     kwRows, h("div", { class: "row kw-foot" },
