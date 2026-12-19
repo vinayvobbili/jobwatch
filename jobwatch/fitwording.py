@@ -18,7 +18,7 @@ import time
 
 from pydantic import BaseModel, StrictStr
 
-from . import agytext, chat, modeljson, promptbook, resumechain, writer
+from . import agytext, callrec, chat, modeljson, promptbook, resumechain, writer
 from .config import Config, fallback_entry
 from .store import Store
 
@@ -91,7 +91,13 @@ def _ask(cfg: Config, store: Store | None, entry: str, prompt: str, ask: str) ->
         model = model or agy_model(cfg)
         if store is not None and (pause := step_pause(store.scorers_down(), scorer_id("agy", model))):
             raise agytext.AgyFailed(f"agy is paused until {pause_end(pause['until'])}: {pause['reason']}")
-        return agytext.complete(f"{prompt}\n\n{ask}", model, timeout=AGY_TIMEOUT), f"agy:{model}"
+        try:
+            text = agytext.complete(f"{prompt}\n\n{ask}", model, timeout=AGY_TIMEOUT)
+        except agytext.AgyFailed as e:
+            callrec.note("agy", model, failed=str(e)[:200])
+            raise
+        callrec.note("agy", model)
+        return text, f"agy:{model}"
     text, where = writer.complete(cfg, prompt, ask, MAX_TOKENS, local=True)
     return text, "local" + (f":{where['model']}" if where.get("model") else "")
 
@@ -109,7 +115,8 @@ def write(cfg: Config, store: Store | None, posting: str, resume: str, titles: l
         while left and time.monotonic() - start < BUDGET:
             left -= 1
             try:
-                text, by = _ask(cfg, store, entry, prompt, ask)
+                with callrec.what("Headline and summary"):
+                    text, by = _ask(cfg, store, entry, prompt, ask)
             except (agytext.AgyFailed, chat.ChatUnavailable) as e:
                 tried.append(f"{entry}: {e}")
                 break  # this writer can't answer now: the next one

@@ -62,6 +62,7 @@ from . import (
     backup,
     boardfirst,
     briefvoice,
+    callrec,
     cardfields,
     challenge,
     chat,
@@ -117,7 +118,10 @@ from . import (
     plainrules,
     prep,
     prepare,
+    prepcheck,
     prepedit,
+    prepset,
+    preptrace,
     promptweb,
     providers,
     quiet,
@@ -1243,6 +1247,9 @@ class App:
                 "comps": raw.get("comps") or {},
                 # as written: a card that changes one key (interviewer_search) sends the rest back unchanged
                 "prep": raw.get("prep") if isinstance(raw.get("prep"), dict) else {},
+                # Prepare's model and effort (prepset.py): as written, and the steps of llm.order it may pick from
+                "prepare": raw.get("prepare") if isinstance(raw.get("prepare"), dict) else {},
+                "prepare_choices": self._prepare_choices(),
                 # where the history is kept: shown, changed only in the file (a new path starts an empty history)
                 "state": raw.get("state"), "cache": raw.get("cache"),
                 "database": str(self._state()),  # the one this page is on, whether or not the file names it
@@ -1252,6 +1259,12 @@ class App:
                 # as written (YAML reads a bare off as false); unset: the default
                 "fetch_every": "off" if every is False else ", ".join(map(str, every)) if isinstance(every, list)
                 else str(every) if every is not None else None}
+
+    def _prepare_choices(self) -> list[dict]:
+        try:
+            return prepset.choices(config.load(self.path)) if self.path.is_file() else []
+        except ConfigError:
+            return []
 
     def post_settings(self, body) -> dict:
         settings = {k: v for k, v in body.items() if k in config.SETTINGS}
@@ -3370,7 +3383,26 @@ class App:
         tailor.py. It is a draft for the person to review before applying."""
         def run(cfg, store):
             try:
-                return tailor.tailor(cfg, store, body.get("key") or "")
+                with self._step(cfg, store, body.get("key") or "", "resume"):
+                    return tailor.tailor(cfg, store, body.get("key") or "")
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except tailor.TailorError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
+    @staticmethod
+    def _step(cfg, store, key: str, step: str):
+        """A Prepare step's model calls kept for "How this was made", with its model setting (callrec, prepset)."""
+        first, effort = prepset.choice(cfg, step)
+        return callrec.recording(cover.folder_of(store, store.find(key)[0].key), step, first, effort)
+
+    def post_prepare_check(self, body) -> dict:
+        """Prepare's final check of the job's resume and newest letter (prepcheck.py): fixes what it can in the resume
+        (built again), and says the rest. A minute or two: one model call and a rebuild."""
+        def run(cfg, store):
+            try:
+                return prepcheck.run(cfg, store, body.get("key") or "")
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except tailor.TailorError as e:
@@ -3435,6 +3467,8 @@ class App:
                     "ats": saved.get("ats"),
                     "cover": saved.get("cover"), "tones": list(cover.TONES),
                     "score": resumescore.state(store.package(job.key)),
+                    # the final check (prepcheck.py) and how each step was made (preptrace.py)
+                    "check": prepcheck.state(store, job), "made": preptrace.summary(cfg, store, job.key),
                     "job": {"url": job.url, "apply_url": sources.apply_url(job.url), "status": rec.get("status"),
                             "closed": rec.get("closed"), "closed_state": closed_state(rec)}}
         return self._with_store(run)
@@ -3542,8 +3576,9 @@ class App:
 
         def run(cfg, store):
             try:
-                return cover.draft(cfg, store, body.get("key") or "", tone=body.get("tone") or cover.DEFAULT_TONE,
-                                   emphasis=str(body.get("emphasis") or ""), prefer=stories_)
+                with self._step(cfg, store, body.get("key") or "", "cover"), callrec.what("Cover letter"):
+                    return cover.draft(cfg, store, body.get("key") or "", tone=body.get("tone") or cover.DEFAULT_TONE,
+                                       emphasis=str(body.get("emphasis") or ""), prefer=stories_)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except ValueError as e:
@@ -4370,6 +4405,7 @@ ROUTES = {
     ("POST", "/api/ats/term"): App.post_ats_term,
     ("GET", "/api/prepare"): App.get_prepare,
     ("POST", "/api/prepare/open"): App.post_prepare_open,
+    ("POST", "/api/prepare/check"): App.post_prepare_check,
     ("POST", "/api/resume-score"): App.post_resume_score,
     ("POST", "/api/cover/keep"): App.post_cover_keep,
     ("GET", "/api/cover"): App.get_cover,

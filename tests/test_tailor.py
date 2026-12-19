@@ -68,6 +68,9 @@ class FakeKit:
         if verb == "draft":
             self.versions.append(argv[2])
             return done(out=f"Drafted {argv[2]}")
+        if verb == "verify":  # Prepare's final check: nothing to fix, the page full
+            return done(out=json.dumps({"changed": False, "by": "", "items": [
+                {"check": "pages", "state": "ok", "say": "2 page(s), the last 95% full."}]}))
         if verb == "wording":  # a resume-kit from before `resume wording`
             return done(2, err="resume: error: argument command: invalid choice: 'wording'")
         if verb == "build":

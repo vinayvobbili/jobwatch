@@ -72,7 +72,7 @@ def steps(monkeypatch):
     real = kit.__call__
 
     def run(argv, **kw):
-        if argv[1] in ("draft", "build"):
+        if argv[1] in ("draft", "build", "verify"):
             events.append(f"resume {argv[1]}")
         return real(argv, **kw)
 
@@ -154,7 +154,7 @@ def prepare_dialog(page, card=None):
     """The dialog the card's button opens, once it has read where the job stands."""
     (card or page.locator(CARD)).locator(".prepare-go").click()
     dialog = page.locator(".prep-dialog")
-    sync_api.expect(dialog.locator(".prep-act")).to_have_count(4)
+    sync_api.expect(dialog.locator(".prep-act")).to_have_count(5)
     return dialog
 
 
@@ -224,14 +224,14 @@ def test_the_prepare_button_opens_a_dialog_of_actions_and_starts_nothing(page, s
     assert dialog.get_by_role("heading", level=2).inner_text() == "Staff Data Engineer"  # headed by the job
     assert "Initech" in dialog.locator(".job-head").inner_text()
     assert dialog.locator(".prep-act h3").all_inner_texts() == ["Tailored resume", "ATS check", "Resume score",
-                                                                "Cover letter"]
+                                                                "Cover letter", "Final check"]
     said = {s: action(dialog, s).inner_text() for s in ("tailor", "ats", "score", "cover")}
     assert "Not built" in said["tailor"] and "Takes a few seconds" in said["tailor"]
     assert "Not checked" in said["ats"] and "Replaces nothing" in said["ats"]
     assert "Build the resume first" in said["score"] and "10 minutes or more" in said["score"]
     assert "No draft" in said["cover"] and "Nothing is sent" in said["cover"]
     assert action(dialog, "score").get_by_role("button", name="Score resume").is_disabled()
-    assert "resume, ATS check, cover letter, resume score" in dialog.locator(".prep-all").inner_text()
+    assert "resume, ATS check, cover letter, final check, resume score" in dialog.locator(".prep-all").inner_text()
     # Esc, then the backdrop, shut it; focus goes back to the button each time
     close_dialog(page, dialog)
     assert button.evaluate("b => b === document.activeElement")
@@ -344,9 +344,9 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     card = page.locator(CARD)
     prepare(page)
     # the order: the resume is built before the ATS check reads it (once for the facts' own adds, once for the page),
-    # then the letter; the score is started last
+    # then the letter; the final check reads both, and the score is started last
     read = "ats read Jordan_Rivera_Resume_X.pdf"
-    assert steps == ["resume draft", "resume build", read, read, "cover draft", "score start"]
+    assert steps == ["resume draft", "resume build", read, read, "cover draft", "resume verify", "score start"]
     sync_api.expect(card.get_by_role("button", name="Review", exact=True)).to_be_enabled()  # a resume is built
     assert dot(card) in ("ok", "warn")
     score = ats_badge(card).inner_text()
@@ -375,6 +375,10 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     assert "Rebuilding replaces" in action(dialog, "tailor").inner_text()
     assert f"{ats_figure(score)} real keywords" in action(dialog, "ats").locator(".pa-pill").inner_text()
     assert "v1 · direct" in action(dialog, "cover").inner_text()
+    # the final check's result sits beside each document, and how it was made is one fold below
+    assert "Final check" in action(dialog, "tailor").locator(".prep-check").inner_text()
+    assert action(dialog, "cover").locator(".prep-check").count() == 1
+    assert dialog.locator(".prep-made summary").inner_text().startswith("How this was made")
     sync_api.expect(step_panel(dialog, "cover").locator("textarea")).to_be_visible()
     assert dialog.locator(".prep-all span").inner_text().endswith("resume score. Only what has no result or an "
                                                                  "outdated one; a letter you have is left alone.")
@@ -383,7 +387,8 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
         dialog.get_by_role("button", name=name, exact=True).click()
         finished(card)
         sync_api.expect(dialog.get_by_role("button", name=name, exact=True)).to_be_enabled()
-    assert steps[len(ran):] == ["resume build", read, read, "cover draft"]  # not redrafted
+    # not redrafted; a new resume or letter is checked again
+    assert steps[len(ran):] == ["resume build", read, "resume verify", read, "cover draft", "resume verify"]
     sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v2")
     assert step_panel(dialog, "cover").get_by_role("button", name="Copy").is_visible()
     # on from the dialog: the keyword pass over it (Esc closes that one only)

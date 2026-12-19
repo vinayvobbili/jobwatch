@@ -113,7 +113,7 @@ const SET_GROUPS = [
   { id: "search", label: "Your search", cards: ["goals", "companies", "filters", "keywords"] },
   { id: "today", label: "Today & display", cards: ["today", "display"] },
   { id: "ui", label: "UI", cards: ["ui", "updates"] },
-  { id: "ai", label: "AI & fit scores", cards: ["writers", "resume", "stale", "providers", "prompts", "chat"] },
+  { id: "ai", label: "AI & fit scores", cards: ["writers", "prepare", "resume", "stale", "providers", "prompts", "chat"] },
   { id: "people", label: "People & pay", cards: ["people", "interviewer", "pay"] },
   { id: "alerts", label: "Alerts & skills", cards: ["alerts", "incoming", "suggestions", "skills"] },
   { id: "apply", label: "Applying", cards: ["applicant", "tailor", "extension", "autoread"] },

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 
-from . import ats, atsai, atsterms
+from . import ats, atsai, atsterms, callrec
 from .config import Config
 from .models import Job
 from .store import Store
@@ -30,7 +30,8 @@ def wanted(cfg: Config, store: Store, job: Job) -> tuple[list[str], list[str], l
     if not known:
         return None
     posting = store.linked(job) or job
-    read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
+    with callrec.what("Reading the posting's keywords"):
+        read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
     data = atsterms.memory(store)
     off = {k for k, v in known.items()
            if k in data["gaps"] or atsterms.ignored_here(data, job.key, v["term"], False)}
@@ -56,7 +57,8 @@ def posting_terms(cfg: Config, store: Store, job: Job) -> list[dict]:
     """The posting as the ATS check reads it, for `resume draft --terms`: [{term, kind, pattern}] with the check's own
     pattern (aliases and plurals count), without what you ignored for this job."""
     posting = store.linked(job) or job
-    read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
+    with callrec.what("Reading the posting's keywords"):
+        read, _ = atsai.terms(cfg, store, job, posting) or (None, "")
     data = atsterms.memory(store)
     return [{"term": r["term"], "kind": r["kind"], "pattern": atsterms.regex_of(r["pattern"])}
             for r in ats.keywords(posting.title, posting.display_company, posting.description, read)

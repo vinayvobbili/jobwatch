@@ -378,8 +378,10 @@ def _usage_so_far(stream):
         return None
 
 
-def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used=None) -> Iterator[str | dict]:
-    """used(usage, characters written): told once the call has cost something, also when the reply is cut short."""
+def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used=None,
+            effort: str = "") -> Iterator[str | dict]:
+    """used(usage, characters written): told once the call has cost something, also when the reply is cut short.
+    effort: low, medium, high or max (a Prepare setting, prepset.py); "" sends none, the API's default."""
     import anthropic
 
     # Each turn resends the instructions, the resume, the jobs and the conversation so far: automatic prompt
@@ -387,7 +389,8 @@ def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used
     # max_tokens is the reply's length; the cap sent leaves room for the thinking on top, or a short reply
     # (a 150-word form answer) comes back cut off or empty.
     with anthropic.Anthropic().messages.stream(model=model, max_tokens=max_tokens + THINKING_ROOM, system=system,
-                                               messages=messages, cache_control={"type": "ephemeral"}) as stream:
+                                               messages=messages, cache_control={"type": "ephemeral"},
+                                               **({"output_config": {"effort": effort}} if effort else {})) as stream:
         began = time.monotonic()  # the response has opened: the model is writing, its hidden thinking first
         usage, wrote = None, 0
         try:

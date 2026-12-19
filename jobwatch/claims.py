@@ -24,7 +24,7 @@ from collections import Counter
 
 from pydantic import BaseModel
 
-from . import modeljson, promptbook, stories, writer
+from . import callrec, modeljson, promptbook, stories, writer
 from .config import Config
 from .drafts import _clip, _fence, _numbers
 from .modeljson import Text
@@ -261,9 +261,10 @@ def verify(cfg: Config, claims: list[dict]) -> bool:
 
     items = "\n\n".join(item(n, c) for n, c in enumerate(todo, 1))
     try:
-        text, _ = writer.complete(cfg, promptbook.render(cfg, "cover_check", items=_fence("letter", items)),
-                                  "Check each sentence.",
-                                  MAX_TOKENS, local=True)
+        with callrec.what("Cover letter claim check"):
+            text, _ = writer.complete(cfg, promptbook.render(cfg, "cover_check", items=_fence("letter", items)),
+                                      "Check each sentence.",
+                                      MAX_TOKENS, local=True)
     except Exception:  # chat.ChatUnavailable or the model's own failure: the code's flags still stand
         return False
     if (got := modeljson.read_list(text, _Verdict)) is None:
@@ -310,9 +311,10 @@ def rewrite(cfg: Config, claims: list[dict]) -> list[str]:
         return out
     items = "\n\n".join(f"{n}. Sentence: {c['sentence']}\nLine: {c['facts'][0]}" for n, (_, c) in enumerate(todo, 1))
     try:
-        text, _ = writer.complete(cfg, promptbook.render(cfg, "cover_repair", items=_fence("letter", items)),
-                                  "Write each sentence again.",
-                                  MAX_TOKENS, local=True)
+        with callrec.what("Cover letter fixes"):
+            text, _ = writer.complete(cfg, promptbook.render(cfg, "cover_repair", items=_fence("letter", items)),
+                                      "Write each sentence again.",
+                                      MAX_TOKENS, local=True)
     except Exception:  # no model: the flagged sentences are cut instead
         return out
     for item in modeljson.read_list(text, _Rewrite) or []:

@@ -310,6 +310,7 @@ function renderSettings() {
         field("Applications a day", daily, "Today and the queue count them; 0 turns this off."),
         field("At most", most, "Past this, a note says the rest can wait. Nothing is ever blocked."))),
     writersCard(),
+    prepareCard(),
     setCard("resume", "Your resume and fit scores", "optional",
       uploadField("resume", ".pdf,.docx,.txt,.md", s.resume, "Fit scores compare a posting's requirements with your resume. " +
         `They need the scoring add-on: ${s.install_score || "pip install 'jobwatch[score]'"}.`),

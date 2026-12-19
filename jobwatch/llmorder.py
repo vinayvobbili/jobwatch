@@ -30,7 +30,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import agytext, chat, cloudcredits, credit, followup, neversend, watch
+from . import agytext, callrec, chat, cloudcredits, credit, followup, neversend, watch
 from .config import Config, fallback_entry
 from .models import Job
 from .resume import resume_text
@@ -64,7 +64,9 @@ def steps(cfg: Config) -> list[tuple[str, str]]:
         elif backend == "agy":
             model = model or followup.agy_model(cfg)
         out.append((backend, model))
-    return out
+    want = callrec.first()  # a Prepare step's model setting (prepset.py): that step of the order goes first
+    hit = next((s for s in out if want[0] and s[0] == want[0] and (not want[1] or s[1] == want[1])), None)
+    return [hit, *[s for s in out if s != hit]] if hit else out
 
 
 def name(backend: str, model: str = "") -> str:
@@ -172,6 +174,7 @@ def _record(cfg: Config, model: str, usage, wrote: int):
            "cache_write_tokens": getattr(usage, "cache_creation_input_tokens", 0) or 0,
            "cache_read_tokens": getattr(usage, "cache_read_input_tokens", 0) or 0}
     _with_store(cfg, lambda store: credit.record(store, row))
+    callrec.usage(model, row)
 
 
 def gated(cfg: Config, prompt: Prompt) -> tuple[Prompt, int]:
@@ -237,7 +240,8 @@ def _ask_claude(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) ->
         raise Skip(why)
     chat.check("claude", cfg.chat.keychain or followup.KEYCHAIN, cfg.chat.key_command)
     return chat._claude(prompt.system, prompt.messages, model, prompt.max_tokens,
-                        used=lambda usage, wrote: _record(cfg, model, usage, wrote))
+                        used=lambda usage, wrote: _record(cfg, model, usage, wrote),
+                        **({"effort": e} if (e := callrec.effort()) else {}))
 
 
 def _ask_agy(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) -> Iterator[str]:
@@ -313,6 +317,7 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
         who = name(backend, model)
         if flagged and backend != "local" and (why := _held(cfg, backend, model)):
             skipped.append(f"{who[0].upper()}{who[1:]} didn't answer: {why}")
+            callrec.note(backend, model, failed=why)
             continue
         so_far = "".join(f"{s}. " for s in skipped)
         yield {"status": f"{so_far}Asking {who}"}
@@ -331,6 +336,7 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
                         continue
                     if not answered:
                         answered = True
+                        callrec.note(backend, model, effort=callrec.effort() if backend == "claude" else "")
                         if flagged:
                             _learn_answered(cfg, backend, seen)
                         yield {"answered": who, "backend": backend, "model": model or "local model",
@@ -344,6 +350,7 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
             if answered:
                 raise
             skipped.append(f"{who[0].upper()}{who[1:]} didn't answer: {plain(e)}")
+            callrec.note(backend, model, failed=plain(e))
             if flagged and backend != "local":
                 _learn_failed(cfg, backend, model, e, seen)
             continue

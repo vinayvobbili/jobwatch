@@ -75,6 +75,7 @@ function merged(base, values) {
 // Each card has an icon, a hue shift for its tile, and a one-line subtitle (used when the card gives no hint).
 const SET_LOOK = {
   writers: ["layers", 100, "Which model writes what"],
+  prepare: ["file", 60, "Which model writes and checks Prepare's documents"],
   goals: ["sparkle", 0, "What you want next"], companies: ["cloud", -30, "The job boards jobwatch checks"],
   filters: ["check", 25, "A job must pass these to show"], keywords: ["pencil", 50, "Words that rank a job higher"],
   today: ["calendar", -50, "How much Today shows and your pace"], resume: ["file", 15, "Your resume and fit scores"],

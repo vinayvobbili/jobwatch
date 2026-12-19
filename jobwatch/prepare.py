@@ -87,7 +87,8 @@ def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
     """The saved Prepare results of a job, one key per step that has one (none when nothing is saved):
     resume {state, label, name, auto_draft, wording, made (when the kept PDF was built)}, ats (see saved_ats), cover
     {version, tone, words, at (the day), made (the time), edited, flags (claim sentences that don't trace to the
-    resume, see claims.py), behind_resume (written before the kept resume was built)}. The resume's state is "review"
+    resume, see claims.py), behind_resume (written before the kept resume was built)}, check {counts: {fixed, open},
+    older, at} (the final check, prepcheck.py). The resume's state is "review"
     while it is an auto draft: its headline and summary weren't written for this job and nobody approved them
     (tailor.py)."""
     out: dict = {}
@@ -104,4 +105,7 @@ def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
         out["cover"] = {"version": letter["version"], "tone": letter["tone"], "words": letter["words"],
                         "at": letter["drafted"], "edited": letter["edited"], "flags": letter["flags"],
                         "made": letter["made"], "behind_resume": older_than(letter["made"], built)}
+    from .prepcheck import state as checked  # it reads this module's fingerprints
+    if got := checked(store, job):
+        out["check"] = {"counts": got["counts"], "older": got["older"], "at": got["at"]}
     return out

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- New: **Prepare ends with a final check of what it made.** After a new resume or cover letter, it reads both the way
+  a careful reader would (with resume-kit's `resume verify`, one model call): a summary claim your facts don't back,
+  one fact told twice, a role that doesn't open with what the posting asks for, a phrase printed in three lines, a
+  Key skills keyword its fact only says inside another word, a certification left off, and how full the last page is;
+  in the letter, a claim it couldn't trace, a claim the resume check found overstated, and a letter older than the
+  resume. It fixes what it safely can in the resume (never adding a fact) and builds it again; what still needs your
+  eye is listed beside each document in the dialog. A resume already sent is only checked.
+- New: **"How this was made" in the Prepare dialog**: each model step (bullet picks, headline and summary, keywords,
+  the check, the cover letter, the score) with the model that answered, the route (Claude API, agy, this computer),
+  the effort sent, the tokens and their cost at the spend ledger's prices, the total and the Claude credit left. A
+  cached answer says it cost nothing new; a model that didn't answer says why the next one took over.
+- New: **Settings > AI & fit scores > Prepare** chooses the model (a step of `llm.order`) and the Claude effort for
+  Prepare's writing steps and for its final check (`prepare:` in the watchlist). Unset keeps the order as it is.
+- Fixed: a keyword found only inside a hyphenated word ("Kafka" in "Kafka-compatible") is no longer added to the
+  resume's Key skills line by itself.
 - Changed: **drafted recruiter replies take no side on contract or permanent work**, and no longer name a level for
   you: a clearly junior role is turned down by asking for roles closer to yours. To keep your own stance, edit the
   Recruiter reply prompt (Settings > Prompts, or `jobwatch prompts edit reply`).

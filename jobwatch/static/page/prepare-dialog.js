@@ -11,11 +11,11 @@ let preparedHeard = null;  // preparedHeard(key): the open Quick apply reads aga
 const PREP_RUNNING = new Map();  // job key -> that job's button, while a step of it runs
 const PREP_EDITS = new Map();    // job key -> its cover letter panel, kept while it holds an unsaved edit
 const PREP_FAILED = new Map();   // job key -> {step: why it failed}, since the page loaded (only successes are saved)
-const PREP_WORDS = { tailor: "resume", ats: "ATS check", cover: "cover letter", score: "resume score" };
+const PREP_WORDS = { tailor: "resume", ats: "ATS check", cover: "cover letter", score: "resume score", check: "final check" };
 const PREP_NO_RESUME = "The resume failed.";  // why a resume score asked for alongside a failed build wasn't started
 // How long a step takes: this browser's last runs of it, else what to expect the first time.
 const PREP_USUAL = { tailor: "a few seconds", ats: "a few seconds", cover: "a minute or two (the local model)",
-  score: "10 minutes or more, in the background" };
+  score: "10 minutes or more, in the background", check: "a minute or two (one model call and a rebuild)" };
 function prepTakes(step) {
   const s = step === "score" ? null : usualSeconds(`prep-${step}`);
   if (s != null) return `Usually about ${elapsedWords(Math.max(s, 1))}.`;
@@ -33,8 +33,14 @@ const firstSentence = t => {
 function prepState(job, ran) {
   const failed = PREP_FAILED.get(job.key) || {}, saved = job.prepare || {}, bad = [], asks = [], fine = [];
   const claims = n => `${n} claim${n === 1 ? "" : "s"} to check against your resume`;
-  for (const id of ["tailor", "ats", "cover", "score"]) {
+  for (const id of ["tailor", "ats", "cover", "check", "score"]) {
     const r = ran[id];
+    if (id === "check" && !failed[id]) {
+      const n = saved.check?.counts;
+      if (n?.open) asks.push(`Final check: ${n.open} to look at beside the resume and the letter`);
+      else if (n) fine.push("Final check: nothing left to look at");
+      continue;
+    }
     if (failed[id]) {
       (r?.state === "skip" ? asks : bad).push(`${r?.text || `${PREP_WORDS[id]} failed`}: ${firstSentence(failed[id])}`);
     } else if (id === "tailor") {
@@ -64,7 +70,7 @@ function prepareButton(job) {
   if (PREP_RUNNING.has(job.key)) { const made = PREP_RUNNING.get(job.key); prepared.set(job, made); return made; }
   const edited = PREP_EDITS.get(job.key);
   const steps = [["tailor", "Resume", tailorPanel(job)], ["ats", "ATS check", atsPanel(job)],
-    ["cover", "Cover letter", edited?.dirty() ? edited : coverPanel(job)]];
+    ["cover", "Cover letter", edited?.dirty() ? edited : coverPanel(job)], ["check", "Final check", checkPanel(job)]];
   for (const [, name, p] of steps) {
     p.el.setAttribute("role", "region");
     p.el.setAttribute("aria-label", `${name} result`);
@@ -102,6 +108,11 @@ function prepareButton(job) {
   // Runs the steps asked for, in the order given; each says how it ended in the dialog and on the button's dot. The
   // resume score (`score`) is only started here: it runs by itself and records its result.
   ctl.run = async (ids, opts = {}) => {
+    // a new resume or letter is read again by the final check before you review it
+    if (ids.some(id => id === "tailor" || id === "cover") && !ids.includes("check")) {
+      const at = ids.indexOf("score");
+      ids = at < 0 ? [...ids, "check"] : [...ids.slice(0, at), "check", ...ids.slice(at)];
+    }
     if (ctl.busy || !ids.length || !(await openGate(ctl, ids, opts))) return;
     ctl.busy = { ids, step: ids[0], since: Date.now() };
     PREP_RUNNING.set(job.key, prepared.get(job));
@@ -192,6 +203,7 @@ function openPrepare(ctl) {
     if (builds) ids.push("tailor");
     if (builds || !s.ats || s.ats.older) ids.push("ats");
     if (!s.cover) ids.push("cover");
+    if (builds || !s.cover || ((s.resume || s.cover) && (!s.check || s.check.older))) ids.push("check");
     if ((builds || (s.resume && !s.score.score)) && !scoring()) ids.push("score");
     return ids;
   };
@@ -205,7 +217,7 @@ function openPrepare(ctl) {
     disabled: !!ctl.busy || (id === "score" && scoring()), onclick: () => ctl.run([id], opts?.()) }, label);
   const openButton = (id, label, title, onclick) =>
     h("button", { class: "btn", type: "button", "data-open": id, title, onclick }, label);
-  const row = (id, ico, name, what, [tone_, now], notes, controls) => {
+  const row = (id, ico, name, what, [tone_, now], notes, controls, checked) => {
     const working = busyOn(id), why = !working && (PREP_FAILED.get(key) || {})[id], panel = ctl.panels[id]?.el;
     // a failure is said once, by the row; a panel with nothing but that same failure stays out
     const result = panel && (!why || panel.querySelector("textarea")) ? panel : null;
@@ -223,6 +235,7 @@ function openPrepare(ctl) {
         why ? h("p", { class: "pa-why" }, `Failed: ${why}`) : null,
         h("p", { class: "pa-notes muted small" }, notes.filter(Boolean).join(" "), " ", prepTakes(id)),
         h("div", { class: "row pa-controls" }, controls),
+        checked || null,
         result));
   };
   const rows = () => {
@@ -238,7 +251,8 @@ function openPrepare(ctl) {
           "not deleted). Your edits to the version in resume-kit are kept; the ATS check and score then read older."
           : "Replaces nothing."],
         [runButton("tailor", r ? "Rebuild resume" : "Build resume", s.can_tailor ? "Build it with resume-kit" : s.tailor_setup),
-          r ? openButton("tailor", "Open PDF", `Open ${r} in a new tab to review it`, () => openStored(key, r)) : null]),
+          r ? openButton("tailor", "Open PDF", `Open ${r} in a new tab to review it`, () => openStored(key, r)) : null],
+        checkBlock(s.check, "resume")),
       row("ats", "search", "ATS check",
         "Which of the posting's keywords the resume's text shows, the way an applicant tracking system reads it.",
         !a ? ["none", "Not checked"] : a.score == null ? ["ok", "The posting names no keywords"]
@@ -271,7 +285,16 @@ function openPrepare(ctl) {
           `${c.edited ? ", with your edits," : ""} stays saved as it is.`,
           ctl.panels.cover.dirty() ? "Your unsaved edit in the open letter is kept as a version first." : ""],
         [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft letter", "Draft with the tone and emphasis chosen",
-          () => ({ tone: tone.value, emphasis: emphasis.value }))])];
+          () => ({ tone: tone.value, emphasis: emphasis.value }))],
+        checkBlock(s.check, "cover")),
+      row("check", "search", "Final check",
+        "Reads the resume and the letter before you apply: duplicates, repeated phrases, page fill, keywords your facts " +
+          "don't back, claims stronger than your facts, and what the posting asks for that is left off. It fixes what it " +
+          "safely can in the resume and builds it again; the rest is listed beside each document.",
+        checkNow(s.check),
+        [s.check ? "A new check replaces this result." : "Replaces nothing.",
+          "It never adds a fact you haven't confirmed; a letter is only read, never changed."],
+        [runButton("check", s.check ? "Check both again" : "Check both", "Read both documents and fix what it safely can")])];
   };
   // The next step: the card's own Apply (applyButton: the application form in a new tab, the dialog and what's typed in
   // it left open). The filled, primary button once the package is ready; before that a quiet "Apply anyway" (a card
@@ -323,6 +346,7 @@ function openPrepare(ctl) {
           h("span", { class: "small" }, ids.length ? `Runs, in order: ${words.join(", ")}. Only what has no result or an ` +
             "outdated one; a letter you have is left alone." : "Everything is prepared. Redo one with its own button below.")),
         h("div", { class: "prep-acts" }, rows()),
+        madeSection(state.made, () => close(false)),
         next.el);
     }
     // a button that went away or can't be pressed now leaves the focus in the dialog

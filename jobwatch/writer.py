@@ -9,7 +9,7 @@ and the cloud ones get that text with the secrets taken out (see llmorder). Noth
 
 from __future__ import annotations
 
-from . import chat
+from . import callrec, chat
 from .config import Config
 from .reply import _THINK
 
@@ -37,4 +37,5 @@ def complete(cfg: Config, prompt: str, ask: str, max_tokens: int, local: bool = 
     system, messages = ("", alone) if backend == "local" else (prompt, [{"role": "user", "content": ask}])
     text = "".join(p for p in chat.reply(backend, system, messages, model=model, max_tokens=max_tokens)
                    if isinstance(p, str))
+    callrec.note(backend, model)  # a Claude call's tokens aren't told on this path: the dialog says so
     return _THINK.sub("", text).strip(), where

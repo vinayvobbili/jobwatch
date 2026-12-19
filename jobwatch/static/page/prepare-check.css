@@ -1,0 +1,39 @@
+/* Prepare's final check (prepare-check.js), beside the resume and the letter, and "How this was made" (prepare-made.js). */
+.prep-act[data-act="check"] { --ph: #7c3aed; }
+.prep-check { --cc: var(--good); display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--cc) 35%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cc) 9%, var(--panel-solid)), var(--panel-solid)); }
+.prep-check[data-state="open"] { --cc: var(--warn); }
+.prep-check .pc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13.5px; color: var(--cc); }
+.prep-check .pc-top b { color: var(--text); }
+.prep-check .pc-pill { padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--cc);
+  background: color-mix(in srgb, var(--cc) 14%, transparent); }
+.prep-check .pc-pill.fixed { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.prep-check .pc-old { font-size: 12.5px; color: var(--warn); }
+.prep-check .pc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.prep-check .pc-list li { display: flex; gap: 7px; align-items: baseline; line-height: 1.45; }
+.prep-check .pc-list li svg { flex: none; position: relative; top: 2px; }
+.prep-check .pc-list[data-state="open"] svg { color: var(--warn); }
+.prep-check .pc-list[data-state="fixed"] svg, .prep-check .pc-list[data-state="ok"] svg { color: var(--good); }
+.prep-check .pc-list[data-state="skipped"] { color: var(--muted); }
+.prep-check .pc-fine summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.prep-check .pc-fine .pc-list { margin-top: 4px; }
+
+.prep-made { margin: 14px 0 0; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--panel-solid)), var(--panel-solid)); }
+.prep-made > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; font-size: 14px; }
+.prep-made .pm-sum { font-size: 13px; color: var(--muted); }
+.prep-made .pm-step { margin-top: 10px; }
+.prep-made .pm-head { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; }
+.prep-made .pm-calls { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.prep-made .pm-call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; padding: 4px 8px;
+  border-radius: 8px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.prep-made .pm-call[data-kind="failed"] { background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.prep-made .pm-call[data-kind="cached"] { opacity: .8; }
+.prep-made .pm-ico { color: var(--accent); position: relative; top: 2px; }
+.prep-made .pm-what { font-weight: 650; }
+.prep-made .pm-who { color: var(--muted); }
+.prep-made .pm-tag { padding: 0 7px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+.prep-made .pm-cost { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 650; }
+.prep-made .pm-note { flex-basis: 100%; color: var(--warn); font-size: 12.5px; }
+.prep-made > p { margin: 10px 0 0; }

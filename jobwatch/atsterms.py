@@ -204,6 +204,14 @@ def _short(text: str, at: re.Match | None = None, most: int = 220) -> str:
     return ("…" if start else "") + cut + ("…" if start + most < len(text) else "")
 
 
+def _glued(text: str, m: re.Match) -> bool:
+    """The match is only part of a hyphenated word: "Kafka" in "Kafka-compatible" names another thing (12/18: such
+    a term went on a resume's Key skills line as a skill the person has, from a fact about a compatible product)."""
+    after, before = text[m.end():m.end() + 2], text[max(0, m.start() - 2):m.start()]
+    return (len(after) == 2 and after[0] == "-" and after[1].isalnum()) or \
+        (len(before) == 2 and before[1] == "-" and before[0].isalnum())
+
+
 def evidence(row: dict, facts: list[dict], known: dict[str, dict]) -> tuple[list[dict], str]:
     """(the facts that back the keyword, [{id, text, where, how, words}], and which of its names they back). how:
     "confirmed" (you said so before, in your words or by a fact), "same words" or "other words"."""
@@ -216,6 +224,7 @@ def evidence(row: dict, facts: list[dict], known: dict[str, dict]) -> tuple[list
                                "words": ""})
             return out[:EVIDENCE] or [{"id": "", "text": "Confirmed before", "where": "", "how": "confirmed",
                                        "words": ""}], hit["term"]  # as confirmed: "machine learning", not "ML"
+    loose: list[tuple[dict, str]] = []
     for how in ("same words", "other words"):
         for name in _names(row):
             rxs = [name["pattern"]] if how == "same words" else \
@@ -223,12 +232,16 @@ def evidence(row: dict, facts: list[dict], known: dict[str, dict]) -> tuple[list
             out = []
             for f in facts:
                 if m := next((m for rx in rxs if (m := rx.search(f["text"]))), None):
+                    if how == "same words" and _glued(f["text"], m):  # says something else: "other words" at most
+                        loose.append(({**f, "text": _short(f["text"], m), "how": "other words", "words": m.group(0)},
+                                      name.get("as_written") or name["term"]))
+                        continue
                     out.append({**f, "text": _short(f["text"], m), "how": how, "words": m.group(0)})
                 if len(out) == EVIDENCE:
                     break
             if out:
                 return out, name.get("as_written") or name["term"]
-    return [], ""
+    return ([f for f, _ in loose[:EVIDENCE]], loose[0][1]) if loose else ([], "")
 
 
 def _ignored(data: dict, key: str, row: dict) -> bool:

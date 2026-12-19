@@ -23,6 +23,8 @@ from ruamel.yaml.util import load_yaml_guess_indent
 
 from . import GUIDE, degrees, dupes, titlematch
 from .filters import Filters, staffing_source
+from .prepset import Prepare
+from .prepset import parse as _prepare
 from .score import Provider, check_prompts
 from .sources import SOURCES, entry_key
 
@@ -1283,6 +1285,7 @@ class Config:
     prep: Prep = field(default_factory=Prep)
     reply: Reply = field(default_factory=Reply)
     llm: Llm = field(default_factory=Llm)
+    prepare: Prepare = field(default_factory=Prepare)  # prepare: which step of llm.order Prepare tries first (prepset)
     timeline: str = "quarter"  # how soon you want to close a skill gap: see TIMELINES
     near: str = ""             # a city, for certificate programs at colleges nearby
     learn_jobs: int = 5        # learning.jobs: example jobs listed with each skill
@@ -1637,7 +1640,7 @@ def locate(explicit: str | Path | None = None) -> Path:
 
 SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "keywords", "focus", "resume",
             "connections", "connections_skip", "employer", "stories", "resume_kit", "scoring",
-            "chat", "prep", "reply", "llm",
+            "chat", "prep", "reply", "llm", "prepare",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
             "apply_next", "knockouts", "updates", "ats")
@@ -2110,6 +2113,7 @@ def load(explicit: str | Path | None = None) -> Config:
         chat=_chat(raw.get("chat"), backend, path, str(scoring.get("keychain") or "").strip(),
                    str(scoring.get("key_command") or "").strip()),
         prep=_prep(raw.get("prep"), path), reply=_reply(raw.get("reply"), path), llm=_llm(raw.get("llm"), path),
+        prepare=_prepare(raw.get("prepare"), path),
         timeline=timeline, near=_near(learning, filters),
         learn_jobs=_whole(learning.get("jobs", 5), "learning.jobs", path, "0 lists none"),
         suggest=_suggestions(raw.get("suggestions"), path),

@@ -27,6 +27,10 @@ function preparedWhen(id, s) {
     return { made: at("Scored", (sc || old)?.at),
       stale: !sc && old && s.resume ? "Older than the current resume PDF: score it again." : "" };
   }
+  if (id === "check") {
+    return { made: s.check ? at("Checked", s.check.at) : "",
+      stale: s.check?.older ? "The resume or the letter changed since: check again." : "" };
+  }
   const c = s.cover;
   return { made: c ? at(c.edited ? "Saved" : "Drafted", c.made) : "",
     stale: c?.behind_resume ? "Older than the current resume PDF: draft a new version if it should match it." : "" };

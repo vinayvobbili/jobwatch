@@ -104,6 +104,15 @@ def test_a_keyword_a_fact_shows_only_in_other_words_is_not_added(ctx, watchlist,
     assert rag["sort"] == "supported" and rag["literal"] is False
 
 
+def test_a_keyword_a_fact_says_only_inside_a_hyphenated_word_is_not_added(ctx, watchlist, monkeypatch):
+    # 12/18: a fact about a "<term>-compatible" product put the term on a Key skills line as a skill of the person's own
+    cfg, store, fake = setup(watchlist, monkeypatch, LITERAL.replace("Built RAG pipelines", "Built RAG-ready indexes"))
+    tailor.tailor(cfg, store, "c1")
+    assert fake.terms == []
+    rag = next(m for m in ats.check(cfg, store, "c1")["missing"] if m["term"] == "RAG and vector search")
+    assert rag["literal"] is False and rag["evidence"][0]["how"] == "other words"
+
+
 def test_off_in_the_watchlist_leaves_every_add_to_a_click(ctx, watchlist, monkeypatch):
     cfg, store, fake = setup(watchlist, monkeypatch, LITERAL, on=False)
     tailor.tailor(cfg, store, "c1")

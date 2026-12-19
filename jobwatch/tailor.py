@@ -22,7 +22,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import versionmatch
+from . import callrec, versionmatch
 from .config import Config
 from .models import Job
 from .store import PROD_STATE_ENV, STAGES, Store
@@ -83,8 +83,11 @@ def _trim(text: str, most: int = 600) -> str:
 
 
 def _run(argv: list[str], timeout: int, stdin: str | None = None) -> subprocess.CompletedProcess:
+    """resume-kit's answer. Inside a Prepare step, with the step's model setting and its call log (callrec.py)."""
     try:
-        return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout)
+        with callrec.kit() as env:
+            return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
+                                  **({"env": {**os.environ, **env}} if env else {}))
     except subprocess.TimeoutExpired:
         raise TailorError(f"`{' '.join(argv[:2])}` took over {timeout} seconds and was stopped") from None
     except OSError as e:
