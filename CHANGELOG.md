@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **drafted recruiter replies take no side on contract or permanent work**, and no longer name a level for
+  you: a clearly junior role is turned down by asking for roles closer to yours. To keep your own stance, edit the
+  Recruiter reply prompt (Settings > Prompts, or `jobwatch prompts edit reply`).
 - New: **a Hold button on queued jobs.** A held job leaves the order for its own "On hold" list on the Queue tab, with
   your reason (optional), the day, a "Back to queue" button and Undo. It is still a line in the job's note, so holds
   you typed by hand show there too.

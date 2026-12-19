@@ -90,7 +90,7 @@ def test_the_prompt_carries_the_rules_the_thread_as_data_and_the_resume(cfg, sto
     s = model["system"]
     assert got["drafted"] and got["reply"] == "Hi Dana, thanks for writing."
     assert got["notes"] == ["Confirm the level."]
-    assert "never volunteer a figure" in s and "stay open if the rate and the stack are good" in s
+    assert "never volunteer a figure" in s
     assert "Never add the user's pronouns" in s and "hope this finds you well" in s
     assert "<thread>" in s and "salary expectations" in s and "Kubernetes, AWS" in s
     assert "None. Give no figure." in s
