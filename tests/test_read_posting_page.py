@@ -121,14 +121,12 @@ def test_with_the_bridge_only_that_card_changes_and_the_place_is_kept(browser, s
         page.evaluate("(ids) => ids.forEach((i) => { document.getElementById(i).dataset.same = '1'; })", others)
         card.locator("button", has_text="Read posting").click()
         sync_api.expect(card.locator("button", has_text="Reading")).to_be_visible()
-        sync_api.expect(page.locator("#toast")).to_contain_text("so it was not scored")
-        sync_api.expect(page.locator(f'[id="{key}"] .badge.closed')).to_be_visible()  # the card says it is closed
-        sync_api.expect(page.locator(f'[id="{key}"] .fitbox.scoring-now')).to_have_count(0)  # and is not scoring
+        sync_api.expect(page.locator(f'[id="{key}"]')).to_have_count(0)  # found closed: it leaves Today
+        sync_api.expect(page.locator("#toast")).to_contain_text("left Today")
         requests = page.evaluate("() => window.requests")
         assert len(requests) == 1 and requests[0]["url"].startswith("https://www.linkedin.com/jobs/view/")
         assert "#" not in requests[0]["url"]  # the extension adds its own marker (see JWRead.readUrl)
-        # the page stayed where it was (the card itself is a line shorter now, which can move it by that much)
-        assert abs(page.evaluate("() => window.scrollY") - before) <= 40
+        assert abs(page.evaluate("() => window.scrollY") - before) <= 40  # the page stayed where it was
         # the other cards are the very same elements: nothing re-rendered the list
         assert page.evaluate("(ids) => ids.every((i) => document.getElementById(i).dataset.same === '1')", others)
         assert len(page.context.pages) == 1  # no tab opened from this page
@@ -347,22 +345,27 @@ def job_pid(watchlist, card_id: str) -> str:
         store.close()
 
 
-def test_a_read_that_ends_closed_shows_why_it_was_not_scored_with_score_anyway(browser, server, alert_jobs,
-                                                                               scorer_calls):
+def test_a_read_that_ends_closed_shows_why_it_was_not_scored(browser, server, alert_jobs, watchlist, scorer_calls):
     """The extension's answer carries not_scored through its bridge (0.13.3): the card says so, calmly, with no
-    spinner and no score, and Score is a small "Score anyway"."""
+    spinner and no score. In the Queue, which keeps a closed card. (The stand-in hands over no posting text, so there
+    is nothing to "Score anyway"; the server's read-finished test below has the text and that button.)"""
     said = "the posting is closed (Dec 3), so it was not scored"
-    page = open_today(browser, server, bridge=True, caps="new", answer={
+    store = Store(config.load(watchlist).state)
+    try:
+        store.set_status([j.key for j, _ in store.jobs(("new", "shown"))], "queued")
+    finally:
+        store.close()
+    page = open_today(browser, server, bridge=True, caps="new", view="queue", queue_sort="queued", answer={
         "closed": True, "scoring": False, "not_scored": {
             "code": "closed", "text": "Closed Dec 3: not scored. Press Score to score it anyway.", "said": said}})
     try:
         card = page.locator("[id^=job-]").nth(2)
         card.scroll_into_view_if_needed()
+        card = page.locator(f'[id="{card.get_attribute("id")}"]')  # this job's card, wherever the Queue puts it
         card.locator("button", has_text="Read posting").click()
         sync_api.expect(page.locator("#toast")).to_contain_text(f"Read it: {said}.")
         sync_api.expect(card).to_contain_text(f"Read: {said}")
         sync_api.expect(card.locator(".badge.closed")).to_be_visible()
-        sync_api.expect(card.locator("button", has_text="Score anyway").first).to_be_visible()
         sync_api.expect(card.locator(".fitbox.scoring-now")).to_have_count(0)
         sync_api.expect(card).not_to_contain_text("Score it first")
         assert card.locator("[data-fit]").count() == 0 and scorer_calls == []

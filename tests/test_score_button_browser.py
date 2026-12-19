@@ -149,19 +149,46 @@ def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_
 # what the server says when a read or a score ends with no score: the event, and the words the card then shows
 ENDINGS = {
     "score-failed": ({"error": "the model said no"}, "Scoring failed: the model said no"),
-    "score-skipped": ({"code": "closed", "said": "the posting is closed", "text": "Closed: not scored. Press Score."},
-                      "Closed: not scored. Press Score."),
-    "read-finished": ({"scored": False, "closed": True, "has_text": True, "code": "closed",
-                       "text": "Closed: not scored. Press Score to score it anyway.",
-                       "said": "the posting is closed (Nov 28), so it was not scored"},
-                      "Read: the posting is closed (Nov 28), so it was not scored"),
+    "read-finished": ({"scored": False, "closed": False, "has_text": False, "code": "no_text",
+                       "text": "No posting text to score."},
+                      "No posting text to score."),
 }
+# the same for a posting found closed: the card does not stay to say why, it leaves Today
+CLOSED_ENDINGS = {
+    "score-skipped": {"code": "closed", "said": "the posting is closed", "text": "Closed: not scored. Press Score."},
+    "read-finished": {"scored": False, "closed": True, "has_text": True, "code": "closed",
+                      "text": "Closed: not scored. Press Score to score it anyway.",
+                      "said": "the posting is closed (Nov 28), so it was not scored"},
+}
+
+
+def say(page, event, data):
+    page.evaluate("""([event, data]) => window.__sources[0].dispatchEvent(
+        new MessageEvent(event, { data: JSON.stringify(data) }))""", [event, data])
+
+
+@pytest.mark.parametrize("event", list(CLOSED_ENDINGS))
+def test_an_event_that_finds_the_posting_closed_takes_that_card_alone_off_today(today, event):
+    page = today
+    ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
+    key = ids[1].removeprefix("job-")
+    page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
+    say(page, event, {"key": key, **CLOSED_ENDINGS[event]})
+    expect(card(page, key)).to_have_count(0)
+    expect(page.locator("#toast")).to_contain_text("left Today")
+    settle(page)
+    calls, removed = seen(page)
+    assert removed == [ids[1]], removed
+    allowed = ("/api/job?", "/api/fit-standing")
+    assert [c for c in calls if not any(ok in c for ok in allowed)] == [], calls
+    assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == [ids[0], ids[2]]
+    assert page.errors == []
 
 
 @pytest.mark.parametrize("event", list(ENDINGS))
 def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_its_reason(today, event):
-    """"score-failed", "score-skipped" and "read-finished" (a closed posting read, no score coming): the card says why,
-    in place. No other card is replaced, the list is not asked for again, and the card being looked at stays put."""
+    """"score-failed" and "read-finished" (a posting read with no score coming): the card says why, in place. No other
+    card is replaced, the list is not asked for again, and the card being looked at stays put."""
     page = today
     page.set_viewport_size({"width": 1100, "height": 420})
     ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
@@ -173,8 +200,7 @@ def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_it
     before = place(page, key)
     page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
     body, words = ENDINGS[event]
-    page.evaluate("""([event, data]) => window.__sources[0].dispatchEvent(
-        new MessageEvent(event, { data: JSON.stringify(data) }))""", [event, {"key": key, **body}])
+    say(page, event, {"key": key, **body})
     expect(card(page, key).get_by_text(words)).to_be_visible()
     settle(page)
     calls, removed = seen(page)

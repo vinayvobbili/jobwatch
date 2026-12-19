@@ -126,13 +126,15 @@ def test_each_chip_follows_the_company_on_the_meta_line(cards):
     assert card.locator(".app-head .meta .badge.snooze").count() == 1
 
 
-def test_a_long_title_ends_in_an_ellipsis_beside_the_ring(cards):
-    cards.set_viewport_size({"width": 800, "height": 1000})  # above the phone layout, which lets a title take two lines
+def test_a_long_title_takes_two_lines_then_is_cut_beside_the_ring(cards):
+    cards.set_viewport_size({"width": 800, "height": 1000})
     for name in ("already queued", "every chip"):
         card = cards.locator(f'[data-variant="{name}"]')
         title = card.locator(".jc-title a.title")
-        assert title.evaluate("el => getComputedStyle(el).textOverflow") == "ellipsis"
-        assert title.evaluate("el => el.scrollWidth > el.clientWidth")  # the long title is cut, not wrapped
+        title.evaluate("el => { el.textContent = `${el.textContent} `.repeat(4); }")  # too long for two lines
+        lines = title.evaluate("el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)")
+        assert round(lines) == 2
+        assert title.evaluate("el => el.scrollHeight > el.clientHeight")  # the rest is cut, not given a third line
         assert title.bounding_box()["x"] + title.bounding_box()["width"] <= card.locator(".fitring").bounding_box()["x"]
 
 
