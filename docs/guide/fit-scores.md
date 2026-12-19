@@ -115,6 +115,36 @@ Each score keeps its reasons: every requirement, its verdict (met, partly, missi
 behind it. They're under "Why this score" in a job's details, at the end of `jobwatch show <key>`, and in
 the MCP `get_job` result. Scores saved before jobwatch kept these have only the summary.
 
+### An example
+
+A made-up digest entry, as `jobwatch run` prints it:
+
+```
+# jobwatch digest
+
+Top 2 of 9 matching job(s). Filtered out: 14 by location, 31 by title.
+Scored 2 with shortlist-ai.
+
+### [Senior Platform Engineer](https://jobs.lever.co/initech/7f3a1c)
+Initech; Remote (US) · $140K–$170K · posted 1d ago
+**Fit 78/100**, must-haves 4/6 (scored by Qwen3.5-9B · local). Gaps: Observability (metrics, tracing); Led an on-call rotation
+Source: Initech's Lever board
+`lever:initech:7f3a1c`
+```
+
+The card behind that score, from `jobwatch show lever:initech:7f3a1c`, with the resume's own words per verdict:
+
+```
+Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
+  met     [must] 5+ years running Kubernetes in production  "Ran 40-node Kubernetes clusters for 6 years at Globex"
+  met     [must] Terraform or similar infrastructure as code  "Wrote the Terraform modules behind 120 services"
+  met     [must] Python for tooling and automation  "Python: CLI tools, CI pipelines, internal APIs"
+  partly  [must] Observability (metrics, tracing)  "Set up Prometheus dashboards for the payments team"
+  met     [must] Incident response  "Cut mean time to recover from 90 to 25 minutes"
+  missing [must] Led an on-call rotation
+  met     [nice] Postgres operations  "Tuned Postgres replicas serving 5K queries per second"
+```
+
 `filters.min_fit` (the Fit slider in Today's Filters dialog, and in Settings next to how many picks Today shows)
 hides jobs scored below it, counted as "fit" in the hidden roles. Jobs not scored yet still show, since
 scoring catches up in the background.
