@@ -208,12 +208,15 @@ async function checkDeploy() {
   if (deployCard && deployCard.el.isConnected) deployCard.paint();
   // again soon while GitHub hasn't answered or a test run is going; an open dialog or card looks more often
   const t = deployState(deployInfo);
-  const wait = t.mode === "checking" || t.reading ? 2000 : watched() ? 15000 : t.waiting ? 60000 : DEPLOY_RECHECK_MS;
+  const wait = t.mode === "checking" || t.reading ? 2000 : watched() ? 15000 : t.waiting || deployInfo.extension ? 60000
+    : DEPLOY_RECHECK_MS;
   clearTimeout(deployTimer);
   deployTimer = setTimeout(() => { if (!document.hidden) checkDeploy(); }, wait);
 }
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && ROLE === "prod" && Date.now() - deployAsked > (deployInfo && deployState(deployInfo).waiting ? 60000 : DEPLOY_RECHECK_MS))
+  // (a folder behind is looked at on every return: you may have just pulled it)
+  if (!document.hidden && ROLE === "prod" && Date.now() - deployAsked > (deployInfo?.extension ? 0
+      : deployInfo && deployState(deployInfo).waiting ? 60000 : DEPLOY_RECHECK_MS))
     checkDeploy();
 });
 // What can be installed: `ready` changes up to `tested` that passed (all of them where there are no tests to wait
@@ -352,7 +355,8 @@ function openDeploy(from) {
   let drawn = "";
   const paint = () => {
     const d = deployInfo || { behind: 0, changes: [] }, t = deployState(d), n = t.ready;
-    const shape = JSON.stringify([d.commit, d.error, d.exit, d.running, t.mode, n, t.tested, t.newer.length]);
+    const shape = JSON.stringify([d.commit, d.error, d.exit, d.running, t.mode, n, t.tested, t.newer.length, d.chrome,
+      d.extension_blocked]);
     if (busy || shape === drawn) return;
     drawn = shape;
     const held = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.act : "go";
@@ -365,14 +369,17 @@ function openDeploy(from) {
     sayTrouble(msg, out, bad);
     const runs = `This page runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}.`;
     const quiet = (title, ...kids) => h("div", { class: "dp-quiet" }, h("b", {}, title), ...kids);
-    let mood = "excited", title = newUpdates(n), notes;
+    let mood = "excited", title = newUpdates(n), notes, reload = null;
     if (n) {
       // only what Deploy installs: nothing newer than the newest change that passed
       const rows = t.mode === "ci" ? t.changes.filter(c => !c.newer) : t.mode === "none" ? d.changes.map(title => ({ title })) : [];
       const shown = rows.slice(0, 50), more = n - shown.length;
       const badge = c => t.mode !== "ci" ? null : c.state === "passed" ? deployBadge(c, t, d)
         : h("span", { class: "deploy-state covered" }, icon("check", 12), "In the tested version");
-      notes = [h("ol", { class: "deploy-list dp-notes" }, shown.map((c, i) => updateNote(c, !i && shown.length > 1, badge(c)))),
+      // (with no tests to wait for, only the first 50 titles come: all that need a reload are in d.chrome)
+      reload = extensionNotice(d, t.mode === "none" ? (d.chrome || []).map(([, title]) => ({ title })) : rows);
+      notes = [h("ol", { class: "deploy-list dp-notes" },
+        shown.map((c, i) => updateNote(c, !i && shown.length > 1, [extensionBadge(d, c), badge(c)]))),
         more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
         h("p", { class: "small muted dp-info" }, icon("lock", 14), h("span", {},
           (t.mode === "none" ? `No tests to wait for here (${t.reason}). ` : "")
@@ -393,7 +400,7 @@ function openDeploy(from) {
     box.dataset.state = state;
     const body = h("div", { class: "dp-body" }, alarm, notes);
     fill(box, deployHead(bad ? "worried" : mood, title, n ? `${runs} Newest first.` : runs, close), body,
-      h("div", { class: "dp-foot" }, h("div", { class: "deploy-actions" }, go, later)));
+      h("div", { class: "dp-foot" }, reload, h("div", { class: "deploy-actions" }, go, later)));
     if (go) go.onclick = () => {
       busy = true; trouble = null;
       const commit = t.mode === "ci" ? t.tested : t.target;

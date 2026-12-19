@@ -5,6 +5,11 @@
 - New: **a Hold button on queued jobs.** A held job leaves the order for its own "On hold" list on the Queue tab, with
   your reason (optional), the day, a "Back to queue" button and Undo. It is still a line in the job's note, so holds
   you typed by hand show there too.
+- New: **the update window says when the extension needs a reload**, and marks the updates that change it. After the
+  deploy a **Reload the extension** button stays in the top bar until you say you did. An update that only changes the
+  extension now raises the update button instead of waiting for the daily deploy.
+- Fixed: **Extension not updated** no longer shows for changes Chrome never runs (tools, documents, comment lines), and
+  its window now says what to do, since reloading alone can't help while the folder is behind.
 - Fixed: **an update now reaches the folder the browser extension is loaded from.** A deploy moved only prod, so
   reloading the unpacked extension after pressing the update button could load old code. A deploy now also
   fast-forwards your main checkout (when it is on main and clean), and when it can't, its output, Activity and the top

@@ -3832,14 +3832,21 @@ class App:
                 st = deploy.status(tree, fetch=False)
                 seen = {"behind": 0 if st.ahead or st.dirty else len(st.behind), "changes": st.behind[:50],
                         "commit": st.commit[:7], "title": deploy.short(st.title, 80),
-                        "page": st.page, "range": (st.commit, st.target_commit)}
-                folder = extension_folder.sync(tree, st.commit, move=False)  # only looks: the deploy moves it
-                if folder and folder.stale:
-                    seen["extension"] = folder.line
+                        "page": st.page, "chrome": st.chrome, "range": (st.commit, st.target_commit)}
+                if st.chrome:  # an update to the extension: say beforehand when its folder can't take it
+                    ahead = extension_folder.sync(tree, st.target_commit, move=False)
+                    if ahead and ahead.stale and ahead.blocked:
+                        seen["extension_blocked"] = ahead.blocked
             except deploy.DeployError as e:
                 seen = {"error": str(e)}
             self._deploy_seen = (now, seen)
         out.update({k: v for k, v in seen.items() if k != "range"})
+        # the extension's two are not cached: they go as soon as you pull by hand or say you reloaded
+        out["reload"] = extension_folder.reload_pending(deploy.history_path().parent)
+        if "range" in seen:
+            folder = extension_folder.sync(tree, seen["range"][0], move=False)  # only looks: the deploy moves it
+            if folder and folder.stale:
+                out["extension"] = folder.line
         if now - self._fetched_at > (60 if q.get("fresh") else 1800):
             self._fetched_at = now
             threading.Thread(target=self._fetch_quietly, args=(tree,), name="jobwatch-fetch-origin",
@@ -3857,6 +3864,13 @@ class App:
             except OSError:
                 out["output"] = []
         return out
+
+    def post_extension_reloaded(self, body) -> dict:
+        """You reloaded the extension: the page's reminder goes."""
+        if self.role != "prod":
+            raise ApiError("only the prod page reminds about the extension", HTTPStatus.CONFLICT)
+        extension_folder.reloaded(deploy.history_path().parent)
+        return {}
 
     def post_deploy(self, body) -> dict:
         """Deploy (the header's pill): `jobwatch deploy` in a process of its own, outside this page's process
@@ -4226,6 +4240,7 @@ ROUTES = {
     ("GET", "/api/update"): App.get_update,
     ("GET", "/api/deploy"): App.get_deploy,
     ("POST", "/api/deploy"): App.post_deploy,
+    ("POST", "/api/extension-reloaded"): App.post_extension_reloaded,
     ("POST", "/api/used"): App.post_used,
     ("GET", "/api/ai"): App.get_ai,
     ("GET", "/api/writers"): App.get_writers,

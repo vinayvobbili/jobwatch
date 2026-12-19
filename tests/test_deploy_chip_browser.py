@@ -161,6 +161,32 @@ def test_an_extension_folder_left_behind_is_said_in_the_bar(open_page, monkeypat
     assert page.errors == []
 
 
+def test_an_extension_update_says_to_reload_before_and_after(open_page, monkeypatch, tmp_path):
+    monkeypatch.setenv(deploy.STATE_ENV, str(tmp_path / "state" / "deploys.json"))
+    monkeypatch.setattr(extension_folder, "sync", lambda tree, commit, move=True: None)
+    page = open_page("prod", CHANGES)
+    page.evaluate("deployInfo.chrome = [['abc1234', 'Calmer spinners']]; deployInfo.page = null")
+    page.locator("#deployChip .deploy-what").click()
+    dialog = page.get_by_role("dialog", name="New updates")
+    sync_api.expect(dialog.get_by_role("note")).to_have_count(0)  # the server's answer has no extension change
+    page.evaluate("deployInfo.chrome = [['abc1234', 'Calmer spinners']]; deployRepaint()")
+    sync_api.expect(dialog.get_by_role("note")).to_contain_text("Reload the extension after this update")
+    sync_api.expect(dialog.locator("li", has_text="Calmer spinners").locator(".dp-ext")).to_have_count(1)
+    sync_api.expect(dialog.locator(".dp-ext")).to_have_count(1)
+    shots(page, "extension-dialog")
+    page.keyboard.press("Escape")
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / extension_folder.MARK).touch()  # what a deploy that brought new extension code leaves
+    page.reload()
+    page.locator("#extensionChip button").click()
+    reminder = page.get_by_role("dialog", name="Reload the extension")
+    shots(page, "extension-reload")
+    reminder.get_by_role("button", name="I reloaded it").click()
+    sync_api.expect(page.locator("#extensionChip")).to_have_count(0)
+    assert not (tmp_path / "state" / extension_folder.MARK).exists()
+    assert page.errors == []
+
+
 NOTES = ["globex-board: Cards show the pay range: no more digging through the posting",
          "Fix the Initech board that listed closed jobs",
          "Add a filter for remote roles",

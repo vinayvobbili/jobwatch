@@ -128,7 +128,8 @@ def used(path: str) -> bool:
 
 
 # What of the package the page doesn't show: the command line, MCP, the boards' fetching, scheduled jobs and the
-# deploy's own plumbing. The header's pill is raised only for the rest (`on_page`); these still deploy, daily.
+# deploy's own plumbing. The header's pill is raised only for the rest (`on_page`) and for what Chrome runs of the
+# extension (extension_folder.reload_commits); these still deploy, daily.
 OFF_PAGE_FILES = tuple(f"jobwatch/{m}.py" for m in (
     "alerts_job", "cichecks", "cli", "deploy", "devmode", "mcp_server", "mergecheck", "service", "sources", "tls"))
 
@@ -217,7 +218,8 @@ class Status:
     dirty: list[str] = field(default_factory=list)    # files changed in the prod checkout
     fetch_error: str = ""
     unused: int = 0         # newer commits that change nothing prod or the extension runs: not updates
-    page: list[str] | None = None  # the short ids of those that change what the page shows (None: not told apart)
+    page: list[str] | None = None  # the short ids of those that raise the page's pill (None: not told apart)
+    chrome: list[tuple[str, str]] = field(default_factory=list)  # (short id, title) of those that need a reload
 
     def line(self) -> str:
         if self.dirty:
@@ -256,9 +258,11 @@ def status(tree: Path, target: str = REF, fetch: bool = True) -> Status:
     behind = [title for _, title, update in newer if update]
     ahead = int(git(tree, "rev-list", "--count", f"{target_commit}..{commit}") or 0)
     dirty = [line[3:] for line in git(tree, "status", "--porcelain", "--untracked-files=no").splitlines() if line]
-    page = [c[:7] for c, _, shows in commits(tree, commit, target_commit, on_page) if shows]
+    chrome = extension_folder.reload_commits(tree, commit, target_commit)
+    reloads = {c for c, _ in chrome}
+    page = [c[:7] for c, _, shows in commits(tree, commit, target_commit, on_page) if shows or c[:7] in reloads]
     return Status(tree, commit, git(tree, "log", "-1", "--format=%s", commit), target, target_commit, behind, ahead,
-                  dirty, fetch_error, len(newer) - len(behind), page)
+                  dirty, fetch_error, len(newer) - len(behind), page, chrome)
 
 
 # ---- the history of deploys, for rollback
@@ -571,7 +575,8 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         raise DeployError(st.line())
     if not st.behind:
         return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit,
-                      extension=None if dry_run else extension_folder.sync(tree, st.commit))
+                      extension=None if dry_run else
+                      extension_folder.after_deploy(tree, st.commit, st.commit, history.parent))
     commit, said_ci, warning, checks = choose(tree, st, untested, check or ci_checks)
     if not commit:
         newest = checks.changes[0] if checks.changes else None
@@ -581,7 +586,8 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         return Result(False, f"Held back: {why}, so prod stays at {st.commit[:7]}. To deploy it all the same: {again}",
                       st.behind, commit=st.commit, previous=st.commit, ci=said_ci, held=True,
                       failed=bool(newest and newest.state == cichecks.FAILED),
-                      extension=None if dry_run else extension_folder.sync(tree, st.commit))
+                      extension=None if dry_run else
+                      extension_folder.after_deploy(tree, st.commit, st.commit, history.parent))
     changes = [title for _, title, update in commits(tree, st.commit, commit) if update]
     n = len(changes)
     if dry_run:
@@ -599,7 +605,8 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         raise GateFailed(said)
     git(tree, "checkout", "--detach", "--quiet", commit)
     record(history, commit, st.commit, "untested" if warning else "deploy", now)
-    extension = extension_folder.sync(tree, commit)  # before the restart, so the page that comes up sees it done
+    # before the restart, so the page that comes up sees it done
+    extension = extension_folder.after_deploy(tree, st.commit, commit, history.parent)
     after = restart() if restart else ""
     line = f"Deployed prod: {plural(n, 'change')} ({st.commit[:7]} to {commit[:7]})"
     return Result(True, line + (f"; {after}" if after else "") + f"\n{changes_text(changes)}", changes, said,

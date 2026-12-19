@@ -1,2 +1,14 @@
-/* "Extension not updated" (extension-folder.js): the bar's update button (updates.css) in a warning's colours */
-.deploy-what.extension-what { background: var(--gloss-fill), linear-gradient(135deg, #c2410c, #b91c1c); }
+/* The extension (extension-folder.js): the bar's update button (updates.css) in its colours, the mark on an update's
+   card, and the line over Deploy */
+.deploy-what.extension-what.behind { background: var(--gloss-fill), linear-gradient(135deg, #c2410c, #b91c1c); }
+.deploy-what.extension-what.reload { background: var(--gloss-fill), linear-gradient(135deg, #b45309, #c2410c); }
+.dp-ext { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 750; padding: 1px 8px;
+  border-radius: 999px; color: #fff; background: var(--gloss-fill), linear-gradient(135deg, #b45309, #c2410c); }
+.dp-reload { display: flex; gap: 11px; align-items: flex-start; margin: 0 0 11px; padding: 11px 14px;
+  border-radius: 12px; line-height: 1.5; border: 2px solid color-mix(in srgb, var(--warn) 65%, transparent);
+  background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.dp-reload .ico { flex: none; margin-top: 2px; color: var(--warn-text); }
+.dp-reload p { margin: 0; }
+.dp-reload.blocked { border-color: color-mix(in srgb, var(--bad) 60%, transparent);
+  background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.dp-reload.blocked .ico { color: var(--bad); }

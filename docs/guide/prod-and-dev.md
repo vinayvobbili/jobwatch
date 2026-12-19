@@ -103,7 +103,12 @@ prod. So a deploy (the button's and the daily one, also when there is nothing ne
 checkout to the commit prod runs, when that checkout is on `main` with no changes of its own, and Activity says to
 reload the extension in chrome://extensions when its files changed. Otherwise the checkout is left alone: the deploy
 says why in its output and in Activity, and while the folder is behind, the page shows **Extension not updated** in the
-top bar (`jobwatch deploy --status` says it too). `--rollback` doesn't move the main checkout back.
+top bar, with what to do (`jobwatch deploy --status` says it too). `--rollback` doesn't move the main checkout back.
+
+Updates that change what Chrome runs of the extension raise the update button, are marked in its window, and say over
+**Deploy** that the extension will need a reload. The folder's documents, tools and demo forms don't count, nor does a
+`.js` change of whole `//` comment lines. After the deploy, **Reload the extension** stays in the top bar until you
+press **I reloaded it** (the page can't see the reload itself).
 
 The last ten deploys are kept in `~/.local/state/jobwatch/deploys.json` (`$JOBWATCH_DEPLOY_STATE`) for `--rollback`,
 which skips the gate: those commits passed it when they were deployed.

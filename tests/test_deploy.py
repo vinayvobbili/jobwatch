@@ -168,8 +168,13 @@ def test_only_commits_the_page_shows_are_told_apart_for_its_pill(repos):
     land(main, "Read another board", {"jobwatch/sources.py": "1"})
     land(main, "A command", {"jobwatch/cli.py": "1", "tests/test_cli.py": "1"})
     card = land(main, "Calmer cards", {"jobwatch/static/index.html": "1"})
+    fill = land(main, "Fill with one press", {"chrome-extension/page.js": "1\n"})
+    land(main, "Say why", {"chrome-extension/page.js": "// why\n\n1\n"})  # a comment alone: no reload
+    land(main, "Film it", {"chrome-extension/tools/harness.py": "1", "chrome-extension/README.md": "1",
+                           "jobwatch/sources.py": "2"})
     st = deploy.status(prod)
-    assert len(st.behind) == 3 and st.page == [card[:7]]  # all three deploy; one raises the pill
+    assert len(st.behind) == 6 and st.page == [fill[:7], card[:7]]  # all six deploy; two raise the pill
+    assert st.chrome == [(fill[:7], "Fill with one press")]  # one takes a reload of the extension
 
 
 def test_a_tag_can_be_deployed_instead_of_origin_main(repos, tmp_path):

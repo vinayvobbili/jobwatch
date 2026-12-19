@@ -77,6 +77,29 @@ def land_local(main: Path):
     sh(main, "git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "Mine")
 
 
+def test_a_deploy_of_extension_code_leaves_the_reload_mark_also_when_pulled_by_hand(ext, tmp_path):
+    main, prod = ext
+    new = merged(main, {PANEL: "new\n"})
+    sh(main, "git", "merge", "-q", "--ff-only", new)  # someone pulled before the deploy
+    r = ship(prod, tmp_path)
+    assert r.extension.reload and "reload the extension" in r.extension.line
+    assert extension_folder.reload_pending(tmp_path)
+    extension_folder.reloaded(tmp_path)
+    merged(main, {"jobwatch/static/a.js": "1"})
+    ship(prod, tmp_path)
+    assert not extension_folder.reload_pending(tmp_path)  # nothing of the extension's in that one
+
+
+def test_a_folder_behind_only_in_comments_and_tools_is_not_called_old(ext):
+    main, prod = ext
+    new = merged(main, {PANEL: "// why\nold\n", "chrome-extension/tools/film.py": "1"})
+    assert not extension_folder.sync(prod, new, move=False).stale
+    sh(main, "git", "merge", "-q", "--ff-only", new)
+    newer = merged(main, {PANEL: "old // why\n"})  # a comment after code: not told apart, so it counts
+    looked = extension_folder.sync(prod, newer, move=False)
+    assert looked.stale and "pull --ff-only" in looked.line and "Reloading alone won't help" in looked.line
+
+
 def test_the_command_puts_the_warning_in_its_output_and_activity(prod_env, capsys):  # noqa: F811
     main = prod_env.main
     land(main, "Add the extension", {"chrome-extension/manifest.json": "{}"})
