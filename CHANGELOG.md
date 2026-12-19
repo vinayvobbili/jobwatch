@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **a queued job's card spells out Remove and Details**, as full buttons beside Hold. Remove stays quiet and
+  turns red only under the pointer. Hold is now a calm blue with a pause icon everywhere, not red, and Snooze has a
+  clock.
+- Changed: **both pay fields in Settings > Your goals say who sees them.** The target is offered for a form's salary
+  box, so an employer can see it; the lowest you'd accept is never typed into forms.
+- Fixed: a resume score made before the resume now kept with the job was shown as if it still applied. Cards, the
+  applications list, the details and `jobwatch show` now mark it "older".
 - New: **see what each pay floor keeps, where you set it** (Settings > Your search, and the Pay part of Today's
   Filters). A bar for no floor and a few floors around yours shows how many open jobs each keeps and the difference
   from your saved one, counted by the same filters that hide jobs. Click a bar to put it in the field; nothing changes

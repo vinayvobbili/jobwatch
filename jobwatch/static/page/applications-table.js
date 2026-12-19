@@ -115,7 +115,8 @@ function scoreCell(kind, a, d, redraw) {
     const rs = a.resume_score, gap = a.gaps?.resume;
     if (rs) return h("button", { class: "tn " + fitClass(rs.score), type: "button", "data-rscore": a.key,
       title: `Resume score ${rs.score}/100: ${rs.met} of ${rs.total} must-haves seen` + (rs.date ? `, scored ${fmtDay(rs.date)}` : "") +
-        (rs.by ? ` by ${scorerName(rs.by)}` : "") + ". Click for the details.", onclick: () => openDetails(a.key) }, String(rs.score));
+        (rs.by ? ` by ${scorerName(rs.by)}` : "") + (rs.older ? ". Older: the resume was rebuilt since" : "") + ". Click for the details.",
+      onclick: () => openDetails(a.key) }, String(rs.score), rs.older ? h("small", {}, " older") : null);
     if (gap?.running) {
       const clock = h("span", {});
       spinnerClock(clock, { short: true, key: "rscore:" + a.key, say: "Scoring", since: Date.parse(gap.since || "") || Date.now() });

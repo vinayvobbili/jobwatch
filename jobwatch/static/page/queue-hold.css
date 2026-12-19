@@ -1,25 +1,29 @@
-/* The Hold button, its question and the Queue's "On hold (N)" list (queue-hold.js). Red, the hold's colour. */
-.btn.act-hold { --t: var(--bad); }
+/* The Hold button, its question and the Queue's "On hold (N)" list (queue-hold.js). --hold is the hold's colour
+   everywhere (note-hold.css too): a calm blue, set aside for later, never the red of something dangerous. */
+:root { --hold: #3a6ea8; }
+:root[data-theme="dark"] { --hold: #8bbbec; }
+:root[data-style="mono"] { --hold: var(--accent-2); }
+.btn.act-hold { --t: var(--hold); }
 .hold-ask form { display: grid; gap: 10px; }
 .hold-ask .hd-head { gap: 8px; }
-.hold-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.hold-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--hold);
+  background: color-mix(in srgb, var(--hold) 15%, transparent); }
 .hold-why { width: 100%; box-sizing: border-box; }
 .hold-suggest { justify-self: start; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit;
   font-size: 13px; color: var(--text); padding: 5px 11px; border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 6%, transparent), color-mix(in srgb, var(--bad) 14%, transparent)); }
-.hold-suggest:hover { border-color: var(--bad); }
+  border: 1px solid color-mix(in srgb, var(--hold) 40%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hold) 6%, transparent), color-mix(in srgb, var(--hold) 14%, transparent)); }
+.hold-suggest:hover { border-color: var(--hold); }
 
 .held-list { margin-top: 18px; padding: 14px 16px 16px; border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
-  background: color-mix(in srgb, var(--bad) 5%, transparent); }
+  border: 1px solid color-mix(in srgb, var(--hold) 35%, transparent);
+  background: color-mix(in srgb, var(--hold) 5%, transparent); }
 .held-list h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 16px; }
-.held-list h3 .ico, .held-list h3 svg { color: var(--bad); }
+.held-list h3 .ico, .held-list h3 svg { color: var(--hold); }
 .held-list > p { margin: 3px 0 12px; font-size: 13px; }
 .held-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .held-job { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 11px 13px; border-radius: 12px;
-  background: var(--panel-solid); border: 1px solid var(--line); border-left: 4px solid var(--bad); }
+  background: var(--panel-solid); border: 1px solid var(--line); border-left: 4px solid var(--hold); }
 .held-title { all: unset; cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
 .held-title:hover { color: var(--accent); }
 .held-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

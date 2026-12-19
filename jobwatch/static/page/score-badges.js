@@ -246,11 +246,13 @@ function openAts(key, ats) {
 // says is missing is listed (resumeScoreSection). `compact`: no day (an application's row).
 function resumeBadge(rs, key, compact = false) {
   if (!rs || rs.score == null) return null;
-  return h("button", { class: `rscore ${fitClass(rs.score)}`, type: "button", "data-rscore": key,
+  return h("button", { class: `rscore ${fitClass(rs.score)}` + (rs.older ? " older" : ""), type: "button", "data-rscore": key,
     title: `Resume score ${rs.score}/100: ${rs.met} of ${rs.total} must-haves seen` + (rs.date ? `, scored ${fmtDay(rs.date)}` : "") +
-      (rs.by ? ` by ${scorerName(rs.by)}` : "") + ". Open the details to see what it says is missing.",
+      (rs.by ? ` by ${scorerName(rs.by)}` : "") + "." + (rs.older ? " Older: the resume was rebuilt since." : "") +
+      " Open the details to see what it says is missing.",
     onclick: e => { e.stopPropagation(); openDetails(key); } },
-    icon("file", 12), `Resume ${rs.score}`, !compact && rs.date ? h("small", {}, fmtDay(rs.date)) : null);
+    icon("file", 12), `Resume ${rs.score}`,
+    rs.older ? h("small", {}, "older") : !compact && rs.date ? h("small", {}, fmtDay(rs.date)) : null);
 }
 // The Resume score section of a job's details: the score, who made it and when, the screener's summary, the must-haves
 // it says the resume doesn't show (a real gap, one a guardrail says is true, is marked: don't add it) and the other
@@ -266,7 +268,8 @@ function resumeScoreSection(j) {
       h("div", { class: "rs-facts" },
         h("div", {}, h("b", {}, `${r.must_haves_met} of ${r.must_haves_total}`), " must-haves seen in the resume"),
         h("div", { class: "muted small" }, `Scored ${fmtDay(localDay(r.scored_at))}` + (r.scored_by ? ` by ${scorerName(r.scored_by)}` : "") +
-          (r.version ? ` · version ${r.version}` : "")))),
+          (r.version ? ` · version ${r.version}` : "")),
+        r.older ? h("div", { class: "muted small" }, h("b", {}, "Older:"), " the resume was rebuilt since this score.") : null)),
     // why a scorer ahead of that one was left out or failed (resumechain.py)
     (r.passed_over || []).map(p => h("p", { class: "small rs-passed" }, icon("info", 13),
       h("span", {}, h("b", {}, `${p.scorer.startsWith("claude") ? "Claude" : scorerName(p.scorer)} didn't score it: `), p.why))),

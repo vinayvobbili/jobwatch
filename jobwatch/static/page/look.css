@@ -83,7 +83,7 @@
     box-shadow: var(--gloss-edge-panel), 0 4px 10px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
   button.btn.btn-close:hover { box-shadow: var(--gloss-edge-panel), 0 8px 18px -10px color-mix(in srgb, var(--accent) 85%, transparent); }
   button.btn.btn-close:active { box-shadow: var(--gloss-edge-panel); }
-  button.btn.ghost, button.btn.act-remove, button.btn.act-details { background-image: none; box-shadow: none; }
+  button.btn.ghost { background-image: none; box-shadow: none; }
   .btn.act { background-image: var(--gloss-sheen-chip); box-shadow: var(--gloss-edge-panel); }
   button.primary, a.btn.primary, .btn.act.act-queue { background-image: var(--gloss-fill), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
   button.primary:hover, a.btn.primary:hover { box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }

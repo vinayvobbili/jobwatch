@@ -4,21 +4,21 @@
 .note-lines .nl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .note-lines .nl-day { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); }
 .note-lines .nl-hold { padding: 5px 9px; border-radius: 9px; color: var(--text);
-  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); border-left: 4px solid var(--bad);
-  background: color-mix(in srgb, var(--bad) 11%, transparent); }
+  border: 1px solid color-mix(in srgb, var(--hold) 45%, transparent); border-left: 4px solid var(--hold);
+  background: color-mix(in srgb, var(--hold) 11%, transparent); }
 .hold-badge { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 0 7px; border-radius: 999px;
   font-size: 11px; font-weight: 800; letter-spacing: .06em; line-height: 17px; vertical-align: 1px;
-  color: var(--bg); background: var(--bad); }
+  color: var(--bg); background: var(--hold); }
 .nl-more { all: unset; align-self: flex-start; cursor: pointer; font-size: 12px; font-weight: 650; color: var(--accent); }
 .nl-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 /* in the job's details every entry is complete and wrapped: the dialog scrolls, never the list inside it */
 .note-full:has(> .timeline) { max-height: none; overflow: visible; white-space: normal; }
 .timeline li > span { min-width: 0; overflow-wrap: anywhere; }
-.timeline li.tl-hold { border-radius: 8px; background: color-mix(in srgb, var(--bad) 11%, transparent); }
-.verdict.onhold { --vc: var(--bad); font-weight: 650; }
+.timeline li.tl-hold { border-radius: 8px; background: color-mix(in srgb, var(--hold) 11%, transparent); }
+.verdict.onhold { --vc: var(--hold); font-weight: 650; }
 .verdict.onhold .vtext { -webkit-line-clamp: 3; }
 .overlay.hold-shade { align-items: center; }
-.hold-dialog { max-width: 460px; border: 2px solid var(--bad); }
+.hold-dialog { max-width: 460px; border: 2px solid var(--hold); }
 .hold-dialog .hd-head { display: flex; align-items: center; gap: 4px; }
 .hold-dialog h2 { margin: 0; }
 .hold-dialog p { overflow-wrap: anywhere; }

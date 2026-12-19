@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from jobwatch import config, cover, prepare, resumescore
@@ -66,10 +67,11 @@ def build(out: Path) -> Path:
                               "summary": "Good.", "scored_by": "claude:claude-sonnet-5-5", "flags": []})
             return job.key
 
-        def keep(key: str, score: int, resume_score: bool = True):
+        def keep(key: str, score: int, older: bool = False):
             store.package(key).attach("Jordan_Rivera_Resume.txt", b"Jordan Rivera\nPython, Kubernetes\n", "resume")
-            if resume_score:
-                resumescore.record(store, key, json.dumps(SCORE))
+            # scored after the resume was attached, or (older) before it was rebuilt
+            made = SCORE["scored_at"] if older else datetime.now().astimezone().isoformat()
+            resumescore.record(store, key, json.dumps({**SCORE, "scored_at": made}))
             job, _ = store.find(key)
             prepare.save_ats(store, job, job, check(score, ["Python", "Kubernetes"], ["Airflow", "Terraform"]),
                              prepare.resume_for(cfg, store, job))
@@ -79,7 +81,7 @@ def build(out: Path) -> Path:
         keep(key, 47)
         store.add("Initech", "Support Analyst", status="applied")
         key = queued("Globex", "Senior Data Engineer", 74)
-        keep(key, 82)
+        keep(key, 82, older=True)
         store.replace_text(key, POSTING + "- Scala\n")
         queued("Umbrella", "Infrastructure Engineer", 68)
         key = queued("Acme", "Reliability Engineer", 71)  # a resume held: its headline and summary wait for you
@@ -141,6 +143,26 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                         made.append(shots / f"prepare-{company.lower()}-{theme}-{width}.png")
                         page.screenshot(path=made[-1])
                         page.keyboard.press("Escape")
+                if width == "standard":  # a narrow window, Remove under the pointer, then a job put on hold
+                    page.set_viewport_size({"width": 820, "height": 1100})
+                    page.locator(".card.job", has_text="Initech").locator(".act-remove").hover()
+                    page.wait_for_timeout(600)
+                    made.append(shots / f"queue-narrow-{theme}.png")
+                    page.screenshot(path=made[-1], full_page=True)
+                    page.set_viewport_size({"width": 1920, "height": 1100})
+                    page.locator(".card.job", has_text="Umbrella").locator(".act-hold").click()
+                    page.wait_for_timeout(600)
+                    made.append(shots / f"hold-ask-{theme}.png")
+                    page.screenshot(path=made[-1])
+                    page.locator(".hold-ask .hold-suggest").click()
+                    page.locator(".held-list").wait_for()
+                    page.locator(".held-list").scroll_into_view_if_needed()
+                    page.wait_for_timeout(600)
+                    made.append(shots / f"held-{theme}.png")
+                    page.screenshot(path=made[-1])
+                    page.locator(".held-job button.act-queue").click()
+                    page.locator(".card.job", has_text="Umbrella").wait_for()
+                    page.wait_for_timeout(600)
                 if width == "wide":
                     page.locator("button.rscore.ats").first.click()
                     dialog = page.get_by_role("dialog", name="Keyword pass")

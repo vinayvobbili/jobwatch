@@ -96,7 +96,7 @@ function mattersOrder(s) {
 
 // The pay floor's field. With llm.order the floor does go out (with drafted answers), and its help says so.
 function floorField(input) {
-  const f = field("Lowest you'd accept (private)", input, "Private: kept in your watchlist file, never shown anywhere else " +
+  const f = field("Lowest you'd accept (never typed into forms)", input,"Private: kept in your watchlist file, never shown anywhere else " +
     "on the page and never sent to Claude.");
   getChatInfo().then(i => {
     if (!isOrder(i)) return;
@@ -114,7 +114,11 @@ function goalsCard(s) {
   const el = setCard("goals", "Your goals", "what you want next: it shapes how Comps scores a job's career value",
     form.aboutField, form.returning, form.questions,
     h("div", { class: "fields" },
-      field("Pay target (per year)", target, "What you'd like to be offered: a number, or a range like 170000-190000. Comps scores pay against it."),
+      // who sees it is in the label: the help is folded away behind the "?"
+      field("Pay target (offered for salary boxes)", target, "A year's pay you'd like to be offered: a number, or a range " +
+        "like 170000-190000. Comps scores pay against it. Employers can see it: with no salary of your own under Your " +
+        "details, the extension offers it (or a figure worked out from the posting's range) for a form's salary box, " +
+        "and it goes in when you accept it."),
       floorField(floor)),
     h("h3", { style: "margin-top:18px" }, "How Comps weighs a job", " ", h("span", { class: "hint" }, "each share of the whole")),
     weights.el);

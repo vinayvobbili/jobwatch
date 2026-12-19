@@ -48,7 +48,7 @@
 /* the resume score and the ATS check side by side (docBadges); dashed once the check is older than what it read */
 .docscores { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .docscores:empty { display: none; }
-.rscore.ats.older { border-style: dashed; }
+.rscore.older { border-style: dashed; }
 .app-foot .acts .docscores { margin-left: 6px; }
 .fitbox.noscore .docscores { flex-direction: column; justify-content: center; margin-top: 4px; }
 .ats-sec .docscores { margin: 4px 0; }

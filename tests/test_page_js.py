@@ -1259,7 +1259,7 @@ console.log(JSON.stringify(out));
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     icons = {"queue": "bookmark", "apply": "external", "skip": "x", "details": "info", "score": "gauge",
-             "prepare": "sparkle", "snooze": "pause", "remove": "minus", "hold": "hand"}
+             "prepare": "sparkle", "snooze": "clock", "remove": "minus", "hold": "pause"}
     assert set(icons) == set(out) - {"apply2", "apply3", "details2", "score2", "queueNow"}
     for action, svg in icons.items():
         assert out[action]["cls"] == f"btn act act-{action}" and out[action]["svg"] == svg, action

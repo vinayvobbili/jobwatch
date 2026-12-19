@@ -88,6 +88,15 @@ class Package:
     def data(self) -> dict:
         """Files (newest first), answers, note, and when the posting was saved."""
         m = self._manifest()
+        files = self._files(m)
+        posting = self.dir / POSTING
+        saved = posting.read_text(encoding="utf-8").split("\n", 1)[0] if posting.is_file() else ""
+        return {"files": files, "answers": secretfields.mask(m["answers"]), "note": m["note"], "folder": str(self.dir),
+                "resume_score": self.resume_score(),
+                "posting_saved": saved.removeprefix("<!-- saved ").removesuffix(" -->") if saved else None}
+
+    def _files(self, m: dict) -> list[dict]:
+        """The files that are there, newest first."""
         files = []
         for n, f in m["files"].items():
             try:  # a rebuild moves the old file aside (remove) while this reads: gone between look and stat is gone
@@ -97,11 +106,7 @@ class Package:
             if stat.S_ISREG(info.st_mode):
                 files.append({"name": n, **f, "size": info.st_size})
         files.sort(key=lambda f: datetime.fromisoformat(f["added"]), reverse=True)
-        posting = self.dir / POSTING
-        saved = posting.read_text(encoding="utf-8").split("\n", 1)[0] if posting.is_file() else ""
-        return {"files": files, "answers": secretfields.mask(m["answers"]), "note": m["note"], "folder": str(self.dir),
-                "resume_score": self.resume_score(),
-                "posting_saved": saved.removeprefix("<!-- saved ").removesuffix(" -->") if saved else None}
+        return files
 
     def practised(self) -> list[dict]:
         """The answers kept from mock interviews (see mock.py), oldest first."""
@@ -112,12 +117,27 @@ class Package:
         return self._manifest()["sessions"]
 
     def resume_score(self) -> dict | None:
-        """What a screener said of the resume against the posting (resumescore.py), or None before one was made."""
+        """What a screener said of the resume against the posting (resumescore.py), or None before one was made.
+        `older` is added when the resume now kept was attached after the score was made."""
         try:
             record = json.loads((self.dir / RESUME_SCORE).read_text(encoding="utf-8")) or None
         except FileNotFoundError:
             return None
-        return reconcile_resume(record, self.education)
+        record = reconcile_resume(record, self.education)
+        return {**record, "older": True} if record and self._predates_resume(record.get("scored_at")) else record
+
+    def _predates_resume(self, stamp) -> bool:
+        kept = self.resume()
+        if not kept:
+            return False
+        try:
+            made = datetime.fromisoformat(stamp).astimezone()
+            added = datetime.fromisoformat(self.file(kept.name)["added"]).astimezone()
+        except (KeyError, TypeError, ValueError):
+            return False
+        if len(stamp) == 10:  # a day with no time: only a later day is after it
+            return added.date() > made.date()
+        return added.replace(microsecond=0) > made  # a score's time is kept to the second
 
     def summary(self) -> dict:
         m = self._manifest()
@@ -134,7 +154,7 @@ class Package:
     def resume(self) -> Path | None:
         """The resume sent, if one is attached (the latest sent or attached, when there are several). One a submitted
         form went without, because another file was on it, is never it (see not_sent)."""
-        files = [f for f in self.data()["files"] if f["kind"] == "resume" and not f.get("not_sent")]
+        files = [f for f in self._files(self._manifest()) if f["kind"] == "resume" and not f.get("not_sent")]
         if not files:
             return None
         return self.dir / max(files, key=lambda f: datetime.fromisoformat(f.get("sent") or f["added"]))["name"]

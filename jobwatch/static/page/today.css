@@ -214,7 +214,7 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
   button.btn.btn-close:hover .ico { transform: none; } }
 /* The action buttons (actButton), one icon and one color each, the same on every view and card state: Queue purple is
    filled; Prepare and Apply are a pair in one magenta, the same shape, height and weight (below); Skip rose, Snooze
-   amber, Score cyan are tinted; Details slate and Remove from queue grey. */
+   amber, Score cyan are tinted; Details slate, Hold a calm blue (queue-hold.css) and Remove from queue grey. */
 .btn.act { --t: var(--chip-text); padding: 6px 12px; color: var(--t);
   background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line)); }
 .btn.act:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--t);
@@ -224,9 +224,11 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .btn.act-snooze { --t: var(--warn); }
 .btn.act-score { --t: #0e7490; }
 :root[data-theme="dark"] .btn.act-score { --t: #67e8f9; }
-.btn.act-details { background: var(--chip); border-color: transparent; }
-.btn.act-details:hover:not(:disabled) { border-color: var(--line); background: var(--chip); color: var(--text); }
+.btn.act-details { --t: var(--chip-text); }
+/* Remove takes something away: a dashed neutral outline at rest, red only under the pointer or the focus */
 .btn.act-remove { --t: var(--muted); background: transparent; border-style: dashed; }
+.btn.act.act-remove:hover:not(:disabled), .btn.act.act-remove:focus-visible { --t: var(--bad); border-color: var(--t);
+  background: color-mix(in srgb, var(--t) 12%, var(--panel-solid)); }
 .btn.act.act-queue { color: #fff; border-color: transparent; background: var(--grad);
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
 .btn.act.act-queue:hover:not(:disabled) { border-color: transparent; filter: brightness(1.07); background: var(--grad); }

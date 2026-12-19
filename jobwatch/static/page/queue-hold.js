@@ -51,13 +51,13 @@ function askHoldReason(job) {
   const form = h("form", { onsubmit: e => { e.preventDefault(); go(input.value); } },
     input,
     h("button", { class: "hold-suggest", type: "button", onclick: () => go(HOLD_SUGGESTION) },
-      icon("hand", 12), upFirst(HOLD_SUGGESTION)),
+      icon("pause", 12), upFirst(HOLD_SUGGESTION)),
     h("div", { class: "row hd-acts" },
       h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"),
       h("button", { class: "btn primary", type: "submit" }, "Hold")));
   const box = h("div", { class: "dialog hold-dialog hold-ask", role: "dialog", "aria-modal": "true",
     "aria-label": `Hold ${job.title} at ${job.company}` },
-    h("div", { class: "hd-head" }, h("span", { class: "hold-mark" }, icon("hand", 18)), h("h2", {}, "Hold this job")),
+    h("div", { class: "hd-head" }, h("span", { class: "hold-mark" }, icon("pause", 18)), h("h2", {}, "Hold this job")),
     h("p", { class: "muted" }, `${job.title} · ${job.company}`), form);
   const close = askOver(box, input);
 }
@@ -68,13 +68,13 @@ function onHoldList(jobs) {
   const row = job => h("article", { class: "held-job", "data-held": job.key },
     h("button", { type: "button", class: "held-title", title: "See the job's details",
       onclick: () => openDetails(job.key) }, job.title),
-    h("div", { class: "held-co" }, job.company, h("span", { class: "hold-badge" }, icon("hand", 10), "On hold")),
+    h("div", { class: "held-co" }, job.company, h("span", { class: "hold-badge" }, icon("pause", 10), "On hold")),
     h("p", { class: job.hold.text ? "held-why" : "held-why muted" }, job.hold.text || "No reason given"),
     h("div", { class: "held-foot" },
       h("span", { class: "muted small" }, job.hold.day ? `Held ${fmtDay(job.hold.day, localDay(new Date().toISOString()))}` : ""),
       actButton("queue", { onclick: e => releaseJob(job, e.currentTarget) }, "Back to queue")));
   return h("section", { class: "held-list", "aria-label": "Jobs on hold" },
-    h("h3", {}, icon("hand", 15), `On hold (${jobs.length})`),
+    h("h3", {}, icon("pause", 15), `On hold (${jobs.length})`),
     h("p", { class: "muted" }, "Left out of the order until you bring them back."),
     h("div", { class: "held-grid" }, jobs.map(row)));
 }

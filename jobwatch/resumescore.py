@@ -181,12 +181,13 @@ def parse(text: str, version: str = "", scored_at: datetime | str | None = None)
 
 def compact(record: dict | None) -> dict | None:
     """What a card or a list row needs: the score, how many must-haves, the day, the version and who scored it.
-    None when there is no score: nothing is shown, never a zero."""
+    None when there is no score: nothing is shown, never a zero. `older` (only when true): see Package.resume_score."""
     if not record or record.get("score") is None:
         return None
     return {"score": round(record["score"]), "met": record.get("must_haves_met", 0),
             "total": record.get("must_haves_total", 0), "date": str(record.get("scored_at") or "")[:10],
-            "version": record.get("version") or "", "by": record.get("scored_by") or ""}
+            "version": record.get("version") or "", "by": record.get("scored_by") or "",
+            **({"older": True} if record.get("older") else {})}
 
 
 def who(scorer: str) -> str:
@@ -227,7 +228,8 @@ def lines(record: dict) -> list[str]:
     by = f" by {who(record['scored_by'])}" if record.get("scored_by") else ""
     out = [f"Resume score {record['score']:.0f}/100, must-haves {record['must_haves_met']}/{record['must_haves_total']}"
            f" (scored {record['scored_at'][:10]}{by}"
-           + (f", version {record['version']}" if record.get("version") else "") + ")"]
+           + (f", version {record['version']}" if record.get("version") else "") + ")"
+           + (", older: the resume was rebuilt since" if record.get("older") else "")]
     out += [f"  {line}" for line in passed_over_lines(record)]
     if record.get("summary"):
         out.append(f"  {record['summary']}")
@@ -311,7 +313,7 @@ def state(pkg: Package) -> dict:
     record = pkg.resume_score()
     made = _when(str((record or {}).get("scored_at") or ""))
     if made:
-        out["score" if kept and (not added or made >= added) else "older_score"] = \
+        out["score" if kept and not record.get("older") else "older_score"] = \
             {**compact(record), "at": record["scored_at"]} if compact(record) else None
     pid_file, log = pkg.dir / PID_FILE, pkg.dir / LOG_FILE
     if running(pkg):

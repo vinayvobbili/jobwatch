@@ -369,7 +369,8 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
         title = f"[{job.title}]({job.url})" if job.url else job.title
         facts = [f"**{rec['status']}**", posted_note(job),
                  f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
-                 job.pay(),f"resume score {s['score']}" if (s := (resume_scores or {}).get(job.key)) else "",
+                 job.pay(),f"resume score {s['score']}" + (" (older)" if s.get("older") else "")
+                 if (s := (resume_scores or {}).get(job.key)) else "",
                  {"closed": "posting closed", "checking": "posting may have closed"}.get(closed_state(rec), "")]
         out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f)]
         if line := " · ".join(x for x in (rec.get("next_step"), follow_phrase(rec)) if x):  # none before a round

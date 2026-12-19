@@ -162,6 +162,16 @@ def test_compact_is_none_without_a_score_never_a_zero():
 
 # -- keeping it
 
+def test_a_score_made_before_the_resume_now_kept_is_marked_older_on_cards(ctx):
+    _, store = ctx
+    pkg = store.package("c1")
+    pkg.attach("Resume.pdf", b"first build", kind="resume")
+    pkg.keep_resume_score(resumescore.from_json({**SCORED, "scored_at": "2020-01-01T10:00:00"}))  # before it
+    assert resumescore.compact(pkg.resume_score())["older"] is True
+    assert resumescore.state(pkg)["score"] is None and resumescore.state(pkg)["older_score"]["score"] == 81
+    pkg.keep_resume_score(resumescore.from_json({**SCORED, "scored_at": "2099-01-01T10:00:00"}))  # after it
+    assert "older" not in resumescore.compact(pkg.resume_score())
+
 def test_the_score_is_kept_in_the_package_beside_everything_else_in_it(ctx):
     _, store = ctx
     pkg = store.package("c1")

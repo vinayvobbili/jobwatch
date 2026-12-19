@@ -97,8 +97,8 @@ async function mark(job, status, note, label, undoStatus) {
 // is aria-hidden), or the `aria-label` a caller gives. An `href` makes it a link. A third word is the name (and
 // tooltip) of a button whose label is shorter than what it does.
 const ACT = { queue: ["bookmark", "Queue"], apply: ["external", "Apply"], skip: ["x", "Skip"], details: ["info", "Details"],
-  score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], snooze: ["pause", "Snooze"],
-  remove: ["minus", "Remove", "Remove from queue"], hold: ["hand", "Hold"] };
+  score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], snooze: ["clock", "Snooze"],
+  remove: ["minus", "Remove", "Remove from queue"], hold: ["pause", "Hold"] };
 const actLabel = (kind, label = ACT[kind][1]) => [icon(ACT[kind][0], 14), h("span", { class: "label" }, label)];
 // An action as its icon alone (its look kept): the words stay as its name, and lead its tooltip.
 function iconOnly(b) {
@@ -110,9 +110,11 @@ function iconOnly(b) {
   return b;
 }
 // The foot of a queued job's card, one row where the card has the room: the actions that move it on (prepareButton's
-// Prepare or Review, then Apply), and the rest as icons at the right (Hold keeps its word, to be found).
+// Prepare or Review, then Apply), and the rest at the right (Hold, Remove and Details keep their words, the others
+// are icons).
+const WORDED = ["act-hold", "act-remove", "act-details"];
 function preparedFoot(main, side) {
-  const small = b => b.classList.contains("act-hold") ? b : iconOnly(b);
+  const small = b => WORDED.some(c => b.classList.contains(c)) ? b : iconOnly(b);
   return [h("div", { class: "f-main" }, main), h("div", { class: "f-side" }, side.filter(Boolean).map(small))];
 }
 function actButton(kind, attrs = {}, label = ACT[kind][1]) {
