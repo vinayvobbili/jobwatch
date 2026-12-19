@@ -88,13 +88,16 @@ TITLE_SUBTITLE_MOST = 21 # the title card's subtitle sits beside its picture, la
 SUBTITLE_MOST, TAGLINE_MOST, CLOSING_MOST, HOW_MOST, BRIDGE_MOST = 62, 46, 38, 68, 24
 
 
-# With the button: the words and picture sit high (GitHub's control bar covers the bottom third of a player) and apart,
-# clear of the middle. The words are thumb_art.LINES, at the same size.
-PLAY_CSS = """
-body { padding: 20px 50px 0; gap: 270px; align-items: flex-start; }
-.copy { flex-basis: 780px; }
-p { margin-top: 10px; line-height: 1.1; }
-.art { margin-top: 170px; }
+# A player's picture: Pip and the wordmark centred on top; under them the words (thumb_art.LINES) on the left and the
+# picture on the right, level with each other and apart, clear of the middle, where the play button goes. All of it
+# stays above GitHub's control bar, which covers the bottom third of a player.
+PLAYER_CSS = """
+body { display: block; padding: 0; }
+.brand { justify-content: center; height: 240px; }
+.band { display: flex; align-items: center; justify-content: space-between; height: 494px; padding: 0 70px 0 50px; }
+p { font-size: 108px; margin: 0; line-height: 1.1; letter-spacing: -.02em; }
+.art { flex: 0 0 640px; }
+.art svg { width: 640px; }
 .play { position: absolute; left: 855px; top: 435px; width: 210px; height: 210px;
   filter: drop-shadow(0 14px 26px rgb(0 0 0 / .55)); }
 .length { position: absolute; right: 36px; bottom: 36px; padding: 10px 24px; border-radius: 16px;
@@ -106,11 +109,12 @@ PLAY_BUTTON = """<svg class="play" viewBox="0 0 200 200"><defs><linearGradient i
 <path d="M78 56 L150 100 L78 144 Z" fill="#4a2fd0" stroke="#4a2fd0" stroke-width="10" stroke-linejoin="round"/></svg>"""
 
 
-def title_card(subtitle: str | tuple[str, ...], picture: str, length: str = "", button: bool = False) -> str:
+def title_card(subtitle: str | tuple[str, ...], picture: str, length: str = "", first_frame: bool = False) -> str:
     """The opening card, shown silent for about 3 s, and so a video's thumbnail (GitHub shows the first frame): Pip and
     the wordmark with the subtitle on the left, `picture` (thumb_art.art(name): what the video is about) on the right.
-    With `button` or `length` it has a play button in its very middle, and `length` ("1:50") in the corner: with both
-    it is a web page's picture of the video, with the button alone the first frame of a player that draws none."""
+    With `length` ("1:50", shown in the corner) it is a web page's picture of the video, with a play button in its very
+    middle. With `first_frame` it is the same picture for GitHub's player, which shows its own controls: no button, no
+    length, and slightly bigger words."""
     css = """
     body { display: flex; align-items: center; justify-content: center; gap: 40px; padding: 0 60px 30px; }
     .copy { flex: 0 0 990px; }
@@ -121,15 +125,16 @@ def title_card(subtitle: str | tuple[str, ...], picture: str, length: str = "", 
     .art svg { width: 770px; height: auto; display: block; }
     """
     drawing, mascot = pip("waving", 250)
-    button = button or bool(length)
     words = (lines(subtitle, TITLE_SUBTITLE_MOST) if isinstance(subtitle, str)
              else "".join(f'<span class="ln">{html.escape(line)}</span>' for line in subtitle))
-    body = (f'<div class="copy"><div class="brand">{mascot}<h1>job{THEME.accent("watch")}</h1></div>'
-            f'<p>{words}</p></div><div class="art">{picture}</div>')
-    if button:
-        css, body = css + PLAY_CSS, body + PLAY_BUTTON
+    brand = f'<div class="brand">{mascot}<h1>job{THEME.accent("watch")}</h1></div>'
+    body = f'<div class="copy">{brand}<p>{words}</p></div><div class="art">{picture}</div>'
+    if length or first_frame:
+        body = f'{brand}<div class="band"><p>{words}</p><div class="art">{picture}</div></div>'
     if length:
-        body += f'<span class="length">{length}</span>'
+        css, body = css + PLAYER_CSS, body + PLAY_BUTTON + f'<span class="length">{length}</span>'
+    elif first_frame:
+        css += PLAYER_CSS + "p { font-size: 122px; }"
     return _page(css, body, drawing)
 
 

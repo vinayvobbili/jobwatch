@@ -5,7 +5,7 @@
 **Tutorial: interview prep** (1¼ minutes): prep sheets, answers drafted from your stories, a mock interview, a
 drill video, finding a story.
 
-https://github.com/user-attachments/assets/9583c7ae-4cd2-4166-baab-7d78d8b0feba
+https://github.com/user-attachments/assets/08381ca4-038d-4015-a184-a22da7a20703
 
 Before a recruiter call or an interview, open the application's **Details** and press **Prep sheet** (or run
 `jobwatch prep c1`). One page, ready to print, with:

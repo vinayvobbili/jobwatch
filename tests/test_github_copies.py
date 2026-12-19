@@ -61,6 +61,11 @@ def test_new_uploads_replace_the_old_ones_everywhere_or_not_at_all(tmp_path):
     assert len(uploads.swap([("aaa", "bbb")], tmp_path)) == 3
     assert (tmp_path / "docs" / "guide" / "a.md").read_text() == "see user-attachments/assets/bbb "
 
+    (tmp_path / "jobwatch/data/videos.json").write_text('[{"github": "user-attachments/assets/bbb"}]')
+    assert uploads.in_order("user-attachments/assets/ddd\n", tmp_path) == [("bbb", "ddd")]
+    with pytest.raises(SystemExit):  # an upload that didn't finish
+        uploads.in_order("", tmp_path)
+
 
 def test_a_small_video_is_copied_and_an_original_is_never_written_over(copies, tmp_path):
     source = tmp_path / "a.mp4"
@@ -69,3 +74,5 @@ def test_a_small_video_is_copied_and_an_original_is_never_written_over(copies, t
     with pytest.raises(SystemExit):
         copies.copy_for_github(source, tmp_path)
     assert source.read_bytes() == b"x" * 100
+    ours = source.rename(tmp_path / "jobwatch-demo.mp4")  # ours go up under their titles, which the player shows
+    assert copies.copy_for_github(ours, tmp_path / "out").name == "Full tour.mp4"

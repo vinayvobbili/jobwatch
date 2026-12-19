@@ -24,8 +24,8 @@ TAG = "titlecard"
 TITLE_SECONDS = 3.0  # build.TITLE_SECONDS; not imported, since build pulls in the whole recorder
 
 
-def card_picture(name: str, out: Path, length: str = "", button: bool = False) -> Path:
-    """`name`'s title card as a 1920 x 1080 picture; `length` and `button` as in cards.title_card."""
+def card_picture(name: str, out: Path, length: str = "", first_frame: bool = False) -> Path:
+    """`name`'s title card as a 1920 x 1080 picture; `length` and `first_frame` as in cards.title_card."""
     import cards
     import thumb_art
     from playwright.sync_api import sync_playwright
@@ -37,8 +37,8 @@ def card_picture(name: str, out: Path, length: str = "", button: bool = False) -
         browser = p.chromium.launch()
         try:
             page = browser.new_page(viewport={"width": 1920, "height": 1080})
-            words = thumb_art.LINES[name] if button or length else video.subtitle
-            page.set_content(cards.title_card(words, thumb_art.art(name), length, button))
+            words = thumb_art.LINES[name] if first_frame or length else video.subtitle
+            page.set_content(cards.title_card(words, thumb_art.art(name), length, first_frame))
             page.wait_for_timeout(1500)  # Pip draws itself in a script
             page.screenshot(path=str(out))
         finally:

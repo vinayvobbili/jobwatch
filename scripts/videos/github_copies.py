@@ -5,7 +5,10 @@
 A video already under the limit is copied as it is. A bigger one is encoded again with x264 in two passes, at the
 bit rate that fills the limit, keeping its frame size so text stays readable. Originals are never written to.
 
-With --thumbs, DIR/<the video's name>.jpg covers the picture for the first tenth of a second: GitHub's player shows
+Each of our videos is copied under its title (TITLES), since GitHub's player shows the uploaded file's name in the bar
+above the video.
+
+With --thumbs,DIR/<the video's name>.jpg covers the picture for the first tenth of a second: GitHub's player shows
 a video's first frame before it is played. Sound and length stay as they were.
 Needs ffmpeg on the PATH.
 """
@@ -23,6 +26,16 @@ LIMIT = 9_800_000  # bytes: under GitHub's 10 MB with room for the container
 AUDIO_KBPS = 96
 COVER_SECONDS = 0.1  # how long the thumbnail covers the picture at the start
 TRIES = 3  # encodes of one video before giving up on the limit
+TITLES = {
+    "jobwatch-demo": "Full tour",
+    "jobwatch-01-getting-started": "Getting started",
+    "jobwatch-02-daily-routine": "Daily routine",
+    "jobwatch-03-where-the-ai-runs": "Where the AI runs",
+    "jobwatch-04-applying": "Applying",
+    "jobwatch-05-tracking": "Tracking",
+    "jobwatch-06-interview-prep": "Interview prep",
+    "jobwatch-07-comps-and-contacts": "Comps and contacts",
+}
 
 
 def video_kbps(seconds: float, limit: int = LIMIT) -> int:
@@ -55,7 +68,7 @@ def encode(source: Path, out: Path, kbps: int, thumb: Path | None = None) -> Non
 
 
 def copy_for_github(source: Path, outdir: Path, limit: int = LIMIT, thumbs: Path | None = None) -> Path:
-    out = outdir / source.name
+    out = outdir / f"{TITLES.get(source.stem, source.stem)}{source.suffix}"
     if out.resolve() == source.resolve():
         raise SystemExit(f"{source}: the copy would overwrite the original")
     thumb = thumbs / f"{source.stem}.jpg" if thumbs else None

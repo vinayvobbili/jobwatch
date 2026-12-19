@@ -3,7 +3,7 @@
     python scripts/videos/publish.py [--out DIR]
     python scripts/videos/publish.py --posters-only    # redraw the pictures after a change to the title card
     python scripts/videos/publish.py --thumbnails DIR  # the same cards without the play button, to upload on YouTube
-    python scripts/videos/publish.py --first-frames DIR  # with the button, no length: github_copies.py --thumbs DIR
+    python scripts/videos/publish.py --first-frames DIR  # the posters less button and length: github_copies.py --thumbs
 
 Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
 (a 1280 x 720 poster drawn from the video's title card with a play button and its length, which needs Playwright).
@@ -64,12 +64,12 @@ def clock(length: float) -> str:
     return f"{round(length) // 60}:{round(length) % 60:02d}"
 
 
-def draw(name: str, dest: Path, length: str = "", button: bool = False) -> None:
+def draw(name: str, dest: Path, length: str = "", first_frame: bool = False) -> None:
     """`name`'s title card at 1280 x 720 (YouTube's thumbnail size)."""
     import swap_title_card
 
     with tempfile.TemporaryDirectory() as tmp:
-        frame(swap_title_card.card_picture(name, Path(tmp) / "card.png", length, button), dest, 0, 1280)
+        frame(swap_title_card.card_picture(name, Path(tmp) / "card.png", length, first_frame), dest, 0, 1280)
 
 
 def seconds(video: Path) -> float:
@@ -100,14 +100,14 @@ def main(argv: list[str] | None = None) -> None:
                     help="only draw YouTube thumbnails into DIR (no play button: YouTube adds its own)")
     ap.add_argument("--first-frames", type=Path, metavar="DIR",
                     help="only draw the GitHub copies' first frames into DIR, for github_copies.py --thumbs "
-                         "(a play button, no length: that player draws no button and shows the length)")
+                         "(no play button, no length: that player shows its own)")
     args = ap.parse_args(argv)
     if pictures := args.thumbnails or args.first_frames:
         import thumb_art
 
         pictures.mkdir(parents=True, exist_ok=True)
         for name in thumb_art.THUMBS:
-            draw(name, pictures / f"{name}.jpg", button=bool(args.first_frames))
+            draw(name, pictures / f"{name}.jpg", first_frame=bool(args.first_frames))
             print(f"drew {name}'s {'first frame' if args.first_frames else 'thumbnail'}")
         return
     if args.posters_only:

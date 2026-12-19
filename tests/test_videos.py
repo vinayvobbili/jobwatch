@@ -137,7 +137,7 @@ def test_the_tours_poster_is_its_title_card_not_a_frame_of_the_render(tmp_path, 
     framed = []
     monkeypatch.setattr(publish, "frame", lambda source, dest, at, width: framed.append((source.name, dest.name)))
     cards = type(sys)("swap_title_card")
-    cards.card_picture = lambda name, out, length="", button=False: out
+    cards.card_picture = lambda name, out, length="", first_frame=False: out
     monkeypatch.setattr(publish, "seconds", lambda video: 110.2)
     monkeypatch.setitem(sys.modules, "swap_title_card", cards)
     publish.poster("jobwatch-demo", tmp_path / "jobwatch-demo.mp4", tmp_path)

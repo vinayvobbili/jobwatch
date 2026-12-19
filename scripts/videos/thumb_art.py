@@ -151,18 +151,17 @@ THUMBS = {
 }
 
 
-# The videos' own subtitles as they break on the cards with a play button (the web pages' posters and GitHub's first
-# frames): at most five lines of about 17 letters, so they stay above GitHub's control bar, which covers the bottom
-# third of a player, and left of the button.
+# The short captions on a player's picture (the web pages' posters and GitHub's first frames): two lines of about 15
+# letters, so they can be large, stay above GitHub's control bar and left of the play button.
 LINES = {
-    "jobwatch-demo": ("New roles at the", "companies you", "watch, ranked", "for you."),
-    "jobwatch-01-getting-started": ("Getting started:", "from install to", "your first", "ranked jobs."),
-    "jobwatch-02-daily-routine": ("Your daily", "routine:", "30 minutes", "a day."),
-    "jobwatch-03-where-the-ai-runs": ("Where the", "AI runs,", "and what leaves", "your computer."),
-    "jobwatch-04-applying": ("Applying:", "the queue,", "the extension,", "and jobs from", "elsewhere."),
-    "jobwatch-05-tracking": ("Tracking", "applications:", "stages,", "follow-ups and", "what you sent."),
-    "jobwatch-06-interview-prep": ("Interview prep:", "a sheet, your", "own stories,", "and practice."),
-    "jobwatch-07-comps-and-contacts": ("Comps and", "contacts: compare", "options, and ask", "the right person."),
+    "jobwatch-demo": ("New roles,", "ranked for you."),
+    "jobwatch-01-getting-started": ("Install to your", "first jobs."),
+    "jobwatch-02-daily-routine": ("30 minutes", "a day."),
+    "jobwatch-03-where-the-ai-runs": ("What leaves", "your computer."),
+    "jobwatch-04-applying": ("Queue and", "extension."),
+    "jobwatch-05-tracking": ("Stages and", "follow-ups."),
+    "jobwatch-06-interview-prep": ("Your stories,", "and practice."),
+    "jobwatch-07-comps-and-contacts": ("Compare pay,", "find contacts."),
 }
 
 

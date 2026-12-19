@@ -16,57 +16,49 @@ match you, optionally fit-scored against your resume. jobwatch finds and ranks. 
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/7beb4f1f-8e45-41c9-a044-44a5c29f8650
+https://github.com/user-attachments/assets/178a8306-0e04-4217-9c56-62223fe5c2b3
 
-<b>Full tour</b><br><br>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/d5a84148-a60a-4eb9-9178-a4ad1097c0f9
+https://github.com/user-attachments/assets/6642efe5-c3fe-4be4-861c-9c31ab9d479c
 
-<b>Getting started</b><br><br>
 </td>
 </tr>
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/98bf4fd6-e833-4781-81a2-1b4cc3dec34b
+https://github.com/user-attachments/assets/5ffe478b-bbc4-46d9-ac12-1785f5950334
 
-<b>Daily routine</b><br><br>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/b06cee25-9273-496d-9562-0e116a017a27
+https://github.com/user-attachments/assets/e6412b01-77f7-4f5b-bab0-46501d612162
 
-<b>Where the AI runs</b><br><br>
 </td>
 </tr>
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/5337c459-2515-4676-a564-f5097bba6775
+https://github.com/user-attachments/assets/ccf827f1-6f6f-4c1f-a16f-3147da94be73
 
-<b>Applying</b><br><br>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/99e3ef8c-bc07-42fb-9296-b3c2064f7180
+https://github.com/user-attachments/assets/7de046d1-0c47-4136-8793-1ea4c72aa57b
 
-<b>Tracking</b><br><br>
 </td>
 </tr>
 <tr>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/9583c7ae-4cd2-4166-baab-7d78d8b0feba
+https://github.com/user-attachments/assets/08381ca4-038d-4015-a184-a22da7a20703
 
-<b>Interview prep</b><br><br>
 </td>
 <td align="center" width="50%">
 
-https://github.com/user-attachments/assets/582c2f5c-97eb-47ed-983e-cbc09b865e4b
+https://github.com/user-attachments/assets/918eaf5e-3a15-4df6-a11c-293789028ecb
 
-<b>Comps and contacts</b><br><br>
 </td>
 </tr>
 </table>
