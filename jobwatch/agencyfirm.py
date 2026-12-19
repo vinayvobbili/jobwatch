@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 
+from . import intermediary
 from .dupes import company_key, excluded_company
 from .models import Job
 
@@ -64,6 +65,8 @@ def staffing_evidence(job: Job) -> tuple[str, str, str] | None:
     text" (an ambiguous name, with a contract word in the posting). None: no guess."""
     name = job.display_company.strip()
     text = f"{job.listed_title}\n{job.description}"
+    if m := intermediary.opening(job.description):
+        return "text", " ".join(m.group(0).split()), _around(job.description, m)
     if m := _agency_wording(text):
         return "text", " ".join(m.group(0).split()), _around(text, m)
     if m := _AGENCY_NAME.search(name):

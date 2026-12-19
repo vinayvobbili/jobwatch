@@ -17,9 +17,11 @@ from pathlib import Path
 from . import (
     actjobs,
     aifields,
+    aireading,
     copymark,
     gapjudge,
     gaptier,
+    intermediary,
     interviewerdb,
     lazyfit,
     linkedin,
@@ -791,6 +793,33 @@ class Store(NoteEntries):
                 self.migrate_notes()
             except Exception as e:  # the notes stay as text, which every reader still reads; the next open tries again
                 print(f"jobwatch: notes not split into entries yet: {type(e).__name__}: {e}", file=sys.stderr)
+        if not self.flag("intermediaries_named"):  # jobs kept under the intermediary that posted them
+            try:
+                self.name_employers()
+                self.set_flag("intermediaries_named", 1)
+            except Exception as e:  # a job left under its poster's name is no reason to stop
+                print(f"jobwatch: employers not named on older jobs: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def name_employers(self) -> int:
+        """Name the employer of every job added by hand or from an alert whose posting says an intermediary put it
+        up (intermediary.py). Returns how many were."""
+        rows = self.db.execute("SELECT key FROM jobs WHERE source=? AND (instr(data, 'ollaborating with') OR "
+                               "instr(data, 'artnering with') OR instr(data, 'artnered with'))", (MANUAL,)).fetchall()
+        return sum(self.name_employer(r["key"]) for r in rows)
+
+    def agencies(self) -> list[str]:
+        """The firms tracked jobs came through (Job.agency), each once."""
+        return [r[0] for r in self.db.execute("SELECT DISTINCT json_extract(data, '$.agency') AS agency FROM jobs "
+                                              "WHERE agency <> ''")]
+
+    def name_employer(self, key: str, fit: dict | None = None) -> bool:
+        """intermediary.name_employer on a stored job, with a note saying so; True when the job changed."""
+        job, rec = self.find(key)
+        if intermediary.CLEARED in (rec.get("note") or "") or not intermediary.name_employer(job, fit):
+            return False
+        self.update(job, titles=True)
+        self.add_note(job.key, intermediary.note(job))
+        return True
 
     def _columns(self, table: str) -> set[str]:
         return {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}
@@ -1951,6 +1980,8 @@ class Store(NoteEntries):
         with self.db:
             # slim=NULL: text dropped by prune that is read again stays (sync keeps a slim job's text dropped)
             self.db.execute("UPDATE jobs SET data=?, slim=NULL WHERE key=?", (json.dumps(job.to_dict()), job.key))
+        if self.name_employer(job.key):
+            job = self.find(job.key)[0]
         kept = self.package(job.key)
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():  # applied before, queued again for a reposting
             kept.keep_posting(job, again=True)
@@ -2300,6 +2331,8 @@ class Store(NoteEntries):
                                                       json.dumps([origin.entry(how, now, url)])))
         self.set_status([job.key], status, note, on=applied)
         self.track(job.key, next_step=next_step, follow_up=follow_up)
+        if self.name_employer(job.key):
+            job = self.find(job.key)[0]
         return job
 
     def linked(self, job: Job, boards: list[tuple[str, str]] | None = None) -> Job | None:
@@ -2470,6 +2503,8 @@ class Store(NoteEntries):
                             (key, resume, json.dumps(result), _now()))
             self.db.execute("DELETE FROM score_failures WHERE key=? AND resume=?", (key, resume))
             self.db.execute("DELETE FROM score_stale WHERE key=?", (key,))  # scored again: no longer marked
+        if aireading.asks(result, "employer") and self.has(key):
+            self.name_employer(key, result)
 
     def save_score_failure(self, key: str, resume: str, model: str, error: str):
         """A job that failed to score for this resume (and prompts) with this model, and why, so a restart doesn't

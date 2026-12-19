@@ -222,6 +222,7 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0), drawn
       const code = job.unscored?.code, closedRead = ["closed", "checking"].includes(code);
       if (r.closed) Object.assign(job, { closed_state: "closed", closed: new Date().toISOString() });
       else if (closedRead) Object.assign(job, { closed_state: code, closed: job.closed || new Date().toISOString() });
+      if (leaveIfShut(job)) return;
       if (closedRead) Object.assign(job, (await fetchAdvice([job.key]))[job.key] || {});
       redraw(job);
     }), linkedinButton(job), unscoredNote(job)];

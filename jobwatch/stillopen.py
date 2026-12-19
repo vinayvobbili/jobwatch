@@ -237,6 +237,14 @@ def confirm(store: Store, key: str) -> None:
     store.set_posting_open(store.find(key)[0].key)
 
 
+def reopen(store: Store, key: str) -> None:
+    """The person says a job marked closed still takes applications (the Undo of a card leaving Today)."""
+    key = store.find(key)[0].key
+    store.set_posting_open(key)
+    if store.set_closed(key, False):
+        store.add_note(key, "You said it is still accepting applications: reopened")
+
+
 def mark_closed(store: Store, key: str) -> None:
     """The person opened the posting and it is closed."""
     key = store.find(key)[0].key

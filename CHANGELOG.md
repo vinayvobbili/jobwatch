@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **a job found closed leaves Today at once**, with a toast that says why and an Undo. It stays on the
+  company's page, marked closed; a queued job stays in the queue, marked.
+- Fixed: **a posting put up by a hiring intermediary** ("Globex is collaborating with Initech to connect them
+  with...") now shows the employer as the company, "via" the intermediary, tagged like a staffing firm's, and the
+  company's notes and duplicate checks go by the employer. The fit scorer's reading of the posting judges it, with the
+  opening sentence's wording until a job is scored. Jobs already kept are renamed once; `jobwatch client KEY --clear`
+  puts one back.
+- Fixed: an intermediary's postings no longer count as its having an office near you.
+- Fixed: a card's title now takes two lines before it is cut, so openings that differ only at the end of the title
+  no longer look like one job listed twice.
 - Changed: **Settings is laid out anew.** A menu down the left lists its sections, each with a line on what is set
   (and Save under it); each section opens with a banner and a small picture, and its cards sit side by side in their
   own colours, their questions under small headings. Pay and skills join your goals in a new Goals & pay section,

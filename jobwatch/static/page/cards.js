@@ -105,6 +105,8 @@ async function refreshTodayCard(key, then = {}) {
     // a posting found closed shows its badge, as the card's own read says it (postingControls)
     if (["closed", "checking"].includes(unscored?.code))
       Object.assign(changed, { closed_state: unscored.code, closed: mine.closed || new Date().toISOString() });
+    else if (d.closed_state) Object.assign(changed, { closed_state: d.closed_state, closed: d.closed });
+    if (mine && changed.closed_state && leaveIfShut(Object.assign(mine, changed))) return;
     if (!drawTodayCard(mine, changed)) return;
     const said = await fetchAdvice([key]);
     Object.assign(mine, said[key] || {});

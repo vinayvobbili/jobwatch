@@ -3437,10 +3437,10 @@ class App:
 
     def post_prepare_open(self, body) -> dict:
         """Before Prepare builds anything: is the job still open (stillopen.check's answer)? `did` records what the
-        person found when they looked themselves: "open" or "closed"."""
+        person found when they looked themselves: "open" or "closed"; "reopen" takes a closed mark back."""
         key, did = str(body.get("key") or ""), body.get("did")
-        if did not in (None, "open", "closed"):
-            raise ApiError('did is "open" or "closed"')
+        if did not in (None, "open", "closed", "reopen"):
+            raise ApiError('did is "open", "closed" or "reopen"')
 
         def run(cfg, store):
             try:
@@ -3448,6 +3448,8 @@ class App:
                     stillopen.confirm(store, key)
                 elif did == "closed":
                     stillopen.mark_closed(store, key)
+                elif did == "reopen":
+                    stillopen.reopen(store, key)
                 else:
                     return stillopen.check(cfg, store, key)
             except KeyError as e:

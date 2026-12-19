@@ -269,8 +269,6 @@
   .card.job > .fitbox.scored > .fitstats { grid-area: 2 / 1; }
   /* the column is narrow: the meta wraps, so its dots (which would end or start a line) give way to the gap */
   .jc-meta .sep { display: none; } .meta.jc-meta { column-gap: 12px; }
-  /* and the title takes two lines before it is cut */
-  .jc-title a.title, .jc-title span.title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   .cd-fab { right: 16px; bottom: 16px; } .cd-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
   .fitbox { text-align: left; margin-top: 8px; } .ring { margin: 0; }
   .fitchip.stay { max-width: 9.5em; }

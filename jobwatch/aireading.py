@@ -21,7 +21,7 @@ import unicodedata
 
 PREFIX = "jw_"
 KINDS = ("travel", "years", "managing", "degree", "clearance", "arrangement", "eligibility", "authorization",
-         "sponsorship", "relocation", "pay")  # what a reading can stand in for
+         "sponsorship", "relocation", "pay", "employer")  # what a reading can stand in for
 # The kinds whose id ends in one of a few words (anything else, "unclear" included, is no claim: the pattern reads it)
 STANCES = ("required", "notoffered", "offered")  # what the posting says of work authorization, sponsorship, relocation
 WORDS = {"arrangement": ("remote", "hybrid", "onsite"),  # how the work is done
@@ -63,6 +63,10 @@ RULE = (
     "  - the pay range the posting states: jw_pay_<low>_<high>_<currency>_<period> with whole numbers, a three-letter "
     "currency and year, month, week, day or hour, e.g. jw_pay_120000_160000_usd_year; both figures must be in the "
     "sentence.\n"
+    "  - the real employer, only when whoever posted the job is an intermediary hiring for a named company "
+    "(\"Globex is collaborating with Initech to connect them with professionals\", \"Globex is recruiting for our "
+    "client Initech\"): jw_employer_<the employer's name, its words joined by _>, e.g. jw_employer_initech_labs; "
+    "never for a company hiring for itself or working with partners.\n"
     "  Add one only when the posting states it; leave it out when it doesn't. Its description is the posting's own "
     "sentence that states it, copied exactly, never reworded. Its kind is must_have only when the posting requires it "
     "outright (for travel: a stated figure, \"at least\" or \"or more\"); nice_to_have when it is preferred, a plus, "
@@ -75,6 +79,7 @@ _ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance|arra
                  r"|sponsorship|relocation)(?:_(?P<value>[a-z]+|\d{1,3}))?"
                  r"(?:_\d+)?$")
 _PAY = re.compile(r"^jw_pay(?:_(?P<low>\d{1,7})_(?P<high>\d{1,7})_(?P<cur>[a-z]{3})_(?P<per>[a-z]+))?$")
+_EMPLOYER = re.compile(r"^jw_employer_(?P<name>[a-z0-9_]+)$")
 _FIGURE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*([kK])?\b")
 _PIECES = re.compile(r"\.{3,}|…")
 
@@ -145,6 +150,16 @@ def _pay(m: re.Match, claim: dict) -> dict | None:
     return {**claim, "low": low, "high": high, "currency": m["cur"].upper(), "period": m["per"]}
 
 
+def _employer(m: re.Match, item, posting: str) -> dict | None:
+    """An employer claim ({name} added, as the quote writes it), when the quote is the posting's and has the name."""
+    quote = " ".join(str(getattr(item, "description", "") or "").split())
+    words = [re.escape(w) for w in m["name"].split("_") if w]
+    found = re.search(r"(?<!\w)" + r"[\W_]*".join(words) + r"(?!\w)", quote, re.I) if words else None
+    if not found or not quoted(quote, posting):
+        return None
+    return {"kind": "employer", "required": False, "quote": quote[:QUOTE], "name": found.group(0)}
+
+
 def _ask(item, posting: str) -> tuple[str, dict | None] | None:
     """(kind, the claim) for one jw_ item; (kind, None) for one that can't be shown; None for an id not ours."""
     ident = str(getattr(item, "id", "")).lower()
@@ -152,6 +167,8 @@ def _ask(item, posting: str) -> tuple[str, dict | None] | None:
         quote = " ".join(str(getattr(item, "description", "") or "").split())
         claim = {"kind": "pay", "required": False, "quote": quote[:QUOTE]}
         return "pay", _pay(pay, claim) if quoted(quote, posting) else None
+    if employer := _EMPLOYER.match(ident):
+        return "employer", _employer(employer, item, posting)
     m = _ID.match(ident)
     if not m:
         return None

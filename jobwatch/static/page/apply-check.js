@@ -66,7 +66,7 @@ function waitingPage(tab, job) {
 function foundShut(job) {
   Object.assign(job, { closed_state: "closed", closed: job.closed || new Date().toISOString() });
   document.dispatchEvent(new CustomEvent("jw-posting-closed", { detail: { key: job.key } }));
-  redrawInPlace();
+  if (!leaveIfShut(job)) redrawInPlace();
 }
 
 // `href`: the form, not opened yet ("Open anyway"). Without it the look came late and the form is already open.

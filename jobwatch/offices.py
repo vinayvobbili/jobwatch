@@ -55,6 +55,12 @@ def _here(job, places: list[str]) -> list[str]:
     return [loc for loc in job.locations if any(p in loc.lower() for p in places) and not is_remote(loc)]
 
 
+def intermediaries(store: Store) -> set[str]:
+    """The names (company_key) of the firms jobs came through (Job.agency): a place on what they post is their
+    client's, so it says nothing of an office of theirs."""
+    return {company_key(name) for name in store.agencies()}
+
+
 def jobs_there(cfg: Config, store: Store, name: str) -> list[tuple]:
     """A company's jobs posted in one of your places, open or closed, newest first: (job, record, locations
     there). What `offices --jobs NAME` lists: has it ever posted here, and what?"""
@@ -70,6 +76,7 @@ def found(cfg: Config, store: Store) -> list[dict]:
     if not places:
         return []
     known = {company_key(n) for n in cfg.filters.nearby_offices + cfg.filters.exclude_companies}
+    known |= intermediaries(store)
     out: dict[str, dict] = {}
     for job, _ in store.iter_jobs(include_closed=True):
         if companies(job) & known or not tech_job(job):
@@ -116,6 +123,8 @@ def tech_seen(cfg: Config, store: Store) -> Counter:
         for job in store.iter_where(include_closed=True):
             if tech_job(job) and _here(job, list(places)):
                 seen.update(companies(job))
+        for name in intermediaries(store):
+            seen.pop(name, None)
         return seen
     return Counter(jobpass.remembered(store, "tech-seen", (places,), count, by=store.catalog_stamp()))
 

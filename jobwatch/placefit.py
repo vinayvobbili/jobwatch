@@ -11,7 +11,7 @@ from . import homecountry, money, otherpay
 from .aifields import open_to_others, remote_states_in_text
 from .arrangement import office_time
 from .countries import countries_in
-from .dupes import excluded_company
+from .dupes import company_key, excluded_company
 from .models import Job
 from .text import (
     bare_remote,
@@ -187,7 +187,10 @@ def _office_company(job: Job, f: Filters) -> str | None:
     """The name in nearby_offices the job's company goes by, when the job is in the person's country (remote_country:
     the US by default; any country for "any"): a recruiter may move a role to another office, rarely to another
     country."""
-    if not (name := excluded_company(job, f.nearby_offices)):
+    offices = f.nearby_offices
+    if job.agency:  # the firm it came through has no say in where the job is
+        offices = [n for n in offices if company_key(n) != company_key(job.agency)]
+    if not (name := excluded_company(job, offices)):
         return None
     return name if _in_home(job, f) else None
 

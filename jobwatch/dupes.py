@@ -155,8 +155,9 @@ def board_words(source: str, board: str, name: str = "") -> set[tuple[str, ...]]
 
 
 def companies(job: Job) -> set[str]:
-    """The names a job's company goes by: its display name, and its board's name when that's the company's."""
-    return company_names(job.source, job.company, job.company_name)
+    """The names a job's company goes by: its display name, and its board's name when that's the company's (not of a
+    job found through a firm, whose board name is the firm's)."""
+    return company_names(job.source, "" if job.agency else job.company, job.company_name)
 
 
 def title_key(title: str) -> tuple[str, frozenset[str]]:
@@ -548,5 +549,5 @@ def excluded_company(job: Job, names: list[str]) -> str | None:
     """Which of the names left out the job's company goes by (companies), as written; None if none."""
     if not names:
         return None
-    mine = companies(job)
+    mine = companies(job) | {company_key(job.agency)} - {""}  # a firm left out leaves out what comes through it
     return next((n for n in names if company_key(str(n)) in mine), None)
