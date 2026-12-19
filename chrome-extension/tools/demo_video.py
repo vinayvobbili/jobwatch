@@ -467,15 +467,16 @@ class Recorder:
         return self.panel
 
 
+# "Fill this application" (#scan) reads the form and fills it in one press (sidepanel.js scan(false, true)): the clock
+# starts at that press, the count is taken when the rows first show, and it stops once that many rows are filled.
 MEASURE_FILL_JS = """() => {
   const f = window.__fill = { t0: null, t1: null, n: 0 };
-  document.getElementById('fill').addEventListener('click', () => {
-    f.t0 = performance.now();
-    f.n = [...document.querySelectorAll('.row .will')].filter((w) => w.textContent === 'Will fill').length;
-  }, true);
+  document.getElementById('scan').addEventListener('click', () => { f.t0 = performance.now(); }, true);
   new MutationObserver(() => {
+    if (f.t0 === null || f.t1 !== null) return;
+    if (!f.n) f.n = [...document.querySelectorAll('.row .will')].filter((w) => w.textContent === 'Will fill').length;
     const done = document.querySelectorAll('.row .meta.good').length;
-    if (f.t0 !== null && f.t1 === null && done >= f.n) f.t1 = performance.now();
+    if (f.n && done >= f.n) f.t1 = performance.now();
   }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
 }"""
 
@@ -592,6 +593,8 @@ def demo_ui(form_url: str):
     initech.url = form_url
     seed.BOARDS[("ashby", "initech")][0] = initech
     seed.FIT[INITECH_KEY] = (88, 6, 7, ["GPU serving experience"], "Strong match on Python, Kubernetes and Terraform.")
+    # queued: Apply is on the Queue tab's cards (Today's cards only Queue, Snooze or Skip: static/page/triage.js)
+    seed.TRACK[INITECH_KEY] = ("queued", None, None, None, None)
     with tempfile.TemporaryDirectory(prefix="jobwatch-demo-ui-") as tmp:
         root = Path(tmp).resolve()
         config = seed.seed(root / "demo")
@@ -623,7 +626,7 @@ def show_jobs(rec: Recorder, ui_url: str, form_url: str) -> None:
     page = rec.ctx.new_page()
     page.set_viewport_size({"width": SIZE[0], "height": FULL_H})
     page.emulate_media(color_scheme="light")
-    page.goto(ui_url + "#today")
+    page.goto(ui_url + "#queue")
     card = page.locator(f"[id='job-{INITECH_KEY}']")
     card.wait_for()
     page.wait_for_timeout(1500)  # entrance animations
@@ -676,7 +679,8 @@ def walkthrough(rec: Recorder, stack, url: str, ui_url: str) -> None:
     rec.step("scan", "Fill this application",
              "It reads the form and lists every field, with where each answer comes from.",
              NARRATION["scan"])
-    rec.click(rec.panel.locator("#scan"))
+    rec.panel.evaluate(MEASURE_FILL_JS)
+    rec.click(rec.panel.locator("#scan"))  # one press: it reads the form, then fills it
     rec.until(lambda: rec.panel.locator(".row").count() > 0)
     rec.hold(1.0)
     # The field list and the form glide together, every source badge in turn, pausing on the essay questions.
@@ -688,8 +692,6 @@ def walkthrough(rec: Recorder, stack, url: str, ui_url: str) -> None:
     rec.step("fill", "Fill",
              "Real events, so the board sees them. It never clicks Submit: that is yours to press.",
              NARRATION["fill"])
-    rec.panel.evaluate(MEASURE_FILL_JS)
-    rec.click(rec.panel.locator("#fill"))
     rec.until(lambda: rec.panel.locator(".row .meta.good").count() > 0, timeout=30)
     rec.hold(1.0)
     rec.measure_fill()

@@ -108,8 +108,15 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # The page and its two frames ask for many scripts at once. The default queue of 5 waiting connections dropped
+    # some on a busy machine: a script never loaded and the demo stuck (the panel at "Checking..." without panel-bg.js).
+    # With a queue of 1, every tour stuck before its first step; jobwatch's own server keeps 128.
+    request_queue_size = 128
+
+
 def server(port: int = 0, folder: Path = SITE.parent) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Quiet, directory=str(folder)))
+    return Server(("127.0.0.1", port), functools.partial(Quiet, directory=str(folder)))
 
 
 def serve(port: int) -> None:
