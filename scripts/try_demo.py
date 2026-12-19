@@ -156,8 +156,18 @@ def tour(page, base: str, theme: str = "light", out: Path | None = None) -> dict
             page.screenshot(path=str(out / f"{theme}-{len(seen):02d}-{step}.png"))
 
     def nxt(step: str):
-        """Shoot `step`, then press Next: on a step with an action, the first press does it."""
+        """Shoot `step`, then press Next: on a step with an action, the first press does it. A Next that never turns
+        on says what the guide and the panel showed (it failed now and then in a full local run, never alone)."""
         at(step)
+        try:
+            page.wait_for_selector('#guide-next:not([aria-disabled="true"])', timeout=30000)
+        except Exception as e:
+            shown = page.evaluate("""() => { const p = document.getElementById('panel-frame').contentDocument;
+              return { next: document.getElementById('guide-next').textContent, app: JWTry.state().app,
+                       panelFor: document.getElementById('panel-frame').dataset.app,
+                       fill: !!p.querySelector('#lead-go'), panel: (p.body && p.body.innerText || '').slice(0, 400) };
+            }""")
+            raise AssertionError(f"Next never turned on at {step!r}: {shown}") from e
         page.click("#guide-next")
 
     form = page.frame_locator("#form-frame")

@@ -17,16 +17,22 @@ concurrency:
 
 jobs:
   test:
-    name: Test (py${{ matrix.python-version }})
+    name: Test (py${{ matrix.python-version }}, ${{ matrix.group }}/5)
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.11", "3.13"]
+        # The suite is about 80 runner-minutes of tests: on one 4-core runner per Python a run took 21 minutes, so each
+        # Python's tests are split over 5 runners (pytest-split, from .test_durations), about 5 minutes each. 10 jobs a
+        # run leaves room under the 20 a free account runs at once for a second push's run.
+        group: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - run: python -m pip install --upgrade pip
       # hatchling: tests/test_sdist.py builds the sdist (it isn't a dev extra, so the wheel's metadata stays as it was)
       - run: pip install -e ".[dev,mcp,browser]" hatchling
@@ -40,7 +46,11 @@ jobs:
           done
           python -m playwright install chromium
       - run: ruff check .
-      # in parallel (pytest-xdist, in the dev extra): the tests share no state
-      - run: python -m pytest -q -n auto
+      # in parallel (pytest-xdist, in the dev extra): the tests share no state. This runner's share of them: whole runs of
+      # the collection order (duration_based_chunks), so a module's browser is launched on one runner, not on all five.
+      # Tests newer than .test_durations count as average ones; refresh it now and then (see its line in pyproject.toml).
+      - run: >-
+          python -m pytest -q -n auto --durations=15
+          --splits 5 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
         env:
           JOBWATCH_REQUIRE_BROWSER: "1"  # a missing Chromium fails (tests/test_browser_required.py), never skips the browser tests

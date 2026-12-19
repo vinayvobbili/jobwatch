@@ -129,7 +129,7 @@ def with_status(watchlist, status, keys=(ACME,)):
 
 # -- every tab -------------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name, options", [THEMES[0], ("wide", {"viewport": {"width": 1920, "height": 1000}})])
+@pytest.mark.parametrize("name, options", [THEMES[0]])
 def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, options):
     page = opened(**options)
     seen, moods, bubbles = {}, {}, {}

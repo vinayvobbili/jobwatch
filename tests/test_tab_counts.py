@@ -103,8 +103,8 @@ def worst_contrast(page, selector):
     return ratio, f"text {text} on the pixel rgb{tuple(worst)}"
 
 
-@pytest.mark.parametrize("scheme, forced", [("light", None), ("dark", None), ("light", "dark"), ("dark", "light")],
-                         ids=["system-light", "system-dark", "forced-dark", "forced-light"])
+# One theme: a copy per theme is a colour test four times over (the test rules); dark is where the pills were faint.
+@pytest.mark.parametrize("scheme, forced", [("dark", None)], ids=["system-dark"])
 def test_every_tab_count_reads_at_4_5_to_1(browser, server, counted, scheme, forced):
     page = open_page(browser, server, scheme, forced)
     try:
