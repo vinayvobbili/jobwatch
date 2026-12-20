@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from . import callrec, cover, prepset, tailor
+from . import callbook, callrec, cover, prepset, tailor
 from .config import Config
 from .models import Job
 from .prepare import file_digest, older_than
@@ -52,7 +52,8 @@ def _resume(cfg: Config, store: Store, job: Job, sent: bool) -> dict:
     argv = tailor.command(cfg.resume_kit)
     name = (pkg.file(kept.name).get("wording") or {}).get("version") or \
         tailor._version_for(job, kept, tailor._versions(argv))[0]
-    got = _verify(argv, name, kept, fix=not sent)
+    # once: it fixes the version, so a batch replay (callbook.py) asking again would be a second, different, paid check
+    got = callbook.once("verify", lambda: _verify(argv, name, kept, fix=not sent))
     if got is None:
         return {"items": [], "note": OLD_KIT}
     items = got["items"]

@@ -17,6 +17,7 @@ from jobwatch import (
     credit,
     filelock,
     prepbatch,
+    prepcost,
     prepmany,
     prepmanyweb,
     prepnight,
@@ -119,6 +120,48 @@ def test_a_batch_prepare_runs_its_chain_in_rounds_at_half_price_and_puts_the_cos
     assert spent == pytest.approx(each * 8)
     assert each == pytest.approx(prepbatch.price(MODEL, {"input_tokens": 1000, "output_tokens": 200}, batch=False) / 2)
     assert all(i["usd"] == pytest.approx(each * 4) for i in items.values())
+
+
+def test_a_batch_request_writes_no_prompt_cache_and_the_quote_is_what_batched_packets_cost(ctx):
+    cfg, store, _made, fake = ctx
+    assert prepbatch.quote(store, 2, True)["usd"] == pytest.approx(prepbatch.DEFAULT_JOB_USD)  # none batched yet
+    keys = prepmany.add(cfg, store, ["c1"], "batch")["added"]
+    _drive(cfg, store)
+    assert all("cache_control" not in p for sent in fake.sent for p in sent.values())
+    spent = prepmany.load(store)["items"][keys[0]]["usd"]
+    prepmany.dismiss(store, keys[0])  # what it cost is still known
+    quote = prepbatch.quote(store, 5, True)
+    assert quote["from_n"] == 1 and quote["each"] == pytest.approx(spent, abs=0.001)
+    assert prepbatch.quote(store, 5, False)["each"] == pytest.approx(2 * spent, abs=0.001)
+
+
+def test_the_final_check_runs_once_however_often_its_step_is_replayed(tmp_path):
+    ran = []
+
+    def check():
+        ran.append(1)
+        callrec.note("claude", MODEL)
+        return {"changed": True}
+
+    for _ in range(3):
+        with callbook.using(tmp_path / "book"), callrec.recording(tmp_path / "job", "check"):
+            assert callbook.once("verify", check) == {"changed": True}
+    assert len(ran) == 1 and len(callrec.load(tmp_path / "job")["check"]["rows"]) == 1
+    callbook.forget(tmp_path / "book")  # a new run of the job checks again
+    with callbook.using(tmp_path / "book"):
+        callbook.once("verify", check)
+    assert len(ran) == 2
+
+
+def test_the_cost_report_counts_each_round_and_says_nothing_of_what_was_asked(ctx):
+    cfg, store, _made, _fake = ctx
+    prepmany.add(cfg, store, ["c1"], "batch")
+    _drive(cfg, store)
+    job = prepcost.jobs(store)[0]
+    assert job["rounds"] == 4 and [c["round"] for c in job["calls"]] == [1, 2, 3, 4]
+    assert job["calls"][0]["input_tokens"] == 1000 and job["calls"][1]["like"] == 1
+    text = prepcost.report([job])
+    assert "Job 1 (ready): 4 rounds" in text and "answer to" not in text and "then, after" not in text
 
 
 def test_a_replayed_answer_joins_how_this_was_made_at_half_price(ctx, tmp_path):

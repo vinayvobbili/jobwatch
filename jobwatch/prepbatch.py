@@ -44,7 +44,10 @@ def _client(cfg: Config):
 
 
 def _sendable(params: dict) -> dict:
-    return {k: v for k, v in params.items() if k != "stream"}  # a batch request never streams
+    """The request as a batch takes it: no streaming, and no prompt-cache write. A live call's cache_control pays 1.25
+    times the input price for a prefix the next turn reads back; every batch request is asked once, so it would pay
+    that and read nothing."""
+    return {k: v for k, v in params.items() if k not in ("stream", "cache_control")}
 
 
 def estimate(params: dict) -> float:
@@ -131,31 +134,31 @@ def room(cfg: Config, store: Store, now: datetime | None = None) -> tuple[float,
     return left, why, lifts
 
 
-DEFAULT_JOB_USD = 0.40  # a whole Prepare at the normal price, until this computer has made some
-HISTORY = 30            # the Prepares an estimate is taken from
+DEFAULT_JOB_USD = 0.40  # a whole Prepare at the normal price, until this computer has batched some
+DEFAULT_MINUTES = 40    # and how long its rounds take
+
+
+def _middle(values: list) -> float:
+    return sorted(values)[len(values) // 2]
 
 
 def job_usd(store: Store) -> tuple[float, int]:
-    """(what one Prepare's Claude calls cost at the normal price, how many past Prepares say so): the middle of the
-    last HISTORY ones kept in "How this was made" (callrec.py), else DEFAULT_JOB_USD."""
-    from . import callrec, preptrace
-    root = store.packages.parent / "covers"
-    files = sorted(root.glob(f"*/{callrec.FILE}"), key=lambda p: p.stat().st_mtime, reverse=True)[:HISTORY]
-    costs = []
-    for f in files:
-        rows = [r for step in callrec.load(f.parent).values() if isinstance(step, dict)
-                for r in step.get("rows") or [] if isinstance(r, dict) and r.get("route") == "claude"]
-        usd = sum(preptrace._call({**r, "batch": False})["usd"] for r in rows)
-        if usd > 0:
-            costs.append(usd)
+    """(what one Prepare's Claude calls cost at the normal price, how many past packets say so): twice the middle of
+    what whole packets cost through the batch service (prepmany.made), else DEFAULT_JOB_USD. Only those are counted
+    from the service's own token counts; "How this was made" keeps the calls of each step's last run alone."""
+    from . import prepmany
+    costs = [m["usd"] for m in prepmany.made(store)]
     if not costs:
         return DEFAULT_JOB_USD, 0
-    costs.sort()
-    return round(costs[len(costs) // 2], 3), len(costs)
+    return round(_middle(costs) / BATCH, 3), len(costs)
 
 
 def quote(store: Store, jobs: int, batch: bool) -> dict:
-    """{usd, each, from_n, batch}: what Preparing `jobs` jobs should cost, said before it starts."""
+    """{usd, each, from_n, batch, minutes}: what Preparing `jobs` jobs should cost, and for a batch how long it takes
+    (the jobs share their rounds, so several take about as long as one), said before it starts."""
+    from . import prepmany
     each, n = job_usd(store)
     each = each * BATCH if batch else each
-    return {"usd": round(each * jobs, 2), "each": round(each, 3), "from_n": n, "batch": batch}
+    took = [m["minutes"] for m in prepmany.made(store) if m.get("minutes")]
+    return {"usd": round(each * jobs, 2), "each": round(each, 3), "from_n": n, "batch": batch,
+            "minutes": int(_middle(took)) if took else DEFAULT_MINUTES}

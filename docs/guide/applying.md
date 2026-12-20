@@ -351,9 +351,9 @@ note if you like; it has an Undo.
 ### Several at once, and overnight
 
 **Prepare several…** at the top of the Queue tab's right column lists your queued jobs by fit, with **Best 5 by fit**
-and **Best 10** to tick them quickly. Pick **Overnight · half price** (the Message Batches API: each step goes out for
-all the jobs together and usually comes back within the hour) or **Now · normal price**; the estimated cost and what
-your credit caps leave show before you start. Each job then shows waiting, running (with its seconds), ready, or failed
+and **Best 10** to tick them quickly. Pick **Overnight · half price** (the Message Batches API: a packet takes about a
+dozen questions in turn, each sent for all the jobs together, so it is usually done within the hour) or **Now · normal
+price**; the estimated cost (from the packets already batched) and what your credit caps leave show before you start. Each job then shows waiting, running (with its seconds), ready, or failed
 with the reason and **Retry at normal price**. A batch item that expires is never resent on its own. The list survives
 a reload and a restart. **N packets ready to review** steps through them in the Prepare dialog, one at a time; nothing
 is marked applied.

@@ -34,6 +34,7 @@ FILE = "prep-many.json"
 BOOKS = "prep-many"
 LIVE_AT_ONCE = 3
 ROUNDS_MOST = 20      # batch rounds one job may take: a chain whose questions keep changing stops here
+MADE_KEPT = 30        # packets whose cost and time are kept for the quote
 TICK = 5.0            # seconds between looks at the work
 POLL_EVERY = 60.0     # seconds between asking the Batches API whether a batch has ended
 ACTIVE = ("waiting", "running", "asking")
@@ -61,7 +62,27 @@ def load(store: Store) -> dict:
         got = {}
     got = got if isinstance(got, dict) else {}
     return {"items": got.get("items") or {}, "batches": got.get("batches") or [], "night": got.get("night") or {},
-            "hold": got.get("hold") or {}}
+            "hold": got.get("hold") or {}, "made": got.get("made") or []}
+
+
+def _packet(item: dict) -> dict | None:
+    """{usd, minutes} of a whole packet made through the batch service (not a redo, or a job part of it was made for
+    already); None for anything else."""
+    if item.get("mode") != "batch" or item.get("state") != "ready" or item.get("redo") or not item.get("usd") \
+            or not {"tailor", "cover"} <= set(item.get("steps") or []):
+        return None
+    try:
+        span = datetime.fromisoformat(item["finished"]) - datetime.fromisoformat(item["added"])
+    except (KeyError, ValueError):
+        return None
+    return {"usd": item["usd"], "minutes": round(span.total_seconds() / 60)}
+
+
+def made(store: Store) -> list[dict]:
+    """The last MADE_KEPT whole batch packets' {usd, minutes}, what the quote is made of (prepbatch.quote); before any
+    was kept, those still on the list."""
+    data = load(store)
+    return data["made"] or [p for item in data["items"].values() if (p := _packet(item))]
 
 
 def edit(store: Store, fn):
@@ -115,6 +136,7 @@ def add(cfg: Config, store: Store, keys: list[str], mode: str, by: str = "you", 
                 skipped.append({"key": key, "why": "already being prepared"})
                 continue
             data["items"][key] = item
+            callbook.forget(book(store, key))
             added.append(key)
         return added
     return {"added": edit(store, put), "skipped": skipped}
@@ -191,7 +213,13 @@ def work(cfg: Config, store: Store, key: str) -> None:
             _set(store, key, done=item["done"], said=item["said"])
     if item["mode"] == "live":  # a batch job's cost is added as each round is collected
         _set(store, key, usd=_live_usd(store, key))
-    _set(store, key, state="ready", step="", since=_now(), finished=_now())
+    def finish(data):
+        if not (kept := data["items"].get(key)):
+            return
+        kept.update(state="ready", step="", since=_now(), finished=_now())
+        if packet := _packet(kept):
+            data["made"] = [*data["made"], packet][-MADE_KEPT:]
+    edit(store, finish)
 
 
 def _live_usd(store: Store, key: str) -> float:

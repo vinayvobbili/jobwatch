@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -28,7 +29,7 @@ from pathlib import Path
 
 ENV = "RESUME_KIT_CALL_BOOK"
 DEFERRED_EXIT = 75  # resume-kit's exit code when it stopped at a call the book has no answer for
-ASKS, ANSWERS = "asks", "answers"
+ASKS, ANSWERS, KEPT = "asks", "answers", "kept"  # KEPT: choices a run made that its replays must repeat
 
 _BOOK: ContextVar[Path | None] = ContextVar("call_book", default=None)
 
@@ -75,6 +76,32 @@ def _read(path: Path) -> dict | None:
 def _write(path: Path, data: dict) -> None:
     from .filelock import write_json
     write_json(path, data, indent=None)
+
+
+def once(name: str, run):
+    """run()'s answer (plain data), kept in the book: a later replay of the step gets it without running again. For a
+    call that changes what it reads (the final check fixes the resume, so asking again would be a new request, paid
+    again). Its "How this was made" rows come back with it. Outside a book, just run()."""
+    from . import callrec
+    if not (book := _BOOK.get()):
+        return run()
+    path = book / KEPT / f"{name}.json"
+    record = callrec.active()
+    if got := _read(path):
+        if record:
+            record.rows.extend(got["rows"])
+        return got["value"]
+    start = len(record.rows) if record else 0
+    value = run()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _write(path, {"value": value, "rows": record.rows[start:] if record else []})
+    return value
+
+
+def forget(folder: Path) -> None:
+    """A new run of the job starts: what `once` and resume-kit kept for the last one goes. Answers stay, each known by
+    its whole request."""
+    shutil.rmtree(folder / KEPT, ignore_errors=True)
 
 
 def answer(params: dict, folder: Path | None = None) -> dict | None:

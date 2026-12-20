@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **overnight packets cost less and are quoted honestly.** A batch request no longer pays to write a prompt cache
+  nothing reads, and the final check is no longer asked (and paid for) again when its step is replayed. The estimate is
+  what your batched packets really cost, with how long they took, in place of a figure several times too low.
+  `python scripts/prep_costs.py -c WATCHLIST` lists each packet's requests, round by round, with tokens and dollars.
+  With resume-kit updated too, its bullet picks are no longer cut off or asked again when several jobs are prepared.
 - Changed: a tailored resume's summary is asked for as a high-level account of recent work in plain sentences, led by
   what you built rather than job titles; tool and case counts and percentages stay in the job bullets.
 - New: **Prepare several at once** on the Queue tab. Tick jobs and each gets the full packet (tailored resume, keyword

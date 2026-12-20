@@ -37,7 +37,8 @@ function openPrepPicker(done) {
       const short = q.left < q.usd;
       fill(cost, h("b", {}, `About ${pmMoney(q.usd)}`),
         ` for ${picked.size} job${picked.size === 1 ? "" : "s"} (${pmMoney(q.each)} each, ` +
-          (q.from_n ? `from your last ${q.from_n} Prepares` : "a first guess until a few have run") + `${q.batch ? ", at half price" : ""}). `,
+          (q.from_n ? `from your last ${q.from_n} Prepares` : "a first guess until a few have run") + `${q.batch ? ", at half price" : ""}). ` +
+          (q.batch ? `About ${q.minutes} minutes, as many jobs as you tick. ` : ""),
         h("span", { class: short ? "error" : "muted" }, q.why ? `The caps stop it: ${q.why}.` : short
           ? `The caps leave ${pmMoney(q.left)} today: the ones that don't fit wait` + (q.lifts ? ` until ${fmtDay(q.lifts.slice(0, 10))}.` : ".")
           : `The caps leave ${pmMoney(q.left)}.`));
@@ -65,7 +66,7 @@ function openPrepPicker(done) {
         "cover letter, the final check, the score and how each was made. Nothing is applied to or sent."),
       h("div", { class: "pm-mode" }, segmented([["batch", "Overnight · half price"], ["live", "Now · normal price"]], mode,
         v => { mode = v; changed(); }),
-      h("p", { class: "small muted" }, "Half price goes through the batch service: back within a day, usually within the hour. " +
+      h("p", { class: "small muted" }, "Half price goes through the batch service, one question at a time: usually under an hour, at most a day. " +
         "Now runs three at a time at the normal price.")),
       h("div", { class: "row pm-quick" }, h("button", { class: "btn ghost", type: "button", onclick: () => top(5) }, "Best 5 by fit"),
         h("button", { class: "btn ghost", type: "button", onclick: () => top(10) }, "Best 10"),
