@@ -111,7 +111,9 @@ def run(cfg: Config, store: Store, key: str, step: str, notes: dict[str, str] | 
         if step == "check":
             got = prepcheck.run(cfg, store, key)
             counts = got.get("counts") or {}
-            return f"{counts.get('fixed', 0)} fixed, {counts.get('open', 0)} to look at"
+            kw = got.get("keywords")  # the resume changed after the keyword check: its count now
+            return f"{counts.get('fixed', 0)} fixed, {counts.get('open', 0)} to look at" + \
+                (f"; now {kw['found']} of {kw['total']} keywords" if kw and kw.get("total") else "")
         if step == "score":
             resumescore.start_background(cfg, store, key)
             return "Scoring in the background"

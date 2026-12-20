@@ -11,7 +11,9 @@ Below the bar it does, in order, only what keeps the resume true:
    ready shelf (prepnight.py) and the Queue shows why. Your click on a keyword, or a redo of your own, can lift it.
 
 What the step found is kept beside the job's letters (FILE), with the fingerprint of the resume it judged, so a later
-build is judged again. No ATS has a keyword cutoff: the bar is your own standard for a packet worth sending.
+build is judged again. The final check runs after it and may change the resume: it puts your confirmed keywords back
+and `recheck` measures the resume again, so the verdict is never the one of a resume that is gone. No ATS has a
+keyword cutoff: the bar is your own standard for a packet worth sending.
 """
 
 from __future__ import annotations
@@ -120,6 +122,32 @@ def note(terms: list[str]) -> str:
             f"them: {', '.join(terms)}. Leave out any my facts don't show.")
 
 
+def _record(cfg: Config, store: Store, key: str, got: dict, added: list[str], redo: str, why: str) -> dict:
+    """Keep the verdict on the resume as it is now (FILE): the row kept."""
+    floor = cfg.prepare.ats_floor
+    ok, pct = _passes(floor, got), percent(got)
+    return _keep(store, key, {
+        "at": datetime.now().astimezone().isoformat(timespec="seconds"), "resume": _resume(cfg, store, key),
+        "floor": floor, "percent": pct, "passed": ok, "added": added, "redo": redo,
+        "missing": [] if ok else [m["term"] for m in got["missing"]][:SHOWN], "why": "" if ok else why})
+
+
+def recheck(cfg: Config, store: Store, key: str) -> dict:
+    """After the final check changed the resume (prepcheck.py: a summary put right, a bullet swapped, a line dropped
+    can take keywords out with it): measure it again, so the keyword count the job keeps and the bar's verdict are
+    the resume's as it is now, not the one the check replaced. Never a rebuild here: it would undo the check's fixes.
+    {found, total, percent, passed} (passed: True with no bar). Raises what ats.check raises."""
+    from . import ats
+    got = ats.check(cfg, store, key, wait=True)
+    passed = True
+    if cfg.prepare.ats_floor:
+        before = kept(store, key)
+        why = before.get("why") or "the final check's fixes took keywords out"
+        passed = _record(cfg, store, key, got, list(before.get("added") or []), before.get("redo", ""), why)["passed"]
+    return {"found": got.get("found_n") or 0, "total": got.get("total") or 0, "percent": percent(got),
+            "passed": passed}
+
+
 def run(cfg: Config, store: Store, key: str) -> str:
     """The gate step: a few words on where the packet stands. Raises what ats.check raises (ValueError) and
     callbook.Deferred in a batch: the step runs again, and a rebuild already started goes on, never starts twice."""
@@ -151,11 +179,8 @@ def run(cfg: Config, store: Store, key: str) -> str:
                 why = f"the rebuild didn't finish: {e}"
             redo = "done"
             got = ats.check(cfg, store, key, wait=True)
-    ok, pct = _passes(floor, got), percent(got)
-    row = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "resume": _resume(cfg, store, key),
-           "floor": floor, "percent": pct, "passed": ok, "added": added, "redo": redo,
-           "missing": [] if ok else [m["term"] for m in got["missing"]][:SHOWN], "why": "" if ok else why}
-    _keep(store, key, row)
+    row = _record(cfg, store, key, got, added, redo, why)
+    ok, pct = row["passed"], row["percent"]
     if pct is None:
         return "The posting names no keywords: nothing to hold it to"
     if ok:

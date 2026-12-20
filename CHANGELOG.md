@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **the final check no longer leaves a packet with fewer keywords than it reports.** When Prepare's final check
+  puts the resume right (a summary claim, a swapped bullet), the keywords you confirmed that the fix took out go back
+  on, and the keyword count and the ready bar are measured again on the new build, so "18 of 29" is never kept over a
+  resume that shows 14.
 - Fixed: **a resume taken off a form can be attached again.** After Remove from the form, or the page's own remove
   button, the extension's side panel reads the box as empty (even when the page keeps the old name or file behind it),
   offers Attach it again, and no longer records a removed file as sent.

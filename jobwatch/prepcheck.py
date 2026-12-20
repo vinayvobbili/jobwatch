@@ -4,8 +4,9 @@ say plainly what still needs your eye. The Prepare dialog shows it beside each d
 - The resume: resume-kit's `resume verify --fix` (one model call, then checks that need none): a summary claim the
   facts don't back, one fact twice, a role that doesn't open with what the posting asks for, a phrase printed in three
   lines, a Key skills term its fact only says inside another word, a certification left off, the page count and how
-  full the last page is. When it changed the version, the resume is built again and measured again. A resume already
-  sent is only checked, never changed.
+  full the last page is. When it changed the version, the resume is built again and measured again: the keywords you
+  confirmed that a fix took out go back on, and the keyword count and the ready bar judge the new build
+  (prepgate.recheck). A resume already sent is only checked, never changed.
 - The cover letter (the newest version): claim sentences its own check couldn't trace, written before the resume it
   should match, a claim the resume check found overstated said again in the letter, and the company never named.
 
@@ -19,7 +20,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from . import callbook, callrec, cover, prepset, tailor
+from . import atsauto, callbook, callrec, cover, prepgate, prepset, tailor
 from .config import Config
 from .models import Job
 from .prepare import file_digest, older_than
@@ -59,10 +60,16 @@ def _resume(cfg: Config, store: Store, job: Job, sent: bool) -> dict:
     items = got["items"]
     if got.get("changed"):
         tailor.tailor(cfg, store, job.key, write=False)  # built again from the version as the check left it
+        # a fix (a summary put right, a bullet swapped) can take a keyword out with it, and that rebuild doesn't add
+        # any: the ones you confirmed go back on, as after the first build (tailor.tailor's atsauto.run)
+        back = atsauto.run(cfg, store, job.key)
         again = _verify(argv, name, store.package(job.key).resume(), fix=False, model=False) or {"items": []}
         said = {i["say"] for i in items}
         items = [i for i in items if i["check"] != "pages"] + \
             [i for i in again["items"] if i["check"] == "pages" or (i["state"] == "open" and i["say"] not in said)]
+        if back:
+            items.append({"check": "keywords", "state": "fixed", "say": "Put back keywords you confirmed that the "
+                          f"fixes took out: {', '.join(a['term'] for a in back)}."})
     return {"version": name, "by": got.get("by", ""), "rebuilt": bool(got.get("changed")), "items": items}
 
 
@@ -106,7 +113,13 @@ def run(cfg: Config, store: Store, key: str) -> dict:
     tmp = folder / (FILE + ".new")
     tmp.write_text(json.dumps(keep, indent=1, ensure_ascii=False), encoding="utf-8")
     tmp.replace(folder / FILE)
-    return state(store, job) or {}
+    out = state(store, job) or {}
+    if resume.get("rebuilt"):  # the keyword count and the ready bar judged the resume the fixes replaced
+        try:
+            out["keywords"] = prepgate.recheck(cfg, store, job.key)
+        except ValueError:
+            pass  # no posting text or no reader: the check's own result stands
+    return out
 
 
 def state(store: Store, job: Job) -> dict | None:

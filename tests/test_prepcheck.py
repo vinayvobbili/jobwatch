@@ -8,7 +8,20 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import callrec, config, cover, llmorder, prepcheck, prepset, preptrace, tailor
+from jobwatch import (
+    ats,
+    atsauto,
+    atsterms,
+    callrec,
+    config,
+    cover,
+    llmorder,
+    prepcheck,
+    prepgate,
+    prepset,
+    preptrace,
+    tailor,
+)
 from jobwatch.config import ConfigError
 from jobwatch.store import Store
 from jobwatch.web import App
@@ -79,6 +92,26 @@ def test_the_final_check_fixes_the_resume_builds_it_again_and_says_what_is_left_
     kit.pdf = b"%PDF-1 rebuilt by hand"
     tailor.tailor(cfg, store, "c1")
     assert prepcheck.state(store, store.find("c1")[0])["older"] is True
+
+
+def test_keywords_the_fixes_took_out_go_back_on_and_the_count_and_bar_judge_the_new_build(ctx, monkeypatch):
+    """The packet that reached the user: the keyword step said 18 of 29, then the final check rewrote the summary and
+    swapped a bullet, taking confirmed keywords with them; nothing put them back and the 18 stayed on record over a
+    resume that showed 14. Now the confirmed ones go back on and the count and the ready bar are the new build's."""
+    cfg, store, _ = ctx
+    tailor.tailor(cfg, store, "c1")
+    put_back = []
+    monkeypatch.setattr(atsauto, "run", lambda cfg, store, key: put_back.append(key) or [{"term": "TypeScript"}])
+    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True: {
+        "found_n": 15, "total": 29, "missing": [{"term": "Glean", "sort": atsterms.ABSENT}]})
+    got = prepcheck.run(cfg, store, "c1")
+    key = store.find("c1")[0].key
+    assert put_back == [key]
+    assert any(i["check"] == "keywords" and "TypeScript" in i["say"] for i in got["resume"]["items"])
+    assert got["keywords"] == {"found": 15, "total": 29, "percent": 52, "passed": False}
+    gate = prepgate.kept(store, key)
+    assert gate["percent"] == 52 and gate["missing"] == ["Glean"]
+    assert not prepgate.missing(cfg, store, key)  # judged on the resume the check left, not the one it replaced
 
 
 def test_how_this_was_made_says_cached_failed_and_covered_calls_plainly(ctx):
