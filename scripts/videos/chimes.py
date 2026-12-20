@@ -197,10 +197,13 @@ def ending_db(sound, rate: int | None = None) -> float:
 
 def measure(video: Path, up: Path, down: Path, kind: str = CLOSING) -> list[tuple[str, float, list, bool]]:
     """(which, match, the notes heard, whether they are its notes) for the video's opening and closing."""
-    sound = samples(video)
+    return listen(samples(video), samples(up), samples(down), kind)
+
+
+def listen(sound, up, down, kind: str = CLOSING) -> list[tuple[str, float, list, bool]]:
+    """measure's rows for a sound's samples (mono, MATCH_RATE) and the chimes' own."""
     out = []
-    for which, path, closing in (("opening", up, False), ("closing", down, True)):
-        want = samples(path)
+    for which, want, closing in (("opening", up, False), ("closing", down, True)):
         if not closing:  # the voice starts while the opening still rings: match only what comes before it
             want = want[:int(INTRO_SECONDS * MATCH_RATE)]
         score, at = find(sound, want, closing=closing)

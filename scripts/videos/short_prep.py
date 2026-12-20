@@ -56,7 +56,7 @@ def stickers(key: str) -> list:
 
 SPEC = build.Spec(slug="jobwatch-short-04-interview-prep", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, seconds=SECONDS, poster=("feedback", -0.4), address=ADDRESS,
-                  tagline="Walk in ready, with jobwatch!")
+                  tagline="Walk in ready, with jobwatch!", bed="anthem")
 
 
 def details(rec):

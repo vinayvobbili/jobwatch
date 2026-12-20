@@ -57,7 +57,7 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-03-tailored-resume", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"prepare": [("prepare", 0.8)], "add": [("missing", 0.2, 1.6)]},
                   seconds=SECONDS, poster=("add", -1.5), address=ADDRESS,
-                  tagline="A resume for every job, with jobwatch!")
+                  tagline="A resume for every job, with jobwatch!", bed="bounce")
 
 
 def queued_card(rec):

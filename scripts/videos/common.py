@@ -123,6 +123,7 @@ class Video:
     closing_say: str = ""
     finale: str = ""
     finale_say: str = ""
+    bed: str = "upbeat"  # its music (music.BPM names them); neighbouring videos get different ones
 
     @property
     def problem_intro(self) -> str:

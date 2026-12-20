@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -55,12 +56,14 @@ class Spec:
     rings: dict = field(default_factory=dict)  # beat key -> [(box name, seconds into the beat)]
     seconds: dict = field(default_factory=dict)  # beat key -> least seconds to record
     tagline: str = "Apply more with jobwatch!"  # spoken last and shown big on the end card, then the closing chime
+    end_headline: str = "Less typing.<br><b>More applying.</b>"  # under the tagline, with the chips: what it is
     end_chips: tuple = ("Free", "Open source", "On your computer")
     poster: tuple = ("", 3.0)  # beat key, seconds into it (negative: before its end)
     address: str = ""  # the card's address bar for beats whose page is not the side panel
     burn_captions: bool = False  # True: this Short always has them; --burn-captions turns them on for any other
     end_link: str = ""  # where to get it, on the end card
     thumbnail: short_thumb.Thumb | None = None  # a designed thumbnail: `build` writes it, `thumbnail` only it
+    bed: str = music.BED  # its music (music.BPM names them); neighbouring Shorts get different ones
 
 
 def frames_of(seconds: float) -> float:
@@ -105,14 +108,33 @@ def end_line(spec: Spec) -> str:
     return " ".join(line for line in (spec.narration.get("end", "").strip(), spec.tagline.strip()) if line)
 
 
-def end_seconds(spoken_end: float, start: float | None = None, closing: str = chimes.CLOSING) -> float:
+def card_missing(card: str, spec: Spec) -> list[str]:
+    """What of the Short's details its end card HTML lacks: the tagline, the headline's words, each chip, the link."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", card))
+    words = html.unescape(re.sub(r"<[^>]+>", " ", spec.end_headline)).split()
+    wanted = [("tagline", spec.tagline), *(("chip", c) for c in spec.end_chips), ("link", spec.end_link)]
+    missing = [f"{kind} {value!r}" for kind, value in wanted if value and value not in text]
+    return missing + [f"headline word {w!r}" for w in words if w not in text.split()]
+
+
+def end_card(spec: Spec, cues: list) -> str:
+    """The end card: the tagline big (said as the card comes in), then the headline, the chips and the link. Exits
+    when any of them did not make it onto the card (12/20: a tagline once took the headline's place)."""
+    card = art.end_card(spec.end_headline, spec.end_chips, cues, spec.end_link, spec.tagline)
+    if missing := card_missing(card, spec):
+        sys.exit(f"{spec.slug}: the end card lacks its {', '.join(missing)}")
+    return card
+
+
+def end_seconds(spoken_end: float, start: float | None = None, closing: str = chimes.CLOSING,
+                bed: str = music.BED) -> float:
     """How long the end card stays: its line, a breath, then the closing chime until it has rung out. With the card's
     `start` on the reel's clock, the breath grows (by under a bar, the beat playing on) until the closing chord
     strikes on a bar line of the bed, where the fitted bed lands on C."""
     seconds = max(spoken_end + CHIME_GAP + OUTRO_SECONDS, END_FLOOR)
     if start is not None:
         before_end = OUTRO_SECONDS - chimes.chord_at(closing)
-        seconds = music.on_bar(start + seconds - before_end) - start + before_end
+        seconds = music.on_bar(start + seconds - before_end, bed) - start + before_end
     return frames_of(seconds)
 
 
@@ -138,14 +160,15 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     marks = json.loads((work / "marks.json").read_text())
     beats, total = plan(spec, marks, spoken)
     # the closing chime starts after the tagline's last word and rings out before the end
-    ending = end_seconds(voiced(work / "measure-end.wav", spoken["end"]), total)
-    sound = music.tour_mix(work, length=total + ending)  # the bed and chimes every video opens and closes on
+    ending = end_seconds(voiced(work / "measure-end.wav", spoken["end"]), total, bed=spec.bed)
+    sound = music.tour_mix(work, length=total + ending, bed=spec.bed)  # its bed, and the chimes every video shares
     ffmpeg = slidecast.find_ffmpeg()
     clips = work / "clips"
     shutil.rmtree(clips, ignore_errors=True)
     clips.mkdir()
     mask = layers.corner_mask(work / "mask.png", layout.PAGE_PX, layout.RADIUS)
     end_cues = cues_for(narration["end"], spoken["end"])
+    card = end_card(spec, end_cues if spec.burn_captions else [])
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:
@@ -172,9 +195,7 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
                           min_duration=beats[0].seconds - INTRO_SECONDS)
             for beat, clip in zip(beats[1:], files[1:], strict=True):
                 reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
-            reel.add_animated(art.end_card(f"<b>{html.escape(spec.tagline)}</b>", spec.end_chips,
-                                           end_cues if spec.burn_captions else [], spec.end_link),
-                              narration["end"], seconds=ending, min_duration=ending)
+            reel.add_animated(card, narration["end"], seconds=ending, min_duration=ending)
             out.parent.mkdir(parents=True, exist_ok=True)
             reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
         finally:

@@ -61,7 +61,7 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-01-fill", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"press": [("press", 0.7)], "why": [("tag", 0.5)]},
                   seconds=record.SECONDS, poster=("fill", 3.2), address=art.FORM_ADDRESS,
-                  tagline="One press. More applying!")
+                  tagline="One press. More applying!", bed="sunrise")
 
 
 def plan(marks: dict, spoken: dict) -> tuple[list, float]:

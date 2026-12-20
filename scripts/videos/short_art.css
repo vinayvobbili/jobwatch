@@ -99,6 +99,10 @@ h1 { margin: 0; left: 40px; top: 190px; width: 1000px; font-size: 70px; line-hei
              animation: rise .7s .35s cubic-bezier(.2, .8, .2, 1) both; }
 .end .name img { width: 130px; height: 130px; border-radius: 32px; background: #fff; padding: 9px; box-shadow: 0 0 70px rgb(176 92 246 / .65); }
 .end .name b { background: var(--grad); -webkit-background-clip: text; color: transparent; }
+.end .tagline { margin-top: 34px; width: 940px; font-size: 76px; line-height: 1.08; font-weight: 900; letter-spacing: -.02em;
+                background: var(--grad); -webkit-background-clip: text; color: transparent;
+                animation: pop .6s .15s cubic-bezier(.2, 1.5, .4, 1) both; }
+.end .tagline + h2 { margin-top: 30px; font-size: 54px; opacity: .92; }
 .end h2 { margin: 26px 0 0; font-size: 64px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; animation: rise .7s .6s cubic-bezier(.2, .8, .2, 1) both; }
 .end .chips { margin-top: 38px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; width: 920px; }
 .end .chips span { border: 2px solid rgb(185 168 255 / .55); background: rgb(109 92 255 / .22); border-radius: 999px; padding: 12px 30px;

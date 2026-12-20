@@ -112,7 +112,7 @@ def join(video: Video, where: Path, music: Path, old_poster: Path, youtube: bool
               for line, s in zip(lines, segments, strict=True)]
     out = where / f"{video.name}.mp4"
     media.concat(segments, work / "_concat.mp4", ffmpeg=ffmpeg)
-    media.mix_music(work / "_concat.mp4", out, **tour_mix(work, music), loudness=-16, ffmpeg=ffmpeg,
+    media.mix_music(work / "_concat.mp4", out, **tour_mix(work, music, bed=video.bed), loudness=-16, ffmpeg=ffmpeg,
                     speech=spans(lines, lengths, speech))
     poster = where / f"{video.name}_poster.jpg"
     shutil.copyfile(old_poster, poster)
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     if where.resolve() == old:
         sys.exit("--out must not be the old render's own folder")
     at, new = plan(video, args.scene)
-    music = music_dir(args.music)
+    music = music_dir(args.music, bed=video.bed)
     shutil.rmtree(where / "work", ignore_errors=True)
     arrange(old, where / "work", new, len(captions.narrations(video)))
     with dated(args.as_of):

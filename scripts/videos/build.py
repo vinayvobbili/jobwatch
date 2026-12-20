@@ -156,7 +156,7 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     shutil.rmtree(where / "work", ignore_errors=True)
     clips = in_browser_window(video, clips, where)
     tts =MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
-    options = tour_mix(where / "work", music) if music else {}
+    options = tour_mix(where / "work", music, bed=video.bed) if music else {}
     reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME,
                 close_on_title=False, **options)  # the video ends on its own closing card, with the next step
     reel.title_card(cards.title_card(video.subtitle, thumb_art.art(video.name)), seconds=TITLE_SECONDS)
@@ -225,8 +225,8 @@ def main() -> None:
     ap.add_argument("--scene", action="append", metavar="NAME",
                     help="with --dry or --clips-only: just the scenes of this name (repeatable)")
     ap.add_argument("--music", type=Path, default=None, metavar="DIR",
-                    help="the folder with music_bed.wav (default: the demo's out/, else "
-                         "~/.cache/jobwatch-videos/music, composed there with `slidecast compose` if missing)")
+                    help="the folder with music_bed.wav, for every video named (default: each video's own bed, "
+                         "from the demo's out/BED, else ~/.cache/jobwatch-videos/music/BED, composed there if missing)")
     ap.add_argument("--no-music", action="store_true", help="render silent, with no bed or chimes")
     ap.add_argument("--keep-as", default="", metavar="TAG",
                     help="keep the last render as NAME.old-TAG.mp4 (and its poster, captions) instead of .old-N")
@@ -238,10 +238,11 @@ def main() -> None:
     if args.scene and not (args.dry or args.clips_only):
         sys.exit("--scene needs --dry or --clips-only: a video is rendered from all its scenes")
     work = args.out.expanduser().resolve()
-    music = None if args.no_music or args.dry or args.clips_only else music_dir(args.music)
+    silent = args.no_music or args.dry or args.clips_only
     broken: list[str] | None = [] if args.dry and args.keep_going else None
     for name in names:
         video = VIDEOS[name]
+        music = None if silent else music_dir(args.music, bed=video.bed)  # each video's own bed
         if not args.dry:
             shutil.rmtree(work / name / "clips", ignore_errors=True)
         clips = record(video, work, args.dry, broken, args.scene)

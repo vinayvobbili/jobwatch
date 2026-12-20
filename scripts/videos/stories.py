@@ -564,7 +564,7 @@ VIDEOS: dict[str, Video] = {
          Scene("Interviews shows what's next, with your prep sheet.", interviews,
                start="interviews", name="interviews", demo="more"),
          ask_pip.scene()],
-        demo="apply", extension=True, max_seconds=150,
+        demo="apply", extension=True, max_seconds=150, bed="anthem",
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
         closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS),
         closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "

@@ -53,7 +53,7 @@ SPEC = build.Spec(slug="jobwatch-short-06-apply-queue", narration=NARRATION, hea
                   stickers=stickers, rings={"order": [("sorts", 1.2)], "steps": [("steps", 1.0)],
                                             "goal": [("goal", 0.6)]},
                   seconds=SECONDS, poster=("order", 3.0), address=ADDRESS,
-                  tagline="That's how you apply with jobwatch!")
+                  tagline="That's how you apply with jobwatch!", bed="upbeat")  # as approved in its v4
 
 
 def story(t: page.Take, seconds: dict) -> None:

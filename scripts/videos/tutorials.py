@@ -116,7 +116,7 @@ TUTORIALS: dict[str, Video] = {
                name="rest"),
          Scene("Then you land on Today: your matches, ranked. This number says how well a job fits your resume. "
                "The filters start where you set them.", today_chips, demo="plain", name="today")],
-        demo="empty", problem_cues=("Which version", "which job titles", "which of many"),
+        demo="empty", problem_cues=("Which version", "which job titles", "which of many"), bed="sunrise",
         tagline="Finds jobs. Ranks them. You review and submit!",
         turn_say="Meet jobwatch. It finds jobs and ranks them for you. You review, and you submit!",
         closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
@@ -145,6 +145,7 @@ TUTORIALS: dict[str, Video] = {
                        "records it."),
          Scene("Applications keeps each one's stage and next step.", tracking, start="applied", name="track")],
         demo="apply", extension=True,  # the job applied to is queued, and its posting is the page that opens
+        bed="pulse",
         problem_cues=("a dozen tabs", "a spreadsheet"),
         turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. Here is a 30-minute routine.",
         closing=("Tomorrow morning, give it 30 minutes.", "Next: Where the AI runs"),
@@ -164,7 +165,7 @@ TUTORIALS: dict[str, Video] = {
                start="settings/ai", name="usage"),
          Scene("For drafts that may go to a cloud model, it lists exactly which details are sent.", ai_writers,
                start="settings/ai", name="sent")],
-        demo="more", problem_cues=("on your own computer", "in the cloud"),
+        demo="more", problem_cues=("on your own computer", "in the cloud"), bed="bounce",
         closing=("Not sure? Start with the computer option. It is free and private.", "Next: Applying"),
         closing_say="Not sure? Start with the computer option. Next, watch Applying."),
     "jobwatch-04-applying": Video(
@@ -185,7 +186,7 @@ TUTORIALS: dict[str, Video] = {
                to_watch, name="watch"),
          Scene("And job alerts can come in from your own mailbox. Setup is a one-time step, covered in the docs.",
                settings_alerts, start="settings/alerts", name="alerts")],
-        demo="apply", extension=True, problem_cues=("the same details",),
+        demo="apply", extension=True, problem_cues=("the same details",), bed="spark",
         closing=("Try it now: open your Queue, and press Prepare on one job.", "Next: Tracking"),
         closing_say="Try Prepare on one queued job. Next, watch Tracking."),
     "jobwatch-05-tracking": Video(
@@ -205,7 +206,7 @@ TUTORIALS: dict[str, Video] = {
                company_page, start="applied", name="company"),
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
-        demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"),
+        demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"), bed="sunrise",
         closing=("Apply, and let jobwatch keep track.", "Next: Interview prep"),
         closing_say="Let jobwatch keep track. Next, watch Interview prep."),
     "jobwatch-06-interview-prep": Video(
@@ -222,7 +223,7 @@ TUTORIALS: dict[str, Video] = {
                mock_interview, start="applied", name="mock"),
          Scene("The answers you save come back on the sheet, under Practised answers.", practised,
                start="applied", name="practised")],
-        demo="more", problem_cues=("what the posting", "your own stories"),
+        demo="more", problem_cues=("what the posting", "your own stories"), bed="pulse",
         closing=("Before your next interview, open Details and press Practice.", "Next: Comps and contacts"),
         closing_say="Try Practice before your next interview. Next, watch Comps and contacts."),
     "jobwatch-07-comps-and-contacts": Video(
@@ -240,7 +241,7 @@ TUTORIALS: dict[str, Video] = {
                "Mark whom to ask first.", referrals, start="referrals", name="referrals"),
          Scene("Your connections file goes in under Settings, People and pay. It stays on this computer.",
                settings_people, start="settings/people", name="people")],
-        demo="more", problem_cues=("compare offers", "who can get you in"),
+        demo="more", problem_cues=("compare offers", "who can get you in"), bed="bounce",
         turn_say="Meet jobwatch. Your job hunt shouldn't be a full-time job. "
                  "Comps means comparisons: your opportunities, side by side.",
         closing=("That is the tour. Open jobwatch, and press Let's start.", "Or start again: Getting started"),

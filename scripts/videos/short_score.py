@@ -52,7 +52,7 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-02-fit-score", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"score": [("ring", 1.0)], "why": [("why", 0.8)], "gap": [("gaps", 0.8)]},
                   seconds=SECONDS, poster=("why", 2.5), address=ADDRESS,
-                  tagline="Apply where you fit, with jobwatch!")
+                  tagline="Apply where you fit, with jobwatch!", bed="pulse")
 
 
 def card(rec):

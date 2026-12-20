@@ -910,7 +910,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                                             marks["durations"][beat["key"]], out)
     target.parent.mkdir(parents=True, exist_ok=True)
     tts = make_tts(voice)
-    sound = video_sound(work)
+    sound = video_sound(work, bed="upbeat")  # the on-form video keeps the bed approved in its v4
     with sync_playwright() as p:
         essay = essay_stills(work, p)  # the take never shows the essay come in close up: a headless window does
         edits = edit_stills(work, p)  # nor an edit feeding a later draft

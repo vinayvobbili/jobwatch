@@ -846,13 +846,16 @@ def check_frame_sizes(frames: Path, steps: list) -> None:
                     assert image.size == size, f"{step.key}: {path.name} is {image.size}, not {size}"
 
 
-def video_sound(work: Path) -> dict:
-    """scripts/videos/music.py's tour_mix: the bed and the opening and closing chimes every video shares, as the
-    Reel's music, intro and outro."""
+BED = "spark"  # this video's music bed (scripts/videos/music.py names them); the tour's is another
+
+
+def video_sound(work: Path, bed: str = BED) -> dict:
+    """scripts/videos/music.py's tour_mix: the video's `bed` and the opening and closing chimes every video shares, as
+    the Reel's music, intro and outro."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "videos"))
     import music
 
-    return music.tour_mix(work)
+    return music.tour_mix(work, bed=bed)
 
 
 def make_tts(voice: str):
