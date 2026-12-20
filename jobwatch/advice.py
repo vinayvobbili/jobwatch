@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import knockout, offices, reached, travel
+from . import knockout, offices, reached, rolespread, travel
 from . import quiet as quiet_
 from .ai import INSTALL_SCORE
 from .config import Config, Quiet
@@ -139,9 +139,14 @@ class History:
     company lately. Build it once for a batch of jobs. `quiet`: the watchlist's quiet settings, for which
     applications are likely closed (posting gone, or no news for quiet.long days)."""
 
-    def __init__(self, store: Store, today: date | None = None, quiet: Quiet | None = None):
+    def __init__(self, store: Store, today: date | None = None, quiet: Quiet | None = None,
+                 cfg: Config | None = None):
         self.today = today or date.today()
         self.by_company: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+        self.titles: dict[str, str] = {}
+        # how a role stands to the applications at its company (rolespread.py): with `cfg`, a kept model reading
+        # where there is one; the patterns otherwise (and always without cfg)
+        self.spread = rolespread.Judge(cfg)
         self.gone: set[str] = set()  # applications that never answered: they no longer hold a company's others
         self._rejected: list[tuple] = []  # (job, record) of each rejection, for _rejections
         for job, rec in store.jobs((*STAGES, "queued"), include_closed=True):
@@ -151,6 +156,7 @@ class History:
                 self.gone.add(job.key)
             if rec.get("status") == "rejected":
                 self._rejected.append((job, rec))
+            self.titles[job.key] = job.title
             for name in companies(job):
                 self.by_company[name].append((job.key, rec.get("applied_at") or "", rec.get("status") or ""))
 
@@ -257,6 +263,42 @@ class History:
         live = [status for key, _, status in self._at(entry) if status in TALKING and key not in self.gone]
         return max(live, key=TALKING.index, default="")
 
+    def scattered(self, entry: Entry) -> "Scattered | None":
+        """Why this role would scatter your applications at its company, or None: only applications still in
+        progress there count (never a queued role, nor one likely closed: see in_play), and only a role scattered
+        from every one of them (rolespread.holds: a different kind of work, or levels apart) is held."""
+        live = [(key, status) for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
+        pairs = [(key, status, self.spread.pair(entry.job.title, self.titles.get(key, ""))) for key, status in live]
+        if not rolespread.holds([p for _, _, p in pairs]):
+            return None
+        # the one to name: a related one (only its level is off), the nearest first; else the first there
+        named = min(pairs, key=lambda p: (not p[2].related, abs(p[2].gap)))
+        return Scattered([k for k, _, _ in pairs], named[0], self.titles.get(named[0], ""), named[2],
+                         max((s for _, s, _ in pairs if s in TALKING), key=TALKING.index, default=""))
+
+
+@dataclass
+class Scattered:
+    """A role scattered from your applications at its company (History.scattered)."""
+    keys: list[str]   # the applications in progress there
+    key: str          # the one named: the nearest related one, else the first
+    title: str        # its title
+    pair: rolespread.Pair
+    talking: str = ""  # the furthest stage they're talking to you at there, "" for none
+
+    @property
+    def named(self) -> str:
+        """ "your Detection Engineer application" (the page links these words to it) """
+        return f"your {self.title} application"
+
+    def why(self, company: str) -> str:
+        """ "it's a different kind of role from your Detection Engineer application at Globex" """
+        what = f"{self.named} at {company}"
+        if not self.pair.related:
+            return f"it's a different kind of role from {what}"
+        n = abs(self.pair.gap)
+        return f"it's {plural(n, 'level')} {'above' if self.pair.gap > 0 else 'below'} {what}"
+
 
 def _k(n: int) -> str:
     return f"${n / 1000:.0f}K"
@@ -317,7 +359,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     d = entry.duplicate
     if d and d.strong and d.applied and entry.record.get("status") not in STAGES:
         skip.append(("applied_before", f"you already applied to this opening on {d.day}"))
-    if (n := history.applied_lately(entry)) >= BUSY:
+    # a busy week there counts only for a role scattered from the applications in progress (see History.scattered)
+    if (n := history.applied_lately(entry)) >= BUSY and history.scattered(entry):
         skip.append(("busy", f"you've applied to {plural(n, 'role')} at {company} this past week"))
     # rejections after a call there lately: hold off (the verdict says so, never skip); an interview there now
     # outweighs them. Cold ones never count against a job: the verdict only says to find a referral first.
@@ -400,11 +443,9 @@ def _verdict(entry: Entry, history: History, said: Advice | None) -> dict | None
     opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
     reason (under the pay floor, most must-haves not fully met, not a close match,
     or an opening you applied to that was posted again); hold off (the card offers Snooze) after TURNED_DOWN
-    rejections there after a call in the past 6 months, when
-    another role at the company is queued or has an application in progress and this one isn't queued, when BUSY
-    or more are queued or in progress, or one is
-    at screening or past it (ask the recruiter there instead, and earlier rejections there don't count as turned
-    down); go ahead (queue it from
+    rejections there after a call in the past 6 months, or when the role is scattered from every application in
+    progress at the company (History.scattered: a different kind of work, or levels apart; with one at screening or
+    past it, ask the recruiter there too). Roles only queued there never hold it; go ahead (queue it from
     Today, apply once queued), or go ahead as a stretch when must-haves are missing or the fit is only fair. None
     while the job has no fit score and nothing else to go on."""
     fit, company = entry.fit, entry.job.display_company
@@ -430,27 +471,20 @@ def _verdict(entry: Entry, history: History, said: Advice | None) -> dict | None
     go = "Apply" if (entry.record or {}).get("status") == "queued" else "Queue it"
     # Holding off isn't skipping: Snooze sets it aside, and it comes back once the others there are settled.
     later = "snooze it, don't skip: it comes back to your queue once those are settled, or in 3 weeks."
-    if (n := history.in_play(entry)) >= BUSY:
-        return {"call": "hold", "text": f"Hold off: {plural(n, 'other role')} at {company} already queued or "
-                                        f"applied to; {later}", "keys": history.in_play_keys(entry)}
-    if "busy" in why and history.in_play(entry):  # with nothing left unsettled there is nothing to wait for
-        return {"call": "hold", "text": f"Hold off: {why['busy']}; {later}", "keys": history.applied_lately_keys(entry)}
+    # nothing speaks for it: on-site elsewhere, no score, nobody there to ask
+    nowhere = "place" in why and said.action == "skip" and score is None and not entry.contacts
+    # Scattered from every application in progress there (a different kind of work, or levels apart): applying
+    # would confuse their recruiters. Queued roles never hold one back, and a related role within a level goes
+    # ahead. "keys": the applications it names, so the page can link them.
+    if not nowhere and (spread := history.scattered(entry)):
+        ask = f"ask your recruiter there about this one (that role is at {spread.talking}), or " \
+            if spread.talking else ""
+        return {"call": "hold", "text": f"Hold off: {spread.why(company)}, and scattered applications confuse "
+                                        f"recruiters; {ask}{later}", "keys": spread.keys,
+                "named": spread.named, "named_key": spread.key}
     if "turned_down" in why:  # rejected after a call there lately: a pause, not a no for good
         return {"call": "hold", "text": f"Hold off: {why['turned_down']}; snooze it, don't skip: give it time before "
                                         "you try there again.", "keys": history.turned_down_keys(entry)}
-    if stage := history.talking(entry):  # a live process there: ask about this role in it, not cold
-        return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
-                                        f"there about this one instead of applying cold, or {later}"}
-    # nothing speaks for it: on-site elsewhere, no score, nobody there to ask
-    nowhere = "place" in why and said.action == "skip" and score is None and not entry.contacts
-    # one role queued, or one application in progress, there is enough to hold the rest; the queued ones go ahead
-    if not nowhere and (entry.record or {}).get("status") != "queued":
-        if keys := history.queued_keys(entry):
-            return {"call": "hold", "text": f"Hold off: you have {plural(len(keys), 'role')} queued at {company}; "
-                                            f"{later}", "keys": keys}
-        if keys := history.in_flight_keys(entry):  # "keys": the jobs its count names, so the page can link them
-            return {"call": "hold", "text": f"Hold off: you have {plural(len(keys), 'application')} in progress at "
-                                            f"{company}; {later}", "keys": keys}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
         if nowhere:
             return {"call": "skip", "text": f"Skip it: {why['place']}."}
@@ -487,7 +521,9 @@ def _verdict(entry: Entry, history: History, said: Advice | None) -> dict | None
 # Each rule, for `jobwatch advice`: what makes it fire.
 REASONS = {
     "applied_before": "the same opening (a shared req or posting id) was applied to already",
-    "busy": f"{BUSY} or more applications at the company in the past {WEEK.days} days",
+    "busy": f"{BUSY} or more applications at the company in the past {WEEK.days} days, and this role is scattered "
+            "from every one still in progress there (a different kind of work, or "
+            f"{rolespread.LEVELS_APART} or more levels apart)",
     "turned_down": f"{TURNED_DOWN} or more rejections from the company after a call (a screen, a round or an "
                    f"interview on record) in the past 6 months: hold off there, don't skip. Rejections with no call "
                    f"on record never hold a job back: {TURNED_DOWN} or more only say to find a referral first. Older "
@@ -523,7 +559,7 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     e = Entry(job, record, 0, [], fit=brief(job_fit(cfg, store, job.key)), duplicate=Index(store).match(job, record),
               contacts=known.at(job.display_company, job.company) if known else [])
     knockout.mark(cfg, store, [e])
-    history = History(store, quiet=cfg.quiet)
+    history = History(store, quiet=cfg.quiet, cfg=cfg)
     said = None if past_advice(record) else advise(cfg, e, history)
     fit = e.fit.get("score") if e.fit else None
     bottom = (verdict(e, history, said) or {}).get("text")
@@ -545,7 +581,7 @@ def why_text(points: list[dict]) -> str:
 def summary(cfg: Config, store: Store, entries: list[Entry]) -> dict:
     """How the advice falls across these jobs (Today's, say): {"jobs", "by_action": {queue, skip, none},
     "by_reason": {code: jobs}}, with no expected pay (that's looked up in the background)."""
-    history = History(store, quiet=cfg.quiet)
+    history = History(store, quiet=cfg.quiet, cfg=cfg)
     by_action, by_reason = Counter(), Counter()
     for e in entries:
         said = advise(cfg, e, history, None)

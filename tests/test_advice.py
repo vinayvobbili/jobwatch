@@ -141,14 +141,20 @@ def test_an_interview_there_now_outweighs_old_rejections(watchlist):
     long_ago, lately = (date.today() - timedelta(days=60)).isoformat(), (date.today() - timedelta(days=5)).isoformat()
     for n in (1, 2):
         rejected_after_a_screen(store, "Globex", f"Engineer {n}", long_ago)
-    save_job(store, company="Globex", title="Engineer 3", status="screening", applied=lately)
+    live, _ = save_job(store, company="Globex", title="Staff Software Engineer", status="screening", applied=lately)
     e, history = entry(job(high=260000), fit(85)), History(store)
     said = advise(cfg, e, history)
     assert "turned_down" not in said.codes
-    assert verdict(e, history, said) == {
-        "call": "hold", "text": "Hold off: another role at Globex is at screening now; ask your recruiter there "
-                                "about this one instead of applying cold, or snooze it, don't skip: it comes back "
-                                "to your queue once those are settled, or in 3 weeks."}
+    assert verdict(e, history, said)["call"] == "apply"  # related, same level: no reason to wait
+    store.set_status([live.key], "rejected")
+    other, _ = save_job(store, company="Globex", title="Sales Director", status="screening", applied=lately)
+    e, history = entry(job(high=260000), fit(85)), History(store)
+    assert verdict(e, history, advise(cfg, e, history)) == {
+        "call": "hold", "text": "Hold off: it's a different kind of role from your Sales Director application at "
+                                "Globex, and scattered applications confuse recruiters; ask your recruiter there "
+                                "about this one (that role is at screening), or snooze it, don't skip: it comes back "
+                                "to your queue once those are settled, or in 3 weeks.",
+        "keys": [other.key], "named": "your Sales Director application", "named_key": other.key}
     store.close()
 
 
@@ -181,21 +187,14 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
     assert call(entry(job(low=100000, high=150000), fit(90, 4, 4)))["text"] == \
         "Skip it: the posted pay tops out at $150K, under your floor."
     assert call(entry(job())) is None  # no score and nothing to go on
-    # Two other roles queued or in progress at the company: hold off, however good this one looks. Not a skip: it
-    # turns back once one of those is settled.
-    queued = save_job(store, company="Globex", title="Engineer 1", status="queued")[0]
-    settles = save_job(store, company="Globex", title="Engineer 2", status="screening")[0]
+    # A role scattered from the application in progress there (two levels apart): hold off, however good this one
+    # looks. Not a skip: it turns back once that is settled.
+    settles = save_job(store, company="Globex", title="Software Engineer", status="screening")[0]
     said = call(entry(job(**paid), fit(90, 4, 4)))
-    assert sorted(said.pop("keys")) == sorted([queued.key, settles.key])  # the jobs its "2" names
-    assert said == {
-        "call": "hold", "text": "Hold off: 2 other roles at Globex already queued or applied to; snooze it, don't "
-                                "skip: it comes back to your queue once those are settled, or in 3 weeks."}
+    assert said["call"] == "hold" and said["keys"] == [settles.key]
+    assert said["text"].startswith("Hold off: it's 2 levels above your Software Engineer application at Globex")
     # Many never answer: one with no news for quiet.long days (45) is likely closed and no longer holds it.
     later = date.today() + timedelta(days=cfg.quiet.long)
-    assert "1 role queued" in call(entry(job(**paid), fit(90, 4, 4)), History(store, later, cfg.quiet))["text"]
-    assert "2 other roles" in call(entry(job(**paid), fit(90, 4, 4)),
-                                   History(store, later - timedelta(days=1), cfg.quiet))["text"]
-    store.set_status([queued.key], "skipped")
     assert call(entry(job(**paid), fit(90, 4, 4)), History(store, later, cfg.quiet))["call"] == "apply"
     store.set_status([settles.key], "rejected")
     assert call(entry(job(**paid), fit(90, 4, 4)))["call"] == "apply"
@@ -203,45 +202,50 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
     store.close()
 
 
-def test_one_queued_role_holds_the_others_at_that_company(watchlist):
-    """One role queued at Initech left its other cards saying "Queue it": they hold off, with something to snooze
-    for. The queued one itself goes ahead, and one gone with its posting holds nothing."""
+def test_queued_roles_never_hold_another_role_at_that_company(watchlist):
+    """12/20: "queued doesn't mean anything": one role queued at Initech, or several, said "Hold off" on its other
+    cards. Only an application in progress can; a queued role leaves them free (Snooze still waits on it by hand)."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
-    queued = save_job(store, company="Initech", title="Engineer 1", status="queued")[0]
-
-    def call(status="new", key=None):
-        e, history = entry(job(company="Initech", high=260000), fit(90, 4, 4), status=status), History(store)
-        return verdict(e, history, advise(cfg, e, history))
-
-    assert call() == {
-        "call": "hold", "text": "Hold off: you have 1 role queued at Initech; snooze it, don't skip: it comes back "
-                                "to your queue once those are settled, or in 3 weeks.", "keys": [queued.key]}
-    assert call("queued")["call"] == "apply"
-    assert [a["key"] for a in store.waiting_on(job(company="Initech"))] == [queued.key]
-    store.set_closed(queued.key, True)
-    assert call()["call"] == "apply"
+    queued = [save_job(store, company="Initech", title=t, status="queued")[0] for t in ("Sales Director", "Intern")]
+    e, history = entry(job(company="Initech", high=260000), fit(90, 4, 4)), History(store)
+    assert verdict(e, history, advise(cfg, e, history))["call"] == "apply"
+    assert sorted(a["key"] for a in store.waiting_on(job(company="Initech"))) == sorted(q.key for q in queued)
     store.close()
 
 
-def test_one_application_in_progress_holds_the_others_at_that_company(watchlist):
-    """One application sent to Umbrella left its other cards saying "Queue it": they hold off, with something to
-    snooze for. A role queued there still goes ahead, and a rejection holds nothing."""
+@pytest.mark.parametrize("applied, held", [
+    ("Staff Software Engineer", ""),  # related, same level
+    ("Senior Software Engineer", ""),  # related, one level apart
+    ("Software Engineer", "it's 2 levels above your Software Engineer application"),
+    ("Sales Director", "it's a different kind of role from your Sales Director application"),
+])
+def test_an_application_in_progress_holds_only_a_scattered_role(watchlist, applied, held):
+    """Related to the application and within a level of it: go ahead. A different kind of work, or two levels apart:
+    hold off, naming the application and why. Queued or not, the role is judged the same."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
-    sent = save_job(store, company="Umbrella", title="Engineer 1", status="applied")[0]
-
-    def call(status="new"):
+    sent = save_job(store, company="Umbrella", title=applied, status="applied")[0]
+    for status in ("new", "queued"):
         e, history = entry(job(company="Umbrella", high=260000), fit(90, 4, 4), status=status), History(store)
-        return verdict(e, history, advise(cfg, e, history))
+        got = verdict(e, history, advise(cfg, e, history))
+        if held:
+            assert got["call"] == "hold" and got["text"].startswith(f"Hold off: {held} at Umbrella")
+            assert got["keys"] == [sent.key] and got["named_key"] == sent.key
+        else:
+            assert got["call"] == "apply"
+    store.close()
 
-    assert call() == {
-        "call": "hold", "text": "Hold off: you have 1 application in progress at Umbrella; snooze it, don't skip: "
-                                "it comes back to your queue once those are settled, or in 3 weeks.",
-        "keys": [sent.key]}  # the page links the count to it
-    assert call("queued")["call"] == "apply"
-    store.set_status([sent.key], "rejected")
-    assert call()["call"] == "apply"
+
+def test_close_to_any_one_application_there_is_enough(watchlist):
+    """Two applications at Hooli, one of them a different kind of work: a role related to the other, within a level,
+    goes ahead."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    save_job(store, company="Hooli", title="Sales Director", status="applied")
+    save_job(store, company="Hooli", title="Senior Software Engineer", status="interviewing")
+    e, history = entry(job(company="Hooli", high=260000), fit(90, 4, 4)), History(store)
+    assert verdict(e, history, advise(cfg, e, history))["call"] == "apply"
     store.close()
 
 

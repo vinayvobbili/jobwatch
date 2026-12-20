@@ -21,11 +21,14 @@ function applyWhy(job, card = false) {
   return h("span", { class: "an-why" }, reasonNodes(job, why, true),
     flags.length ? ["; ", h("span", { class: "an-flag" }, reasonNodes(job, flags))] : null);
 }
-// The reasons as one line's nodes, joined by "; ". A reason that counts jobs (`keys`, the in-flight applications) has its
-// leading number as a link to them; its words are the same plain ones the CLI and the JSON say.
+// The reasons as one line's nodes, joined by "; ". A reason that counts jobs (`keys`) has its leading number as a link to
+// them, and one that names an application (`named`) has those words as a link to it; its words are the same plain ones
+// the CLI and the JSON say.
 function reasonNodes(job, list, capital = false) {
   return list.flatMap((r, i) => {
     const text = capital && !i ? upFirst(r.text) : r.text, m = r.keys?.length && /^(\d+)([\s\S]*)$/.exec(text);
+    const at = r.named ? text.indexOf(r.named) : -1;
+    if (at >= 0) return [i ? "; " : "", text.slice(0, at), countLink(job, [r.named_key], r.named), text.slice(at + r.named.length)];
     return [i ? "; " : "", m ? [countLink(job, r.keys, m[1]), m[2]] : text];
   });
 }

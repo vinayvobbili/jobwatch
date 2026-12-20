@@ -122,6 +122,7 @@ def _own() -> tuple[Entry, ...]:
         questions,
         reply,
         rolegroups,
+        rolespread,
         storyfind,
         storyfit,
     )
@@ -209,6 +210,10 @@ def _own() -> tuple[Entry, ...]:
               "grouped into kinds of role (only the titles are sent).", rolegroups.SYSTEM, (),
               ((GUARD, rolegroups.GUARD), (FORMAT, rolegroups.FORMAT)),
               request="The kinds named so far, in <known>, and the numbered titles, in <titles>."),
+        Entry("role_spread", "Writing", "Related roles", "Whether a role is related to, and within a level of, the "
+              "ones you applied to at its company: a scattered one is told to hold off (only the titles are sent).",
+              rolespread.SYSTEM, (), ((GUARD, rolespread.GUARD), (FORMAT, rolespread.FORMAT)),
+              request="The numbered pairs of titles, in <pairs>."),
         Entry("practice_project", "Writing", "Practice projects", "The Coaching tab's Skills section: one small "
               "project per skill gap that gives real evidence of it.", practice.SYSTEM, (),
               ((GUARD, practice.GUARD), (FORMAT, practice.FORMAT)),

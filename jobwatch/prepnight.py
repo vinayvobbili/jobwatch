@@ -80,7 +80,8 @@ def pick(cfg: Config, store: Store, items: dict) -> dict:
             continue
         if d and not d.back and not d.reposted:
             left.append({**say, "why": f"Possibly the same opening as {d.other.title}: check it first"})
-        elif p.hold:  # rejected there after a call lately (cold rejections never leave a job out)
+        elif p.hold:  # rejected there after a call lately (cold rejections never leave a job out), or scattered
+            # from every application in progress there (History.scattered)
             left.append({**say, "why": f"Hold off: {p.hold}"})
         elif fit is None or fit < o.min_fit:
             left.append({**say, "why": "No fit score yet" if fit is None else f"Fit {fit} is under {o.min_fit}"})

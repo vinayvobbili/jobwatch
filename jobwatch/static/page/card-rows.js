@@ -15,8 +15,11 @@ const noAdvice = job => h("span", { class: "kv-none", "data-advice": job.key }, 
 // The card's bottom line, in plain words (advice.verdict): apply, apply as a stretch, hold off, skip it, score it
 // first (a job never scored, with only its pay to go on), or applied (your application already has this opening).
 const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge", applied: "check" };
-// The verdict's words; a verdict that counts jobs (`keys`) has its "N role(s)" or "N application(s)" as a link to them (countLink).
+// The verdict's words; a verdict that counts jobs (`keys`) has its "N role(s)" or "N application(s)" as a link to them (countLink),
+// and one that names an application (`named`: "your Detection Engineer application") has those words as the link.
 function verdictNodes(job, v) {
+  const at = v.keys?.length && v.named ? v.text.indexOf(v.named) : -1;
+  if (at >= 0) return [v.text.slice(0, at), countLink(job, [v.named_key || v.keys[0]], v.named), v.text.slice(at + v.named.length)];
   const m = v.keys?.length && /^([\s\S]*?)(\d+ (?:other )?(?:roles?|applications?))([\s\S]*)$/.exec(v.text);
   return m ? [m[1], countLink(job, v.keys, m[2]), m[3]] : cityLinked(v.text, v.link);
 }

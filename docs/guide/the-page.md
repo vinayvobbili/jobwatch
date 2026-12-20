@@ -201,10 +201,12 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   strip on top; [`jobwatch notify-closed`](tracking.md#closed-postings) pops that up on your Mac once a day.
 - **Company:** everything tracked at one company, whatever its status, as the same cards with the buttons each
   status calls for. Find one with the box at the top (`/` from any tab), or click a company's name on a card.
-  **Snooze** on a card sets a job aside while you have an application in progress at that company, or while its
-  bottom line says to hold off for roles you queued there (one queued role or one application in progress is enough
-  for the company's other cards to say so): it isn't a no, and it comes back to your Queue when
-  those are settled, or after 3 weeks if there's no news. The Queue lists what's snoozed at the side, with
+  **Snooze** on a card sets a job aside while you have an application in progress at that company: it isn't a no,
+  and it comes back to your Queue when
+  those are settled, or after 3 weeks if there's no news. A card's bottom line says to hold off only when its role
+  is scattered from every application in progress there (a different kind of work, or two or more levels apart, read
+  from the two titles by your model when one is set up); a related role within a level goes ahead, and roles you only
+  queued never hold one back. The Queue lists what's snoozed at the side, with
   **Queue now**.
 - **Quick triage** on Today goes through the jobs one at a time, large, from the keyboard: Q queues, S skips, U
   undoes, the arrows step, D opens the details, O the posting, R reads a posting that has no text yet and F scores.

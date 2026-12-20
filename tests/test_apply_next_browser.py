@@ -62,7 +62,7 @@ def queue(watchlist, jobs):
             store.db.execute("UPDATE jobs SET closed=? WHERE key=?", (closed, UMBRELLA))
             store.db.execute("INSERT INTO closed_confirmed (key, closed, confirmed_at, how) VALUES (?, ?, ?, 'page')",
                              (UMBRELLA, closed, closed))
-        save_job(store, company="Acme", title="Support Engineer", status="applied",
+        save_job(store, company="Acme", title="Sales Director", status="applied",
                  applied=(date.today() - timedelta(days=4)).isoformat())
         store.set_status([GLOBEX_ML, INITECH, ACME, GLOBEX_OLD], "queued")
         old, _ = store.find(GLOBEX_OLD)  # the fake board's date is read as today: make it the 90 days it should be
@@ -177,9 +177,10 @@ def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_sa
     assert [c.get_attribute("id")[4:] for c in cards.all()] == [*ORDER, UMBRELLA]
     assert [c.locator(".an-rank").inner_text() for c in cards.all()] == ["1", "2", "3", "4", "5", "–"]
     said = {c.get_attribute("id")[4:]: c for c in cards.all()}
-    # held back: a weaker role at a company where an application is already in flight, and a posting to check
+    # held back: a weaker role scattered from an application in progress there, and a posting to check
     expect(said[ACME].locator(".an-why")).to_have_text(
-        "Pay above your floor; 1 application already in flight at Acme; a weaker role there, so it ranks lower")
+        "Pay above your floor; it's a different kind of role from your Sales Director application at Acme; a weaker "
+        "role there, so it ranks lower")
     expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
         "You know 3 people there; location needs an exception; pay under your floor; check it is still open")
     # an undated, unscored posting says so: the date in its meta line, the rest in its reason

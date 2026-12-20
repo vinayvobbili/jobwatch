@@ -2404,12 +2404,13 @@ class App:
             if part != "list":
                 why = self.scorer.reasons(cfg, store)
                 pay = self._pay(cfg, store, [(e.job, None) for e in shown], most=cfg.pay.today)
-                history = advice.History(store, quiet=cfg.quiet)
+                history = advice.History(store, quiet=cfg.quiet, cfg=cfg)
                 worth = comps.worth(cfg, store, [(e.job, e.fit) for e in shown])
                 open_now = store.pending()
                 late = {e.job.key: {"unscored": why.get(e.job.key), **pay.get(e.job.key, {}),
                                     "worth": worth[e.job.key], "waiting_on": store.waiting_on(e.job, open_now),
                                     **self._advice(cfg, e, history, pay)} for e in shown}
+                self._spread_later(history)
                 if part == "extra":
                     return {"jobs": late}
             token = secrets.token_urlsafe(8)
@@ -2526,7 +2527,7 @@ class App:
         # only a job with no score has a reason (below), and working them out reads the scorer's whole line
         why = self.scorer.reasons(cfg, store) if line and not all(e.fit for e in entries) else {}
         pay = self._pay(cfg, store, [(e.job, e.pay) for e in entries], most=most)
-        history = advice.History(store, quiet=cfg.quiet)
+        history = advice.History(store, quiet=cfg.quiet, cfg=cfg)
         worth = comps.worth(cfg, store, [(e.job, e.fit) for e in entries])
         open_now = store.pending()
         kept ={e.job.key: self._resume_name(store, e.job) for e in entries}
@@ -2541,6 +2542,7 @@ class App:
                             "waiting_on": store.waiting_on(e.job, open_now),
                             **pay.get(e.job.key, {}),
                             **self._advice(cfg, e, history, pay)} for e in entries}
+        self._spread_later(history)
         if part == "extra":
             return late
         return [{**quick[e.job.key], **late[e.job.key]} for e in entries]
@@ -3265,7 +3267,7 @@ class App:
         scorestate). A job applied to or further is past advice (all null). wait_for_pay: leave out a job whose
         expected pay is still being looked up (asked again then)."""
         rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
-        known, index, history = load_contacts(cfg), dupes.Index(store), advice.History(store, quiet=cfg.quiet)
+        known, index, history = load_contacts(cfg), dupes.Index(store), advice.History(store, quiet=cfg.quiet, cfg=cfg)
         fits = _fits(store, rid) if rid else {}
         said = {}
         open_now = store.pending()
@@ -3280,7 +3282,14 @@ class App:
                       duplicate=index.match(job, rec))
             # waiting_on: a card told to hold off needs it for its Snooze button
             said[job.key] = {**self._advice(cfg, e, history, pay), "waiting_on": store.waiting_on(job, open_now)}
+        self._spread_later(history)
         return said
+
+    def _spread_later(self, history: advice.History) -> None:
+        """Ask a model, in the background, about the title pairs the advice just read by pattern (rolespread.py), so
+        the next draw of those cards has its reading; never with background work off (tests, a demo)."""
+        if self.background:
+            history.spread.fill_later()
 
     def post_advice(self, body) -> dict:
         """The suggestion and bottom line of these jobs (`keys`) as their cards should read now: the page asks when a

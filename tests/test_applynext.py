@@ -278,7 +278,17 @@ def test_a_weak_role_at_a_company_with_an_application_in_flight_is_held_back_and
     assert keys(got) == ["2", "1"]
     flagged = got.ranked[1]
     assert [f.rule for f in flagged.flags] == ["company", "held"]
-    assert "1 application already in flight at Globex" in flagged.line and "ranks lower" in flagged.line
+    assert "it's 2 levels above your Platform Engineer application at Globex" in flagged.line
+    assert "ranks lower" in flagged.line and flagged.hold  # the overnight picker leaves it out
+
+
+def test_a_role_related_to_the_application_there_and_within_a_level_is_not_flagged(setup):
+    cfg, store = setup
+    save_job(store, company="Globex", title="Platform Engineer", status="applied", applied="2026-11-20")
+    save_job(store, company="Globex", title="Sales Director", status="queued")  # queued: never counts
+    got = order(cfg, store, [entry(job(1, company="Globex", days=1, title="Senior Platform Engineer"), fit=70)],
+                now=NOW)
+    assert got.ranked[0].flags == [] and not got.ranked[0].hold
 
 
 def test_a_strong_fit_at_a_company_with_an_application_in_flight_is_only_flagged(setup):
@@ -299,9 +309,9 @@ def test_the_in_flight_flag_names_the_applications_by_key_for_a_page_to_link_and
                 now=NOW)
     globex, initech = got.ranked
     flag = next(f for f in globex.flags if f.rule == "company")
-    assert flag.text == "2 applications already in flight at Globex"
+    assert flag.text.startswith("it's 2 levels above your ") and flag.text.endswith(" Engineer application at Globex")
     assert sorted(flag.keys) == sorted([first.key, second.key])  # the rejected one is not in flight
-    assert "2 applications already in flight at Globex" in globex.line
+    assert flag.text in globex.line
     # the JSON says the keys with the reason; a reason with nothing to link says no keys at all
     said = globex.to_dict()
     assert next(f for f in said["flags"] if f["rule"] == "company")["keys"] == flag.keys

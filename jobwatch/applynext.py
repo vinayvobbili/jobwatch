@@ -45,7 +45,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from . import knockout
+from . import knockout, rolespread
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
 from .contacts import last_contact
@@ -87,9 +87,12 @@ class Reason:
     fit: bool = False  # the fit number ("fit 83"): the Queue card's score ring already shows it
     musthaves: bool = False  # "2 must-have gaps": the card's "must-haves 8/10" line (shown with a score) says it
     keys: list[str] = field(default_factory=list)  # the jobs its number counts ("2 applications ..."): the page links
+    # the words naming one of those ("your Platform Engineer application") and its key: the page links them instead
+    named: tuple[str, str] | None = None
 
     def to_dict(self) -> dict:
-        return {"rule": self.rule, "text": self.text, **({"keys": self.keys} if self.keys else {})}
+        return {"rule": self.rule, "text": self.text, **({"keys": self.keys} if self.keys else {}),
+                **({"named": self.named[0], "named_key": self.named[1]} if self.named else {})}
 
 
 @dataclass
@@ -101,7 +104,7 @@ class Pick:
     not_now: str = ""                                    # why it is left out of the order
     group: int = NORMAL
     key: tuple = ()                                      # what it was sorted by
-    hold: str = ""                                       # why to hold off there for now (History.hold_for_rejections)
+    hold: str = ""  # why to hold off there for now (History.hold_for_rejections, else History.scattered)
 
     @property
     def line(self) -> str:
@@ -259,11 +262,13 @@ def _weak(entry: Entry) -> bool:
 
 
 def _company(entry: Entry, history: History) -> list[Reason]:
-    """What the company already has from you: applications in flight, a busy week, rejections."""
+    """What the company already has from you that speaks against this role: applications in progress it is scattered
+    from (History.scattered; a related role within a level of one is no concern, nor a role only queued there), a
+    busy week, rejections."""
     name = entry.job.display_company
     out = []
-    if flying := history.in_flight_keys(entry):
-        out.append(Reason("company", f"{plural(len(flying), 'application')} already in flight at {name}", keys=flying))
+    if spread := history.scattered(entry):
+        out.append(Reason("company", spread.why(name), keys=spread.keys, named=(spread.named, spread.key)))
     if (n := history.applied_lately(entry)) >= BUSY:
         out.append(Reason("company", f"you applied to {plural(n, 'role')} at {name} this past week"))
     if held := history.hold_for_rejections(entry):
@@ -304,7 +309,7 @@ def _excluded(entry: Entry) -> str:
 def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None = None) -> Order:
     """The jobs in the order to apply to them (see the module's doc). `entries`: the queue (watch.queue)."""
     now = now or datetime.now(UTC)
-    history = History(store, today=now.astimezone().date(), quiet=cfg.quiet)
+    history = History(store, today=now.astimezone().date(), quiet=cfg.quiet, cfg=cfg)
     checks, watched = store.board_checks(), {b.entry for b in cfg.boards}
     ranked, left = [], []
     for e in entries:
@@ -369,7 +374,10 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool =
     last = max((last_contact(p) or date.min for p in recent), default=date.min)
     key = (group, -len(recent), -max((p.get("strength", 0) for p in recent), default=0), -last.toordinal(),
            wrong_place, staffing, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
-    return Pick(e, reasons, flags, group=group, key=key, hold=history.hold_for_rejections(e))
+    spread = history.scattered(e)
+    hold = history.hold_for_rejections(e) or (f"{spread.why(job.display_company)}, and scattered applications "
+                                              "confuse recruiters" if spread else "")
+    return Pick(e, reasons, flags, group=group, key=key, hold=hold)
 
 
 @dataclass
@@ -429,11 +437,13 @@ def rules(cfg: Config | None = None) -> Rules:
         {"heading": "Held back, and postings to check", "paragraphs": [
             f"A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has "
             f"no fit score yet, a score under {STRONG_FIT}, or fewer than half its must-haves met. A company is busy "
-            f"when you already have an application in flight there, applied to {BUSY} roles there in the past "
-            f"{WEEK.days} days, or have been turned down {TURNED_DOWN} times after a screen or interview in the past "
-            "6 months (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved "
-            f"down. Rejections with no call on record never move a job down: {TURNED_DOWN} or more only add \"find "
-            "a referral first\", and older ones don't count.",
+            "when this role is scattered from every application you have in progress there (a different kind of "
+            f"work, or {rolespread.LEVELS_APART} or more levels apart: a related role within a level of one is no "
+            f"concern, and roles you only queued never count), when you applied to {BUSY} roles there in the past "
+            f"{WEEK.days} days and this one is scattered from them, or when you have been turned down {TURNED_DOWN} "
+            "times after a screen or interview in the past 6 months (unless you are in talks there now). A strong "
+            "fit at a busy company is only flagged, not moved down. Rejections with no call on record never move a "
+            f"job down: {TURNED_DOWN} or more only add \"find a referral first\", and older ones don't count.",
             f"A posting that may have closed, or one more than {OLD_DAYS} days old that is not known to be open, goes "
             "last of all and says \"check it is still open\". An old posting is known to be open when its company's "
             f"board is watched, was read in the past {LISTED_DAYS} days and still listed it: it is ranked by the rules "

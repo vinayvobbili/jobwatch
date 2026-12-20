@@ -1,11 +1,12 @@
-"""The "N applications already in flight at COMPANY" reason on a Queue card, and the "N open" in its Check row, are
-links (real ones: Tab reaches them, Enter follows them): one open application goes straight to that application
-(its details dialog, the same one the Applications tab opens), several open the company's page (the Company tab) which
-lists them.
+"""The application a Queue card's reason names ("it's 2 levels above your Support Engineer application at Initech"),
+and the "N open" in its Check row, are links (real ones: Tab reaches them, Enter follows them): one application goes
+straight to that application (its details dialog, the same one the Applications tab opens), several open the
+company's page (the Company tab) which lists them.
 A click on the link never reaches the card's own click handlers. The plain text of both lines is the same as before.
 Headless Chromium through Playwright; the data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser and test_apply_next_browser by name, as test_why_row_browser's do)
 
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -65,12 +66,14 @@ def card(page, key):
 def test_the_reason_and_the_check_row_say_the_same_words_with_the_number_a_link(browser, server, queue):
     page = open_queue(browser, server)
     initech, globex = card(page, INITECH), card(page, GLOBEX_ML)
-    expect(initech.locator(".an-why")).to_contain_text("1 application already in flight at Initech")
-    expect(globex.locator(".an-why")).to_contain_text("2 applications already in flight at Globex")
+    expect(initech.locator(".an-why")).to_contain_text(
+        "it's 2 levels above your Support Engineer application at Initech")
+    expect(globex.locator(".an-why")).to_contain_text(
+        re.compile(r"it's a different kind of role from your (Platform|Data) Engineer application at Globex"))
     for c, n in ((initech, 1), (globex, 2)):
         reason = c.locator(".an-why .inlink")
-        expect(reason).to_have_count(1)
-        expect(reason).to_have_text(str(n))
+        expect(reason).to_have_count(1)  # the application it names
+        expect(reason).to_have_text(re.compile(r"^your \w+ Engineer application$"))
         check = c.locator('[data-row="check"] .inlink')
         expect(check).to_have_count(1)
         expect(check).to_have_text(f"{n} open")
@@ -95,11 +98,10 @@ def test_one_application_opens_that_application(browser, server, queue, where):
     shut(page)
 
 
-@pytest.mark.parametrize("where", ["reason", "check"])
-def test_several_applications_open_the_companys_page_which_lists_them(browser, server, queue, where):
+def test_several_applications_open_the_companys_page_which_lists_them(browser, server, queue):
     page = open_queue(browser, server)
     c = card(page, GLOBEX_ML)
-    link = c.locator(".an-why .inlink" if where == "reason" else '[data-row="check"] .inlink')
+    link = c.locator('[data-row="check"] .inlink')
     expect(link).to_have_accessible_name("Open the applications at Globex")
     link.click()
     expect(page).to_have_url(f"http://127.0.0.1:{server}/#company/Globex")
