@@ -145,6 +145,8 @@ async function renderQueue() {
   queueOrder = null;  // not the last visit's order, until this one has drawn
   const quick = quickApplyButton();
   quick.disabled = true;  // until the list is in
+  const batch = batchPrepareButton();  // its modal holds the batch, the overnight run and the picker (prepare-batch.js)
+  batch.disabled = true;  // the picker and the review read the list
   const step = (n, title, text) => h("div", { class: "step" }, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), h("div", {}, text)));
   const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the list, then the pay and advice
@@ -160,8 +162,7 @@ async function renderQueue() {
         step(4, "It’s recorded for you", "The jobwatch extension moves it to Applications when you press Submit. " +
           "Applied without it? Open the job and mark it as applied.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [prepManyPanel(),  // packets ready to review, Prepare several and the nightly batch (prepare-many.js)
-      h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), h("div", { class: "today-acts" }, quick)),
+    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), h("div", { class: "today-acts" }, batch, quick)),
       extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)
@@ -178,6 +179,7 @@ async function renderQueue() {
     }
     if (heads) drawQueue(); else drawLate(list, drawQueue);  // (the second call: the cards again, in place)
     quick.disabled = false;
+    batch.disabled = false;
     quickLive?.();
     watchPay(queueJobs);
   };

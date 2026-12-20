@@ -1,6 +1,7 @@
-"""Screenshot Prepare several on made-up jobs: the Queue with packets ready to review and a long list of jobs in every
-state (waiting, running, at the batch service, ready, failed), the picker with its cost, a packet's Prepare dialog in
-the morning review with a redo's changes and a note for tonight, and Settings > Prepare with overnight packets on.
+"""Screenshot Batch Prepare on made-up jobs: the Queue with its button, the modal with packets ready to review and a
+long list of jobs in every state (waiting, running, at the batch service, ready, failed), the picker with its cost, a
+packet's Prepare dialog in the morning review with a redo's changes and a note for tonight, and Settings > Prepare with
+overnight packets on.
 Light and dark, at a wide window (the whole page check of the ui-style skill).
 
     python scripts/prepare_many_shots.py -o shots/              # queue-THEME.png, picker-, review-, settings-
@@ -110,16 +111,25 @@ def seed(folder: Path) -> Path:
 
 def shoot(url: str, out: Path, theme: str, page) -> None:
     page.goto(f"{url}#queue")
-    page.locator(".pm-ready").wait_for()
+    page.locator(".batch-open .bp-ready").wait_for()
     page.wait_for_timeout(1200)
     page.screenshot(path=out / f"queue-{theme}.png", full_page=True)
-    page.locator(".pm-panel").screenshot(path=out / f"panel-{theme}.png")
-    page.get_by_role("button", name="Prepare several…").click()
+    page.locator(".batch-open").click()
+    page.locator(".pm-ready").wait_for()
+    page.wait_for_timeout(600)
+    page.screenshot(path=out / f"batch-{theme}.png")
+    for width in ("wide", "full"):
+        page.evaluate("w => document.documentElement.dataset.width = w", width)
+        page.wait_for_timeout(400)
+        page.screenshot(path=out / f"batch-{width}-{theme}.png")
+    page.evaluate("() => document.documentElement.dataset.width = 'standard'")
+    page.get_by_role("button", name="Pick jobs to prepare").click()
     page.get_by_role("button", name="Best 10").click()
     page.locator(".pm-cost b").wait_for()
     page.wait_for_timeout(600)
     page.screenshot(path=out / f"picker-{theme}.png")
     page.keyboard.press("Escape")
+    page.locator(".batch-open").click()
     page.locator(".pm-ready").click()
     page.locator(".prep-dialog .pn-redo").wait_for()
     page.wait_for_timeout(1200)
@@ -127,7 +137,10 @@ def shoot(url: str, out: Path, theme: str, page) -> None:
     page.locator(".prep-dialog .prep-note[data-what=cover]").scroll_into_view_if_needed()
     page.wait_for_timeout(400)
     page.screenshot(path=out / f"review-note-{theme}.png")
+    page.keyboard.press("Escape")  # the packet, then the batch under it
     page.keyboard.press("Escape")
+    page.locator(".pm-shade").wait_for(state="detached")
+    print(f"{theme}: focus after closing: " + page.evaluate("() => document.activeElement.className"))
     page.goto("about:blank")
     page.goto(f"{url}#settings/ai")
     page.locator(".overnight-set").wait_for()

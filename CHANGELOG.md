@@ -8,7 +8,9 @@
   `manage-judgments.json`, during scoring, the overnight Prepare run or `jobwatch knockouts --judge`) and its answer
   decides. New scores are told that a requirements heading's lines are must-haves; stored scores are not made stale.
   `jobwatch musthaves` counts the scores with no must-have at all and the asks read as optional.
-- Fixed: **the final check no longer leaves a packet with fewer keywords than it reports.** When Prepare's final check
+- Changed: **the Queue's "Prepare several" panel is now a Batch Prepare button** beside Quick apply. It opens a large
+  window with the batch, the overnight run, last night's summary and the job picker; while a batch runs, the button
+  shows its progress and seconds.- Fixed: **the final check no longer leaves a packet with fewer keywords than it reports.** When Prepare's final check
   puts the resume right (a summary claim, a swapped bullet), the keywords you confirmed that the fix took out go back
   on, and the keyword count and the ready bar are measured again on the new build, so "18 of 29" is never kept over a
   resume that shows 14.

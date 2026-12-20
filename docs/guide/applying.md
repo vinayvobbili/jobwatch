@@ -350,7 +350,9 @@ note if you like; it has an Undo.
 
 ### Several at once, and overnight
 
-**Prepare several…** at the top of the Queue tab's right column lists your queued jobs by fit, with **Best 5 by fit**
+**Batch Prepare**, beside **Quick apply** on the Queue tab, opens a window with what is being prepared, the overnight
+run and last night's summary. While a batch runs, the button itself shows how far it is ("3 of 9") and for how long.
+**Pick jobs to prepare** lists your queued jobs by fit, with **Best 5 by fit**
 and **Best 10** to tick them quickly. Pick **Overnight · half price** (the Message Batches API: a packet takes about a
 dozen questions in turn, each sent for all the jobs together, so it is usually done within the hour) or **Now · normal
 price**; the estimated cost (from the packets already batched) and what your credit caps leave show before you start. Each job then shows waiting, running (with its seconds), ready, or failed
