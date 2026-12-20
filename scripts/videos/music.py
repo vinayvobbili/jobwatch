@@ -55,15 +55,17 @@ def music_dir(requested: Path | None = None, make: Callable[[Path], None] = comp
     return target
 
 
-def tour_mix(work: Path, folder: Path | None = None) -> dict:
+def tour_mix(work: Path, folder: Path | None = None, closing: str | None = None) -> dict:
     """Every video's sound, as the tour (rendered 12/11) mixed it: the calm bed (music_dir's, or `folder`'s) at 0.3,
-    faded 1 s in and 3 s out and 16 dB down under the voice and the chimes, with chimes.py's opening and closing
-    written to `work`. Keywords for slidecast's Reel (or mix_music)."""
+    faded 1 s in and 16 dB down under the voice and the chimes, with chimes.py's opening and closing (`closing`: its
+    kind, chimes.CLOSING by default) written to `work`. The bed fades out across the whole closing chime, so the
+    chime's last chord is what rings out at the end. Keywords for slidecast's Reel (or mix_music)."""
     import chimes
     from slidecast import Music
 
-    intro, outro = chimes.stings(work)
-    bed = Music(str(music_dir(folder) / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True, duck_db=16)
+    intro, outro = chimes.stings(work, closing or chimes.CLOSING)
+    bed = Music(str(music_dir(folder) / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=chimes.OUTRO_SECONDS,
+                duck=True, duck_db=16)
     return {"music": bed, "intro": intro, "outro": outro}
 
 

@@ -10,6 +10,7 @@ the feature's own beats. Burned-in captions are off by default (viewers switch o
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import shutil
 import sys
@@ -27,6 +28,7 @@ import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
 import short_thumb  # noqa: E402
+import sound_probe  # noqa: E402
 import wording  # noqa: E402
 from chimes import INTRO_SECONDS, OUTRO_SECONDS  # noqa: E402
 from common import EXTENSION_TOOLS  # noqa: E402
@@ -38,7 +40,7 @@ SHORTS = Path.home() / "work" / "shorts"
 BACKGROUND_FPS = 10
 CUE_CHARS = 44  # a caption is at most this many letters: one or two short lines on a phone
 END_FLOOR = 4.0
-CHIME_GAP = 0.3  # quiet between the last word and the closing chime (as slidecast's own)
+CHIME_GAP = 0.1  # between the tagline's last word and the closing chime: a breath, not a hole the ear takes for the end
 
 
 @dataclass
@@ -52,7 +54,7 @@ class Spec:
     stickers: Callable[[str], list]  # beat key -> the pills under the card
     rings: dict = field(default_factory=dict)  # beat key -> [(box name, seconds into the beat)]
     seconds: dict = field(default_factory=dict)  # beat key -> least seconds to record
-    end_headline: str = "Less typing.<br><b>More applying.</b>"
+    tagline: str = "Apply more with jobwatch!"  # spoken last and shown big on the end card, then the closing chime
     end_chips: tuple = ("Free", "Open source", "On your computer")
     poster: tuple = ("", 3.0)  # beat key, seconds into it (negative: before its end)
     address: str = ""  # the card's address bar for beats whose page is not the side panel
@@ -96,30 +98,48 @@ def plan(spec: Spec, marks: dict, spoken: dict) -> tuple[list, float]:
     return beats, clock
 
 
+def end_line(spec: Spec) -> str:
+    """What the end card says: its own line, if any, then the tagline. A Short without a tagline is an error."""
+    if not spec.tagline.strip():
+        sys.exit(f"{spec.slug}: no tagline; every Short ends on one (Spec.tagline)")
+    return " ".join(line for line in (spec.narration.get("end", "").strip(), spec.tagline.strip()) if line)
+
+
+def end_seconds(spoken_end: float) -> float:
+    """How long the end card stays: its line, a breath, then the closing chime until it has rung out."""
+    return frames_of(max(spoken_end + CHIME_GAP + OUTRO_SECONDS, END_FLOOR))
+
+
+def voiced(line: Path, seconds: float) -> float:
+    """Where a spoken line's voice stops: its file's length less the quiet the voice model leaves after it, so the
+    closing chime follows the last word, not that quiet (a hole the ear took for the end, 12/20)."""
+    return max(seconds - sound_probe.quiet_tail(sound_probe.read(line)), 0.0)
+
+
 def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Path, voice: str, reuse: bool) -> Path:
     import slidecast
     from playwright.sync_api import sync_playwright
 
     work.mkdir(parents=True, exist_ok=True)
     tts = make_tts(voice)
-    narration = spec.narration
+    narration = {**spec.narration, "end": end_line(spec)}
     spoken = {key: (tts.synthesize(text, work / f"measure-{key}.wav") or 0.0) if text else 0.0
-              for key, text in narration.items()}  # an empty line is silent: the end card speaks only on screen
+              for key, text in narration.items()}
     if not (reuse and (work / "marks.json").exists()):
         seconds = {k: max(spec.seconds[k], spoken[k] + 0.5 + (INTRO_SECONDS if i == 0 else 0.0))
                    for i, k in enumerate(spec.seconds)}
         record(work, seconds)
     marks = json.loads((work / "marks.json").read_text())
     beats, total = plan(spec, marks, spoken)
-    # the end card runs until the closing chime, which starts after the last word, has rung out
-    end_seconds = frames_of(max(spoken["end"] + CHIME_GAP + OUTRO_SECONDS, END_FLOOR))
+    # the closing chime starts after the tagline's last word and rings out before the end
+    ending = end_seconds(voiced(work / "measure-end.wav", spoken["end"]))
     sound = music.tour_mix(work)  # the tour's bed and chimes: every Short opens and closes on them
     ffmpeg = slidecast.find_ffmpeg()
     clips = work / "clips"
     shutil.rmtree(clips, ignore_errors=True)
     clips.mkdir()
     mask = layers.corner_mask(work / "mask.png", layout.PAGE_PX, layout.RADIUS)
-    end_cues = cues_for(narration["end"], spoken["end"]) if narration["end"] else []
+    end_cues = cues_for(narration["end"], spoken["end"])
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:
@@ -146,9 +166,9 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
                           min_duration=beats[0].seconds - INTRO_SECONDS)
             for beat, clip in zip(beats[1:], files[1:], strict=True):
                 reel.add_clip(clip, narration[beat.key], tail_pad=0.0, min_duration=beat.seconds)
-            reel.add_animated(art.end_card(spec.end_headline, spec.end_chips, end_cues if spec.burn_captions else [],
-                                           spec.end_link),
-                              narration["end"], seconds=end_seconds, min_duration=end_seconds)
+            reel.add_animated(art.end_card(f"<b>{html.escape(spec.tagline)}</b>", spec.end_chips,
+                                           end_cues if spec.burn_captions else [], spec.end_link),
+                              narration["end"], seconds=ending, min_duration=ending)
             out.parent.mkdir(parents=True, exist_ok=True)
             reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
         finally:

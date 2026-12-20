@@ -33,6 +33,37 @@ def duration(path: Path) -> float:
     return float(out.strip())
 
 
+def lengths(path: Path) -> dict[str, float]:
+    """Each stream's own length in seconds, by kind ({"video": 34.0, "audio": 30.1}): a file's format duration is the
+    longest of them, so it hides a sound that stops before the picture."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "csv=p=0",
+                          str(path)], capture_output=True, text=True, check=True).stdout
+    found = {}
+    for line in out.split():
+        kind, _, seconds = line.partition(",")
+        if kind in ("video", "audio") and kind not in found and seconds.replace(".", "", 1).isdigit():
+            found[kind] = float(seconds)
+    return found
+
+
+def out_of_step(path: Path) -> float:
+    """How far apart (seconds) a video's sound and picture end; 0 for a file without both."""
+    found = lengths(path)
+    return round(abs(found["video"] - found["audio"]), 3) if len(found) == 2 else 0.0
+
+
+def quiet_tail(x, floor_db: float = -40.0, rate: int = RATE) -> float:
+    """Seconds at the end of `x` that stay under `floor_db` (50 ms windows): how long a picture holds on after its
+    sound has died away."""
+    n = int(0.05 * rate)
+    count = 0
+    for end in range(len(x), n - 1, -n):
+        if db(x[end - n:end]) >= floor_db:
+            break
+        count += 1
+    return round(count * 0.05, 2)
+
+
 def span(path: Path, start: float, seconds: float) -> tuple[float, float]:
     """(start, seconds) with a negative start counted back from the file's end."""
     return (max(0.0, duration(path) + start), seconds) if start < 0 else (start, seconds)
@@ -178,6 +209,22 @@ def strikes(x, least_gap: float = 0.07) -> list[float]:
     return out
 
 
+def hits(x, rise_db: float = 4.0, within_db: float = 20.0) -> list[float]:
+    """When something is struck that a listener hears as a new event (seconds): where the level of 30 ms windows,
+    10 ms apart, starts climbing at least `rise_db` above the window just before it, to within `within_db` of the
+    stretch's loudest moment. Unlike strikes() it ignores the quiet bed under a chime, and the beating between the
+    notes of one ringing chord (a 30 ms window spans its fastest beats)."""
+    size, step = int(0.03 * RATE), int(0.01 * RATE)
+    levels = [db(x[i:i + size]) for i in range(0, max(len(x) - size + 1, 1), step)]
+    top, out, was = max(levels), [], False
+    for i, level in enumerate(levels):
+        rising = level - (levels[i - 3] if i >= 3 else -120.0) >= rise_db and level >= top - within_db
+        if rising and not was and (not out or i * 0.01 - out[-1] >= 0.07):
+            out.append(round(i * 0.01, 2))
+        was = rising
+    return out
+
+
 def tempo(x) -> tuple[float, float]:
     """(BPM between 60 and 180, the time of its first beat): the onset curve's autocorrelation, then the phase
     whose beats carry the most onset."""
@@ -239,13 +286,13 @@ def describe(path: Path, start: float, seconds: float, grid: tuple[float, float]
     x = read(path, start, seconds)
     ch = chroma(x)
     bpm, first = grid or tempo(x)
-    hits = strikes(x)
+    onsets = strikes(x)
     centroid, flat = brightness(x)
     return {"file": path.name, "start": round(start, 2), "seconds": seconds, "lufs": lufs(path, start, seconds),
             "rms_db": db(x), "envelope_db": envelope(x), "gaps": gaps(x), "key": key_of(ch), "chord": chord_of(ch),
             "notes": top_notes(ch), "peaks_hz": peaks(x), "bpm": bpm,
-            "first_beat": round((first - start) % (60 / bpm), 3), "strikes": hits,
-            "off_16th_ms": off_grid([start + t for t in hits], bpm, first),
+            "first_beat": round((first - start) % (60 / bpm), 3), "strikes": onsets, "hits": hits(x),
+            "off_16th_ms": off_grid([start + t for t in onsets], bpm, first),
             "centroid_hz": centroid, "flatness": flat, "ring_out_s": ring_out(x)}
 
 

@@ -1,15 +1,18 @@
-"""A rendered reel's sound mixed again with the tour's bed and chimes (music.tour_mix), recording and rendering
+"""A rendered reel's sound mixed again with the current bed and chimes (music.tour_mix), recording and rendering
 nothing: slidecast leaves the reel's narration-only cut (_concat.mp4) and each segment (sNNN.mkv, its line sNNN.wav)
-in its work folder. For hearing a change to the bed or the chimes on a finished video before rendering it again.
+in its work folder. For hearing a change to the bed, the chimes or a Short's ending before rendering it again.
 
-    python scripts/videos/remix.py WORK/reel OUT.mp4 [--music DIR]
+    python scripts/videos/remix.py WORK/reel OUT.mp4 [--music DIR] [--closing bells|chord] [--tagline TEXT]
 
-The voice keeps the place the reel gave it, even when the new opening chime is a little longer or shorter.
+With --tagline the last segment (a Short's end card) is replaced by its first frame held while the house voice says
+the tagline, then the closing chime rings out, as short_build times it; the picture still shows the old end card.
+The voice keeps the place the reel gave it everywhere else.
 """
 
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -18,16 +21,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import captions  # noqa: E402
+import chimes  # noqa: E402
 import sound_probe  # noqa: E402
 from music import tour_mix  # noqa: E402
 
 SILENT_DB = -60.0  # a segment's line quieter than this is the silent title or opening: nothing to duck under
 
 
-def spans(reel: Path) -> list[tuple[float, float]]:
-    """When the voice speaks, on the reel's clock: each spoken line from the start of its segment."""
+def spans(segments: list[Path]) -> list[tuple[float, float]]:
+    """When the voice speaks, on the reel's clock: each spoken line (the .wav beside its segment) from the start of
+    its segment."""
     found, clock = [], 0.0
-    for segment in sorted(reel.glob("s[0-9][0-9][0-9].mkv")):
+    for segment in segments:
         line = segment.with_suffix(".wav")
         if line.is_file() and sound_probe.db(sound_probe.read(line)) > SILENT_DB:
             found.append((round(clock, 3), round(clock + captions.seconds_of(line), 3)))
@@ -35,14 +40,48 @@ def spans(reel: Path) -> list[tuple[float, float]]:
     return found
 
 
-def remix(reel: Path, out: Path, folder: Path | None = None) -> Path:
+def shape(video: Path) -> tuple[int, int, int]:
+    """(width, height, frames a second) of a video."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height,r_frame_rate", "-of", "csv=p=0", str(video)],
+                         capture_output=True, text=True, check=True).stdout.strip().split(",")
+    num, den = out[2].split("/")
+    return int(out[0]), int(out[1]), round(int(num) / int(den))
+
+
+def tagline_segment(last: Path, tagline: str, work: Path, voice: str) -> Path:
+    """`last`'s first frame held while the voice says `tagline` and the closing chime then rings out."""
+    import short_build
+    from slidecast import video as media
+    from slidecast.ffmpeg import find_ffmpeg
+
+    ffmpeg = find_ffmpeg()
+    still, line, out = work / "end.png", work / "end.wav", work / "end.mkv"
+    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-y", "-ss", "0.5", "-i", str(last), "-frames:v", "1",
+                    str(still)], check=True)
+    spoken = short_build.make_tts(voice).synthesize(tagline, line)
+    width, height, fps = shape(last)
+    return media.build_segment(still, line, out, width=width, height=height, fps=fps,
+                               duration=short_build.end_seconds(short_build.voiced(line, spoken)), ffmpeg=ffmpeg)
+
+
+def remix(reel: Path, out: Path, folder: Path | None = None, closing: str | None = None, tagline: str = "",
+          voice: str = "kokoro") -> Path:
     from slidecast import video as media
     from slidecast.ffmpeg import find_ffmpeg
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as chimes:
-        media.mix_music(reel / "_concat.mp4", out, **tour_mix(Path(chimes), folder), loudness=-16,
-                        ffmpeg=find_ffmpeg(), speech=spans(reel))
+    segments = sorted(reel.glob("s[0-9][0-9][0-9].mkv"))
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        raw = reel / "_concat.mp4"
+        if tagline:
+            segments[-1] = tagline_segment(segments[-1], tagline, work, voice)
+            raw = media.concat(segments, work / "_concat.mp4", ffmpeg=find_ffmpeg())
+        sound = tour_mix(work / "chimes", folder, closing)
+        media.mix_music(raw, out, **sound, loudness=-16, ffmpeg=find_ffmpeg(), speech=spans(segments))
+        up, down = Path(sound["intro"].file), Path(sound["outro"].file)
+        print(f"heard: {chimes.check(out, up, down, closing or chimes.CLOSING)}")
     return out
 
 
@@ -51,8 +90,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("reel", type=Path, help="the reel's work folder, holding _concat.mp4 and sNNN.mkv/.wav")
     ap.add_argument("out", type=Path)
     ap.add_argument("--music", type=Path, default=None, metavar="DIR", help="the folder with music_bed.wav")
+    ap.add_argument("--closing", choices=["bells", "chord"], default=None, help="the closing chime (chimes.CLOSING)")
+    ap.add_argument("--tagline", default="", help="a Short's tagline, said on its end card before the closing chime")
+    ap.add_argument("--voice", default="kokoro")
     args = ap.parse_args(argv)
-    print(f"Wrote {remix(args.reel.expanduser(), args.out.expanduser(), args.music)}")
+    out = remix(args.reel.expanduser(), args.out.expanduser(), args.music, args.closing, args.tagline, args.voice)
+    print(f"Wrote {out}")
 
 
 if __name__ == "__main__":

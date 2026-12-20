@@ -32,7 +32,7 @@ NARRATION = {
     "tailor": "It builds a resume tailored to that posting, from facts you've confirmed.",
     "check": "Then it checks the keywords a recruiter's search looks for. One is missing.",
     "add": "Add it, only if it's true, and the resume is rebuilt.",
-    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; the voice says only the tagline
 }
 HEADLINES = {
     "hook": "One resume.<br><b>Every posting.</b>",
@@ -56,7 +56,8 @@ def stickers(key: str) -> list:
 
 SPEC = build.Spec(slug="jobwatch-short-03-tailored-resume", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"prepare": [("prepare", 0.8)], "add": [("missing", 0.2, 1.6)]},
-                  seconds=SECONDS, poster=("add", -1.5), address=ADDRESS)
+                  seconds=SECONDS, poster=("add", -1.5), address=ADDRESS,
+                  tagline="A resume for every job, with jobwatch!")
 
 
 def queued_card(rec):

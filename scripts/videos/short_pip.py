@@ -68,7 +68,7 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-05-ask-pip", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, seconds=SECONDS, poster=("answer", -0.3), address=ADDRESS,
                   rings={"pip": [("fab", 0.3, 1.5)], "where": [("where", 0.5)]},
-                  end_headline="Your job hunt,<br><b>answered.</b>", end_link=LINK, burn_captions=True,
+                  tagline="Just ask Pip, in jobwatch!", end_link=LINK, burn_captions=True,
                   thumbnail=short_thumb.Thumb("Ask Pip", ("anything about", "your job hunt"),
                                               "What's coming up?"))
 

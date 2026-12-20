@@ -26,6 +26,6 @@ def test_only_spoken_lines_count_from_where_their_segment_starts(tmp_path):
     for name, segment, line, hz in (("s001", 2.0, 2.0, 0), ("s002", 3.0, 1.5, 440)):
         tone(tmp_path / f"{name}.mkv", segment, 0)
         tone(tmp_path / f"{name}.wav", line, hz)
-    found = remix.spans(tmp_path)
+    found = remix.spans(sorted(tmp_path.glob("*.mkv")))
     sys.modules.pop("music", None)
     assert len(found) == 1 and found[0] == pytest.approx((2.0, 3.5), abs=0.05)

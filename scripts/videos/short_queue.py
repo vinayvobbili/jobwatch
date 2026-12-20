@@ -28,7 +28,7 @@ NARRATION = {
     "order": "With jobwatch, the jobs you pick wait on your Queue, in the order to apply.",
     "steps": "Every job gets the same four steps: a referral, a tailored resume, apply, and it's recorded.",
     "goal": "And a daily goal keeps you moving, one job at a time.",
-    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; the voice says only the tagline
 }
 HEADLINES = {
     "hook": "Which job<br><b>first?</b>",
@@ -52,7 +52,8 @@ def stickers(key: str) -> list:
 SPEC = build.Spec(slug="jobwatch-short-06-apply-queue", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"order": [("sorts", 1.2)], "steps": [("steps", 1.0)],
                                             "goal": [("goal", 0.6)]},
-                  seconds=SECONDS, poster=("order", 3.0), address=ADDRESS)
+                  seconds=SECONDS, poster=("order", 3.0), address=ADDRESS,
+                  tagline="That's how you apply with jobwatch!")
 
 
 def story(t: page.Take, seconds: dict) -> None:

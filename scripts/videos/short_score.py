@@ -29,7 +29,7 @@ NARRATION = {
     "score": "With jobwatch, every job gets a fit score, measured against your resume.",
     "why": "Open the card and it says why. Here is what matches.",
     "gap": "And here is what's missing, hard gaps and soft ones, before you apply.",
-    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; the voice says only the tagline
 }
 HEADLINES = {
     "hook": "Scored 82.<br><b>But why?</b>",
@@ -51,7 +51,8 @@ def stickers(key: str) -> list:
 
 SPEC = build.Spec(slug="jobwatch-short-02-fit-score", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"score": [("ring", 1.0)], "why": [("why", 0.8)], "gap": [("gaps", 0.8)]},
-                  seconds=SECONDS, poster=("why", 2.5), address=ADDRESS)
+                  seconds=SECONDS, poster=("why", 2.5), address=ADDRESS,
+                  tagline="Apply where you fit, with jobwatch!")
 
 
 def card(rec):

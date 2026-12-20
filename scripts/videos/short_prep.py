@@ -32,7 +32,7 @@ NARRATION = {
     "asks": "It lines up what the job asks for with the closest lines of your resume.",
     "mock": "Then practise. A mock interview asks you one question at a time.",
     "feedback": "Answer the way you'd say it, and get feedback on what landed and what's missing.",
-    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; the voice says only the tagline
 }
 HEADLINES = {
     "hook": "Interview<br><b>tomorrow?</b>",
@@ -55,7 +55,8 @@ def stickers(key: str) -> list:
 
 
 SPEC = build.Spec(slug="jobwatch-short-04-interview-prep", narration=NARRATION, headlines=HEADLINES, poses=POSES,
-                  stickers=stickers, seconds=SECONDS, poster=("feedback", -0.4), address=ADDRESS)
+                  stickers=stickers, seconds=SECONDS, poster=("feedback", -0.4), address=ADDRESS,
+                  tagline="Walk in ready, with jobwatch!")
 
 
 def details(rec):

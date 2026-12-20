@@ -33,7 +33,7 @@ NARRATION = {
     "why": "Tap a tag to see where its answer came from.",
     "edit": "Change anything you like. You review, and you submit!",
     "next": "Your edits teach the next draft.",
-    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
+    "end": "",  # the end card's chips (Free, Open source, On your computer) say it; the voice says only the tagline
 }
 HEADLINES = {
     "hook": "Applications<br><b>by hand are slow.</b>",
@@ -60,7 +60,8 @@ def stickers(key: str) -> list:
 
 SPEC = build.Spec(slug="jobwatch-short-01-fill", narration=NARRATION, headlines=HEADLINES, poses=POSES,
                   stickers=stickers, rings={"press": [("press", 0.7)], "why": [("tag", 0.5)]},
-                  seconds=record.SECONDS, poster=("fill", 3.2), address=art.FORM_ADDRESS)
+                  seconds=record.SECONDS, poster=("fill", 3.2), address=art.FORM_ADDRESS,
+                  tagline="One press. More applying!")
 
 
 def plan(marks: dict, spoken: dict) -> tuple[list, float]:

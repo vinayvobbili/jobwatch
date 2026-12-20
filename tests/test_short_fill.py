@@ -22,6 +22,20 @@ def short():
         sys.path.remove(str(VIDEOS))
 
 
+def test_every_short_ends_on_its_tagline_and_the_captions_say_it(short):
+    import dataclasses
+
+    fill, _ = short
+    build, captions = fill.build, fill.build.captions
+    line = build.end_line(fill.SPEC)
+    assert line.endswith(fill.SPEC.tagline) and fill.SPEC.tagline.endswith("!")
+    vtt = captions.vtt([(0.0 + a, b, text) for a, b, text in build.cues_for(line, 2.0)])
+    assert all(word in vtt for word in fill.SPEC.tagline.split())
+    assert build.end_seconds(2.0) >= 2.0 + build.CHIME_GAP + build.OUTRO_SECONDS  # the chime rings out on the card
+    with pytest.raises(SystemExit):
+        build.end_line(dataclasses.replace(fill.SPEC, tagline=" "))
+
+
 def test_beats_run_back_to_back_and_their_cues_cover_the_spoken_line(short):
     fill, layout = short
     marks = {"beats": [{"key": "hook", "focus": "form", "start": 0.5, "end": 3.5},
