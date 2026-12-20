@@ -21,7 +21,6 @@ sys.path.insert(0, str(HERE))
 import short_art as art  # noqa: E402
 import short_build as build  # noqa: E402
 import short_page as page  # noqa: E402
-import short_thumb  # noqa: E402
 
 ADDRESS = "jobwatch.localhost:8765"
 LINK = "github.com/vinayvobbili/jobwatch"
@@ -56,8 +55,7 @@ SPEC = build.Spec(slug="jobwatch-short-08-referrals", narration=NARRATION, headl
                                             "ask": [("ask", 4.0)]},  # once the dialog is open
                   seconds=SECONDS, poster=("people", 3.0), address=ADDRESS, end_link=LINK,
                   tagline="Get your foot in the door, with jobwatch!",
-                  end_headline="Find who can<br><b>refer you.</b>", bed="spark",
-                  thumbnail=short_thumb.Thumb("Referrals", ("who can", "refer you?"), "Do I know anyone there?"))
+                  end_headline="Find who can<br><b>refer you.</b>", bed="spark")
 
 
 def story(t: page.Take, seconds: dict) -> None:

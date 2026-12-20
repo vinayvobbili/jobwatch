@@ -24,7 +24,6 @@ import ask_pip  # noqa: E402
 import short_art as art  # noqa: E402
 import short_build as build  # noqa: E402
 import short_page as page  # noqa: E402
-import short_thumb  # noqa: E402
 from screenshots import canned_chat  # noqa: E402  (ask_pip's imports put scripts/ on the path)
 
 ADDRESS = "jobwatch.localhost:8765"
@@ -69,9 +68,7 @@ SPEC = build.Spec(slug="jobwatch-short-05-ask-pip", narration=NARRATION, headlin
                   stickers=stickers, seconds=SECONDS, poster=("answer", -0.3), address=ADDRESS,
                   rings={"pip": [("fab", 0.3, 1.5)], "where": [("where", 0.5)]},
                   tagline="Just ask Pip, in jobwatch!", end_headline="Your job hunt,<br><b>answered.</b>",
-                  end_link=LINK, burn_captions=True, bed="spark",
-                  thumbnail=short_thumb.Thumb("Ask Pip", ("anything about", "your job hunt"),
-                                              "What's coming up?"))
+                  end_link=LINK, burn_captions=True, bed="spark")
 
 
 def story(t: page.Take, seconds: dict) -> None:

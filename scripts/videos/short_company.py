@@ -21,7 +21,6 @@ sys.path.insert(0, str(HERE))
 import short_art as art  # noqa: E402
 import short_build as build  # noqa: E402
 import short_page as page  # noqa: E402
-import short_thumb  # noqa: E402
 
 ADDRESS = "jobwatch.localhost:8765"
 LINK = "github.com/vinayvobbili/jobwatch"
@@ -56,8 +55,7 @@ SPEC = build.Spec(slug="jobwatch-short-10-company", narration=NARRATION, headlin
                                             "why": [("why", 0.8)]},
                   seconds=SECONDS, poster=("page", 3.0), address=ADDRESS, end_link=LINK,
                   tagline="Everything in one place, with jobwatch!", end_headline="One company,<br><b>one page.</b>",
-                  bed="pulse",
-                  thumbnail=short_thumb.Thumb("Company", ("one company,", "one page"), "Tell me about Acme"))
+                  bed="pulse")
 
 
 def story(t: page.Take, seconds: dict) -> None:

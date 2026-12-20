@@ -29,6 +29,7 @@ import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
 import short_thumb  # noqa: E402
+import short_thumbs  # noqa: E402
 import sound_probe  # noqa: E402
 import wording  # noqa: E402
 from chimes import INTRO_SECONDS, OUTRO_SECONDS  # noqa: E402
@@ -62,8 +63,13 @@ class Spec:
     address: str = ""  # the card's address bar for beats whose page is not the side panel
     burn_captions: bool = False  # True: this Short always has them; --burn-captions turns them on for any other
     end_link: str = ""  # where to get it, on the end card
-    thumbnail: short_thumb.Thumb | None = None  # a designed thumbnail: `build` writes it, `thumbnail` only it
+    thumbnail: short_thumb.Thumb | None = None  # overrides short_thumbs.THUMBS[slug]
     bed: str = music.BED  # its music (music.BPM names them); neighbouring Shorts get different ones
+
+
+def thumb_of(spec: Spec) -> short_thumb.Thumb | None:
+    """The Short's thumbnail: its own, else the one short_thumbs.py holds for its slug."""
+    return spec.thumbnail or short_thumbs.THUMBS.get(spec.slug)
 
 
 def thumbnail_path(out: Path) -> Path:
@@ -213,8 +219,8 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     offset = spec.poster[1]
     slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"),
                            at=shot.start + offset if offset >= 0 else shot.end + offset, ffmpeg=ffmpeg)
-    if spec.thumbnail:
-        short_thumb.render(spec.thumbnail, thumbnail_path(out))
+    if thumb := thumb_of(spec):
+        short_thumb.render(thumb, thumbnail_path(out))
     return out
 
 
@@ -234,9 +240,9 @@ def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | Non
     spec.burn_captions = spec.burn_captions or args.burn_captions
     work, out = args.work.expanduser().resolve(), args.out.expanduser().resolve()
     if args.command == "thumbnail":
-        if not spec.thumbnail:
+        if not thumb_of(spec):
             ap.error("this Short has no designed thumbnail")
-        print(f"Wrote {short_thumb.render(spec.thumbnail, thumbnail_path(out))}")
+        print(f"Wrote {short_thumb.render(thumb_of(spec), thumbnail_path(out))}")
         return
     if args.command == "dry":
         seconds = {k: max(v, 3.0) for k, v in spec.seconds.items()}
