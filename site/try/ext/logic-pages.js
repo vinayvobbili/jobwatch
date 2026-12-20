@@ -323,6 +323,23 @@
    * (Personio) and "Job Application for Role at Company". `guess` false (an og:title, often the job title alone:
    * "Engineer - Payments" on Greenhouse's new boards) names no company from a bare "Role - Something". */
   function pageNames(pageTitle, site, guess = true) {
+    const named = splitNames(pageTitle, site, guess);
+    return isGenericTitle(named.title) ? { title: '', company: named.company } : named;
+  }
+
+  /** Whether a "title" is only the site's section name ("Jobs", "Careers", "Open positions"), not a posting's title. */
+  function isGenericTitle(text) {
+    return /^(jobs?|careers?|open (positions?|roles?|jobs?|openings?)|(current |job )?openings?|job (board|listings?)|join (us|our team)|work with us|apply|(job )?applications?|home)$/i.test(oneLine(text));
+  }
+
+  /** The job's title from what a page offers, best first: `candidates` in order (the page's JobPosting markup, its
+   * og:title, its most specific h1, its own title); the first that isn't generic. '' when none is. */
+  function chooseTitle(candidates) {
+    const found = candidates.map(oneLine).find((t) => t && !isGenericTitle(t));
+    return found || '';
+  }
+
+  function splitNames(pageTitle, site, guess) {
     const text = oneLine(pageTitle);
     if (/^new application - /i.test(text)) { // Pinpoint: "New Application - Role at Company Careers"
       const named = pageNames(text.replace(/^new application - /i, ''), site);
@@ -498,6 +515,6 @@
     postingMode, listMode, LIST_SITES, listSupported, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, listPagesLine,
     listFinishedText, checkListPages, IMPORT_RUNNING, IMPORT_HIDDEN, importOnTab, importStageText, progressIsMine,
     isOffsiteApply, isEasyApply, sameCompany, tidyText, formReplaced, unseenFrames, replyMode, pickRead, pickFill,
-    formatThread, fingerprint, titleJob, pageNames, workdayNames, icimsNames, stepButton, threadName, pageContext,
+    formatThread, fingerprint, titleJob, pageNames, isGenericTitle, chooseTitle, workdayNames, icimsNames, stepButton, threadName, pageContext,
     themeChoice, chipLabel, TEXT_SIZES, textScale, elapsedLabel, PANEL_WIDTH, panelHome, panelBounds });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

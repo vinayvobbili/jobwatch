@@ -46,6 +46,27 @@
     return strip ? t.replace(strip, '') : t;
   }
 
+  /** The title in the page's schema.org JobPosting (JSON-LD), when it carries exactly one. */
+  function postingTitle() {
+    const titles = new Set();
+    const walk = (x) => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object') {
+        if ([].concat(x['@type']).includes('JobPosting') && x.title) titles.add(clean(String(x.title)));
+        walk(x['@graph']);
+      }
+    };
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try { walk(JSON.parse(s.textContent)); } catch { /* not JSON */ }
+    }
+    return titles.size === 1 ? [...titles][0] : '';
+  }
+
+  /** The most specific heading: the first h1 that isn't just a section's name ("Jobs"). */
+  function headingTitle() {
+    return JW.chooseTitle([...document.querySelectorAll('h1')].map((h) => clean(h.textContent)));
+  }
+
   function info() {
     const a = adapter();
     const named = a.names && a.names();
@@ -53,6 +74,11 @@
     const og = (p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
     let title = (a.title && a.title()) || '';
     let company = (a.company && a.company()) || '';
+    // the posting's own title, best source first: its JobPosting markup, then og:title, then the most specific h1; the
+    // page's own title ("Jobs - Initech") is last, and a section name in any of them ("Jobs", "Careers") is no title
+    const og0 = clean(og('og:title'));
+    const named0 = JW.pageNames(og0, og('og:site_name'), false);
+    title = JW.chooseTitle([title, postingTitle(), named0.title, og0 && !/\s[-|–]\s/.test(og0) ? og0 : '', headingTitle()]);
     // og:title is often the job title alone (Greenhouse's new boards); the page's own title names the company
     // an og:title's "Engineer - Payments" is a team, never the company: only the page's own title may be guessed from
     for (const [pageTitle, guess] of [[clean(og('og:title')), false], [clean(document.title), true]]) {

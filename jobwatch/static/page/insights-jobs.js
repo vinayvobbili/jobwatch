@@ -96,7 +96,7 @@ async function openInsJobList(title, node, zoom) {
     const today = localDay(new Date().toISOString());
     fill(sub, got.n > got.jobs.length ? `the newest ${got.jobs.length} of ${got.n} jobs` : insPlural(got.n, "job"));
     fill(body, got.jobs.length ? h("div", { class: "table-wrap" }, h("table", { class: "ins-table" },
-      h("thead", {}, h("tr", {}, ["Job", "Day", "Status", "Fit"].map(c => h("th", {}, c)))),
+      insHead([["title", "Job"], ["day", "Day"], ["status", "Status"], ["fit", "Fit", true]]),
       h("tbody", {}, got.jobs.map(j => h("tr", {},
         h("td", {}, h("button", { class: "open", type: "button", title: "Open this job", onclick: () => openDetails(j.key) }, j.company),
           h("div", { class: "small muted" }, j.title)),

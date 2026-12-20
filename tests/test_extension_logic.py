@@ -768,6 +768,17 @@ def test_an_og_title_with_a_team_after_a_dash_names_no_company(tmp_path):
 
 
 @needs_node
+def test_a_sites_section_name_is_never_the_jobs_title(tmp_path):
+    """A form page titled "Jobs - Initech" was added as a job called "Jobs": the posting's own title, then og:title,
+    then the most specific h1 come first, and a generic name is skipped."""
+    got = run_js(tmp_path, """console.log(JSON.stringify([JW.pageNames('Jobs - Initech', 'Initech'),
+  JW.pageNames('Careers | Initech', ''), JW.chooseTitle(['Jobs', 'Staff Engineer (Python)', 'Other']),
+  JW.chooseTitle(['', 'Open positions', 'Careers']), JW.chooseTitle([' Data Analyst '])]));""")
+    assert got == [{"title": "", "company": "Initech"}, {"title": "", "company": "Initech"},
+                   "Staff Engineer (Python)", "", "Data Analyst"]
+
+
+@needs_node
 def test_the_theme_choice_defaults_to_the_system(tmp_path):
     got = run_js(tmp_path, "console.log(JSON.stringify(['light', 'dark', 'system', 'purple', '', null, undefined].map(JW.themeChoice)));")
     assert got == ["light", "dark", "system", "system", "system", "system", "system"]

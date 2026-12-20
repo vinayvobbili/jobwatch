@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **a job added from a page is no longer called "Jobs".** The extension takes the posting's own title (its
+  JobPosting markup, then og:title, then the most specific h1) before the page's title, and skips a section name
+  ("Jobs", "Careers", "Open positions"). A link to a page that lists several postings now says so ("paste the posting's
+  own link") instead of adding the first of them.
+- Fixed: **the Insights pop-up tables' heads line up with their values** (numbers right, text left), with the job
+  tables' head icons and colours, pinned while the rows scroll.
 - Fixed: **a redo with a note from the page runs the ready bar, as Prepare does.** The rebuild is followed by the
   keyword check and the bar (`prepare.ats_floor`), which puts your confirmed keywords back on and rebuilds once if it
   can; before, only Prepare and the overnight run reached it, so a redo could leave a resume under the bar. The answer

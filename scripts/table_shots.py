@@ -67,6 +67,37 @@ def look(page, tab: str, width: str):
     page.wait_for_timeout(700)
 
 
+INSIGHT_ALIGN = """() => {
+  const table = document.querySelector("table.ins-table");
+  if (!table) return null;
+  const heads = [...table.querySelectorAll("th")], first = table.tBodies[0].rows[0];
+  return heads.map((th, i) => ({ head: th.textContent.trim(), align: getComputedStyle(th).textAlign,
+    cell: getComputedStyle(first.cells[i]).textAlign, pinned: getComputedStyle(th).position === "sticky" }));
+}"""
+
+
+def insight_problems(where: str, cols: list | None) -> list[str]:
+    """A column of an Insights pop-up whose head isn't aligned as its values are, or whose head doesn't stay pinned."""
+    if not cols:
+        return [f"{where}: no table opened from the first Insights tile"]
+    out = [f"{where}: '{c['head']}' is {c['align']}-aligned over {c['cell']}-aligned values"
+           for c in cols if (c["cell"] == "right") != (c["align"] == "right")]
+    return out + [f"{where}: '{c['head']}' isn't pinned" for c in cols if not c["pinned"]]
+
+
+def insight_tables(page, theme: str, out: Path) -> list[str]:
+    page.evaluate("document.querySelector('[data-tab=\"insights\"]').click()")
+    page.wait_for_load_state("networkidle")
+    page.add_style_tag(content=".tour { display: none !important; }")
+    page.locator(".ins-tiles button").first.dispatch_event("click")
+    page.wait_for_timeout(700)
+    where = f"insights-{theme}"
+    page.screenshot(path=out / f"{where}.png")
+    cols = page.evaluate(INSIGHT_ALIGN)
+    print(where, cols)
+    return insight_problems(where, cols)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("url", help="a running demo page")
@@ -96,6 +127,8 @@ def main() -> int:
                         found.extend(problems(where, seen))
                         print(where, seen)
                     page.evaluate("scrollTo(0, 0)")
+                if view == "wide":
+                    found.extend(insight_tables(page, theme, args.out))
                 page.close()
         browser.close()
     print("\n".join(found) or f"shots in {args.out}: columns line up, the head row stays, no script errors")

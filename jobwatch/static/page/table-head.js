@@ -9,7 +9,14 @@ const HEAD_LOOKS = {
   skills: ["badge", "--tip-green"], note: ["note", "--warn"], acts: ["zap", "--accent-2"], resume: ["file", "--tip-violet"],
   keywords: ["search", "--tip-teal"], applied_at: ["datecheck", "--tip-sky"], rejected_at: ["x", "--bad"],
   days: ["clock", "--tip-orange"], next: ["arrow", "--accent-2"], Sent: ["send", "--tip-indigo"],
+  outcome: ["flag", "--tip-violet"], reached: ["arrow", "--accent-2"], channel: ["link", "--tip-teal"],
+  system: ["layers", "--tip-violet"], day: ["clock", "--tip-orange"],
 };
+// The head row of an Insights pop-up table: columns [key, label, isNumber]. A number's head ends where its numbers do.
+function insHead(columns) {
+  return h("thead", {}, h("tr", {}, columns.map(([key, label, num]) =>
+    h("th", { class: num ? "num" : null }, headLabel(key, label)))));
+}
 // A table wider than its box scrolls inside it, so its head is sticky to the box, not to the page: once the page takes
 // the box's top under the nav, the head is moved down by as much, and so stays in sight.
 function pinHead() {

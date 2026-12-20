@@ -78,6 +78,10 @@ class NotFound(SourceError):
     kind = "not_found"
 
 
+class ListPage(SourceError):
+    """The link is to a page listing several postings, not to one: never read as the first of them."""
+
+
 class Refused(SourceError):
     """The site won't answer jobwatch (HTTP 401 or 403, or a bot challenge): asking again soon won't help."""
     kind = "blocked"
@@ -2651,6 +2655,9 @@ def _sitemap_read(j: Job, get) -> Job:
     SourceError when the page has no posting markup."""
     page = get(j.url) or ""
     data = _posting_markup(page)
+    if len({_ld_text(p.get("title")) for p in job_postings(page)}) > 1:
+        raise ListPage(f"{j.url} is a list of several postings, not one: paste the link of the posting itself "
+                       "(open it, then copy its address), or add each posting on its own")
     numbered = searchpage.job_id(j.url)  # a search page's job: see searchpage.py
     if numbered and searchpage.page_id(page) not in ("", numbered):  # a closed job's link shows another job
         raise NotFound(f"that posting ({j.id}) has closed")
@@ -2693,8 +2700,8 @@ def _sitemap_posting(url: str, get, hosts=()) -> Job | None:
             raise SourceError(f"{host}'s robots.txt doesn't allow reading {link}")
         return _sitemap_read(Job(source="sitemap", company=host, id=found[0], title=found[1], url=link,
                                  company_name=_sitemap_company(host)), get)
-    except SourceError:
-        if watched:
+    except SourceError as e:
+        if watched or isinstance(e, ListPage):
             raise
         return None
 

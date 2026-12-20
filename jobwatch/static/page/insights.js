@@ -102,8 +102,9 @@ function openInsRows(title, list, { note = "", sort = null } = {}) {
   const num = (v, unit = "") => v === null || v === undefined ? "" : `${v}${unit}`;
   const out = r => h("span", { class: "ins-out", style: `--c:var(--ins-${r.side})` }, h("i", {}), INS_SIDES[r.side]);
   const table = h("div", { class: "table-wrap" }, h("table", { class: "ins-table" },
-    h("thead", {}, h("tr", {}, ["Application", "Applied", "Outcome", "Got to", "Days to answer", "How applied", "System", "Fit",
-      "Keywords", "Resume score"].map(c => h("th", {}, c)))),
+    insHead([["company", "Application"], ["applied_at", "Applied"], ["outcome", "Outcome"], ["reached", "Got to"],
+      ["days", "Days to answer", true], ["channel", "How applied"], ["system", "System"], ["fit", "Fit", true],
+      ["keywords", "Keywords", true], ["resume", "Resume score", true]]),
     h("tbody", {}, rows.map(r => h("tr", {},
       h("td", {}, h("button", { class: "open", type: "button", title: "Open this job", onclick: () => openDetails(r.key) }, r.company),
         h("div", { class: "small muted" }, r.title)),
