@@ -514,6 +514,13 @@ gear.addEventListener("click", () => showPop(pop.hidden));
 document.addEventListener("click", e => { if (!pop.hidden && !e.target.closest(".settings")) showPop(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) { showPop(false); gear.focus(); } });
 
+// The thumbnail's big play button is part of the picture, and Chrome plays on a click there only once it knows the
+// clip's length, which preload="none" never loads. So the first click starts it; the band at the bottom stays the
+// player's own controls.
+document.querySelectorAll("video[src]").forEach(v => v.addEventListener("click", e => {
+  if (v.controls && v.paused && v.readyState === 0 && e.offsetY < v.clientHeight - 80) v.play();
+}));
+
 // the Chrome extension demo on YouTube loads only when its button is pressed
 document.getElementById("yt-btn").addEventListener("click", e => {
   const box = document.getElementById("yt");
