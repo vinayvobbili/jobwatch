@@ -32,7 +32,8 @@
   const { WD_DROPDOWN, WD_DATE_INPUT, helpOf, comboValue, optionTexts, openCombo, closeCombo, secretControl,
     siteSearch } = P; // page-combo.js
   const { setNative, settle, typeInto, fillWorkdayText, fillMonthBox, fillDate, submitsByName, press, stays, suggestBox,
-    fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile } = P; // page-write.js
+    fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
+    noteBox, boxEmptied, staleRows, clearBox, redrawn } = P; // page-write.js
   const { marks, holds, unmark, mark, reveal } = P; // page-marks.js
   const { nameOf, sending, collect, watch, unwatch } = P; // page-submit.js
 
@@ -187,8 +188,11 @@
       if (type === 'file') {
         // the page's own "Autofill from resume" drop zone (Ashby's) asks nothing of the form: no row for it
         if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
-        add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
-          current: el.files && el.files[0] ? el.files[0].name : '', listed: listedFiles(el), multiple: !!el.multiple, held: [...(el.files || [])].map((x) => x.name) }, { els: [el] });
+        const gone = boxEmptied(el); // taken off with the page's own remove, though the input still holds it
+        if (!gone) noteBox(el);
+        const files = gone ? [] : [...(el.files || [])];
+        add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!files.length,
+          current: files[0] ? files[0].name : '', listed: gone || staleRows(el) ? [] : listedFiles(el), multiple: !!el.multiple, held: files.map((x) => x.name) }, { els: [el] });
         continue;
       }
       if (pills.length) { // chosen already: shown as it is, its list never opened
@@ -306,16 +310,15 @@
     const reg = registry.get(item.id);
     if (!reg) return { id: item.id, ok: false, error: 'The page changed; scan again' };
     if (reg.chosen) return { id: item.id, ok: false, kept: true, error: 'Chosen on the page already: change it there' };
+    if (item.kind === 'file') reg.els = [redrawn(reg.els[0])]; // a page may draw a new box after a remove
     const els = reg.els;
     const value = String(item.value == null ? '' : item.value);
     // read in sight, then moved out of it (or its frame hidden) before Fill: nothing goes where the person can't see
     if (!item.clear && !(item.kind === 'file' ? fileInSight(els[0]) : els.some(inSight))) return { id: item.id, ok: false, error: "Out of sight on the page: jobwatch fills only what you can see" };
     try {
       if (item.kind === 'file' && item.clear) {
-        els[0].value = '';
-        els[0].files = new DataTransfer().files;
-        els[0].dispatchEvent(new Event('input', { bubbles: true }));
-        els[0].dispatchEvent(new Event('change', { bubbles: true }));
+        clearBox(els[0]);
+        reg.had = '';
         return { id: item.id, ok: true, picked: 'Removed' };
       }
       if (item.kind === 'file') {
@@ -444,6 +447,8 @@
   function onAnswer(e) {
     if (!e.isTrusted) return;
     if (!alive()) return standDown();
+    // before the page handles the press: the names its upload boxes show now, so a remove is known by their going
+    for (const reg of registry.values()) if (reg.kind === 'file') noteBox(reg.els[0], reg.had);
     clearTimeout(answerTimer);
     answerTimer = setTimeout(tellAnswers, 250); // once the page has drawn what was pressed
   }
@@ -454,6 +459,8 @@
     // many upload boxes empty their input once they have the file: its name still on the page counts
     const [input] = reg.els;
     if (input.files && input.files[0]) reg.had = input.files[0].name;
+    noteBox(input, reg.had);
+    if (boxEmptied(input)) return false;
     return !!reg.had && (!!(input.files && input.files.length) || document.body.innerText.includes(reg.had));
   }
 
@@ -462,6 +469,7 @@
   function held() {
     const fields = {};
     for (const [id, reg] of registry) {
+      if (reg.kind === 'file') reg.els = [redrawn(reg.els[0])];
       if (!reg.els.every((n) => n.isConnected)) continue;
       // Workday's search box empties itself once its choice sits beside it as a pill: the pill is the answer
       const box = reg.els[0].closest('[data-automation-id="multiSelectContainer"]');
@@ -472,8 +480,14 @@
 
   function tellAnswers() {
     const fields = {};
-    for (const [id, reg] of registry) if (reg.els.every((n) => n.isConnected)) fields[id] = !!answeredNow(reg);
-    tell({ type: 'answered', fields });
+    const emptied = {}; // upload boxes that showed a file and no longer do
+    for (const [id, reg] of registry) {
+      if (reg.kind === 'file') reg.els = [redrawn(reg.els[0])];
+      if (!reg.els.every((n) => n.isConnected)) continue;
+      fields[id] = !!answeredNow(reg);
+      if (reg.kind === 'file' && boxEmptied(reg.els[0])) emptied[id] = true;
+    }
+    tell({ type: 'answered', fields, emptied });
   }
 
   function stopTracking() {

@@ -59,6 +59,10 @@
     if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
     if (msg && msg.type === 'answered' && state && sender.tab && sender.tab.id === tabId) {
       for (const item of JW.answeredOnPage(state.items, sender.frameId, msg.fields)) redraw(item);
+      for (const item of JW.emptiedOnPage(state.items, sender.frameId, msg.emptied)) {
+        if (item.resumeField) drawResume();
+        redraw(item);
+      }
     }
     // the page confirmed the application: stop saying what to press, before jobwatch has finished recording it
     if (msg && msg.type === 'sent' && state && msg.tabId === tabId) {

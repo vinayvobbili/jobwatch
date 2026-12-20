@@ -34,7 +34,8 @@
       acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Save the posting and tailor one', onclick: () => { state.pressed = true; trackThenBuild(); } }));
     } else if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
     // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
-    const held = label.tag === 'auto' && item.which !== 'general' && !item.checked;
+    const held = label.tag === 'auto' && item.which !== 'general' && !item.checked && !item.removed;
+    const inForm = !!(item.result && item.result.ok);
     if (stuck || untracked || item.listed) { /* its buttons are above, or the page has this very file: nothing to attach */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
       const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
       acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
@@ -43,7 +44,8 @@
       acts.push(item.result && item.result.ok
         ? h('button', { id: 'resume-remove', class: 'link', textContent: 'Remove from the form', onclick: (e) => removeResume(e.currentTarget) })
         : item.skipped
-          ? h('button', { id: 'resume-undo', class: 'link', textContent: 'Undo', onclick: () => { item.skipped = false; drawResume(); count(); } })
+          ? h('button', { id: 'resume-undo', class: 'link', textContent: item.removed ? 'Attach it again' : 'Undo',
+            onclick: () => { if (item.removed) return attachAgain(); item.skipped = false; drawResume(); count(); } })
           : h('button', { id: 'resume-skip', class: 'link', textContent: "Don't attach", onclick: () => { item.skipped = true; drawResume(); count(); } }));
     }
     const ats = res.ats;
@@ -66,8 +68,8 @@
       scored && item.which !== 'general' && !building ? h('div', { id: 'resume-score', class: `meta${scored.score ? ' good' : scored.running ? ' working' : ' warnline'}`, 'data-score': '1' },
         scored.running ? h('span', { class: 'spinner', 'aria-hidden': 'true' }) : null, h('span', { class: 'sline', textContent: JW.scoreLine(scored, Date.now()) })) : null,
       item.listed ? h('div', { id: 'resume-listed', class: 'meta', textContent: `Already on the page: ${item.listed}` })
-        : item.filled ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,
-      item.skipped ? h('div', { class: 'meta', textContent: 'Not attached: skipped.' }) : null,
+        : item.filled && !inForm ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,
+      item.skipped ? h('div', { class: 'meta', textContent: item.removed ? 'Not attached: removed from the form.' : 'Not attached: skipped.' }) : null,
       resultLine(item),
       acts.length ? h('div', { class: 'acts' }, acts) : null);
   }
@@ -136,7 +138,7 @@
     item.hold = false;
     if (r.ok && r.resume) {
       state.resume = r.resume;
-      Object.assign(item, { source: 'resume', value: r.resume.name, which: 'kept', checked: !item.filled && !r.resume.auto_draft, result: null });
+      Object.assign(item, { source: 'resume', value: r.resume.name, which: 'kept', checked: !item.filled && !r.resume.auto_draft, result: null, skipped: false, removed: false });
       Object.assign(state.res, { build: 'done', flag: r.checked ? '' : ((r.problems || [])[0] || "its checks didn't pass: review it in jobwatch") });
       drawResume();
       count();
@@ -153,7 +155,7 @@
   /** Attach general resume, pressed on the card after a failed build or on a page with no job description. */
   function attachGeneral() {
     const item = resumeItem();
-    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, result: null });
+    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, removed: false, result: null });
     state.res.why = state.res.build === 'failed' ? 'building a tailored one failed, so you chose this one' : 'no job description to tailor from, so you chose this one';
     Object.assign(state.res, { build: null, error: '' });
     drawResume();
@@ -213,7 +215,7 @@
     const item = resumeItem();
     const r = state.resume;
     // the general resume is ready as it is; the kept one waits again while it's an auto draft
-    Object.assign(item, { which, value: which === 'general' ? r.general : r.name, result: null, skipped: false,
+    Object.assign(item, { which, value: which === 'general' ? r.general : r.name, result: null, skipped: false, removed: false,
       checked: !item.filled && !(which === 'kept' && r.auto_draft), accepted: item.filled ? item.accepted : false });
     drawResume();
     count();
@@ -226,10 +228,20 @@
     const r = await send({ type: 'clearFile', tabId, id: item.id });
     done('Remove from the form');
     if (!r.ok || !r.result.ok) return toast((r.result && r.result.error) || r.error, false);
-    Object.assign(item, { result: null, skipped: true });
+    JW.fileRemoved(item);
     drawResume();
     count();
     toast('Taken out of the field. If the page still shows the file, use its own remove button.', true);
+  }
+
+  /** Attach it again, after a remove: in the form at once. */
+  function attachAgain() {
+    const item = resumeItem();
+    Object.assign(item, { checked: true, accepted: true, skipped: false, removed: false, result: null });
+    drawResume();
+    count();
+    state.pressed = true;
+    attachPressed(item);
   }
 
   /** Take the person to a row, opening the folded group it sits in. */

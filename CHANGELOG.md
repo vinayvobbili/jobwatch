@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **a resume taken off a form can be attached again.** After Remove from the form, or the page's own remove
+  button, the extension's side panel reads the box as empty (even when the page keeps the old name or file behind it),
+  offers Attach it again, and no longer records a removed file as sent.
 - Fixed: **overnight packets cost less and are quoted honestly.** A batch request no longer pays to write a prompt cache
   nothing reads, and the final check is no longer asked (and paid for) again when its step is replayed. The estimate is
   what your batched packets really cost, with how long they took, in place of a figure several times too low.

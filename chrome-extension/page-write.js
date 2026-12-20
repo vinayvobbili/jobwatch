@@ -4,7 +4,7 @@
   const P = globalThis.JWPageParts;
   if (!P) return; // a live copy of page.js is already on this page (page-see.js)
   const JW = globalThis.JW;
-  const { clean, textOf, wait, waitFor, visible } = P; // page-see.js
+  const { clean, textOf, wait, waitFor, visible, deepAll } = P; // page-see.js
   const { onScreen, comboStandIn } = P; // page-labels.js
   const { WD_DATE_INPUT, comboValue, windowed, walkList, comboListbox, comboOptions, openCombo, closeCombo } = P; // page-combo.js
 
@@ -217,8 +217,68 @@
     return [];
   }
 
+  // What an upload box holds now. Its input alone can't say: a page's own remove button can take the file off the box
+  // and leave it in the input, and a box jobwatch emptied can go on showing the old name.
+  const shownName = new WeakMap(); // upload input -> the file name its box was seen showing
+  const cleared = new WeakSet(); // inputs jobwatch took the file out of
+  const OWN_CONTROL = '[aria-label*="remove" i], [aria-label*="delete" i], [title*="remove" i], [title*="delete" i]';
+  const OTHER_FILE = /\S\.(pdf|docx?|rtf|odt)\b/i;
+
+  /** The box around an upload input: the widest of its near ancestors that holds no other upload. */
+  function boxOf(el) {
+    let out = el.parentElement;
+    for (let box = out, i = 0; box && box !== document.body && i < 4; box = box.parentElement, i++) {
+      if ([...box.querySelectorAll('input[type="file"]')].some((n) => n !== el)) break;
+      out = box;
+    }
+    return out;
+  }
+
+  /** Remember the name the box shows for the file it holds (`had`: the one it held, for a box that empties its input). */
+  function noteBox(el, had) {
+    const name = (el.files && el.files[0] && el.files[0].name) || had;
+    const box = boxOf(el);
+    if (name && box && box.innerText.includes(name)) shownName.set(el, name);
+  }
+
+  /** Whether the box showed a file's name and has since lost it, showing no other file and nothing to remove one with. */
+  function boxEmptied(el) {
+    const was = shownName.get(el);
+    const box = boxOf(el);
+    if (!was || !box || el.multiple || (el.files && el.files[0] && el.files[0].name !== was)) return false;
+    const text = box.innerText;
+    if (text.includes(was) || /uploading/i.test(text) || OTHER_FILE.test(text)) return false;
+    return ![...box.querySelectorAll(`${OWN_CONTROL}, button`)].some((b) => visible(b) && (b.matches(OWN_CONTROL) || /^(remove|delete|replace)\b/i.test(clean(b.textContent))));
+  }
+
+  /** A box jobwatch emptied, still empty: whatever names it goes on showing are not files it holds. A list of uploads
+   * (Workday's, or a box for several) is the page's own record, and stays believed. */
+  const staleRows = (el) => cleared.has(el) && !(el.files && el.files.length) && !el.multiple && !el.matches('[data-automation-id^="file-upload"]');
+
+  /** Take the file out of an upload input, and forget having put it there. */
+  function clearBox(el) {
+    el.value = '';
+    el.files = new DataTransfer().files;
+    cleared.add(el);
+    shownName.delete(el);
+    sentNow.clear();
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** The input a page put in place of one it redrew (the same id or name), with what was known of the old one; else
+   * the input as it was. */
+  function redrawn(el) {
+    if (el.isConnected) return el;
+    const next = deepAll('input[type="file"]').find((n) => (el.id && n.id === el.id) || (el.name && n.name === el.name));
+    if (!next) return el;
+    if (shownName.has(el)) shownName.set(next, shownName.get(el));
+    return next;
+  }
+
   /** The name the page already shows for this file (or one this script attached a moment ago), else ''. */
   function alreadyThere(el, file) {
+    if (staleRows(el) || boxEmptied(el)) return '';
     const at = sentNow.get(`${file.name}|${file.size}`);
     if (at && Date.now() - at < 8000) return file.name; // attached just now, its row not yet drawn
     if (el.multiple && [...el.files].some((f) => f.name === file.name && f.size === file.size)) return file.name;
@@ -248,5 +308,6 @@
   }
 
   Object.assign(P, { setNative, settle, typeInto, fillWorkdayText, fillMonthBox, fillDate, submitsByName, press, stays,
-    suggestBox, fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile });
+    suggestBox, fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
+    noteBox, boxEmptied, staleRows, clearBox, redrawn });
 })();

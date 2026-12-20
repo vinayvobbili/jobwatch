@@ -10,7 +10,7 @@
   const origin = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
   const { info } = P; // page-sites.js
   const { questionOf, hintOf, sectionsOf } = P; // page-labels.js
-  const { certFiles, mainFiles } = P; // page-write.js
+  const { certFiles, mainFiles, boxEmptied, staleRows } = P; // page-write.js
   // page.js's tell, standDown and gather are reached as P.tell, P.standDown and P.gather: it loads after this file
 
   // --- the files put on the form ------------------------------------------------------------------
@@ -66,9 +66,9 @@
   /** What is attached as the form goes: [{ kind: 'resume' | 'letter' | 'other', name, b64 }]. One taken off again (its
    * box still there without it, its name nowhere on the page) is forgotten. */
   function sentFiles() {
-    for (const input of deepAll('input[type="file"]')) if (input.files && input.files[0]) remember(input);
+    for (const input of deepAll('input[type="file"]')) if (input.files && input.files[0] && !boxEmptied(input)) remember(input);
     for (const [key, f] of attached) {
-      if (f.input.isConnected && ![...(f.input.files || [])].some((x) => x.name === f.name) && !JW.normalize(document.body.innerText).includes(JW.normalize(f.name).slice(0, 12))) attached.delete(key);
+      if (f.input.isConnected && (boxEmptied(f.input) || staleRows(f.input) || (![...(f.input.files || [])].some((x) => x.name === f.name) && !JW.normalize(document.body.innerText).includes(JW.normalize(f.name).slice(0, 12))))) attached.delete(key);
     }
     return JW.pickSent([...attached.values()]);
   }

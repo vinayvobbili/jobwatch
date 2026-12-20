@@ -177,6 +177,23 @@
     });
   }
 
+  /** A file taken off its box (jobwatch's Remove, or the page's own): the row holds nothing of what was read or
+   * filled before, and nothing goes back in until the person asks. */
+  function fileRemoved(item) {
+    return Object.assign(item, { filled: false, current: '', listed: '', result: null, accepted: false, skipped: true, removed: true });
+  }
+
+  /** The page's word on the upload boxes that showed a file and no longer do ({ f1: true }): their rows are emptied.
+   * Returns the rows that changed. */
+  function emptiedOnPage(items, frame, emptied) {
+    return (items || []).filter((it) => {
+      const [at, id] = String(it.id).split(':');
+      if (String(frame) !== at || !(emptied || {})[id] || !(it.filled || (it.result && it.result.ok))) return false;
+      fileRemoved(it);
+      return true;
+    });
+  }
+
   /** Settings > Wait for my click: { pay, selfId }. Pay waits unless turned off; self-identification only when turned
    * on (Fill is already the person's click). */
   function holdChoice(stored) {
@@ -191,5 +208,5 @@
     return (hold.pay && item.key === 'salary') || (hold.selfId && EEO.has(item.key));
   }
   Object.assign(JW, { payHeld, payOption, payValue, whyCheck, tierOf, resumeLabel, scoreLine, holdsValue, willFill, markTone,
-    citeHash, nextStep, didntTake, leftBlank, answeredOnPage, holdChoice, waitsForClick });
+    citeHash, nextStep, didntTake, leftBlank, answeredOnPage, fileRemoved, emptiedOnPage, holdChoice, waitsForClick });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
