@@ -127,6 +127,7 @@ from . import (
     prepnight,
     prepnotes,
     prepset,
+    prepsteps,
     preptrace,
     promptweb,
     providers,
@@ -3440,9 +3441,9 @@ class App:
 
         def run(cfg, store):
             try:
+                if note:  # the rebuild, then the keyword check and the ready bar, as Prepare runs them
+                    return prepsteps.redo_live(cfg, store, body.get("key") or "", note)
                 with self._step(cfg, store, body.get("key") or "", "resume"):
-                    if note:
-                        return resumeredo.redo(cfg, store, body.get("key") or "", note)
                     return tailor.tailor(cfg, store, body.get("key") or "")
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None

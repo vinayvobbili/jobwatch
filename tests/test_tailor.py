@@ -458,6 +458,22 @@ def test_an_older_resume_kit_keeps_a_rebuilt_auto_draft_one(ctx, kit):
     assert tailor.auto_draft(False, {}, store.package("c1").file("Jordan_Rivera_Resume_Mine.pdf")) is False
 
 
+def test_a_redo_with_a_note_from_the_page_runs_the_ready_bar_as_prepare_does(watchlist, web, monkeypatch):
+    # 12/20: redos through the page skipped the bar, so the confirmed keywords never went back on (15 of 27 found)
+    from jobwatch import prepgate, resumeredo
+    app = App(watchlist)
+    app.post_fetch({})
+    ran = []
+    monkeypatch.setattr(resumeredo, "redo",
+                        lambda cfg, store, key, note: ran.append(("redo", note)) or {"pdf": "R.pdf"})
+    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True: ran.append("ats") or
+                        {"score": 56, "found_n": 15, "total": 27})
+    monkeypatch.setattr(prepgate, "run", lambda cfg, store, key: ran.append("gate") or "Ready: 74% of the keywords")
+    got = app.post_tailor({"key": "c1", "note": "Lead with the detection work"})
+    assert ran == [("redo", "Lead with the detection work"), "ats", "gate"]
+    assert got["pdf"] == "R.pdf" and got["gate"] == "Ready: 74% of the keywords"
+
+
 def test_the_endpoint_and_the_queue_card(watchlist, web, kit):
     app = App(watchlist)
     app.post_fetch({})

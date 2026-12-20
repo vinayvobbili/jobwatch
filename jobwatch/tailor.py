@@ -105,7 +105,13 @@ def _fail(step: str, done: subprocess.CompletedProcess) -> TailorError:
 
 
 def _versions(argv: list[str]) -> list[dict]:
-    """The versions resume-kit has (`resume list --json`): name, title, output (the PDF's stem), posting, applied."""
+    """The versions resume-kit has (`resume list --json`): name, title, output (the PDF's stem), posting, applied; one
+    it can't read has an `error` and is listed still. Kept until a version file changes (kitlist.py)."""
+    from . import kitlist
+    return kitlist.cached(argv, lambda: _list(argv))
+
+
+def _list(argv: list[str]) -> list[dict]:
     done = _run([*argv, "list", "--json"], DRAFT_TIMEOUT)
     if done.returncode:
         raise _fail("list", done) if "--json" not in (done.stderr or "") else \

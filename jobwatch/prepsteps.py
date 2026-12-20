@@ -78,6 +78,21 @@ def _recording(cfg: Config, store: Store, key: str, step: str):
     return callrec.recording(cover.folder_of(store, store.find(key)[0].key), step, first, effort)
 
 
+def redo_live(cfg: Config, store: Store, key: str, note: str) -> dict:
+    """A redo with the person's note from the page (POST /api/tailor): the rebuild, then the keyword check and the
+    ready bar, as Prepare and the night run do after one (redo_steps), so a redo never leaves the resume under the bar
+    without its confirmed keywords put back. resumeredo.redo's answer with `gate`: the bar's few words, or why it
+    didn't run (the rebuild stands either way). Raises what resumeredo.redo raises."""
+    with _recording(cfg, store, key, "resume"):
+        got = resumeredo.redo(cfg, store, key, note)
+    try:
+        run(cfg, store, key, "ats")
+        got["gate"] = run(cfg, store, key, "gate")
+    except StepFailed as e:
+        got["gate"] = f"The ready bar didn't run: {e}"
+    return got
+
+
 def run(cfg: Config, store: Store, key: str, step: str, notes: dict[str, str] | None = None,
         redo: bool = False) -> str:
     """Do one step; a few words on what it made. `notes`: the person's note for the "resume" and the "cover" letter

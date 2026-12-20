@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a redo with a note from the page runs the ready bar, as Prepare does.** The rebuild is followed by the
+  keyword check and the bar (`prepare.ats_floor`), which puts your confirmed keywords back on and rebuilds once if it
+  can; before, only Prepare and the overnight run reached it, so a redo could leave a resume under the bar. The answer
+  carries the bar's words (`gate`).
+- Faster: **resume-kit's version list is asked for once and kept** until a file in its `variants/` folder changes
+  (a draft, a rewrite, a file added or removed), instead of a fresh `resume list` program for every Prepare step,
+  redo, score and final check. A version resume-kit can't read comes with an `error` and no longer stops the rest.
 - Fixed: **the job tables' action buttons line up.** Every action has its own column on Today, Queue and Applications,
   Prepare and Review share one width, and Snooze, which only some rows have, stands left of the rest. The head row has
   an icon and colour per column and stays in sight while you scroll, also in a table that scrolls sideways.
