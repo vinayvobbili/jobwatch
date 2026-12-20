@@ -1,0 +1,13 @@
+/* The job tables' head row: a soft wash of the accent, and for each column its icon and a short rule in its colour. It
+   stays pinned while the rows scroll (application-cards.css). */
+table.apps th { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--panel-solid)),
+  color-mix(in srgb, var(--accent) 4%, var(--panel-solid))); border-bottom: 2px solid color-mix(in srgb, var(--accent) 26%, var(--line)); }
+table.apps .th-label { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+  color: color-mix(in srgb, var(--hc) 45%, var(--text)); }
+table.apps .th-label .ico { flex: none; color: var(--hc); }
+/* a table that scrolls sideways: its head follows the page down (pinHead), over the rows and the pinned actions */
+.apps-wrap.hscroll table.apps th { translate: 0 var(--head-shift, 0px); z-index: 3; }
+.apps-wrap.hscroll table.jobs-sheet th.sh-acts { z-index: 4; }
+/* a number's head ends where its numbers do: the sort arrow sits before the word, and takes no room until there is one */
+table.apps th.num button.sort { flex-direction: row-reverse; }
+table.apps th.num button.sort .arrow:empty { display: none; }

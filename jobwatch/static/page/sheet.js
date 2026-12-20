@@ -68,9 +68,8 @@ function sheetTitle(j) {
 function sheetActions(j, lists) {
   const buttons = lists === "queue"
     ? appliedAlready(j) ? [queueRemove(j)]
-      : [prepareButton(j), applyButton(j), closedState(j) === "closed" ? null : holdButton(j),
-        snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")),
-        closedState(j) === "closed" ? skipClosedButton(j) : null, queueRemove(j)]
+      : [snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")), prepareButton(j), applyButton(j),
+        closedState(j) === "closed" ? skipClosedButton(j) : holdButton(j), queueRemove(j)]
     : appliedAlready(j) ? [] : todayDecisions(j);
   return h("div", { class: "sh-btns" }, buttons.filter(Boolean).map(iconOnly));
 }
@@ -227,11 +226,11 @@ function jobSheet(lists, jobs, redraw, current) {
     const now = new Map(current().map(j => [j.key, j]));
     return sheetCsv(cols, rows.filter(j => now.has(j.key)).map(j => now.get(j.key)), [["Posting link", j => j.url || ""]]);
   };
-  const head = h("tr", {}, cols.map(c => !c.sort ? h("th", { class: c.cls }, c.label)
+  const head = h("tr", {}, cols.map(c => !c.sort ? h("th", { class: c.cls }, headLabel(c.k, c.label))
     : h("th", { class: c.cls, title: c.tip || null, "aria-sort": by?.k === c.k ? (by.dir > 0 ? "ascending" : "descending") : null },
       h("button", { class: "sort" + (by?.k === c.k ? " on" : ""), type: "button", "data-sort": c.k, onclick: () => {
         nextSort(lists, c); redraw(); document.querySelector(`.jobs-sheet [data-sort="${c.k}"]`)?.focus();
-      } }, c.label, h("span", { class: "arrow" }, by?.k === c.k ? (by.dir > 0 ? "↑" : "↓") : "")))));
+      } }, headLabel(c.k, c.label), h("span", { class: "arrow" }, by?.k === c.k ? (by.dir > 0 ? "↑" : "↓") : "")))));
   requestAnimationFrame(stickAppsHead);
   return [sheetTools(lists, lists, all, csv, redraw, lists === "queue" ? "↑ ↓ move · Enter opens · Z snooze · R remove"
       : "↑ ↓ move · Enter opens · Q queue · S skip · Z snooze"),

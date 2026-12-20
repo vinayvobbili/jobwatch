@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **the job tables' action buttons line up.** Every action has its own column on Today, Queue and Applications,
+  Prepare and Review share one width, and Snooze, which only some rows have, stands left of the rest. The head row has
+  an icon and colour per column and stays in sight while you scroll, also in a table that scrolls sideways.
 - Fixed: **a people-management must-have no longer slips past knockouts when the scorer read a requirements section
   as optional.** A line under a requirements heading that asks for people management, on a posting whose fit score
   called that ask not required, is flagged again; a model reads each such line once (kept in

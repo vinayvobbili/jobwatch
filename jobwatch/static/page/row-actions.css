@@ -1,0 +1,43 @@
+/* Row actions in the tables: every action has its own column down the table, so a row without one leaves its place
+   empty. The one that only some rows have (Snooze) stands first, left of the group, so the rest form straight columns
+   with no gap among them; a closed posting's Skip takes Hold's place. A column is there only when some row has that
+   action; its width holds the space between buttons, so an unused one takes none. The cell hugs the group. */
+table.jobs-sheet .sh-btns { display: inline-grid; justify-items: end; align-items: center;
+  grid-template-columns: var(--slot-snooze, 0px) var(--slot-prep, 0px) var(--slot-apply, 0px) var(--slot-queue, 0px)
+    var(--slot-hold, 0px) var(--slot-skip, 0px) var(--slot-remove, 0px); }
+table.jobs-sheet .sh-btns > * { grid-row: 1; }
+table.jobs-sheet .sh-btns > .act-snooze { grid-column: 1; }
+table.jobs-sheet .sh-btns > .prep-go-box { grid-column: 2; }
+table.jobs-sheet .sh-btns > .act-apply { grid-column: 3; }
+table.jobs-sheet .sh-btns > .act-queue { grid-column: 4; }
+table.jobs-sheet .sh-btns > :is(.act-hold, .cs-confirm) { grid-column: 5; }
+table.jobs-sheet .sh-btns > .act-skip { grid-column: 6; }
+table.jobs-sheet .sh-btns > .act-remove { grid-column: 7; }
+table.jobs-sheet:has(.sh-btns > .prep-go-box) { --slot-prep: 124px; }
+table.jobs-sheet:has(.sh-btns > .act-apply) { --slot-apply: 38px; }
+table.jobs-sheet:has(.sh-btns > .act-queue) { --slot-queue: 38px; }
+table.jobs-sheet:has(.sh-btns > :is(.act-hold, .cs-confirm)) { --slot-hold: 38px; }
+table.jobs-sheet:has(.sh-btns > .act-snooze) { --slot-snooze: 38px; }
+table.jobs-sheet:has(.sh-btns > .act-skip) { --slot-skip: 38px; }
+table.jobs-sheet:has(.sh-btns > .act-remove) { --slot-remove: 38px; }
+table.jobs-sheet .sh-btns .btn { padding: 4px 7px; }
+/* one width for Prepare and Review; while it runs, its longer words wrap inside that width */
+table.jobs-sheet .sh-btns .prep-go-box, table.jobs-sheet .sh-btns .prepare-go { width: 120px; }
+table.jobs-sheet .sh-btns .prepare-go { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+table.jobs-sheet .sh-btns .prepare-go .prep-dot { margin-left: 2px; }
+table.jobs-sheet .sh-btns .prepare-go.spin { gap: 3px; font-size: 11px; line-height: 1.15; white-space: normal; }
+/* a closed posting's Skip, asking first: the question takes the row's whole action space */
+table.jobs-sheet .sh-btns:has(> .cs-confirm .btn.primary) > :not(.cs-confirm) { display: none; }
+table.jobs-sheet .sh-btns > .cs-confirm:has(.btn.primary) { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; }
+/* the Applications table's actions, in columns the same way: the bell's place stays when a row has no bell */
+table.apps .app-acts { display: inline-grid; justify-items: start; align-items: center;
+  grid-template-columns: var(--slot-bell, 0px) 38px max-content; }
+table.apps .app-acts > * { grid-row: 1; }
+table.apps .app-acts > .bell-wrap { grid-column: 1; }
+table.apps .app-acts > .app-edit { grid-column: 2; }
+table.apps .app-acts > .act-details { grid-column: 3; }
+table.apps:has(.app-acts > .bell-wrap) { --slot-bell: 38px; }
+/* Today's cards the same way: the actions end the foot, and Snooze, which only some have, is the first of them */
+.card.job > .jc-foot:has(> .act-queue) { justify-content: flex-end; }
+.card.job > .jc-foot:has(> .act-queue) > .act-score { order: -1; }
+.card.job > .jc-foot:has(> .act-queue) > :not(.btn) { flex-basis: 100%; text-align: right; }  /* a note: its own line */

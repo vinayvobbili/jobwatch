@@ -265,9 +265,8 @@ function queueCard(job, i) {
   if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i);
   return jobCard(job, [
     ...preparedFoot([prepareButton(job), applyButton(job)],
-    [closedState(job) === "closed" ? null : holdButton(job),
-      snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
-      closedState(job) === "closed" ? skipClosedButton(job) : null,
+    [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),  // only some have it: first
+      closedState(job) === "closed" ? skipClosedButton(job) : holdButton(job),
       remove(),
       detailsButton(job)]),
     scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),

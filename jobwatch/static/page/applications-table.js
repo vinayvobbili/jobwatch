@@ -58,8 +58,8 @@ function appTable(rows, d, redraw, cols, by) {
       h("button", { class: "sort" + (by.sort === k ? " on" : ""), onclick: () => {
         appView.dir = by.sort === k ? -by.dir : DOWN_FIRST.includes(k) ? -1 : 1; appView.sort = k; appView.order = "";
         remember("apps.order", ""); redraw(); } },
-        label, h("span", { class: "arrow" }, by.sort === k ? (by.dir > 0 ? "↑" : "↓") : "")))
-    : h("th", { class: cls }, label)));
+        headLabel(k, label), h("span", { class: "arrow" }, by.sort === k ? (by.dir > 0 ? "↑" : "↓") : "")))
+    : h("th", { class: cls }, headLabel(label, label))));
   return h("div", { class: "table-wrap apps-wrap" },
     h("table", { class: "apps" + (rows.every(a => isEndedStatus(a.status)) ? " all-ended" : "") },
       h("thead", {}, head), h("tbody", {}, rows.map(a => appRow(a, d, cols, redraw)))));
@@ -72,6 +72,7 @@ function stickAppsHead() {
   // where the nav ends on screen: lower than its height where a strip sits over it (a demo, the dev page)
   wrap.style.setProperty("--under-nav", Math.round(document.querySelector("header").getBoundingClientRect().bottom) + "px");
   wrap.classList.toggle("hscroll", wrap.querySelector("table").offsetWidth > wrap.clientWidth + 1);
+  pinHead();
 }
 addEventListener("resize", () => requestAnimationFrame(stickAppsHead));
 
@@ -227,9 +228,10 @@ function appRow(a, d, cols = appColumns([a]), redraw = render) {
       roundsChip(a.rounds, { open: () => openDetails(a.key), hint: "Click for the details and timeline" }),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
     Sent: () => h("td", { class: "col-sent" }, sentChip(a)),
-    "": () => h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
-      h("button", { class: "btn ghost", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
-      detailsButton(a)),
+    "": () => h("td", { class: "acts nowrap" }, h("div", { class: "app-acts" },
+      d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
+      h("button", { class: "btn ghost app-edit", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
+      detailsButton(a))),
   };
   const view = () => fill(tr, cols.map(([k, label]) => cells[k ?? label]()));
   const edit = () => {

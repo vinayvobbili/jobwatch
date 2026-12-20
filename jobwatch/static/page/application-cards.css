@@ -213,9 +213,8 @@ table.jobs-sheet .sh-status { white-space: nowrap; }
 table.jobs-sheet .sh-st .badge { white-space: nowrap; }
 table.jobs-sheet .sh-note { max-width: 240px; }
 table.jobs-sheet .origin { margin: 0; }
-table.jobs-sheet th.sh-acts, table.jobs-sheet td.sh-acts { text-align: right; white-space: nowrap; }
-table.jobs-sheet .sh-btns { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-table.jobs-sheet .sh-btns .btn { padding: 4px 7px; }
+table.jobs-sheet th.sh-acts, table.jobs-sheet td.sh-acts { width: 1%; text-align: right; white-space: nowrap; }
+table.jobs-sheet th.sh-acts { text-align: center; }
 .sheet-wrap.hscroll table.jobs-sheet td.sh-acts { position: sticky; right: 0; background: var(--panel-solid); z-index: 1; }
 .sheet-wrap.hscroll table.jobs-sheet th.sh-acts { right: 0; z-index: 2; }
 .app-sum .as-check, .app-sum .as-run { margin-left: auto; }

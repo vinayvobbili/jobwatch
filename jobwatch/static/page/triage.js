@@ -2,9 +2,9 @@
 // The calls on a Today job (its card, its table row): Queue, Snooze and Skip, each with Undo. Apply waits on the Queue tab, after Prepare.
 function todayDecisions(job) {
   return [
+    snoozeButton(job, (status, label) => mark(job, status, null, label, job.status)),  // only some have it: first
     actButton("queue", {
       onclick: () => mark(job, "queued", null, `📌 Queued: ${job.title}. ${pick(QUEUED)}`, job.status) }),
-    snoozeButton(job, (status, label) => mark(job, status, null, label, job.status)),
     actButton("skip", {
       onclick: () => mark(job, "skipped", null, `Skipped: ${job.title}. ${pick(SKIPPED)}`, job.status) }),
   ];
