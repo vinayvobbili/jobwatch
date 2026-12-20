@@ -34,7 +34,7 @@ def test_the_open_prepare_dialog_reads_its_job_again_but_not_under_what_is_typed
     store = Store(config.load(watchlist).state)
     job = store.add("Initech", "Platform Engineer", status="queued")
     page.click("#tabs button[data-tab=queue]")
-    page.get_by_role("button", name="Prepare").first.click()
+    page.get_by_role("button", name="Prepare", exact=True).first.click()  # not the Queue's "Prepare several…"
     dialog = page.locator(".prep-dialog")
     resume = dialog.locator("[data-act=tailor] .pa-now")
     sync_api.expect(resume).to_contain_text("resume")

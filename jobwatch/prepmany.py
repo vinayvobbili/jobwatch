@@ -189,7 +189,18 @@ def work(cfg: Config, store: Store, key: str) -> None:
             item["done"].append(step)
             item["said"][step] = said
             _set(store, key, done=item["done"], said=item["said"])
+    if item["mode"] == "live":  # a batch job's cost is added as each round is collected
+        _set(store, key, usd=_live_usd(store, key))
     _set(store, key, state="ready", step="", since=_now(), finished=_now())
+
+
+def _live_usd(store: Store, key: str) -> float:
+    """What the job's Claude API calls cost, at the normal price, from How this was made (callrec.py)."""
+    from . import callrec, cover
+    kept = callrec.load(cover.folder_of(store, key))
+    rows = [r for step in kept.values() if isinstance(step, dict) for r in step.get("rows") or []]
+    return round(sum(prepbatch.price(r.get("model") or "", r["usage"], bool(r.get("batch"))) for r in rows
+                     if r.get("route") == "claude" and isinstance(r.get("usage"), dict) and not r.get("cached")), 4)
 
 
 def send_round(cfg: Config, store: Store, now: datetime | None = None) -> str:
