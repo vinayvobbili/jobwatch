@@ -70,8 +70,10 @@ def test_a_thank_you_records_by_itself_only_after_an_application_form(stack, ext
     page.fill("#email", "sam@example.com")
     with page.expect_navigation():
         page.click("#go")
-    panel.wait_for_selector("#unsure-yes", timeout=20000)
-    assert "Was this a job application?" in panel.inner_text("#unsure") and stack.server.submitted == []
+    # the card can show "Did you submit?" first on a slow runner: the thank-you page's reading (background.js marks the
+    # pending one `held`) may land after the card's 8 seconds, and the card redraws to the question for it
+    panel.locator("#unsure", has_text="Was this a job application?").wait_for(timeout=20000)
+    assert stack.server.submitted == []
     panel.click("#unsure-yes")  # the person says it was: recorded, so a real one is never lost
     harness.wait_until(lambda: stack.server.submitted, 15, "the application to be marked applied")
     page.close()
