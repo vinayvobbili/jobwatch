@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import time
 
-from jobwatch import ats, cover, mock, prepare, tailor
+from jobwatch import ats, cover, mock, prepare, prepcheck, tailor
 
 PDF = b"%PDF-1.4\n% a made-up resume, tailored for the demo job\n%%EOF\n"
 LETTER = ("Hello {company} team,\n\nAt Globex I built the evaluation harness and the Python services other teams ship "
@@ -68,6 +68,13 @@ def fake_draft(cfg, store, key, tone=cover.DEFAULT_TONE, emphasis="", prefer=Non
     return {**saved, "drafted": True, "warnings": []}
 
 
+def fake_final_check(cfg, store, key) -> dict:
+    """Prepare's final check, which now follows a new resume or letter: nothing to fix, nothing to look at."""
+    time.sleep(0.8)
+    return {"at": "", "resume": {"items": [], "note": ""}, "cover": {"items": [], "note": ""},
+            "counts": {"fixed": 0, "open": 0}, "older": False}
+
+
 FEEDBACK = ("**What landed.** You named the serving layer, the language and how long you ran it. That is a clear, "
             "believable start.\n\n**What's missing.** The posting asks about GPU serving. Add a real example of it, "
             "and what changed because of your work.\n\n")
@@ -93,3 +100,4 @@ def stub() -> None:
     ats.act = fake_act
     mock.feedback = fake_feedback
     cover.draft = fake_draft
+    prepcheck.run = fake_final_check
