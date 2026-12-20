@@ -158,6 +158,7 @@ function prepareButton(job) {
   // Saved results are drawn into the same panels a live run fills; none of this runs a step or reads a letter.
   for (const [, , panel] of steps) panel.restore?.();
   ctl.mark();
+  box.ctl = ctl;  // the morning review opens this same dialog (prepare-many.js)
   prepared.set(job, box);
   return box;
 }
@@ -166,8 +167,9 @@ function prepareButton(job) {
 // check, resume score, cover letter) with what it does, where it stands, how long it takes, what it would replace and
 // that step's own result, and "Do what's missing" for all that has no result or an outdated one (never a new letter
 // over one you have). Esc, the backdrop and Close shut it; work already started goes on, and the card's button says how
-// it ends. `ctl` is prepareButton's: the job's panels, what is running, and run().
-function openPrepare(ctl) {
+// it ends. `ctl` is prepareButton's: the job's panels, what is running, and run(). `review`: the morning review's
+// place in the packets to step through (prepare-many.js), shown above the rows.
+function openPrepare(ctl, review = null) {
   const { job } = ctl, key = job.key, back = document.activeElement;
   let state = null, error = "", timer = 0, gone = false, scoreWasRunning = false, unwatch = () => {};
   const shade = h("div", { class: "overlay story-shade prep-shade", style: "display:flex",
@@ -193,6 +195,9 @@ function openPrepare(ctl) {
   const tone = h("select", { "aria-label": "Tone of the new letter" });
   const emphasis = h("input", { type: "text", "aria-label": "What the new letter leans on", maxlength: 300,
     placeholder: "Lean on… (optional)" });
+  ctl.toneNow = () => tone.value;
+  // "What should change?" under the resume and the letter (prepare-note.js), kept across redraws like the fields above
+  const notes = { resume: prepNoteBox(ctl, "resume", () => refresh()), cover: prepNoteBox(ctl, "cover", () => refresh()) };
   // The score's state, the page's own start counted until the background run has said it is running.
   const scoring = () => state.score.running
     || (Date.now() - (ctl.scoreStarted || 0) < 15000 && !state.score.score && !state.score.error);
@@ -252,7 +257,7 @@ function openPrepare(ctl) {
           : "Replaces nothing."],
         [runButton("tailor", r ? "Rebuild resume" : "Build resume", s.can_tailor ? "Build it with resume-kit" : s.tailor_setup),
           r ? openButton("tailor", "Open PDF", `Open ${r} in a new tab to review it`, () => openStored(key, r)) : null],
-        checkBlock(s.check, "resume")),
+        [checkBlock(s.check, "resume"), s.can_tailor && r ? notes.resume : null]),
       row("ats", "search", "ATS check",
         "Which of the posting's keywords the resume's text shows, the way an applicant tracking system reads it.",
         !a ? ["none", "Not checked"] : a.score == null ? ["ok", "The posting names no keywords"]
@@ -286,7 +291,7 @@ function openPrepare(ctl) {
           ctl.panels.cover.dirty() ? "Your unsaved edit in the open letter is kept as a version first." : ""],
         [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft letter", "Draft with the tone and emphasis chosen",
           () => ({ tone: tone.value, emphasis: emphasis.value }))],
-        checkBlock(s.check, "cover")),
+        [checkBlock(s.check, "cover"), c ? notes.cover : null]),
       row("check", "search", "Final check",
         "Reads the resume and the letter before you apply: duplicates, repeated phrases, page fill, keywords your facts " +
           "don't back, claims stronger than your facts, and what the posting asks for that is left off. It fixes what it " +
@@ -330,12 +335,13 @@ function openPrepare(ctl) {
   const draw = () => {
     head.setLabel(ctl.word()); box.setAttribute("aria-label", ctl.word());
     const on = box.contains(document.activeElement) ? document.activeElement : null;
-    const typed = on?.closest(".prep-act .tailor") ? [on, on.scrollTop] : null;  // moved to its new row: focus goes with it
+    const typed = on?.closest(".prep-act .tailor") || on?.matches(".prep-note :is(textarea, input)") ? [on, on.scrollTop] : null;  // moved to its new row: focus goes with it
     const again = on?.dataset.run ? `[data-run="${on.dataset.run}"]` : on?.dataset.open ? `[data-open="${on.dataset.open}"]` : "";
     if (!state) fill(body, error ? h("p", { class: "error" }, error) : loadingNote("Reading what's prepared…"));
     else {
       const ids = missing(), words = ids.map(id => PREP_WORDS[id]), next = applyNext();
       fill(body,
+        review ? prepReviewBar(review, () => close(false)) : null,
         h("p", { class: "muted small" }, "Nothing starts until you press a button here, and nothing is sent or submitted."),
         error ? h("p", { class: "error" }, error) : null,
         openNotice(ctl, close),
@@ -394,6 +400,7 @@ function openPrepare(ctl) {
         letter.opened();
       }
       ctl.mark();
+      notes.resume.update(state); notes.cover.update(state);
     }
     draw();
   };

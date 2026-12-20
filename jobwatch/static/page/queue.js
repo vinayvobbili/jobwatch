@@ -157,7 +157,8 @@ async function renderQueue() {
         step(4, "It’s recorded for you", "The jobwatch extension moves it to Applications when you press Submit. " +
           "Applied without it? Open the job and mark it as applied.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), h("div", { class: "today-acts" }, quick)),
+    ], [prepManyPanel(),  // packets ready to review, Prepare several and the nightly batch (prepare-many.js)
+      h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), h("div", { class: "today-acts" }, quick)),
       extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)

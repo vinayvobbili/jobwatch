@@ -378,19 +378,30 @@ def _usage_so_far(stream):
         return None
 
 
+def claude_params(system: str, messages: list[dict], model: str, max_tokens: int, effort: str = "") -> dict:
+    """The request _claude sends (and a call book keeps, callbook.py).
+
+    Each turn resends the instructions, the resume, the jobs and the conversation so far: automatic prompt caching
+    reads all of that back from the cache when the next question comes within 5 minutes. max_tokens is the reply's
+    length; the cap sent leaves room for the thinking on top, or a short reply (a 150-word form answer) comes back cut
+    off or empty."""
+    return {"model": model, "max_tokens": max_tokens + THINKING_ROOM, "system": system, "messages": messages,
+            "cache_control": {"type": "ephemeral"}, **({"output_config": {"effort": effort}} if effort else {})}
+
+
 def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used=None,
             effort: str = "") -> Iterator[str | dict]:
     """used(usage, characters written): told once the call has cost something, also when the reply is cut short.
-    effort: low, medium, high or max (a Prepare setting, prepset.py); "" sends none, the API's default."""
+    effort: low, medium, high or max (a Prepare setting, prepset.py); "" sends none, the API's default. Inside a call
+    book (a Prepare at half price, callbook.py) the answer comes from the book, or the run stops for the batch."""
+    from . import callbook
+    params = claude_params(system, messages, model, max_tokens, effort)
+    if callbook.active():
+        yield from callbook.replay(params, model)
+        return
     import anthropic
 
-    # Each turn resends the instructions, the resume, the jobs and the conversation so far: automatic prompt
-    # caching reads all of that back from the cache when the next question comes within 5 minutes.
-    # max_tokens is the reply's length; the cap sent leaves room for the thinking on top, or a short reply
-    # (a 150-word form answer) comes back cut off or empty.
-    with anthropic.Anthropic().messages.stream(model=model, max_tokens=max_tokens + THINKING_ROOM, system=system,
-                                               messages=messages, cache_control={"type": "ephemeral"},
-                                               **({"output_config": {"effort": effort}} if effort else {})) as stream:
+    with anthropic.Anthropic().messages.stream(**params) as stream:
         began = time.monotonic()  # the response has opened: the model is writing, its hidden thinking first
         usage, wrote = None, 0
         try:

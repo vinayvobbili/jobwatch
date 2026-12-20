@@ -88,10 +88,11 @@ function tailorPanel(job) {
         : r ? h("div", { class: "review small" }, "Review this PDF before you apply: the page picks your confirmed facts " +
           "by what the posting asks for, but the headline and summary are the ones your version already had.") : null);
   };
-  panel.run = async () => {
+  panel.run = async (opts = {}) => {
     if (!job.can_tailor) { job.tailor_help = job.tailor_setup; draw(); return ["skip", "Resume: set up resume-kit", job.tailor_help]; }
     try {
-      const r = await api("/api/tailor", { key: job.key });
+      // a note ("What should change?", prepare-note.js) redoes the resume with it
+      const r = await api("/api/tailor", { key: job.key, ...(opts.note ? { note: opts.note } : {}) });
       job.resume = r.pdf; job.tailor_help = null;
       settle(r);
       const review = r.auto_draft ? `Not ready to send: ${r.wording?.why || "its headline and summary weren't written for this job."}` : "";

@@ -19,7 +19,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from . import atsterms, tailor
+from . import atsterms, filelock, tailor
 from .config import Config
 from .store import Store
 
@@ -54,10 +54,7 @@ def _load(store: Store) -> dict:
 
 
 def _save(store: Store, data: dict) -> None:
-    path = _path(store)
-    tmp = path.with_suffix(".json.new")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    filelock.write_json(_path(store), data)
 
 
 def kept(store: Store, key: str) -> dict:
@@ -74,9 +71,10 @@ def listed(store: Store, key: str, found: list[dict]) -> list[dict]:
 
 
 def _put(store: Store, key: str, row: dict) -> None:
-    data = _load(store)
-    data[key] = row
-    _save(store, data)
+    with filelock.locked(_path(store)):  # one file for every job: Prepares running at once take turns
+        data = _load(store)
+        data[key] = row
+        _save(store, data)
 
 
 def undo(store: Store, key: str, term: str) -> bool:

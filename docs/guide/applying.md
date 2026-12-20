@@ -79,7 +79,7 @@ Apply next puts the queue in the order to apply, first one first. Jobs are compa
 
 **Held back, and postings to check**
 
-A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has no fit score yet, a score under 75, or fewer than half its must-haves met. A company is busy when you already have an application in flight there, applied to 2 roles there in the past 7 days, or have been turned down 2 times (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved down.
+A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has no fit score yet, a score under 75, or fewer than half its must-haves met. A company is busy when you already have an application in flight there, applied to 2 roles there in the past 7 days, or have been turned down 2 times after a screen or interview in the past 6 months (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved down. Rejections with no call on record never move a job down: 2 or more only add "find a referral first", and older ones don't count.
 
 A posting that may have closed, or one more than 60 days old that is not known to be open, goes last of all and says "check it is still open". An old posting is known to be open when its company's board is watched, was read in the past 3 days and still listed it: it is ranked by the rules above, its age one of its reasons, with no flag. One you added by hand, found in an alert, or from a board you do not watch, or last seen on an older read, is not known to be open.
 
@@ -347,6 +347,33 @@ The card's foot keeps **Prepare** (or **Review**) and then **Apply** first, and 
 until the job's resume is ready, then **Apply** is; Apply works either way. The browser extension records the
 application when you press Submit. If you applied without it, open the job and press **Mark it as applied**, with a
 note if you like; it has an Undo.
+
+### Several at once, and overnight
+
+**Prepare several…** at the top of the Queue tab's right column lists your queued jobs by fit, with **Best 5 by fit**
+and **Best 10** to tick them quickly. Pick **Overnight · half price** (the Message Batches API: each step goes out for
+all the jobs together and usually comes back within the hour) or **Now · normal price**; the estimated cost and what
+your credit caps leave show before you start. Each job then shows waiting, running (with its seconds), ready, or failed
+with the reason and **Retry at normal price**. A batch item that expires is never resent on its own. The list survives
+a reload and a restart. **N packets ready to review** steps through them in the Prepare dialog, one at a time; nothing
+is marked applied.
+
+The overnight run, off by default (Settings > AI), keeps a ready shelf: at a clock time it prepares the best queued
+jobs at or above a fit floor that have no packet yet, until the shelf holds the number you set (packets you haven't used
+count). It leaves out closed jobs, jobs on hold or applied to, possible duplicates and companies to hold off on (two
+rejections after a call there in the past 6 months), and says why for each. A night missed while the computer was off
+or asleep runs once at the next start. In the watchlist:
+
+```yaml
+prepare:
+  overnight: {on: true, at: "22:00", ready: 5, min_fit: 80}
+```
+
+**What should change?** sits under the resume and the cover letter in the Prepare dialog. Type a line ("lead with the
+detection work"), pick **This job** or **Every job in tonight's batch**, and **Now** or **Tonight's batch**; tick
+**keep for later nights too** to keep a batch note. A note can only reorder, pick or reword facts already in your
+profile, and the dialog says what it couldn't support. A rebuilt resume keeps the earlier PDF aside and lists the lines
+that changed; each packet says which notes shaped it, and kept notes can be removed in Settings and on the Queue.
 
 ## Tailoring a resume to a job
 

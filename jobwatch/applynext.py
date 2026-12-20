@@ -23,8 +23,9 @@ hidden score:
 
 Two things sit apart from that, below the other jobs (each group follows the same rules inside): a weak role (no fit
 score, or under STRONG_FIT) at a company where you already have an application in flight, applied to BUSY roles this
-past week or were turned down TURNED_DOWN times is flagged and held back (advice.History is the company logic the
-card's advice uses; a strong fit there is only flagged), and last of all a posting that may have closed (found closed
+past week or were turned down TURNED_DOWN times after a call in the past 6 months is flagged and held back
+(advice.History is the company logic the card's advice uses; a strong fit there is only flagged; rejections with no
+call on record only add "find a referral first"), and last of all a posting that may have closed (found closed
 once) or is over OLD_DAYS days old and not known to be open, flagged "check it is still open". An old posting is known
 to be open when its company's board was read within LISTED_DAYS days and that read listed it (still_listed): it keeps
 its place by the rules above, with its age ("posted 77 days ago") as one of its reasons and no flag.
@@ -79,7 +80,8 @@ DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}(?::\s|\s+(?:un-?)?hold\b))", re.I)
 
 @dataclass
 class Reason:
-    rule: str   # referral, fresh, pay, fit, gaps (why it is here) or open, company, duplicate, held (to look at first)
+    rule: str   # referral, fresh, pay, fit, gaps (why it is here) or open, company, cold, duplicate, held (to look at
+    #             first; cold: rejections with no call there, so find a referral first)
     text: str
     age: bool = False  # the posting's age ("posted 4 days ago"): the Queue card's meta line already shows it
     fit: bool = False  # the fit number ("fit 83"): the Queue card's score ring already shows it
@@ -99,6 +101,7 @@ class Pick:
     not_now: str = ""                                    # why it is left out of the order
     group: int = NORMAL
     key: tuple = ()                                      # what it was sorted by
+    hold: str = ""                                       # why to hold off there for now (History.hold_for_rejections)
 
     @property
     def line(self) -> str:
@@ -263,8 +266,8 @@ def _company(entry: Entry, history: History) -> list[Reason]:
         out.append(Reason("company", f"{plural(len(flying), 'application')} already in flight at {name}", keys=flying))
     if (n := history.applied_lately(entry)) >= BUSY:
         out.append(Reason("company", f"you applied to {plural(n, 'role')} at {name} this past week"))
-    if (n := history.turned_down(entry)) >= TURNED_DOWN and not history.talking(entry):
-        out.append(Reason("company", f"{name} has turned you down {n} times"))
+    if held := history.hold_for_rejections(entry):
+        out.append(Reason("company", held, keys=history.turned_down_keys(entry)))
     return out
 
 
@@ -353,6 +356,8 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool =
                             if closed_state(e.record) == "checking" else "check it is still open"))
     busy = _company(e, history)
     flags += busy
+    if note := history.referral_note(e):  # cold rejections: a note, never a reason to rank it lower
+        flags.append(Reason("cold", note))
     if busy and _weak(e) and group == NORMAL:
         group = HELD_BACK
         flags.append(Reason("held", "a weaker role there, so it ranks lower"))
@@ -364,7 +369,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool =
     last = max((last_contact(p) or date.min for p in recent), default=date.min)
     key = (group, -len(recent), -max((p.get("strength", 0) for p in recent), default=0), -last.toordinal(),
            wrong_place, staffing, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
-    return Pick(e, reasons, flags, group=group, key=key)
+    return Pick(e, reasons, flags, group=group, key=key, hold=history.hold_for_rejections(e))
 
 
 @dataclass
@@ -425,8 +430,10 @@ def rules(cfg: Config | None = None) -> Rules:
             f"A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has "
             f"no fit score yet, a score under {STRONG_FIT}, or fewer than half its must-haves met. A company is busy "
             f"when you already have an application in flight there, applied to {BUSY} roles there in the past "
-            f"{WEEK.days} days, or have been turned down {TURNED_DOWN} times (unless you are in talks there now). "
-            "A strong fit at a busy company is only flagged, not moved down.",
+            f"{WEEK.days} days, or have been turned down {TURNED_DOWN} times after a screen or interview in the past "
+            "6 months (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved "
+            f"down. Rejections with no call on record never move a job down: {TURNED_DOWN} or more only add \"find "
+            "a referral first\", and older ones don't count.",
             f"A posting that may have closed, or one more than {OLD_DAYS} days old that is not known to be open, goes "
             "last of all and says \"check it is still open\". An old posting is known to be open when its company's "
             f"board is watched, was read in the past {LISTED_DAYS} days and still listed it: it is ranked by the rules "

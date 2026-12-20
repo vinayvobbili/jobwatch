@@ -79,8 +79,9 @@ def note(route: str, model: str = "", **more) -> None:
                          **{k: v for k, v in more.items() if v not in (None, "", False)}})
 
 
-def usage(model: str, used: dict) -> None:
-    """A Claude call's tokens, told after its answer: on that call's row."""
+def usage(model: str, used: dict, batch: bool = False) -> None:
+    """A Claude call's tokens, told after its answer: on that call's row. batch: answered by the Message Batches API,
+    at half price (callbook.py)."""
     if (run := _RUN.get()) is None:
         return
     row = next((r for r in reversed(run.rows) if r["route"] == "claude" and "usage" not in r and not r.get("failed")),
@@ -91,6 +92,8 @@ def usage(model: str, used: dict) -> None:
     row["usage"] = {k: used.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_write_tokens",
                                                 "cache_read_tokens")}
     row["model"] = row["model"] or model
+    if batch:
+        row["batch"] = True
 
 
 def effort() -> str:
@@ -135,7 +138,7 @@ def kit():
         Path(path).unlink(missing_ok=True)
 
 
-KEYS = ("what", "route", "model", "effort", "usage", "cached", "failed")
+KEYS = ("what", "route", "model", "effort", "usage", "cached", "failed", "batch")
 
 
 def _save(run: _Run) -> None:

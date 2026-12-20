@@ -92,6 +92,8 @@ def judged(where: Path, digest: str, terms: list[str], work: Callable[[list[str]
     new = [t for t in terms if t.lower() not in kept]
     if not new:
         return kept, by
+    from . import callbook
+    wait = wait or callbook.active() is not None  # an overnight Prepare asks inline: its calls go to the batch
     with _LOCK:
         busy = _RUNNING.get(where)
         busy = busy if busy and busy.is_alive() else None

@@ -37,7 +37,7 @@ from pathlib import Path
 
 import yaml
 
-from . import degrees
+from . import degrees, filelock
 from .store import Store
 
 SUPPORTED, ASK, GAP, IGNORED = "supported", "ask", "gap", "ignored"
@@ -99,16 +99,18 @@ def memory(store: Store) -> dict:
 
 
 def _save(store: Store, data: dict) -> None:
-    path = _path(store)
-    tmp = path.with_suffix(".json.new")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    filelock.write_json(_path(store), data)
 
 
 def remember(store: Store, key: str, term: str, sort: str) -> None:
     """Keep that `term` is no real requirement of job `key` (IGNORED), or not true of you (GAP)."""
     if sort not in (IGNORED, GAP):
         raise ValueError(f"can only remember {IGNORED} or {GAP}, not {sort!r}")
+    with filelock.locked(_path(store)):  # one file for every job: Prepares running at once take turns
+        _remember(store, key, term, sort)
+
+
+def _remember(store: Store, key: str, term: str, sort: str) -> None:
     data, now = memory(store), datetime.now().astimezone().isoformat(timespec="seconds")
     for name in _parts(term):
         k = _key(name)
@@ -122,6 +124,11 @@ def remember(store: Store, key: str, term: str, sort: str) -> None:
 
 def forget(store: Store, key: str, term: str) -> bool:
     """Undo `remember` for this job's term (a gap is forgotten everywhere). Whether anything was kept."""
+    with filelock.locked(_path(store)):
+        return _forget(store, key, term)
+
+
+def _forget(store: Store, key: str, term: str) -> bool:
     data, changed = memory(store), False
     for k in dict.fromkeys(_key(n) for n in _parts(term)):
         changed = bool(data["gaps"].pop(k, None)) or changed

@@ -84,10 +84,16 @@ def _trim(text: str, most: int = 600) -> str:
 
 def _run(argv: list[str], timeout: int, stdin: str | None = None) -> subprocess.CompletedProcess:
     """resume-kit's answer. Inside a Prepare step, with the step's model setting and its call log (callrec.py)."""
+    from . import callbook, redonote
     try:
         with callrec.kit() as env:
-            return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
+            # a Prepare at half price: resume-kit's Claude calls use the same book; a redo's note goes with its draft
+            env = {**env, **callbook.env(), **redonote.env()}
+            done = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
                                   **({"env": {**os.environ, **env}} if env else {}))
+            if done.returncode == callbook.DEFERRED_EXIT and callbook.active():
+                raise callbook.Deferred(" ".join(argv[1:3]))  # it stopped at a call the batch is to answer
+            return done
     except subprocess.TimeoutExpired:
         raise TailorError(f"`{' '.join(argv[:2])}` took over {timeout} seconds and was stopped") from None
     except OSError as e:
@@ -176,7 +182,9 @@ def _fit_wording(cfg: Config, store: Store, argv: list[str], name: str, job: Job
     posting = (store.linked(job) or job).to_text()
     got = fitwording.write(cfg, store, posting, shown.stdout, state.get("titles") or [],
                            lambda h, s, by: _set_wording(argv, name, h, s, by))
-    return got["state"] if got["by"] else {**state, "tried": got["tried"]}
+    if not got["by"]:
+        return {**state, "tried": got["tried"]}
+    return {**got["state"], **({"not_shown": got["not_shown"]} if got.get("not_shown") else {})}
 
 
 def _build(argv: list[str], name: str, out: str) -> subprocess.CompletedProcess:
@@ -188,11 +196,13 @@ def _build(argv: list[str], name: str, out: str) -> subprocess.CompletedProcess:
 SHORT = re.compile(r"% full; add content|room to add content|spills onto page")
 
 
-def _draft(cfg: Config, store: Store, argv: list[str], name: str, title: str, job: Job) -> subprocess.CompletedProcess:
+def _draft(cfg: Config, store: Store, argv: list[str], name: str, title: str, job: Job,
+           force: bool = False) -> subprocess.CompletedProcess:
     """`resume draft`, given this check's reading of the posting (`--terms`) so the facts it picks print the keywords
-    the ATS check counts; a resume-kit without `--terms`, or no terms read, drafts the plain way."""
+    the ATS check counts; a resume-kit without `--terms`, or no terms read, drafts the plain way. `force`: over the
+    version there is (a redo with the person's note, resumeredo.py)."""
     from . import autoterms
-    plain = [*argv, "draft", name, "-", "--title", title]
+    plain = [*argv, "draft", name, "-", "--title", title, *(["--force"] if force else [])]
     try:
         rows = autoterms.posting_terms(cfg, store, job)
     except Exception:  # the reading is a help: a model or catalog trouble never stops a draft
@@ -208,7 +218,8 @@ def _draft(cfg: Config, store: Store, argv: list[str], name: str, title: str, jo
     return done
 
 
-def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None, write: bool = True) -> dict:
+def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None, write: bool = True,
+           redo: bool = False) -> dict:
     """Draft (the first time) or rebuild a resume version for the job, and keep its PDF as the job's resume.
 
     An existing version is never redrafted: you may have edited it. Returns {key, version, title, new, auto_draft
@@ -221,7 +232,10 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     weren't written for this job gets them written by a model from your facts (`write`, see fitwording.py); where
     none passes resume-kit's checks, `wording.ready` stays false and the resume is kept as an auto draft for you to
     approve or edit (`review`, `edit`). A build whose last page ends in blank space, or spills, is fitted with
-    confirmed facts (`resume fit-page`) and built again; `fitted` says what changed."""
+    confirmed facts (`resume fit-page`) and built again; `fitted` says what changed.
+
+    `redo` (resumeredo.py, with the person's note): the version is drafted again over itself and its headline and
+    summary written again, both with the note; never once the job is applied to."""
     argv = command(cfg.resume_kit)
     job, rec = store.find(key)
     versions = _versions(argv) if versions is None else versions
@@ -230,8 +244,8 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     mine = next((v for v in versions if v["name"] == name), {})
     newer = any("wording" in v for v in versions)  # this resume-kit says whose headline and summary a version has
     sent = rec.get("status") in STAGES
-    if new:
-        done = _draft(cfg, store, argv, name, title, job)
+    if new or redo:
+        done = _draft(cfg, store, argv, name, title, job, force=not new)
         if done.returncode:
             raise _fail("draft", done)
     words: dict = {}
@@ -243,8 +257,8 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
                 raise
         newer = bool(words)
     if newer:
-        if write and not sent and not words.get("applied") and words.get("source") in ("general", "inherited") \
-                and not words.get("ready"):
+        if write and not sent and not words.get("applied") and (redo or (
+                words.get("source") in ("general", "inherited") and not words.get("ready"))):
             words = _fit_wording(cfg, store, argv, name, job, words)
         mine = {**mine, "wording": words}
     fitted: dict = {}
@@ -300,7 +314,7 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
             "problems": [_trim(n, 300) for n in notes], "added": added,
-            "auto_added": [a["term"] for a in said_words],
+            "auto_added": [a["term"] for a in said_words], "not_shown": words.get("not_shown") or [],
             "wording": {**shown, **({"tried": words["tried"]} if words.get("tried") else {})} if words else None,
             "fitted": {k: fitted[k] for k in ("added", "removed", "full", "note") if k in fitted} or None}
 

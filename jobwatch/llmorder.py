@@ -30,7 +30,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import agytext, callrec, chat, cloudcredits, credit, followup, neversend, watch
+from . import agytext, callbook, callrec, chat, cloudcredits, credit, followup, neversend, watch
 from .config import Config, fallback_entry
 from .models import Job
 from .resume import resume_text
@@ -236,12 +236,16 @@ def _flat(prompt: Prompt) -> str:
 def _ask_claude(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) -> Iterator[str | dict]:
     """pauses=False: only jobwatch's own limits keep it from being asked (a check of whether it's back)."""
     gate = claude_blocked if pauses else lambda *a: claude_caps(*a)[0]
-    if why := _with_store(cfg, lambda store: gate(cfg, store, model)):
+    effort = callrec.effort()
+    # an answer a batch already paid for (callbook.py) is used whatever the caps say now: they counted it
+    paid = callbook.active() and callbook.answer(chat.claude_params(prompt.system, prompt.messages, model,
+                                                                    prompt.max_tokens, effort))
+    if not paid and (why := _with_store(cfg, lambda store: gate(cfg, store, model))):
         raise Skip(why)
     chat.check("claude", cfg.chat.keychain or followup.KEYCHAIN, cfg.chat.key_command)
     return chat._claude(prompt.system, prompt.messages, model, prompt.max_tokens,
                         used=lambda usage, wrote: _record(cfg, model, usage, wrote),
-                        **({"effort": e} if (e := callrec.effort()) else {}))
+                        **({"effort": effort} if effort else {}))
 
 
 def _ask_agy(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) -> Iterator[str]:

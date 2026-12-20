@@ -88,21 +88,49 @@ def test_two_applications_there_this_week_say_skip_whatever_the_pay(watchlist):
     store.close()
 
 
-def test_a_company_that_turned_you_down_twice_says_apply_somewhere_new(watchlist):
-    """One rejection is no reason to skip another role there; a second is: variety does more good."""
+def rejected_after_a_screen(store, company, title, applied):
+    """An application that reached a screen (its status history says so: reached.find) and was then rejected."""
+    j, _ = save_job(store, company=company, title=title, status="screening", applied=applied)
+    store.set_status([j.key], "rejected")
+
+
+def test_two_rejections_after_a_call_lately_say_hold_off_never_skip(watchlist):
+    """One rejection after a screen is no reason to wait; a second within 6 months is a hold, not a skip. Older ones
+    don't count."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
     long_ago = (date.today() - timedelta(days=60)).isoformat()
-    save_job(store, company="Globex", title="Engineer 1", status="rejected", applied=long_ago)
+    rejected_after_a_screen(store, "Globex", "Engineer 1", long_ago)
     assert advise(cfg, entry(job(high=260000), fit(85)), History(store)).action == "queue"
-    save_job(store, company="Globex", title="Engineer 2", status="rejected", applied=long_ago)
-    said = advise(cfg, entry(job(high=260000), fit(85)), History(store))
-    assert (said.action, said.codes) == ("skip", ["turned_down"])
-    assert said.reasons == ["Globex has turned you down 2 times: this application does more good at a company "
-                            "that hasn't said no"]
+    rejected_after_a_screen(store, "Globex", "Engineer 2", long_ago)
     e, history = entry(job(high=260000), fit(85)), History(store)
-    assert verdict(e, history, advise(cfg, e, history))["text"].startswith("Skip it: Globex has turned you down")
+    said = advise(cfg, e, history)
+    assert said.codes == ["turned_down"]
+    assert said.reasons == ["Globex turned you down after a call 2 times in the past 6 months"]
+    got = verdict(e, history, said)
+    assert got["call"] == "hold" and got["text"].startswith("Hold off: Globex turned you down after a call 2 times")
+    assert len(got["keys"]) == 2
+    later = History(store, today=date.today() + timedelta(days=200))  # both now older than 6 months
+    assert advise(cfg, entry(job(high=260000), fit(85)), later).action == "queue"
     assert advise(cfg, entry(job(company="Initech", high=260000), fit(85)), History(store)).action == "queue"
+    store.close()
+
+
+def test_cold_rejections_never_hold_a_job_back_and_only_ask_for_a_referral(watchlist):
+    """Rejected with no call on record: not a no from a person. Two only add "find a referral first"."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    long_ago = (date.today() - timedelta(days=60)).isoformat()
+    for n in (1, 2):
+        save_job(store, company="Umbrella", title=f"Engineer {n}", status="rejected", applied=long_ago)
+    e, history = entry(job(company="Umbrella", high=260000), fit(85)), History(store)
+    said = advise(cfg, e, history)
+    assert said.action == "queue" and "turned_down" not in said.codes
+    got = verdict(e, history, said)
+    assert got["call"] == "apply"
+    assert got["text"].endswith("2 earlier applications here ended without a call: find a referral first.")
+    later = History(store, today=date.today() + timedelta(days=200))
+    assert "referral" not in verdict(e, later, advise(cfg, e, later))["text"]
     store.close()
 
 
@@ -112,7 +140,7 @@ def test_an_interview_there_now_outweighs_old_rejections(watchlist):
     store = Store(cfg.state)
     long_ago, lately = (date.today() - timedelta(days=60)).isoformat(), (date.today() - timedelta(days=5)).isoformat()
     for n in (1, 2):
-        save_job(store, company="Globex", title=f"Engineer {n}", status="rejected", applied=long_ago)
+        rejected_after_a_screen(store, "Globex", f"Engineer {n}", long_ago)
     save_job(store, company="Globex", title="Engineer 3", status="screening", applied=lately)
     e, history = entry(job(high=260000), fit(85)), History(store)
     said = advise(cfg, e, history)
@@ -632,22 +660,22 @@ def test_the_why_row_never_repeats_what_the_bottom_line_says(watchlist):
     store = Store(cfg.state)
     long_ago = (date.today() - timedelta(days=60)).isoformat()
     for n in (1, 2):
-        save_job(store, company="Globex", title=f"Engineer {n}", status="rejected", applied=long_ago)
+        rejected_after_a_screen(store, "Globex", f"Engineer {n}", long_ago)
     history = History(store)
     pay = "the posted pay goes up to $390K, above your $170K–$240K target"
-    turned = "Globex has turned you down 2 times: this application does more good at a company that hasn't said no"
+    turned = "Globex turned you down after a call 2 times in the past 6 months"
 
     high = ("favor", "T" + pay[1:])
     line = "Python and RAG line up with the resume"
 
-    # skipped for a hard reason: the bottom line says it, so the Why row keeps only what speaks for the job anyway
+    # held off: the bottom line says why, so the Why row keeps only what speaks for the job anyway
     e = entry(job(low=300000, high=390000), {**fit(85), "summary": f"{line}."})
     c = card(cfg, e, history)
-    assert c["verdict"]["text"] == f"Skip it: {turned}."
+    assert c["verdict"]["text"].startswith(f"Hold off: {turned};")
     assert c["advice"]["reasons"] == [turned] and c["advice"]["though"][0] == pay  # the full advice is kept
-    assert c["advice"]["line"].startswith(f"Skip: {turned} (though {pay}")
+    assert c["advice"]["line"].startswith(f"Hold off: {turned} (though {pay}")
     assert bullets(c) == [("favor", line), high]
-    assert bullets(c, "alone") == [("skip", turned), ("favor", line), high]  # a card without the line
+    assert bullets(c, "alone") == [("ask", turned), ("favor", line), high]  # a card without the line
 
     # never scored, pay the only fact: "Score it first: <the pay>" says all of it, nothing is left for the Why row
     c = card(cfg, entry(job(n=2, company="Initech", low=300000, high=390000)), history)

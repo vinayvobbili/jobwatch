@@ -37,14 +37,14 @@ function prepareCard() {
   const prices = () => h("ul", { class: "small muted prep-prices" },
     offer.map(o => h("li", {}, h("b", {}, o.label), ` · ${o.price}`)));
   const draw = () => fill(body, !offer.length
-    ? h("p", { class: "small muted" }, "Prepare uses the local model on this computer. To choose a cloud model for it, " +
-      "turn the cloud on in Which model writes what (llm.order); its models are then offered here.")
+    ? [h("p", { class: "small muted" }, "Prepare uses the local model on this computer. To choose a cloud model for it, " +
+      "turn the cloud on in Which model writes what (llm.order); its models are then offered here."), overnightFields(save)]
     : [pick("Writing", "model", "effort", "Your order (default)",
         "Bullet and skill picks, the headline and summary, the posting's keywords and the cover letter. This model is " +
         "tried first; the rest of your order still answers if it can't."),
       pick("Final check", "check_model", "check_effort", "Same as writing",
         "The read of the resume and the letter before you apply."),
-      prices()]);
+      prices(), overnightFields(save)]);
   draw();
   return h("div", { class: "card", id: "set-prepare" }, setHead("prepare", "Prepare", "", msg), body);
 }

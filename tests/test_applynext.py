@@ -316,12 +316,19 @@ def test_a_busy_week_at_one_company_is_flagged(setup):
     assert any("you applied to 2 roles at Globex this past week" in f.text for f in got.ranked[0].flags)
 
 
-def test_a_company_that_turned_you_down_twice_is_flagged(setup):
+def test_rejections_after_a_call_hold_a_role_back_and_cold_ones_only_ask_for_a_referral(setup):
     cfg, store = setup
     for n in (1, 2):
-        save_job(store, company="Globex", title=f"Engineer {n}", status="rejected", applied="2026-09-01")
-    got = order(cfg, store, [entry(job(1, company="Globex"), fit=60)], now=NOW)
-    assert any("turned you down 2 times" in f.text for f in got.ranked[0].flags)
+        j, _ = save_job(store, company="Globex", title=f"Engineer {n}", status="screening", applied="2026-09-01")
+        store.set_status([j.key], "rejected")
+        save_job(store, company="Umbrella", title=f"Engineer {n}", status="rejected", applied="2026-09-01")
+    got = order(cfg, store, [entry(job(1, company="Globex"), fit=60), entry(job(2, company="Umbrella"), fit=60)],
+                now=datetime.now(UTC))
+    globex, umbrella = sorted(got.ranked, key=lambda p: p.entry.job.display_company)
+    assert any("turned you down after a call 2 times" in f.text for f in globex.flags) and globex.hold
+    assert umbrella.rank == 1 and not umbrella.hold  # cold ones never rank it lower
+    assert [f.rule for f in umbrella.flags] == ["cold"]
+    assert "find a referral first" in umbrella.flags[0].text
 
 
 def test_queued_roles_at_the_same_company_are_not_in_flight(setup):

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- New: **Prepare several at once** on the Queue tab. Tick jobs and each gets the full packet (tailored resume, keyword
+  check, score, cover letter, final check, How this was made) in the background, now at the normal price or
+  overnight at half price through the Message Batches API. Each job shows waiting, running, ready or failed with a
+  plain reason and a retry; the state survives a reload and a restart; a step-through review opens each ready packet.
+  The estimated cost shows first, and the credit caps hold. Nothing is ever marked applied.
+- New: **an overnight run** (off by default; Settings > AI) keeps a ready shelf of the best queued jobs at a fit floor,
+  prepared through the batch API at a clock time, with a summary of what it left out and why. Watchlist:
+  `prepare: {overnight: {on: true, at: "22:00", ready: 5, min_fit: 80}}`.
+- New: **"What should change?"** in the Prepare dialog, by Rebuild resume and the cover letter: a note for now or for
+  tonight's batch, for this job or every job tonight, kept for later nights if ticked. A note can only reorder, pick
+  or reword confirmed facts, and says what it can't support. The old resume is kept aside and the dialog shows what
+  changed.
+- Changed: **past rejections at a company are weighed by how far they got.** Two after a screen or interview in the
+  past 6 months say "Hold off", never "Skip it". Rejections with no call on record never hold a job back: two or more
+  only add "find a referral first". Older ones don't count, and a live conversation there still outweighs them.
 - Fixed: **a job found closed leaves Today at once**, with a toast that says why and an Undo. It stays on the
   company's page, marked closed; a queued job stays in the queue, marked.
 - Fixed: **a posting put up by a hiring intermediary** ("Globex is collaborating with Initech to connect them

@@ -7,12 +7,13 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import knockout, offices, travel
+from . import knockout, offices, reached, travel
 from . import quiet as quiet_
 from .ai import INSTALL_SCORE
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
 from .filters import FX_MARGIN, office_city, office_shown, onsite_elsewhere, pay_top, remote_tied
+from .localday import local_day
 from .officelink import office_jobs_url, search_place
 from .score import addon_hint, brief
 from .store import STAGES, Store, closed_state
@@ -22,7 +23,12 @@ WEEK = timedelta(days=7)
 BUSY = 2    # applications at one company in a week: more starts to look like spraying
 FRESH = 3   # days: posted this recently, an application is among the first read
 CLOSE = 60  # a fit score under this isn't a close match: the verdict says skip it
-TURNED_DOWN = 2  # rejections from one company: past this, an application does more good somewhere new
+# Rejections from one company after a call (a screen, a round, an interview on record: reached.find) within
+# TURNED_DOWN_DAYS: past this, hold off there. Cold ones (no call on record) never hold a job back: this many only
+# say to find a referral first. Older ones don't count either way.
+TURNED_DOWN = 2
+TURNED_DOWN_DAYS = 183  # about 6 months
+HOLDS = ("busy", "turned_down")  # skip codes that are only a pause: the verdict says hold off, never skip
 OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops saying it's unconfirmed (one is thin)
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
 IN_FLIGHT = ("applied", "screening", "interviewing", "offer")  # an application still open
@@ -84,7 +90,8 @@ def why_points(advice: "Advice | None", fit: dict | None, said: str = "", queued
     fitting = why_fit(fit)  # the strong fit's reason: fit_points says it, a bullet for each part
     reasons, though = [r for r in reasons if r != fitting], [t for t in though if t != fitting]
     favors = reasons + though if advice and advice.action == "queue" else though
-    against = [] if not advice or advice.action == "queue" else [{"sign": advice.action, "text": r} for r in reasons]
+    sign = "ask" if advice and advice.held else advice.action if advice else ""  # a pause reads as a caution
+    against = [] if not advice or advice.action == "queue" else [{"sign": sign, "text": r} for r in reasons]
     points = against + fit_points(fit, said) + [{"sign": "favor", "text": t} for t in favors]
     return [{**p, "text": p["text"][:1].upper() + p["text"][1:]} for p in points]
 
@@ -106,9 +113,15 @@ class Advice:
         return [r for r in self.reasons if r]
 
     @property
+    def held(self) -> bool:
+        """A skip whose every reason is only a pause (HOLDS): the verdict says hold off, so the line does too."""
+        return self.action == "skip" and bool(self.codes) and set(self.codes) <= set(HOLDS)
+
+    @property
     def line(self) -> str:
-        """ "Skip: you've applied to 2 roles at Globex this past week (though the posted pay goes up to $260K)" """
-        label = {"ask": "Ask first", "score": "Score first"}.get(self.action, self.action.capitalize())
+        """ "Hold off: you've applied to 2 roles at Globex this past week (though the posted pay goes up to $260K)" """
+        label = "Hold off" if self.held else \
+            {"ask": "Ask first", "score": "Score first"}.get(self.action, self.action.capitalize())
         return f"{label}: {'; '.join(self.said)}" + (f" (though {self.though[0]})" if self.though else "")
 
     def beyond(self, said: str) -> tuple[list[str], list[str]]:
@@ -130,16 +143,20 @@ class History:
         self.today = today or date.today()
         self.by_company: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
         self.gone: set[str] = set()  # applications that never answered: they no longer hold a company's others
+        self._rejected: list[tuple] = []  # (job, record) of each rejection, for _rejections
         for job, rec in store.jobs((*STAGES, "queued"), include_closed=True):
             q = quiet_.assess(job, rec, quiet or Quiet(), self.today)
             dropped = rec.get("status") == "queued" and rec.get("closed")  # a queued role gone with its posting
             if dropped or (q and q["move"] == "close"):
                 self.gone.add(job.key)
+            if rec.get("status") == "rejected":
+                self._rejected.append((job, rec))
             for name in companies(job):
                 self.by_company[name].append((job.key, rec.get("applied_at") or "", rec.get("status") or ""))
 
         self.store = store
         self._tech: Counter | None = None
+        self._kinds: dict[str, bool] | None = None
 
     def office_proof(self, cfg: Config, job) -> int | None:
         """How many tech jobs the job's company has posted in your places (offices.tech_seen, read once for the
@@ -194,9 +211,45 @@ class History:
         since = (self.today - WEEK).isoformat()
         return [key for key, applied, status in self._at(entry) if status in STAGES and applied >= since]
 
+    def _rejections(self) -> dict[str, bool]:
+        """The rejections of the past TURNED_DOWN_DAYS, by key: True for one after a call (reached.find has evidence
+        of a screen, round or interview), False for a cold one. Read once, the first time it's asked."""
+        if self._kinds is None:
+            since = (self.today - timedelta(days=TURNED_DOWN_DAYS)).isoformat()
+            recent = [(j, r) for j, r in self._rejected
+                      if (local_day(r.get("status_at")) or (r.get("applied_at") or "")[:10]) >= since]
+            found = reached.find(self.store, recent, self.today) if recent else {}
+            self._kinds = {j.key: j.key in found for j, _ in recent}
+        return self._kinds
+
+    def turned_down_keys(self, entry: Entry) -> list[str]:
+        """Other roles at the company that ended in a rejection after a call, in the past TURNED_DOWN_DAYS."""
+        kinds = self._rejections() if self._rejected else {}
+        return [key for key, _, status in self._at(entry) if status == "rejected" and kinds.get(key)]
+
     def turned_down(self, entry: Entry) -> int:
-        """Other roles at the company that ended in a rejection, whenever."""
-        return sum(1 for _, _, status in self._at(entry) if status == "rejected")
+        """How many turned_down_keys: TURNED_DOWN of them say hold off there."""
+        return len(self.turned_down_keys(entry))
+
+    def turned_down_cold(self, entry: Entry) -> int:
+        """Other roles at the company rejected without a call on record, in the past TURNED_DOWN_DAYS: never a reason
+        to hold off, only to find a referral first."""
+        kinds = self._rejections() if self._rejected else {}
+        return sum(1 for key, _, status in self._at(entry) if status == "rejected" and kinds.get(key) is False)
+
+    def hold_for_rejections(self, entry: Entry) -> str:
+        """Why to hold off on the company for now (TURNED_DOWN rejections after a call there lately, and no live
+        conversation there now: that outweighs them), or ""."""
+        if (n := self.turned_down(entry)) < TURNED_DOWN or self.talking(entry):
+            return ""
+        return f"{entry.job.display_company} turned you down after a call {n} times in the past 6 months"
+
+    def referral_note(self, entry: Entry) -> str:
+        """The note for TURNED_DOWN or more cold rejections there (and no live conversation), or "": a referral gets
+        past the screen those never did."""
+        if (n := self.turned_down_cold(entry)) < TURNED_DOWN or self.talking(entry):
+            return ""
+        return f"{n} earlier applications here ended without a call: find a referral first"
 
     def talking(self, entry: Entry) -> str:
         """The furthest stage of another role at the company where they're talking to you (screening,
@@ -244,8 +297,9 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     its pay to go on, and pay alone says to score it first, not to queue it (a score made under an older resume
     counts as a score). Any reason to skip wins: applying twice,
     too often at one company, under the pay floor, or most must-haves not fully met costs more than a good job
-    gained. One rejection there isn't one: another role at that company is its own chance; TURNED_DOWN of them
-    are, since the next application does more good at a company that hasn't said no yet. `expected`: the job's
+    gained. Rejections there are weighed by how far they got (History.hold_for_rejections): TURNED_DOWN after a call
+    in the past 6 months make it a hold, which the verdict says as "Hold off", never "Skip it"; cold ones never hold
+    it back. `expected`: the job's
     expected pay from Levels.fyi, as levels.as_dict gives it."""
     job, fit = entry.job, entry.fit
     company = job.display_company
@@ -265,10 +319,10 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
         skip.append(("applied_before", f"you already applied to this opening on {d.day}"))
     if (n := history.applied_lately(entry)) >= BUSY:
         skip.append(("busy", f"you've applied to {plural(n, 'role')} at {company} this past week"))
-    if entry.record.get("status") not in STAGES and (n := history.turned_down(entry)) >= TURNED_DOWN \
-            and not history.talking(entry):  # an interview there now outweighs the old rejections
-        skip.append(("turned_down", f"{company} has turned you down {n} times: this application does more good "
-                                    "at a company that hasn't said no"))
+    # rejections after a call there lately: hold off (the verdict says so, never skip); an interview there now
+    # outweighs them. Cold ones never count against a job: the verdict only says to find a referral first.
+    if entry.record.get("status") not in STAGES and (held := history.hold_for_rejections(entry)):
+        skip.append(("turned_down", held))
     if top and floor and top * (1 + FX_MARGIN if rough else 1) < floor:
         skip.append(("under_floor", f"the posted pay tops out at {about}{_k(top)}"
                                     f"{' a year (' + job.pay() + ')' if job.is_rate else theirs}, under your floor"))
@@ -332,11 +386,21 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
 
 
 def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
+    """The card's bottom line (see _verdict); a go-ahead at a company with TURNED_DOWN cold rejections lately also
+    says to find a referral first (History.referral_note)."""
+    out = _verdict(entry, history, said)
+    if out and out["call"] in ("apply", "stretch") and (note := history.referral_note(entry)):
+        out["text"] = f"{out['text'].rstrip('.')}. {note[:1].upper()}{note[1:]}."
+    return out
+
+
+def _verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     """The card's bottom line, in plain words: {"call": apply | stretch | hold | skip | score | applied, "text"}
     ("score": a job never scored whose pay is all there is to go on: score it first, with the way to; "applied": the
     opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
-    reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves not fully met, not a close match,
-    or an opening you applied to that was posted again); hold off (the card offers Snooze) when
+    reason (under the pay floor, most must-haves not fully met, not a close match,
+    or an opening you applied to that was posted again); hold off (the card offers Snooze) after TURNED_DOWN
+    rejections there after a call in the past 6 months, when
     another role at the company is queued or has an application in progress and this one isn't queued, when BUSY
     or more are queued or in progress, or one is
     at screening or past it (ask the recruiter there instead, and earlier rejections there don't count as turned
@@ -353,7 +417,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if closed_state(entry.record or {}) == "closed":  # confirmed by a second look: the one reason that settles it
         return {"call": "skip", "text": "The posting is closed."}
     why = dict(zip(said.codes, said.reasons, strict=False)) if said else {}  # older advice may carry no codes
-    hard = [c for c in ("applied_before", "turned_down", "under_floor", "travel", "knockout", "must_haves")
+    hard = [c for c in ("applied_before", "under_floor", "travel", "knockout", "must_haves")
             if c in why and said.action == "skip"]
     if hard:
         return {"call": "skip", "text": f"Skip it: {why[hard[0]]}."}
@@ -371,6 +435,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
                                         f"applied to; {later}", "keys": history.in_play_keys(entry)}
     if "busy" in why and history.in_play(entry):  # with nothing left unsettled there is nothing to wait for
         return {"call": "hold", "text": f"Hold off: {why['busy']}; {later}", "keys": history.applied_lately_keys(entry)}
+    if "turned_down" in why:  # rejected after a call there lately: a pause, not a no for good
+        return {"call": "hold", "text": f"Hold off: {why['turned_down']}; snooze it, don't skip: give it time before "
+                                        "you try there again.", "keys": history.turned_down_keys(entry)}
     if stage := history.talking(entry):  # a live process there: ask about this role in it, not cold
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
                                         f"there about this one instead of applying cold, or {later}"}
@@ -421,7 +488,10 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
 REASONS = {
     "applied_before": "the same opening (a shared req or posting id) was applied to already",
     "busy": f"{BUSY} or more applications at the company in the past {WEEK.days} days",
-    "turned_down": f"{TURNED_DOWN} or more rejections from the company: apply somewhere new",
+    "turned_down": f"{TURNED_DOWN} or more rejections from the company after a call (a screen, a round or an "
+                   f"interview on record) in the past 6 months: hold off there, don't skip. Rejections with no call "
+                   f"on record never hold a job back: {TURNED_DOWN} or more only say to find a referral first. Older "
+                   "ones don't count, and a live conversation there outweighs them",
     "under_floor": "the posted pay, or Levels.fyi's median base when none is posted, is under pay.floor",
     "knockout": "the posting states a must-have your own files say you'd answer No to (jobwatch knockouts), and "
                 "you haven't chosen to apply anyway",

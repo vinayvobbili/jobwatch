@@ -26,11 +26,64 @@ EFFORTS = ("low", "medium", "high", "max")
 
 
 @dataclass(frozen=True)
+class Overnight:
+    """prepare.overnight (prepnight.py): packets for queued jobs made each night through the Message Batches API.
+    Off unless turned on."""
+    on: bool = False
+    at: str = "22:00"   # on the hour or half hour, this computer's time
+    ready: int = 5      # packets kept ready to review: the best queued jobs by fit
+    min_fit: int = 80   # no packet for a job whose fit score is below this
+
+
+@dataclass(frozen=True)
 class Prepare:
     model: str = ""
     effort: str = ""
     check_model: str = ""
     check_effort: str = ""
+    overnight: Overnight = Overnight()
+
+
+def _as_typed(raw):
+    """prepare.overnight as the person typed it: YAML 1.1 reads a bare `on:` key as true and an unquoted 22:00 as
+    1320 (minutes, base 60)."""
+    if not isinstance(raw, dict):
+        return raw
+    raw = {("on" if k is True else k): v for k, v in raw.items()}
+    at = raw.get("at")
+    if isinstance(at, int) and not isinstance(at, bool):
+        raw["at"] = f"{at // 60:02d}:{at % 60:02d}"
+    return raw
+
+
+def written(raw) -> dict:
+    """The `prepare:` block for the Settings page, its overnight keys read back as typed (_as_typed)."""
+    if not isinstance(raw, dict):
+        return {}
+    return {**raw, "overnight": _as_typed(raw["overnight"])} if "overnight" in raw else raw
+
+
+def _overnight(raw, path: Path) -> Overnight:
+    from .config import ConfigError
+    if not raw:
+        return Overnight()
+    shape = "prepare.overnight looks like {on: true, at: \"22:00\", ready: 5, min_fit: 80}"
+    raw = _as_typed(raw)
+    if not isinstance(raw, dict) or set(raw) - set(Overnight.__dataclass_fields__):
+        raise ConfigError(f"{path}: {shape}, got {raw!r:.80}")
+    on, at = raw.get("on", False), str(raw.get("at") or Overnight.at).strip()
+    if not isinstance(on, bool):
+        raise ConfigError(f"{path}: prepare.overnight.on is true or false, got {on!r}")
+    h, _, m = at.partition(":")
+    if not (h.isdigit() and m in ("00", "30") and 0 <= int(h) <= 23):
+        raise ConfigError(f"{path}: prepare.overnight.at is a time on the hour or half hour (\"22:00\"), got {at!r}")
+    nums = {}
+    for k, low, high in (("ready", 1, 50), ("min_fit", 0, 100)):
+        v = raw.get(k, getattr(Overnight, k))
+        if isinstance(v, bool) or not isinstance(v, int) or not low <= v <= high:
+            raise ConfigError(f"{path}: prepare.overnight.{k} is a whole number from {low} to {high}, got {v!r}")
+        nums[k] = v
+    return Overnight(on=on, at=f"{int(h):02d}:{m}", **nums)
 
 
 def parse(raw, path: Path) -> Prepare:
@@ -42,11 +95,11 @@ def parse(raw, path: Path) -> Prepare:
     unknown = set(raw) - set(Prepare.__dataclass_fields__)
     if unknown:
         raise ConfigError(f"{path}: unknown prepare setting(s): {', '.join(sorted(unknown))}")
-    got = {k: str(v).strip() for k, v in raw.items() if v not in (None, "")}
+    got = {k: str(v).strip() for k, v in raw.items() if v not in (None, "") and k != "overnight"}
     for k in ("effort", "check_effort"):
         if got.get(k) and got[k] not in EFFORTS:
             raise ConfigError(f"{path}: prepare.{k} is one of {', '.join(EFFORTS)}, got {got[k]!r}")
-    return Prepare(**got)
+    return Prepare(**got, overnight=_overnight(raw.get("overnight"), path))
 
 
 def _step(cfg: Config, want: str) -> tuple[str, str]:

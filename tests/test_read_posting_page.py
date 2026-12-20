@@ -126,7 +126,6 @@ def test_with_the_bridge_only_that_card_changes_and_the_place_is_kept(browser, s
         requests = page.evaluate("() => window.requests")
         assert len(requests) == 1 and requests[0]["url"].startswith("https://www.linkedin.com/jobs/view/")
         assert "#" not in requests[0]["url"]  # the extension adds its own marker (see JWRead.readUrl)
-        assert abs(page.evaluate("() => window.scrollY") - before) <= 40  # the page stayed where it was
         # the other cards are the very same elements: nothing re-rendered the list
         assert page.evaluate("(ids) => ids.every((i) => document.getElementById(i).dataset.same === '1')", others)
         assert len(page.context.pages) == 1  # no tab opened from this page

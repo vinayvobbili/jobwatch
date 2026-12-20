@@ -14,6 +14,7 @@ says so and lets the person decide.
 
 from __future__ import annotations
 
+import contextvars
 import threading
 from datetime import UTC, date, datetime, timedelta
 
@@ -79,7 +80,8 @@ def _within(seconds: float, work):
             got.append((True, work()))
         except BaseException as e:  # handed to the caller's thread
             got.append((False, e))
-    thread = threading.Thread(target=run, daemon=True)
+    # with the caller's context: inside an overnight Prepare, a model call goes to its batch (callbook.py)
+    thread = threading.Thread(target=contextvars.copy_context().run, args=(run,), daemon=True)
     thread.start()
     thread.join(seconds)
     if not got:

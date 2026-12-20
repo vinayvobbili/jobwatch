@@ -18,7 +18,7 @@ import time
 
 from pydantic import BaseModel, StrictStr
 
-from . import agytext, callrec, chat, modeljson, promptbook, resumechain, writer
+from . import agytext, callrec, chat, modeljson, promptbook, redonote, resumechain, writer
 from .config import Config, fallback_entry
 from .store import Store
 
@@ -70,12 +70,15 @@ def chain(cfg: Config) -> list[str]:
 class _Wording(BaseModel):
     headline: StrictStr
     summary: StrictStr
+    not_shown: list[StrictStr] = []  # what a redo's note asked for that the resume doesn't show (redonote.py)
 
 
 def _parse(text: str) -> dict | None:
     got = modeljson.read(text, _Wording)
     if got and got.headline.strip() and got.summary.strip():
-        return {"headline": got.headline.strip(), "summary": got.summary.strip()}
+        gaps = [s.strip()[:120] for s in got.not_shown if s.strip()][:5]
+        out = {"headline": got.headline.strip(), "summary": got.summary.strip()}
+        return {**out, "not_shown": gaps} if gaps else out
     return None
 
 
@@ -107,7 +110,7 @@ def write(cfg: Config, store: Store | None, posting: str, resume: str, titles: l
     or raises ValueError with what failed). {by, state} when one passed, else {by: "", tried: [why each failed]}."""
     prompt = promptbook.render(cfg, "headline",
                                titles="\n".join(f"- {t}" for t in titles) or "- (none: use the resume's latest title)",
-                               posting=posting.strip()[:MAX_POSTING], resume=resume.strip())
+                               posting=posting.strip()[:MAX_POSTING], resume=resume.strip()) + redonote.block()
     tried: list[str] = []
     start, left = time.monotonic(), TRIES
     for entry in chain(cfg):
@@ -128,7 +131,8 @@ def write(cfg: Config, store: Store | None, posting: str, resume: str, titles: l
                 tried.append(f"{by}: no headline and summary in its answer")
                 continue
             try:
-                return {"by": by, "state": check(got["headline"], got["summary"], by)}
+                return {"by": by, "state": check(got["headline"], got["summary"], by),
+                        "not_shown": got.get("not_shown") or []}
             except ValueError as e:
                 why = str(e).strip()
                 tried.append(f"{by}: {why[:400]}")

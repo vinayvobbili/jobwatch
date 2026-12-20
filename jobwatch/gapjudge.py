@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from . import modeljson
+from . import filelock, modeljson
 from .gaplist import split_gap
 from .modeljson import Kept
 
@@ -77,11 +77,11 @@ def load(store_path: Path | str) -> dict[str, bool]:
 
 def _save(store_path: Path | str, answers: dict[str, bool]) -> None:
     where = path(store_path)
-    merged = {**load(store_path), **answers}
-    tmp = where.with_name(FILE + ".new")
-    tmp.write_text(json.dumps(merged, indent=1, sort_keys=True), encoding="utf-8")
-    tmp.replace(where)
-    _CACHE.pop(where, None)
+    with filelock.locked(where):  # one file for every job: runs at once take turns
+        _CACHE.pop(where, None)
+        merged = {**load(store_path), **answers}
+        filelock.write_json(where, merged, sort_keys=True)
+        _CACHE.pop(where, None)
 
 
 def pending(fits: list[dict], rules: tuple, known: dict[str, bool]) -> list[tuple[str, str, list]]:

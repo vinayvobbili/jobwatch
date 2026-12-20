@@ -39,11 +39,13 @@ def _call(row: dict) -> dict:
                                                  "cache_read_tokens")}
     out["tokens"] = {"in": tokens["input_tokens"] + tokens["cache_write_tokens"] + tokens["cache_read_tokens"],
                      "out": tokens["output_tokens"]}
-    usd = cost_usd({"model": out["model"], **tokens, "batch": False}) if used else None
+    batch = bool(row.get("batch"))  # answered by the Message Batches API overnight: half price (callbook.py)
+    usd = cost_usd({"model": out["model"], **tokens, "batch": batch}) if used else None
     if usd is None:
         return {**out, "cost": "not known (no token count)" if not used else f"not known (no list price for "
                 f"{out['model']})"}
-    return {**out, "usd": usd, "cost": f"${usd:.3f}"}
+    return {**out, "usd": usd, "batch": batch,
+            "cost": f"${usd:.3f}" + (" (half price, overnight batch)" if batch else "")}
 
 
 def _score(pkg) -> dict | None:

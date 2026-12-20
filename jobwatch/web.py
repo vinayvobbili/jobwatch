@@ -121,6 +121,10 @@ from . import (
     prepare,
     prepcheck,
     prepedit,
+    prepmany,
+    prepmanyweb,
+    prepnight,
+    prepnotes,
     prepset,
     preptrace,
     promptweb,
@@ -133,6 +137,7 @@ from . import (
     reminders,
     reply,
     report,
+    resumeredo,
     resumescore,
     returnprograms,
     returnship,
@@ -990,6 +995,8 @@ class App:
         self.solver = Solver(self)
         self.discoverer = Discoverer(self)
         self.office_boards = officewatch.OfficeBoards(self)
+        # "Prepare several" and the nightly packets: one thread moves them along (prepmany.py)
+        self.prep_runner = prepmany.Runner(self._with_store, night=prepnight.maybe)
         self.background = background
         self.port: int | None = None  # where the page listens, once serving (the digest's notification opens it)
         self._digest_kept: tuple | None = None  # (token, when, digest) of the last Today list, for its extra call
@@ -1041,6 +1048,7 @@ class App:
             self._closed = True
         self.first_call.set()  # a start still waiting for the page's first answers goes on, and finds this closed
         self.first_data.set()
+        self.prep_runner.stop()
         self.refresher.stop(timeout)
 
     def start_background(self):
@@ -1056,6 +1064,7 @@ class App:
                 threading.Thread(target=self.warm, name="jobwatch-indexes", daemon=True).start()
                 self.score_in_background()
                 threading.Thread(target=self.sync_reminders, daemon=True).start()
+                self.prep_runner.start()  # picks up where it was: jobs mid-Prepare, a batch sent before a restart
             self.refresher.start()
 
     def sync_reminders(self):
@@ -1249,7 +1258,7 @@ class App:
                 # as written: a card that changes one key (interviewer_search) sends the rest back unchanged
                 "prep": raw.get("prep") if isinstance(raw.get("prep"), dict) else {},
                 # Prepare's model and effort (prepset.py): as written, and the steps of llm.order it may pick from
-                "prepare": raw.get("prepare") if isinstance(raw.get("prepare"), dict) else {},
+                "prepare": prepset.written(raw.get("prepare")),
                 "prepare_choices": self._prepare_choices(),
                 # where the history is kept: shown, changed only in the file (a new path starts an empty history)
                 "state": raw.get("state"), "cache": raw.get("cache"),
@@ -3397,9 +3406,13 @@ class App:
     def post_tailor(self, body) -> dict:
         """Tailor a resume to the job with resume-kit (seconds) and keep its PDF in the job's package; see
         tailor.py. It is a draft for the person to review before applying."""
+        note = str(body.get("note") or "").strip()  # "What should change?": a redo with the note (resumeredo.py)
+
         def run(cfg, store):
             try:
                 with self._step(cfg, store, body.get("key") or "", "resume"):
+                    if note:
+                        return resumeredo.redo(cfg, store, body.get("key") or "", note)
                     return tailor.tailor(cfg, store, body.get("key") or "")
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
@@ -3487,6 +3500,10 @@ class App:
                     "score": resumescore.state(store.package(job.key)),
                     # the final check (prepcheck.py) and how each step was made (preptrace.py)
                     "check": prepcheck.state(store, job), "made": preptrace.summary(cfg, store, job.key),
+                    # the last redo with a note, the notes waiting for tonight, and what "Prepare several" made
+                    "redo": resumeredo.state(store, job.key), "packet": prepmany.load(store)["items"].get(job.key),
+                    "notes": [n for n in prepnotes.listing(store) if n["scope"] == "night" or n["key"] == job.key],
+                    "night_on": cfg.prepare.overnight.on,
                     "job": {"url": job.url, "apply_url": sources.apply_url(job.url), "status": rec.get("status"),
                             "closed": rec.get("closed"), "closed_state": closed_state(rec)}}
         return self._with_store(run)
@@ -4436,6 +4453,7 @@ ROUTES = {
     **promptweb.ROUTES,  # Settings > Prompts
     **coachweb.ROUTES,  # the Coaching tab's Resume and Profile sections
     **interviewerweb.ROUTES,  # Who's interviewing you, on the Details dialog's rounds
+    **prepmanyweb.ROUTES,  # Prepare several, the nightly packets and the notes for tonight
 }
 
 
