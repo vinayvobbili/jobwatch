@@ -319,6 +319,36 @@ def test_checks_use_the_projects_own_virtualenv(release, tmp_path, monkeypatch):
     assert ran == [[str(venv / "python"), "-m", "pytest", "-q"]]
 
 
+@pytest.mark.parametrize("case", ["released", "rebuild fails", "not published", "dry run", "workflow does it"])
+def test_a_release_updates_the_claude_directory_branch(release, tmp_path, monkeypatch, capfd, case):
+    """The directory reads its own branch: a release that doesn't rebuild it never reaches the listing."""
+    root = make_project(tmp_path, server=False)
+    script = root / release.DIRECTORY
+    script.parent.mkdir()
+    script.write_text(f'#!/bin/sh\necho "$1" >> ran\nexit {int(case == "rebuild fails")}\n')
+    script.chmod(0o755)
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "release.yml").write_text(
+        'run: scripts/directory-branch "$GITHUB_SHA"\n' if case == "workflow does it"
+        else "# scripts/directory-branch is not run here\n")
+    monkeypatch.setattr(release, "preflight", lambda *a: None)
+    monkeypatch.setattr(release, "run_checks", lambda root: None)
+    monkeypatch.setattr(release, "git", lambda root, *args: "")
+    monkeypatch.setattr(release, "wait_for", lambda *a, **k: case != "not published")
+    run = release.subprocess.run
+    monkeypatch.setattr(release.subprocess, "run",
+                        lambda cmd, **kw: None if cmd[:2] == ["git", "push"] else run(cmd, **kw))
+
+    code = release.main(["1.3.0", "--root", str(root)] + (["--dry-run"] if case == "dry run" else []))
+
+    ran = (root / "ran").read_text() if (root / "ran").exists() else ""
+    assert ran == ("v1.3.0\n" if case in ("released", "rebuild fails") else "")
+    assert code == (1 if case in ("rebuild fails", "not published") else 0)
+    err = capfd.readouterr().err
+    if case == "rebuild fails":
+        assert "v1.3.0 IS released" in err and "scripts/directory-branch v1.3.0" in err
+
+
 def test_published_checks_pypi_and_the_registry(release, monkeypatch):
     answers = {
         release.PYPI.format(name="acme-tool"): {"releases": {"1.2.3": [], "1.3.0": []}},

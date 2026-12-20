@@ -9,7 +9,9 @@
 The tag triggers the Release workflow (PyPI). The version is bumped in pyproject.toml, the package's
 ``__version__`` and, when there is one, server.json (the MCP Registry entry), whose own workflow runs after
 the release, and the Claude plugin and desktop extension (plugin/, desktop/) with their pins on the package.
-After pushing, it polls PyPI (and the registry) until the new version shows up.
+After pushing, it polls PyPI (and the registry) until the new version shows up. Then a project with
+scripts/directory-branch has it run on the tag (unless its own workflow does that), which is how the release
+reaches the Claude plugin directory; a failed run exits non-zero and leaves the release published.
 
 A first release can give the version the files already declare: when its tag doesn't exist yet, it goes out as
 it is, tagged without a bump commit.
@@ -312,6 +314,43 @@ def wait_for(name: str, version: str, registry_name: str | None, timeout: float 
         time.sleep(every)
 
 
+# A project's own script that rebuilds the `directory` branch, which the Claude plugin directory reads in place of
+# main: without a run of it, a release never reaches the directory's listing.
+DIRECTORY = "scripts/directory-branch"
+
+
+def workflow_moves_directory(root: Path) -> str | None:
+    """The workflow that runs the project's directory script itself (jobwatch's release workflow does, once PyPI
+    has the release), so a second run from here would only race it."""
+    for workflow in sorted((root / ".github" / "workflows").glob("*.yml")):
+        if any(DIRECTORY in line and not line.lstrip().startswith("#") for line in workflow.read_text().splitlines()):
+            return workflow.name
+    return None
+
+
+def update_directory(root: Path, tag: str, released: bool) -> int:
+    """Rebuild the `directory` branch from the release's tag, if the project has one and no workflow does it.
+    With ``released`` False (publishing not confirmed) it only says how to. The exit code for the release."""
+    if not (root / DIRECTORY).exists():
+        return 0
+    if workflow := workflow_moves_directory(root):
+        print(f"Claude directory: {workflow} rebuilds the directory branch; nothing to do here.")
+        return 0
+    again = f"cd {root} && {DIRECTORY} {tag}"
+    if not released:
+        print(f"Claude directory: not updated. Once {tag} is published, run:  {again}")
+        return 0
+    print(f"== updating the Claude directory's branch from {tag}", flush=True)
+    try:
+        subprocess.run([str(root / DIRECTORY), tag], cwd=root, check=True)
+    except (subprocess.CalledProcessError, OSError) as e:
+        print(f"release: {tag} IS released, but the Claude directory's branch was not updated ({e}).\n"
+              f"Fix that and run:  {again}", file=sys.stderr)
+        return 1
+    print("Claude directory: branch updated.")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("version", nargs="?", help="the new version, e.g. 0.2.3")
@@ -383,7 +422,7 @@ def main(argv=None) -> int:
     if args.pinned:
         merge_back(root, tag)
     if args.no_wait:
-        return 0
+        return update_directory(root, tag, released=False)
 
     registry_name = None
     if (root / "server.json").exists():
@@ -391,8 +430,9 @@ def main(argv=None) -> int:
     print("== waiting for it to publish")
     if wait_for(name, args.version, registry_name):
         print(f"{name} {args.version} is out.")
-        return 0
+        return update_directory(root, tag, released=True)
     print("Not published yet; check the Actions tab.", file=sys.stderr)
+    update_directory(root, tag, released=False)
     return 1
 
 
