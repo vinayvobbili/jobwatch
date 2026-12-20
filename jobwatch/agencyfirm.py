@@ -3,6 +3,7 @@ the person's own marks. A tag and a warning, never a filter (filters.py re-expor
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 from . import intermediary
@@ -81,7 +82,42 @@ def staffing_evidence(job: Job) -> tuple[str, str, str] | None:
     return None
 
 
-def _agency_wording(text: str) -> re.Match | None:
+class _Hit:
+    """What of a regex match the callers read (group(0), start, end), without the text the match holds on to."""
+    __slots__ = ("_end", "_start", "_text")
+
+    def __init__(self, text: str, start: int, end: int):
+        self._text, self._start, self._end = text, start, end
+
+    def group(self, _: int = 0) -> str:
+        return self._text
+
+    def start(self) -> int:
+        return self._start
+
+    def end(self) -> int:
+        return self._end
+
+
+_WORDING_KEPT: dict[bytes, tuple[str, int, int] | None] = {}   # a posting's digest -> where the wording is, if any
+_WORDING_MOST = 200_000   # postings remembered (about 100 bytes each); the table is emptied when it is full
+
+
+def _agency_wording(text: str) -> _Hit | None:
+    """_scan_agency_wording, each posting scanned once: its answer is kept by a digest of the text, since the scan
+    (a regex over the whole posting and a look around each match) is most of the time the scorer's line takes when
+    it is worked out again after every write, for every job Today could list."""
+    digest = hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=16).digest()
+    if digest not in _WORDING_KEPT:
+        if len(_WORDING_KEPT) >= _WORDING_MOST:
+            _WORDING_KEPT.clear()
+        m = _scan_agency_wording(text)
+        _WORDING_KEPT[digest] = (m.group(0), m.start(), m.end()) if m else None
+    found = _WORDING_KEPT[digest]
+    return _Hit(*found) if found else None
+
+
+def _scan_agency_wording(text: str) -> re.Match | None:
     """The first wording in a posting that only an agency's would use (_AGENCY_PHRASE). Not counted: contract terms
     the posting turns away ("No C2C"), a chip's C2C link, a finance process's C2C, and "on behalf of our client"
     said of work done for clients, not of hiring."""
