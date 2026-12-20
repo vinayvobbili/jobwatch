@@ -63,6 +63,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `short_page.py` | The pictures of a Short about jobwatch's own page: the seeded demo on a port of its own, recorded at the card's size with the page zoomed |
 | `short_score.py`, `short_resume.py`, `short_prep.py` | Shorts 2 to 4 (fit score and why, tailored resume and the ATS check, interview prep and a mock interview): each one's story, narration and build (`python scripts/videos/short_score.py build`) |
 | `short_pip.py` | Short 5, Ask Pip: the button, one question and its canned answer, what the chat reads and where its model runs; captions burned in, the address to get jobwatch on the end card (`python scripts/videos/short_pip.py build`) |
+| `short_queue.py` | Short 6, the Apply queue: the order jobs wait in, the four steps for each job, the daily goal (`python scripts/videos/short_queue.py build`) |
 | `short_thumb.py`, `short_thumb.css` | A Short's designed thumbnail (a very big name, a line under it, a chat with Pip), for the Shorts that set `thumbnail` (`python scripts/videos/short_pip.py thumbnail`) |
 | `short_record.py` | The Short's pictures: the real extension on the demo form in headless Chromium, the form's tab and the side panel recorded one page each, zoomed in Chrome so the text is drawn at its final size |
 | `short_art.py`, `short_art.css` | The Short's background, overlay (headline, address bar, rings, Pip, stickers, captions) and end card, as HTML on the Short's clock |

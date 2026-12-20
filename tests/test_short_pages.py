@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 VIDEOS = Path(__file__).resolve().parents[1] / "scripts" / "videos"
-SHORTS = ("short_score", "short_resume", "short_prep", "short_pip")
+SHORTS = ("short_score", "short_resume", "short_prep", "short_pip", "short_queue")
 
 
 @pytest.fixture
