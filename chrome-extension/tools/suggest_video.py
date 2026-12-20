@@ -7,7 +7,7 @@ The story, about 90 seconds: press Fill this application, and the sure answers a
 application, each suggestion tagged on the form (green "From you", orange "Check"); hover a tag to see why (the pay
 figure explains the posted range and the target); a green tag's source link opens the quoted story on jobwatch's page;
 Looks right and Undo; the one question left, answered on the page, leaves the panel's "Need you"; the person presses
-Submit, which jobwatch never does; What you sent, and an edit feeding the next draft. Pip,
+Submit, which is theirs to press; What you sent, and an edit feeding the next draft. Pip,
 jobwatch's mascot, carries the slides between the clips, with a prop for each idea.
 
 `record` opens a real, visible Chrome window (real_chrome.py: Playwright's Chromium with the extension loaded unpacked,

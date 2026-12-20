@@ -161,7 +161,7 @@ END_NARRATION = ("Fill your next application in seconds. jobwatch is free and op
                  "Less typing, more applying. Good luck out there!")
 
 # What the viewer should trust, each line true of the product: it fills only what you tick (page.js fill, sidepanel.js),
-# never clicks Submit (page.js refuses submit buttons), is MIT licensed, and the extension talks only to the
+# leaves Submit to you (page.js refuses submit buttons), is MIT licensed, and the extension talks only to the
 # jobwatch on your own computer (PRIVACY.md); a draft is written by the model chosen in jobwatch's Settings.
 TRUST_HTML = ("""<!doctype html><html><head><meta charset="utf-8"><style>""" + CARD_CSS + """
   h2 {{ position: relative; margin: 0 0 30px; font-size: 54px; font-weight: 800; letter-spacing: -0.02em; }}

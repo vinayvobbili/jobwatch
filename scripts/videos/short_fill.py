@@ -4,8 +4,8 @@
                                               [--burn-captions]
 
 The story: the pain (filling applications by hand), press Fill this application (the side panel), the answers go into
-the form and the ones to check wear an orange tag, hover a tag to see why, change an answer and press Submit yourself
-(jobwatch never does), and the next application's draft comes from that edit. The pictures are the real extension on the
+the form and the ones to check wear an orange tag, hover a tag to see why, change an answer and review it all and
+submit it yourself, and the next application's draft comes from that edit. The pictures are the real extension on the
 demo form (short_record.py); the build is short_build.py. Made-up data only (Initech, Globex, Boulder, round figures).
 """
 

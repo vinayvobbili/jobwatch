@@ -28,6 +28,7 @@ import frame
 import narration_check
 import realpages
 import thumb_art
+import wording
 from beside import beside
 from common import (
     EXTENSION_TOOLS,
@@ -220,7 +221,8 @@ def main() -> None:
     from tutorials import TUTORIALS
 
     VIDEOS = {**TOUR, **TUTORIALS}
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    wording.assert_clean()
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("names", nargs="*", help=f"which videos (default all): {', '.join(VIDEOS)}")
     ap.add_argument("--out", type=Path, default=OUT / "videos", help="where to write (git ignores the default)")
     ap.add_argument("--dry", action="store_true", help="screenshot each scene instead of recording and rendering")

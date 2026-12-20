@@ -26,6 +26,7 @@ import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
 import short_thumb  # noqa: E402
+import wording  # noqa: E402
 from chimes import INTRO_SECONDS, OUTRO_SECONDS  # noqa: E402
 from common import EXTENSION_TOOLS  # noqa: E402
 
@@ -180,6 +181,7 @@ def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | Non
     ap.add_argument("--reuse-recording", action="store_true", help="cut the recording already in --work")
     ap.add_argument("--burn-captions", action="store_true", help="draw the captions into the picture (default: off)")
     args = ap.parse_args(argv)
+    wording.assert_clean()
     spec.burn_captions = spec.burn_captions or args.burn_captions
     work, out = args.work.expanduser().resolve(), args.out.expanduser().resolve()
     if args.command == "thumbnail":
