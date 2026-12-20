@@ -14,6 +14,7 @@ error of the extension. The Submit button is never pressed. The form's job must 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import shutil
 import sys
 import tempfile
@@ -24,6 +25,14 @@ import harness
 from harness import Stack, browser_with_extension, tab_id_for
 
 DEFAULT_SERVER = "http://jobwatch.localhost:8765"
+# what the form holds, a line per control: text boxes' values, ticked choices, list picks and attached files
+FORM_STATE = """() => [...document.querySelectorAll('input, textarea, select')].flatMap((e) => {
+  const name = e.name || e.id || e.type;
+  if (e.type === 'hidden') return [];
+  if (e.type === 'file') return e.files.length ? [`${name} = file ${[...e.files].map((f) => f.name)}`] : [];
+  if (e.type === 'radio' || e.type === 'checkbox') return e.checked ? [`${name} = ticked ${e.value.slice(0, 60)}`] : [];
+  if (e.tagName === 'SELECT') return e.value ? [`${name} = ${e.selectedOptions[0].textContent.trim().slice(0, 60)}`] : [];
+  return e.value ? [`${name} = ${e.value.slice(0, 60)}`] : []; })"""
 
 
 def served_token(state_dir: Path) -> str:
@@ -49,7 +58,8 @@ class Timer:
         return round(time.time() - self.start, 1)
 
 
-def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait: float = 300, fill_only: bool = False) -> int:
+def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait: float = 300, fill_only: bool = False,
+        values: bool = False) -> int:
     from playwright.sync_api import sync_playwright
 
     out.mkdir(parents=True, exist_ok=True)
@@ -66,7 +76,9 @@ def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait:
             ctx.on("console", lambda m: errors.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
             form = ctx.new_page()
             form.set_viewport_size({"width": 1300, "height": 1400})
-            form.goto(url, wait_until="networkidle", timeout=60000)
+            form.goto(url, wait_until="load", timeout=60000)
+            with contextlib.suppress(Exception):  # some forms' pages never go quiet: take them as they are
+                form.wait_for_load_state("networkidle", timeout=15000)
             panel = stack.extension_page("sidepanel.html")
             panel.on("console", lambda m: errors.append(f"panel {m.type}: {m.text}") if m.type == "error" else None)
             panel.on("pageerror", lambda e: errors.append(f"panel pageerror: {e}"))
@@ -77,7 +89,14 @@ def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait:
             print("wordmark:", brand)
             shot(panel, out, "1-wordmark", ".brand")
             t = Timer()
-            harness.press_fill_this_application(panel, timeout=90000)  # reads the form and fills in one press
+            try:
+                harness.press_fill_this_application(panel, timeout=60000)  # reads the form and fills in one press
+            except Exception:  # no form here (a sign-in wall): say what the panel and the page show
+                print("no form read; panel says:", panel_text(panel)[:1500])
+                shot(panel, out, "2-no-form")
+                form.screenshot(path=str(out / "2-page.png"), full_page=True)
+                print("console errors:", errors or "none")
+                return 1
             print(f"scan and fill {t.lap()}s")
             print("after scan:", panel_text(panel)[:2500])
             shot(panel, out, "2-scanned")
@@ -85,9 +104,11 @@ def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait:
             harness.press_fill(panel, timeout=90000)  # only what the press left (an older extension: everything)
             print(f"fill {t.lap()}s; toast:", panel.inner_text("#toast") if panel.locator("#toast").count() else "")
             form.wait_for_timeout(2000)
-            print("after fill:", panel_text(panel)[:2500])
+            print("after fill:", panel_text(panel)[:None if values else 2500])
             shot(panel, out, "3-filled")
             form.screenshot(path=str(out / "3-form-filled.png"), full_page=True)
+            if values:  # for a made-up profile: everything the form holds now
+                print("form state:", *form.evaluate(FORM_STATE), sep="\n  ")
             if fill_only:  # no personal values printed, no cover letter: just which Yes/No buttons are pressed
                 print("pressed:", form.evaluate("""() => [...document.querySelectorAll('button[aria-pressed="true"]')].map(
                     (b) => b.textContent.trim() + ' <- ' + (b.closest('[data-field-path]') || b.parentElement).textContent.slice(0, 70))"""))
@@ -138,8 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show", action="store_true", help="show the browser window")
     parser.add_argument("--draft-wait", type=float, default=300, help="seconds to wait for the cover letter draft")
     parser.add_argument("--fill-only", action="store_true", help="stop after Fill (no cover letter draft), printing only the pressed Yes/No buttons")
+    parser.add_argument("--values", action="store_true", help="print what the form holds after Fill (made-up profiles only)")
     args = parser.parse_args(argv)
-    return run(args.extension, args.url, args.out, args.server, args.show, args.draft_wait, args.fill_only)
+    return run(args.extension, args.url, args.out, args.server, args.show, args.draft_wait, args.fill_only, args.values)
 
 
 if __name__ == "__main__":

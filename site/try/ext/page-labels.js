@@ -289,10 +289,13 @@
   }
 
   function optionLabel(input) {
-    const own = [...(input.labels || [])].map(labelText).find(Boolean);
+    // Lever's: the whole group sits in one more <label>, which the browser counts as the first choice's too; its text
+    // is every choice's, so "Decline to answer" matched it and ticked the first. A choice's label holds no other choice.
+    const alone = (l) => ![...l.querySelectorAll('input[type="radio"], input[type="checkbox"]')].some((n) => n !== input);
+    const own = [...(input.labels || [])].filter(alone).map(labelText).find(Boolean);
     if (own) return own;
     const wrap = input.closest('label');
-    if (wrap && labelText(wrap)) return labelText(wrap);
+    if (wrap && alone(wrap) && labelText(wrap)) return labelText(wrap);
     if (input.getAttribute('aria-label')) return clean(input.getAttribute('aria-label'));
     const next = input.nextSibling && clean(input.nextSibling.textContent || '');
     return next || input.value || '';

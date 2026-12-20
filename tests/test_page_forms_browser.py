@@ -8,6 +8,7 @@ without Playwright's Chromium.
 # ruff: noqa: E501  (form markup)
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -352,3 +353,24 @@ def test_a_questions_help_text_is_read_with_it_and_only_with_it(form):
     rows = scan(page)
     assert "Generic or copy-pasted answers" in rows["What would you build first?"]["help"]
     assert "Generic" not in rows["Tell us about a hard bug."]["help"]
+
+
+# Lever's self-identification: the group sits in an outer <label>, which the browser counts as the first radio's too
+WRAPPED_RADIOS = """<form><div class="application-question"><label><div class="application-label">Race</div>
+<div class="application-field"><ul>
+<li><label><input type="radio" name="eeo[race]" value="h"><span>Hispanic or Latino</span></label></li>
+<li><label><input type="radio" name="eeo[race]" value="a"><span>Asian</span></label></li>
+<li><label><input type="radio" name="eeo[race]" value="d"><span>Decline to self-identify</span></label></li>
+</ul></div></label></div></form>"""
+
+
+def test_declining_in_a_group_wrapped_in_one_label_ticks_decline_not_the_first_choice(form):
+    page = form("https://jobs.lever.co/globex/3/apply", WRAPPED_RADIOS)
+    row = scan(page)["Race"]
+    assert row["options"] == ["Hispanic or Latino", "Asian", "Decline to self-identify"]
+    assert fill(page, row, "Decline to answer")["ok"]
+    assert page.evaluate("() => [...document.querySelectorAll('input:checked')].map((n) => n.value)") == ["d"]
+    sys.path.insert(0, str(EXT / "tools"))
+    import prod_check
+
+    assert page.evaluate(prod_check.FORM_STATE) == ["eeo[race] = ticked d"]  # what prod_check.py --values prints
