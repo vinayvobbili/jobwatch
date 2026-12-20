@@ -8,7 +8,8 @@ async function renderToday() {
   adoptSavedHidden();
   const ctx = loadCtx();
   const listPath = "/api/digest?part=list", extraPath = "/api/digest?part=extra";
-  let built = null, extra = null, hidden = null;  // built: what the page drawn from the list answers to (see drawTodayPage)
+  // built: what the page drawn from the list answers to (see drawTodayPage). extra starts as the last visit's, if any.
+  let built = null, extra = ctx.kept(extraPath)?.jobs || null, hidden = null;
   const pip = todayHead();  // one header for the visit: Pip's line follows what the page learns
   const barHost = h("div", {}, filterBar(null));
   // With nothing kept from an earlier visit there is nothing to look at until the list lands: a loading panel keeps
@@ -22,32 +23,33 @@ async function renderToday() {
   // first, and the panel would sit below the fold)
   const place = ctx.shell(pip.el, barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
   // The panel goes as soon as the cards are drawn: the list draws them (each holding the place of its pay and advice) and
-  // the second call fills those in behind the panel's back. It waits for the second call only when what is shown needs it
-  // (Top pay or Worth it as the order, or a pay chip on: until then the list is placeholders), and goes at once when the
-  // list can't come (nothing more is on its way).
+  // the second call fills those in behind the panel's back, in whatever order the list alone can give (Top pay and Worth
+  // it re-order once their figures are here). It goes at once when the list can't come (nothing more is on its way).
   const stages = { list: false, extra: false, failed: false };
   const stageDone = (name, ok = true) => {
     stages[name] = true; stages.failed ||= !ok;
     if (ok) wait?.part();
-    if (stages.list && (stages.extra || !built.needsExtra())) { wait?.finish(!stages.failed); ctx.drawn(); }
+    if (stages.list) { wait?.finish(!stages.failed); ctx.drawn(); }
   };
   const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node, pip }); };
-  const loadExtra = () => {
+  // The second call goes with the list's token, so the server reads the jobs the list gave from what it kept (without
+  // it, it works the whole day out again), so it starts when the list's answer is here.
+  const loadExtra = token => {
     fill(extraNote, null);
-    return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).then(() => stageDone("extra"), e => {  // ({jobs: {key: its extra}})
-      if (!isAbort(e)) { fill(extraNote, partError(e, loadExtra, "each job's pay and advice")); built?.setExtraFailed(); }
+    return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); },
+      extraPath + (token ? "&token=" + encodeURIComponent(token) : "")).then(() => stageDone("extra"), e => {  // ({jobs: {key: its extra}})
+      if (!isAbort(e)) { fill(extraNote, partError(e, () => loadExtra(token), "each job's pay and advice")); built?.setExtraFailed(); }
       stageDone("extra", false);
     });
   };
   await Promise.all([
-    ctx.swr(listPath, onList, listPath + unseenQuery()).then(() => stageDone("list"), e => {
+    ctx.swr(listPath, onList, listPath + unseenQuery()).then(d => { stageDone("list"); return loadExtra(d?.token); }, e => {
       wait?.finish(false);
       if (isAbort(e)) throw e;
       place();
       pip.say({ phase: "failed" });
       fill(listHost, waitingRow(), briefBox(), partError(e, () => render(), "today's jobs"));
     }),
-    loadExtra(),
     // What the filters hide: a hint, so Today opens without it if it can't be counted.
     ctx.swr("/api/hidden", x => { hidden = x; built?.setHidden(x); }).catch(e => { if (isAbort(e)) throw e; }),
   ]);
@@ -61,7 +63,7 @@ function drawTodayPage(d, state) {
   const merge = ({ extraPending, ...j }) => extraObj ? (extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j)
     : extraFailed ? j : { ...j, extraPending: true };
   // Top pay and Worth it (as the order) and a pay chip need what the second call brings: until it's here the list is placeholders
-  const needsExtra = () => !extraObj && (v.pay || v.sort === "pay" || v.sort === "worth");
+  const needsExtra = () => !extraObj && !extraFailed && (v.pay || v.sort === "pay" || v.sort === "worth");
   // The jobs of companies unticked in the Companies list are set aside, not dropped: ticking one shows its cards at once,
   // each back in its place in the server's order. listed: the jobs the page counts (the ones not set aside).
   const place = new Map(d.jobs.map((j, i) => [j.key, i]));
@@ -191,16 +193,13 @@ function drawTodayPage(d, state) {
     companyCounts(todayJobs, v, byCompany);
     companies.redraw();
     roles.redraw();
-    // Top pay and Worth it need what the second call brings (pay, worth): until it's here the list is placeholders
-    // rather than a short, wrong one. Nothing else waits for it.
+    // Top pay and Worth it (and a pay chip) need what the second call brings (pay, worth): the cards are drawn at once
+    // in the order the list alone gives (the server's, best fit; Top pay by the pay posted), and re-ordered when it is
+    // here. A pay chip keeps the jobs with no posted pay meanwhile (a Levels figure may qualify them): a longer list that
+    // shrinks, not a short one that grows.
     pending = !needsExtra() ? null : v.sort === "worth" ? "worth" : "pay";
-    if (pending) {
-      fill(showing, h("span", { class: "muted" }, v.sort === "worth" ? "Working out what each is worth…" : "Looking up pay…"));
-      fill(list, [...skelCards(6).children]);
-      fill(pager, null);
-      sayPip();
-      return;
-    }
+    const lateNote = !pending ? "" : v.sort === "worth" ? ", in best-fit order until each job's worth is worked out"
+      : v.sort === "pay" ? ", by posted pay until the other pay figures are looked up" : ", more pay figures are being looked up";
     const q = v.q.trim().toLowerCase();
     const through = (j, posted) => (!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) &&
       (!v.company || j.company === v.company) && quickNarrow(j, { ...v, posted });
@@ -235,7 +234,7 @@ function drawTodayPage(d, state) {
     asPicks = !!(top && !narrowed && !v.all);
     inView = asPicks ? stayInsert(spreadPicks(jobs.filter(j => !j.knockout?.out), d.picks), STAYING) : jobs;
     if (asPicks) {
-      fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${leftNote}${olderNote}`);
+      fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${leftNote}${olderNote}${lateNote}`);
       fill(list, inView.map((j, i) => todayCard(j, d.can_score, i)));
       fill(pager, h("div", { class: "more-all" }, h("button", { class: "btn", onclick: () => { v.all = true; drawToday(); } },
         `Show all ${jobs.length} matching jobs`)));
@@ -247,7 +246,7 @@ function drawTodayPage(d, state) {
     const back = top && !narrowed ? h("button", { class: "btn ghost", onclick: () => {
       v.all = false; drawToday(); scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" }); } }, `Back to today's ${d.picks} picks`) : null;
     fill(showing, (pg.range ? `Showing ${pg.range}` + (narrowed ? ` (${todayJobs.length} in all)` : "")
-      : `Showing ${jobs.length} of ${todayJobs.length}`) + lastNote + olderNote,
+      : `Showing ${jobs.length} of ${todayJobs.length}`) + lastNote + olderNote + lateNote,
       narrowed ? h("button", { class: "btn ghost", onclick: clear }, "Clear filters") : back);
     // Posted within hides everything left: say so, with the way to widen it (14 days, or any age).
     const widen = !jobs.length && older ? [
@@ -307,7 +306,6 @@ function drawTodayPage(d, state) {
     setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); aside = aside.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); watchPay(todayJobs); },
     // it can't come: the cards stop holding places for it (what they have stays; the note says what's missing)
     setExtraFailed() { extraFailed = true; todayJobs = todayJobs.map(merge); aside = aside.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); },
-    needsExtra,
     // what the filters hide: the filter line and the Companies list know it now
     setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); if (!todayJobs.length) drawToday(); },
   };

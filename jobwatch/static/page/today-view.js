@@ -147,7 +147,8 @@ function worthLine(worth) {
 // The pay chip compares its threshold with the job's best pay clue (payTop): a clue under it hides the job, one at or
 // over it keeps it. A job with no clue at all is hidden by default (so a $175K+ chip lists only jobs known to pay that),
 // and shows when "No pay clue" is on Show, a choice kept in this browser.
-const payShown = (j, v) => { const t = payTop(j); return !v.pay || (t == null ? v.noClue !== "hide" : t >= v.pay); };
+// (a job whose other pay figures haven't come yet, extraPending, may still qualify by one: it stays until they do)
+const payShown = (j, v) => { const t = payTop(j); return !v.pay || (t == null ? j.extraPending || v.noClue !== "hide" : t >= v.pay); };
 // The Top pay chips' steps. A watchlist whose pay floor is well under the usual ones (nursing, teaching and most
 // work outside software) steps up from its own floor instead: a $78K floor gives $90K+, $110K+, $130K+, $150K+.
 const payChips = floor => {

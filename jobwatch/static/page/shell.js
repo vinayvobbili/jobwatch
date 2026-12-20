@@ -56,7 +56,10 @@ async function refreshLive() {
     const calls = LIVE_CALLS[at];
     if (!calls) { listVersion = version; return; }
     if (main.getAttribute("aria-busy") || inUse()) return;  // the next look tries again
-    const got = await Promise.all(calls.map(p => api(p.startsWith("/api/digest") ? p + "&peek=1" : p)));
+    // (Today's second call goes with the first one's token: the server then reads the jobs from what it kept)
+    const first = api(calls[0] + (at === "today" ? "&peek=1" : ""));
+    const got = await Promise.all(calls.map((p, i) => !i ? first : at === "today" && p.includes("part=extra")
+      ? first.then(l => api(p + "&peek=1&token=" + encodeURIComponent(l.token || ""))) : api(p)));
     // left, redrawn or acted on while it was read: what came may be older than what's shown
     if (tab !== at || tabCtl !== ctl || listVersion !== was || inUse()) return;
     // a card shown as New stays so until the tab is opened again, though the first look marked it

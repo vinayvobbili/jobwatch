@@ -19,3 +19,9 @@ def test_it_times_todays_calls_while_writes_land(capsys):
     assert load().main(["--jobs", "60", "--every", "0.01", "--runs", "2"]) == 0
     out = capsys.readouterr().out
     assert "digest?part=list" in out and "hidden" in out and "failed" not in out and "filter passes" in out
+
+
+def test_it_gives_the_cpu_seconds_after_a_score_and_the_scorers_next_pick(capsys):
+    assert load().main(["--jobs", "60", "--cpu"]) == 0
+    out = capsys.readouterr().out
+    assert "after one score" in out and "scorer's next pick" in out and "extra&token=T" in out

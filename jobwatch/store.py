@@ -27,6 +27,7 @@ from . import (
     linkedin,
     notestore,
     origin,
+    passlog,
     rounds,
     scoreread,
     scorestate,
@@ -526,7 +527,7 @@ _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
 _LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
 # Every table, index and trigger a state file has, each made by name `IF NOT EXISTS`: a file holding all of them (and
 # every later column) needs no change, so opening it takes no write lock.
-_FULL_SCHEMA = _SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA
+_FULL_SCHEMA = _SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA + passlog.SCHEMA
 _SCHEMA_NAMES = frozenset(re.findall(r"CREATE (?:TABLE|INDEX|TRIGGER) IF NOT EXISTS (\w+)", _FULL_SCHEMA))
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
 
@@ -959,6 +960,23 @@ class Store(NoteEntries):
         it doesn't move for this connection's own writes. Read before and after a write of its own, equal means
         nothing else was written meanwhile (see jobpass.set_status)."""
         return self.db.execute("PRAGMA data_version").fetchone()[0]
+
+    def rowids(self, keys: list[str]) -> dict[str, int]:
+        """{key: its place in the table (the order jobs were recorded in)} for the jobs that exist."""
+        out = {}
+        for i in range(0, len(keys), 500):  # SQLite's limit on query variables
+            chunk = keys[i:i + 500]
+            out.update(self.db.execute(
+                f"SELECT key, rowid FROM jobs WHERE key IN ({','.join('?' * len(chunk))})", chunk).fetchall())
+        return out
+
+    def pass_mark(self) -> int | None:
+        """Where the log of jobs whose filter verdict may have changed stands (passlog.py); None: this file has none."""
+        return passlog.mark(self.db)
+
+    def pass_changes(self, seen: int, now: int) -> set[str] | None:
+        """The keys of the jobs whose verdict may have changed between two marks, None when too many or unknown."""
+        return passlog.since(self.db, seen, now)
 
     def catalog_stamp(self) -> tuple:
         """What changes when a job comes in, goes, or is read again by a check of its board (its title, places and
@@ -1569,7 +1587,8 @@ class Store(NoteEntries):
             args += list(statuses)
         if not include_closed:
             sql += " AND closed IS NULL"
-        for r in self.db.execute(sql + " ORDER BY first_seen DESC", args):
+        # (jobs first seen together: in the order they were recorded)
+        for r in self.db.execute(sql + " ORDER BY first_seen DESC, rowid", args):
             yield Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k != "data"}
 
     def iter_where(self, include_closed: bool = False) -> Iterator[Job]:
@@ -2389,10 +2408,11 @@ class Store(NoteEntries):
         reading = json.loads(row["result"]).get("reading") if row else None
         return {"reading": reading} if reading else None
 
-    def scores(self, resume: str) -> Scores:
-        """Every job's newest fit score by job key, one query for a whole list of jobs (see score)."""
-        return Scores({r["key"]: (r["result"], r["resume"]) for r in self.newest_scores()}, self.education, resume,
-                      scorestate.kept_map(self.db), scorestate.marks(self.db), self._story_evidence(),
+    def scores(self, resume: str, keys: list[str] | None = None) -> Scores:
+        """Every job's newest fit score by job key, one query for a whole list of jobs (see score). `keys`: only
+        these jobs' (the filter pass judging the few jobs a write touched, not every score again)."""
+        return Scores({r["key"]: (r["result"], r["resume"]) for r in self.newest_scores(keys)}, self.education, resume,
+                      scorestate.kept_map(self.db), scorestate.marks(self.db), self._story_evidence(keys),
                       self.story_fit, self.gap_rules, gapjudge.load(self.path) if self.gap_rules else None)
 
     def _story_evidence(self, keys: list[str] | None = None) -> dict[str, str]:
@@ -2420,13 +2440,14 @@ class Store(NoteEntries):
             else:
                 self.db.execute("DELETE FROM story_evidence WHERE key=?", (key,))
 
-    def newest_scores(self) -> list[sqlite3.Row]:
+    def newest_scores(self, keys: list[str] | None = None) -> list[sqlite3.Row]:
         """Per job with a score, its newest: key, resume (the id it was made under), result (JSON), score and
-        scored_at. On a tie of day (a kept score, see score) the one saved later."""
+        scored_at. On a tie of day (a kept score, see score) the one saved later. `keys`: only these jobs'."""
+        only = f" AND key IN ({','.join('?' * len(keys))})" if keys is not None else ""
         return self.db.execute(
             f"SELECT key, resume, result, json_extract(result, '$.score') AS score, scored_at FROM ("
             f"SELECT *, ROW_NUMBER() OVER (PARTITION BY key ORDER BY scored_at DESC, rowid DESC) AS n "
-            f"FROM scores WHERE {_SCORED}) WHERE n=1").fetchall()
+            f"FROM scores WHERE {_SCORED}{only}) WHERE n=1", list(keys or ())).fetchall()
 
     def open_scores(self) -> list[float]:
         """The newest fit score of every job whose posting isn't marked closed, in one query: what a score's standing

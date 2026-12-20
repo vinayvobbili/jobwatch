@@ -288,7 +288,7 @@ def test_a_new_job_is_judged_at_once(setup, judgings):
     store.sync("greenhouse", "initech", [*(j for j, _ in store.jobs(include_closed=True)
                                            if j.company == "initech"), job(12, "Staff Engineer")])
     assert "greenhouse:initech:12" in [e.job.key for e in watch.build_digest(cfg, store, True, 0).entries]
-    assert len(judgings) == 2
+    assert len(judgings) == 1   # only the new job was judged, not the whole table again
 
 
 def test_a_write_from_another_connection_is_seen(setup, judgings):
@@ -297,7 +297,7 @@ def test_a_write_from_another_connection_is_seen(setup, judgings):
     other = Store(cfg.state)  # another process's connection, as a fetch's would be
     other.keep(job(13, "Chef"))
     other.close()
-    assert watch.hidden(cfg, store)["total"] == first + 1 and len(judgings) == 2
+    assert watch.hidden(cfg, store)["total"] == first + 1 and len(judgings) == 1
 
 
 def test_a_changed_filter_is_judged_again(setup, judgings):
@@ -458,7 +458,7 @@ def test_the_pass_kept_through_the_seen_marks_is_the_pass_judged_afresh(setup, j
     assert watch.judged_pass(cfg, store) == kept and len(judgings) == 2
 
 
-def test_a_write_by_another_connection_during_the_seen_marks_is_not_kept_through(setup, judgings):
+def test_a_write_by_another_connection_during_the_seen_marks_is_judged_too(setup, judgings):
     cfg, store, _ = setup
     watch.judged_pass(cfg, store)
     other = Store(cfg.state)
@@ -466,7 +466,7 @@ def test_a_write_by_another_connection_during_the_seen_marks_is_not_kept_through
     other.close()
     jobpass.set_status(store, ["greenhouse:initech:1"], "shown")
     assert "greenhouse:initech:13" in [v.key for v in watch.judged_pass(cfg, store).verdicts]
-    assert len(judgings) == 2
+    assert len(judgings) == 1   # the new job and the marked one only
 
 
 class CountingFits(dict):

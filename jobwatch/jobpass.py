@@ -2,8 +2,10 @@
 
 Judging the whole table (63,000 jobs and their postings' text) takes seconds, and Today, the page's "hidden" count,
 the scorer's line, Skills and Referrals all start from it. Each used to run it on its own, on every request. Here it
-runs once and is remembered until something changes: a write to the state file (Store.stamp: a new job, a status, a
-score), the watchlist file or the filters in it, the resume, or the hour (a job's age in days turns over then).
+runs once and is remembered. When a job comes in or goes, or its row or fit score is written, the state file's change
+log says so (passlog.py) and only those jobs are judged again and put in place (judged, merged): the scorer's
+write after every job doesn't judge the table again. All of it is judged again when the watchlist file or the filters
+in it, or the resume, change, at the hour (a job's age in days turns over then), or when too many jobs changed to patch.
 While writes keep coming, calls that were waiting together share the next run (see remembered and one_view).
 
 What's kept per job is small (a Verdict: why it was rejected, and what listing it needs), not the posting: the few
@@ -120,11 +122,15 @@ def one_view():
 
 
 def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], object], variant: tuple = (),
-               by: tuple | None = None):
+               by: tuple | Callable[[], tuple | None] | None = None,
+               patch: Callable[[object, tuple, tuple], object | None] | None = None):
     """make()'s result, made again only when the state file was written or `made_from` changed since. Callers at
     the same moment (two tabs loading together) wait for one run instead of each making it. `by`: what the work
     depends on, in place of the state file and the hour (Store.catalog_stamp, for work that reads only what a check
-    of the boards writes): a score or a status that lands doesn't make it again.
+    of the boards writes): a score or a status that lands doesn't make it again. A function gives it fresh each time
+    it is needed; it may give None (then the state file and the hour stand). `patch(old result, its `by`, the new
+    `by`)`: brings the last result up to date when it can (the jobs a write touched, judged again), instead of make();
+    None: it can't, and make() runs.
 
     While something keeps writing (a check of the boards saves after each one), every caller would find the last
     result older than the file and make its own, one after another. So a run that began after a caller asked serves
@@ -137,7 +143,8 @@ def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], obj
 
     def current() -> tuple:
         hour = datetime.now(UTC).strftime("%Y%m%d%H")  # a job's age in days turns over on the hour, near enough
-        return (by if by is not None else (store.stamp(), hour), made_from)
+        given = by() if callable(by) else by
+        return (given if given is not None else (store.stamp(), hour), made_from)
 
     def took(value, stamp, now):
         if stamp != now:
@@ -163,7 +170,11 @@ def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], obj
             if got := usable(now):
                 return took(got[1], got[0], now)
         began, older = time.monotonic(), getattr(_view, "older", 0)
-        value = make()
+        with _guard:
+            last = _kept.get(where)
+        value = patch(last[1], last[0][0], now[0]) if patch and last and last[0][1] == made_from else None
+        if value is None:
+            value = make()
         # made from something older than the file (a result this request already had): it is no newer than that
         stamp = now if getattr(_view, "older", 0) == older else (None, made_from)
         with _guard:
@@ -172,23 +183,10 @@ def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], obj
 
 
 def set_status(store: Store, keys: list[str], status: str):
-    """store.set_status(keys, status), and the remembered pass is kept through it when it is only a move between
-    Today's own statuses (new -> shown, what Today does to every job it lists) and no other connection wrote while it
-    ran: each of those jobs' verdict is the same but for its status, which is changed in the kept pass. Without this
-    each visit to Today made the next call (the extra part, hidden, Referrals) judge the whole table again."""
-    before_data, before = store.data_version(), store.stamp()
+    """store.set_status(keys, status). The remembered pass is brought up to date by judging just these jobs again (the
+    change log notes them: passlog.py). Each visit to Today marks every job it lists as shown, and used to make the
+    next call (the extra part, hidden, Referrals) judge the whole table again."""
     store.set_status(keys, status)
-    if status not in STATUSES or store.data_version() != before_data:
-        return
-    after, hour = store.stamp(), datetime.now(UTC).strftime("%Y%m%d%H")
-    moved = set(keys)
-    with _guard:
-        for where, (stamp, value, began) in list(_kept.items()):
-            # a job from outside the pass (a queued one moved back) would need judging: that pass is made again
-            if where[:2] == (str(store.path), "pass") and stamp[0] == (before, hour) \
-                    and moved <= {v.key for v in value.verdicts}:
-                patched = Pass([v._replace(status=status) if v.key in moved else v for v in value.verdicts])
-                _kept[where] = (((after, hour), stamp[1]), patched, began)
 
 
 def forget():
@@ -204,6 +202,58 @@ def acted_index(store: Store):
     return remembered(store, "acted", (), lambda: Index(store))
 
 
-def judged(cfg: Config, store: Store, rid: str | None, fits: Callable[[], dict[str, dict]]) -> Pass:
-    """The pass over the store's new and shown jobs, scored by the resume `rid` (None: no resume)."""
-    return remembered(store, "pass", (config_stamp(cfg), rid), lambda: judge(cfg, store, fits() if rid else {}))
+def merged(old: Pass, fresh: dict[str, Verdict], touched: set[str], rowids: Callable[[list[str]], dict[str, int]]
+           ) -> Pass:
+    """The pass with the `touched` jobs' verdicts replaced by `fresh` ones (a touched job missing from `fresh` is no
+    longer in it), listed as judging the whole table again would (Store.iter_jobs): newest first seen first, jobs first
+    seen together in the order they were recorded (`rowids` says: key -> its place in the table)."""
+    out, kept_place = [], set()
+    for v in old.verdicts:
+        if v.key not in touched:
+            out.append(v)
+        elif (nv := fresh.get(v.key)) and nv.first_seen == v.first_seen:
+            out.append(nv)   # (a job gone from the pass, or first seen on another day, takes no place here)
+            kept_place.add(v.key)
+    new = [v for k, v in fresh.items() if k not in kept_place]
+    if not new:
+        return Pass(out)
+    days = {v.first_seen for v in new}
+    at = rowids([*(v.key for v in new), *(v.key for v in out if v.first_seen in days)])
+    last = 1 << 62
+    new.sort(key=lambda v: at.get(v.key, last))
+    new.sort(key=lambda v: v.first_seen, reverse=True)
+    placed, i = [], 0
+    for v in out:
+        while i < len(new) and (new[i].first_seen > v.first_seen or (
+                new[i].first_seen == v.first_seen and at.get(new[i].key, last) < at.get(v.key, last))):
+            placed.append(new[i])
+            i += 1
+        placed.append(v)
+    return Pass([*placed, *new[i:]])
+
+
+def judged(cfg: Config, store: Store, rid: str | None, fits: Callable[..., dict[str, dict]]) -> Pass:
+    """The pass over the store's new and shown jobs, scored by the resume `rid` (None: no resume). `fits(keys)`: the
+    fit scores, of just these jobs or (None) of all. Kept until the jobs, their scores, the filters or the hour change,
+    and then only the jobs a write touched are judged again (Store.pass_changes), not the whole table."""
+    made_from = (config_stamp(cfg), rid)
+
+    def by():
+        mark = store.pass_mark()
+        return None if mark is None else (mark, datetime.now(UTC).strftime("%Y%m%d%H"))
+
+    def patch(old: Pass, was: tuple | None, now: tuple | None) -> Pass | None:
+        if not was or not now or was[1] != now[1]:   # (the hour: a job's age in days turns over then)
+            return None
+        touched = store.pass_changes(was[0], now[0])
+        if touched is None:
+            return None
+        if not touched:
+            return old
+        live = [(job, rec) for job, rec in store.rows(touched).values()
+                if rec["status"] in STATUSES and rec["closed"] is None]
+        fresh = {v.key: v for v in judge_rows(cfg, fits(sorted(touched)) if rid else {}, live)}
+        return merged(old, fresh, touched, store.rowids)
+
+    return remembered(store, "pass", made_from, lambda: judge(cfg, store, fits(None) if rid else {}),
+                      by=by, patch=patch)

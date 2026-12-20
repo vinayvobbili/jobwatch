@@ -339,6 +339,7 @@ function loadCtx() {
     // seconds in the header stop now, not when the last call lands.
     drawn: () => { if (load === loads && ctx.live()) endLoading(); },
     has: path => memo.has(path),
+    kept: path => memo.get(path)?.data,  // the last answer for the path, if the tab has one
     get: path => reaching(() => api(path, undefined, undefined, ctl.signal, tabReadTimeout), ctl.signal),
     // The tab's loading panel (waitScreen: a progress bar, the seconds and a job-hunt tip, shown only if the load is slow).
     // Put its `node` on the page after the head. None when the tab's last answer for `path` is kept: it draws at once.

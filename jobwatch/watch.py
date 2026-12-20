@@ -1464,11 +1464,11 @@ def _spread(entries: list[Entry], now: datetime | None = None, decay: AgeDecay =
     return sorted(ordered, key=lambda e: (aged[id(e)], over[id(e)]))
 
 
-def _fits(store: Store, rid: str) -> dict[str, dict]:
+def _fits(store: Store, rid: str, keys: list[str] | None = None) -> dict[str, dict]:
     """The fit scores to list and filter jobs by: each job's newest, whatever resume made it, flagged "stale" when
     it was made under an older resume or marked (see scorestate), so a rebuilt resume doesn't make every job
-    look unscored. A stale score counts as any other: it filters, ranks and advises."""
-    return store.scores(rid)
+    look unscored. A stale score counts as any other: it filters, ranks and advises. `keys`: only these jobs'."""
+    return store.scores(rid, keys)
 
 
 def job_fits(cfg: Config, store: Store) -> dict[str, dict]:
@@ -1489,7 +1489,7 @@ def judged_pass(cfg: Config, store: Store) -> jobpass.Pass:
     """Every new and shown job judged by the filters with its stored fit score, run once and remembered until
     something is written (see jobpass.py): what Today, hidden, the scorer's line, Skills and Referrals share."""
     rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
-    return jobpass.judged(cfg, store, rid, lambda: _fits(store, rid))
+    return jobpass.judged(cfg, store, rid, lambda keys: _fits(store, rid, keys))
 
 
 def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
