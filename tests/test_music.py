@@ -59,3 +59,28 @@ def test_a_silent_opening_fails_the_check_and_a_chime_passes(music, tmp_path):
     with pytest.raises(SystemExit):
         music.check_opening(clip("quiet.wav", "anullsrc=r=44100:cl=mono"))
     assert music.check_opening(clip("tone.wav", "sine=frequency=440:sample_rate=44100")) > music.SILENT_DB
+
+
+def test_a_fitted_bed_lands_a_build_on_the_closing_chord_and_then_fades_out(music, tmp_path):
+    np = pytest.importorskip("numpy")
+    import wave
+
+    rate, before_end = 8000, 2.25
+    bed = tmp_path / "bed.wav"
+    with wave.open(str(bed), "wb") as w:  # the bar number in every sample, to see where the cut entered
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        bars = (np.arange(int(40 * music.BAR * rate)) / rate / music.BAR).astype("<i2") + 1
+        w.writeframes(np.repeat(bars, 2).astype("<i2").tobytes())
+    for chord_bar in (5, 9, 14):
+        length = chord_bar * music.BAR + before_end
+        out = music.fitted(bed, tmp_path / "fitted.wav", length, before_end)
+        with wave.open(str(out), "rb") as r:
+            x = np.frombuffer(r.readframes(r.getnframes()), dtype="<i2")[::2]
+        assert x[int(0.01 * rate)] - 1 == music.entry_bar(length, before_end)  # it enters on a bar line
+        # just before the chord plays bar entry + chord_bar - 1 (stored + 1), so the chord lands on a phrase's first bar
+        assert x[int((chord_bar * music.BAR - 0.01) * rate)] % music.PHRASE == 0
+        assert not x[int((length - before_end + music.RING) * rate):].any()  # faded out after it
+    assert music.on_bar(music.BAR * 2 + 0.01) == pytest.approx(music.BAR * 3)
+    assert music.on_bar(music.BAR * 2) == pytest.approx(music.BAR * 2)

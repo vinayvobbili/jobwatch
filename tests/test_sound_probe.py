@@ -46,6 +46,10 @@ def test_a_sound_that_stops_before_its_picture_is_told_apart(tmp_path):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=10:d=3",
                     "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:v", "libx264", "-c:a", "aac",
                     str(video)], check=True)
+    np = pytest.importorskip("numpy")
+    tone = np.sin(2 * np.pi * 440 * np.arange(probe.RATE) / probe.RATE)
+    assert probe.loudness(tone) - probe.loudness(tone / 2) == pytest.approx(6.0, abs=0.3)
+    assert len(probe.pick(tone, [(0.0, 0.25), (0.5, 0.75)])) == pytest.approx(probe.RATE // 2, abs=2)
     found = probe.lengths(video)
     assert found["video"] == pytest.approx(3.0, abs=0.1) and found["audio"] == pytest.approx(1.0, abs=0.1)
     assert probe.out_of_step(video) == pytest.approx(2.0, abs=0.1)

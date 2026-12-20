@@ -91,6 +91,11 @@ def closing(kind: str = CLOSING):
     return fade_out(sound._reverb(out, 2.5, 0.45, seed=3)[:len(out)], OUTRO_FADE)
 
 
+def chord_at(kind: str = CLOSING) -> float:
+    """Seconds into the closing chime where its last chord strikes: the moment the bed resolves on."""
+    return CLOSE_HIT if kind == "bells" else STRIKE
+
+
 def strikes(kind: str = CLOSING) -> dict:
     """Each chime's strikes as (seconds into its file, the notes struck), for the check."""
     run = [(k * GAP, (CLOSE_RUN[k],)) for k in range(len(CLOSE_RUN))]

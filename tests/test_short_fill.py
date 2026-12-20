@@ -32,6 +32,11 @@ def test_every_short_ends_on_its_tagline_and_the_captions_say_it(short):
     vtt = captions.vtt([(0.0 + a, b, text) for a, b, text in build.cues_for(line, 2.0)])
     assert all(word in vtt for word in fill.SPEC.tagline.split())
     assert build.end_seconds(2.0) >= 2.0 + build.CHIME_GAP + build.OUTRO_SECONDS  # the chime rings out on the card
+    for start in (11.0, 27.03):  # with the card's start, the closing chord strikes on a bar line of the bed
+        ending = build.end_seconds(2.0, start)
+        chord = start + ending - (build.OUTRO_SECONDS - build.chimes.chord_at())
+        bars = chord / build.music.BAR
+        assert ending >= build.end_seconds(2.0) - 0.05 and abs(bars - round(bars)) * build.music.BAR < 0.02
     with pytest.raises(SystemExit):
         build.end_line(dataclasses.replace(fill.SPEC, tagline=" "))
 

@@ -105,9 +105,15 @@ def end_line(spec: Spec) -> str:
     return " ".join(line for line in (spec.narration.get("end", "").strip(), spec.tagline.strip()) if line)
 
 
-def end_seconds(spoken_end: float) -> float:
-    """How long the end card stays: its line, a breath, then the closing chime until it has rung out."""
-    return frames_of(max(spoken_end + CHIME_GAP + OUTRO_SECONDS, END_FLOOR))
+def end_seconds(spoken_end: float, start: float | None = None, closing: str = chimes.CLOSING) -> float:
+    """How long the end card stays: its line, a breath, then the closing chime until it has rung out. With the card's
+    `start` on the reel's clock, the breath grows (by under a bar, the beat playing on) until the closing chord
+    strikes on a bar line of the bed, where the fitted bed lands on C."""
+    seconds = max(spoken_end + CHIME_GAP + OUTRO_SECONDS, END_FLOOR)
+    if start is not None:
+        before_end = OUTRO_SECONDS - chimes.chord_at(closing)
+        seconds = music.on_bar(start + seconds - before_end) - start + before_end
+    return frames_of(seconds)
 
 
 def voiced(line: Path, seconds: float) -> float:
@@ -132,8 +138,8 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     marks = json.loads((work / "marks.json").read_text())
     beats, total = plan(spec, marks, spoken)
     # the closing chime starts after the tagline's last word and rings out before the end
-    ending = end_seconds(voiced(work / "measure-end.wav", spoken["end"]))
-    sound = music.tour_mix(work)  # the tour's bed and chimes: every Short opens and closes on them
+    ending = end_seconds(voiced(work / "measure-end.wav", spoken["end"]), total)
+    sound = music.tour_mix(work, length=total + ending)  # the bed and chimes every video opens and closes on
     ffmpeg = slidecast.find_ffmpeg()
     clips = work / "clips"
     shutil.rmtree(clips, ignore_errors=True)

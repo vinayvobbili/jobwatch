@@ -29,3 +29,6 @@ def test_only_spoken_lines_count_from_where_their_segment_starts(tmp_path):
     found = remix.spans(sorted(tmp_path.glob("*.mkv")))
     sys.modules.pop("music", None)
     assert len(found) == 1 and found[0] == pytest.approx((2.0, 3.5), abs=0.05)
+    # --levels measures the bed at full level only in the pauses, less the duck's ramps around each line
+    pauses = remix.mix_levels.pauses([(3.0, 5.0), (5.5, 6.0), (9.0, 10.0)], 0.5, 12.0)
+    assert pauses == [(0.5, 2.75), (6.6, 8.75), (10.6, 12.0)]

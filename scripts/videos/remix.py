@@ -22,8 +22,9 @@ sys.path.insert(0, str(HERE))
 
 import captions  # noqa: E402
 import chimes  # noqa: E402
+import mix_levels  # noqa: E402
 import sound_probe  # noqa: E402
-from music import tour_mix  # noqa: E402
+from music import DUCK_DB, VOLUME, tour_mix  # noqa: E402
 
 SILENT_DB = -60.0  # a segment's line quieter than this is the silent title or opening: nothing to duck under
 
@@ -49,8 +50,9 @@ def shape(video: Path) -> tuple[int, int, int]:
     return int(out[0]), int(out[1]), round(int(num) / int(den))
 
 
-def tagline_segment(last: Path, tagline: str, work: Path, voice: str) -> Path:
-    """`last`'s first frame held while the voice says `tagline` and the closing chime then rings out."""
+def tagline_segment(last: Path, tagline: str, work: Path, voice: str, start: float, closing: str) -> Path:
+    """`last`'s first frame held while the voice says `tagline` and the closing chime then rings out, its chord on a
+    bar line of the bed (the card starts `start` s into the reel)."""
     import short_build
     from slidecast import video as media
     from slidecast.ffmpeg import find_ffmpeg
@@ -61,27 +63,33 @@ def tagline_segment(last: Path, tagline: str, work: Path, voice: str) -> Path:
                     str(still)], check=True)
     spoken = short_build.make_tts(voice).synthesize(tagline, line)
     width, height, fps = shape(last)
-    return media.build_segment(still, line, out, width=width, height=height, fps=fps,
-                               duration=short_build.end_seconds(short_build.voiced(line, spoken)), ffmpeg=ffmpeg)
+    seconds = short_build.end_seconds(short_build.voiced(line, spoken), start, closing)
+    return media.build_segment(still, line, out, width=width, height=height, fps=fps, duration=seconds, ffmpeg=ffmpeg)
 
 
 def remix(reel: Path, out: Path, folder: Path | None = None, closing: str | None = None, tagline: str = "",
-          voice: str = "kokoro") -> Path:
+          voice: str = "kokoro", volume: float = VOLUME, duck_db: float = DUCK_DB, show_levels: bool = False) -> Path:
     from slidecast import video as media
     from slidecast.ffmpeg import find_ffmpeg
 
     out.parent.mkdir(parents=True, exist_ok=True)
+    kind = closing or chimes.CLOSING
     segments = sorted(reel.glob("s[0-9][0-9][0-9].mkv"))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         raw = reel / "_concat.mp4"
         if tagline:
-            segments[-1] = tagline_segment(segments[-1], tagline, work, voice)
+            start = sum(captions.seconds_of(s) for s in segments[:-1])
+            segments[-1] = tagline_segment(segments[-1], tagline, work, voice, start, kind)
             raw = media.concat(segments, work / "_concat.mp4", ffmpeg=find_ffmpeg())
-        sound = tour_mix(work / "chimes", folder, closing)
+        length = sum(captions.seconds_of(s) for s in segments)
+        sound = tour_mix(work / "chimes", folder, kind, length, volume, duck_db)
         media.mix_music(raw, out, **sound, loudness=-16, ffmpeg=find_ffmpeg(), speech=spans(segments))
         up, down = Path(sound["intro"].file), Path(sound["outro"].file)
-        print(f"heard: {chimes.check(out, up, down, closing or chimes.CLOSING)}")
+        print(f"heard: {chimes.check(out, up, down, kind)}")
+        if show_levels:
+            found = mix_levels.levels(raw, sound, spans(segments), work, chimes.OPEN_LENGTH, chimes.OUTRO_SECONDS)
+            print(f"levels: {mix_levels.say(found)}")
     return out
 
 
@@ -93,8 +101,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--closing", choices=["bells", "chord"], default=None, help="the closing chime (chimes.CLOSING)")
     ap.add_argument("--tagline", default="", help="a Short's tagline, said on its end card before the closing chime")
     ap.add_argument("--voice", default="kokoro")
+    ap.add_argument("--volume", type=float, default=VOLUME, help=f"the bed's level in the pauses (default {VOLUME})")
+    ap.add_argument("--duck-db", type=float, default=DUCK_DB, help=f"its dip under the voice (default {DUCK_DB})")
+    ap.add_argument("--levels", action="store_true", help="also print the voice and bed loudness (mix_levels)")
     args = ap.parse_args(argv)
-    out = remix(args.reel.expanduser(), args.out.expanduser(), args.music, args.closing, args.tagline, args.voice)
+    out = remix(args.reel.expanduser(), args.out.expanduser(), args.music, args.closing, args.tagline, args.voice,
+                args.volume, args.duck_db, args.levels)
     print(f"Wrote {out}")
 
 

@@ -88,6 +88,25 @@ def lufs(path: Path, start: float, seconds: float) -> float:
     return float(found[-1]) if found else float("-inf")
 
 
+def loudness(x, rate: int = RATE) -> float:
+    """Integrated loudness (LUFS) of mono floats, by ffmpeg's ebur128 (at least 0.4 s of them)."""
+    import numpy as np
+
+    run = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
+                          "-af", "ebur128", "-f", "null", "-"], input=np.asarray(x, dtype="<f4").tobytes(),
+                         capture_output=True)
+    found = re.findall(r"I:\s*(-?[\d.]+|-inf) LUFS", run.stderr.decode(errors="replace"))
+    return float(found[-1]) if found else float("-inf")
+
+
+def pick(x, spans: list[tuple[float, float]], rate: int = RATE):
+    """The samples of `x` inside `spans` (seconds), end to end."""
+    import numpy as np
+
+    parts = [x[int(a * rate):int(b * rate)] for a, b in spans if b > a]
+    return np.concatenate(parts) if parts else np.zeros(0)
+
+
 def db(x) -> float:
     import numpy as np
 

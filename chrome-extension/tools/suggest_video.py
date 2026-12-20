@@ -934,7 +934,8 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
             reel.add_animated(usp_html(edits), NARRATION["usp"], seconds=6.0, min_duration=8.5, tail_pad=0.6)
             reel.add_animated(slide_html(SLIDES["end"]), NARRATION["end"], seconds=SLIDES["end"].seconds,
                               min_duration=SLIDES["end"].seconds, tail_pad=0.8)
-            out = reel.render(target, ffmpeg=ffmpeg)
+            # the reel's work folder is kept, so scripts/videos/remix.py can mix its sound again without a render
+            out = reel.render(target, ffmpeg=ffmpeg, workdir=work / "reel")
         finally:
             browser.close()
     # the poster is the title slide once it has risen in (slidecast's own is frame 0: the bare background)
