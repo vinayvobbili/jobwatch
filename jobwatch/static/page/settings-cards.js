@@ -385,7 +385,7 @@ function extensionCard() {
   const el = setCard("extension", "Browser extension", "fill application forms from jobwatch",
     h("p", { class: "small muted lead" }, "The jobwatch extension for Chrome fills an application form from your details, " +
       "answers you gave on earlier forms and drafted answers to new questions, attaches the resume, and records the " +
-      "application here when you submit it. You review everything first; it never submits for you."),
+      "application here when you submit it. You review and you submit!"),
     h("div", { class: "fields" },
       field("Token", h("div", { class: "row" }, token, copy, renew),
         "Paste it into the extension's options, once.", "span3"),

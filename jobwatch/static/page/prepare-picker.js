@@ -63,7 +63,7 @@ function openPrepPicker(done) {
   box.append(h("div", { class: "sd-head pm-dhead" }, h("h2", {}, "Prepare several"), closeButton(close)),
     h("div", { class: "sd-body" },
       h("p", { class: "small muted" }, "Each ticked job gets what Prepare makes: the tailored resume, the keyword check, the " +
-        "cover letter, the final check, the score and how each was made. Nothing is applied to or sent."),
+        "cover letter, the final check, the score and how each was made. Then you review and submit!"),
       h("div", { class: "pm-mode" }, segmented([["batch", "Overnight · half price"], ["live", "Now · normal price"]], mode,
         v => { mode = v; changed(); }),
       h("p", { class: "small muted" }, "Half price goes through the batch service, one question at a time: usually under an hour, at most a day. " +

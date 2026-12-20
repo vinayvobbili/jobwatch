@@ -42,7 +42,7 @@ CAPTIONS = {
     "fill": "Your sure answers <b>go straight in</b>",
     "suggest": "Suggestions are written on the form, tagged <b>check</b>",
     "essay": "Essays drafted from <b>your resume and stories</b>",
-    "next": "The panel says what's next. <b>You press Submit.</b>",
+    "next": "The panel says what's next. <b>You review and submit!</b>",
     "track": "Then every application is <b>tracked</b>",
 }
 

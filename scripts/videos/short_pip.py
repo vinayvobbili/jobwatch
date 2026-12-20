@@ -35,7 +35,7 @@ NARRATION = {
     "hook": "Your job hunt can answer you.",
     "pip": "With jobwatch, just ask Pip. It's on every tab.",
     "answer": "Ask what's coming up. It answers from your own applications: interviews, and an offer to decide on.",
-    "reads": "It reads your jobs, applications and resume. It cannot apply or send anything.",
+    "reads": "It reads your jobs, applications and resume. Applying and sending stay with you.",
     "where": "Run it on a model on your computer, or on Claude if you choose.",
     "end": "jobwatch is a free, open source job search tool.",  # the address is on the card, not spoken
 }
@@ -43,7 +43,7 @@ HEADLINES = {
     "hook": "Your job hunt<br><b>can answer you.</b>",
     "pip": "Just<br><b>ask Pip.</b>",
     "answer": "Answers from<br><b>your own data.</b>",
-    "reads": "It reads.<br><b>It never sends.</b>",
+    "reads": "It reads.<br><b>You send.</b>",
     "where": "You pick<br><b>the model.</b>",
 }
 POSES = {"hook": "cheering", "pip": "waving", "answer": "talking", "reads": "reading", "where": "curious"}

@@ -153,7 +153,7 @@ async function renderQueue() {
       classed(panel("For each job",
         step(1, "Ask for a referral", "Anyone you know there? A referral gets read first."),
         step(2, "Tailor your resume", "Match it to the posting, from things you've really done."),
-        step(3, "Apply on their site", "Answer honestly and press Submit yourself."),
+        step(3, "Apply on their site", "Answer honestly, then you review and submit!"),
         step(4, "It’s recorded for you", "The jobwatch extension moves it to Applications when you press Submit. " +
           "Applied without it? Open the job and mark it as applied.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),

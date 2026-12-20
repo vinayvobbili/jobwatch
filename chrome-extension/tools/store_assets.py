@@ -90,7 +90,7 @@ PROMO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + BR
 </style></head><body>
   <div class="brand"><img src="{icon}"><h1>{name}</h1></div>
   <p>{pitch}</p>
-  <div class="never">NEVER SUBMITS. NOTHING LEAVES YOUR COMPUTER.</div>
+  <div class="never">YOU REVIEW AND SUBMIT! YOUR DATA STAYS ON YOUR COMPUTER.</div>
 </body></html>"""
 
 MARQUEE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + BRAND_CSS + """

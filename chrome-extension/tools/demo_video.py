@@ -176,13 +176,13 @@ TRUST_HTML = ("""<!doctype html><html><head><meta charset="utf-8"><style>""" + C
   <h2>You stay in <b>control</b></h2>
   <ul>
     <li>You review every field before it is filled</li>
-    <li>It never presses Submit: that is yours</li>
+    <li>You review, and you submit!</li>
     <li>Free and open source</li>
     <li>It talks only to the jobwatch app on your own computer</li>
   </ul>
 </body></html>""")
 
-TRUST_NARRATION = ("You review every field, and it never presses Submit. It is free and open source, "
+TRUST_NARRATION = ("You review every field, and you submit. It is free and open source, "
                    "and the extension talks only to the jobwatch app running on your own computer.")
 
 CURSOR_JS = """() => {
@@ -690,7 +690,7 @@ def walkthrough(rec: Recorder, stack, url: str, ui_url: str) -> None:
     rec.glide(rec.left(), rec.extent(rec.form), rec.extent(rec.panel))  # on down to the end, no rush back up
 
     rec.step("fill", "Fill",
-             "Real events, so the board sees them. It never clicks Submit: that is yours to press.",
+             "Real events, so the board sees them. Then you review, and you submit!",
              NARRATION["fill"])
     rec.until(lambda: rec.panel.locator(".row .meta.good").count() > 0, timeout=30)
     rec.hold(1.0)

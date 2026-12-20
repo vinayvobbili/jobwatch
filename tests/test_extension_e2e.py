@@ -164,7 +164,7 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     # in): no Fill button is left, and Next says what is left, then the page's own button the person presses
     assert page.input_value("#first_name") == "Jordan" and panel.locator("#fill").count() == 0
     assert "filled" in panel.inner_text("#summary-line") and "fill these in" not in panel.inner_text("#next")
-    assert "answer what needs you" in panel.inner_text("#next") and "presses only Add Another to add list entries; never Save, Continue or Submit" in panel.inner_text("body")
+    assert "answer what needs you" in panel.inner_text("#next") and "presses only Add Another to add list entries; Save, Continue and Submit are yours" in panel.inner_text("body")
     # no checkboxes: sure answers are ready, shaky ones wait under Check these, the rest is folded away
     assert panel.locator(".row input[type=checkbox]").count() == 0
     assert panel.locator("#g-need").evaluate("(d) => d.tagName === 'DETAILS' && !d.open")

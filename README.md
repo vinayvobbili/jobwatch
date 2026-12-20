@@ -7,7 +7,8 @@
 [Home page](https://vinayvobbili.github.io/jobwatch/)
 
 Watch the job boards of the companies you care about and get a short, ranked digest of **new** roles that
-match you, optionally fit-scored against your resume. jobwatch finds and ranks. It never applies for you.
+match you, optionally fit-scored against your resume. When you apply, jobwatch fills it in. **You review and you
+submit!**
 
 <!-- videos -->
 <p align="center"><b>▶ 8 videos with sound</b>: the full tour and 7 how-tos, made from made-up data</p>
@@ -171,7 +172,7 @@ Already have Python? `pipx install jobwatch` works too.
 | **Keeps a short queue** | Today's picks, a queue to apply from, job-alert emails and status emails read for you, reposts caught. [Applying](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md) |
 | **Tailors a resume per job** | With [resume-kit](https://github.com/vinayvobbili/resume-kit) installed, Prepare on a queued job offers a resume from your confirmed facts, checks it and drafts a cover letter when you ask, and keeps them. [Tailoring](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#tailoring-a-resume-to-a-job) |
 | **Drafts the paperwork** | An ATS keyword check, cover letters, follow-up emails (Claude, optionally agy, or a local model); nothing is sent. [ATS](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#checking-a-resume-for-ats-keywords) · [Cover letters](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#drafting-a-cover-letter) · [Follow-ups](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/tracking.md#follow-up-and-thank-you-drafts) |
-| **Fills forms for review** | A [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi) fills from your details and earlier answers; you press Submit. Extension 0.15.1 suggests answers for you to check, holds pay for your click, leaves no-AI questions to you and records the pay you ask. [Filling forms](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#filling-application-forms) |
+| **Fills forms for review** | A [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi) fills from your details and earlier answers; you review and submit. Extension 0.15.1 suggests answers for you to check, holds pay for your click, leaves no-AI questions to you and records the pay you ask. [Filling forms](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#filling-application-forms) |
 | **Tracks applications** | Every stage, the next step, follow-ups for the ones gone quiet, a calendar feed. [Tracking](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/tracking.md) |
 | **Preps interviews** | A prep sheet per interview, answers drafted from your own stories, a mock interview, a drill video, ranked likely questions. [Interview prep](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/interview-prep.md) |
 | **Compares offers** | Pay, career value and company health side by side, and an estimate where a posting lists no pay. [Comps](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/comps.md) |
@@ -188,11 +189,12 @@ Files stay on your computer. Fit scores and chat on the Claude API or Antigravit
 
 <a id="why-it-doesnt-auto-apply"></a>
 <details>
-<summary><b>Why it doesn't auto-apply</b>: what mass applications cost, what gets a call instead</summary>
+<summary><b>Why you review and you submit</b>: what mass applications cost, what gets a call instead</summary>
 
 Tools that auto-apply to hundreds of jobs rarely work: recruiters recognize mass applications, some companies cap
 how many roles one person can apply to, and forms ask legal questions (work authorization, export control,
-signatures) that you answer yourself. jobwatch makes sure you never miss a role worth applying to.
+signatures) that you answer yourself. jobwatch brings you every role worth applying to and fills in the form, and
+each application that goes out is one you have read and chosen.
 [Getting more interviews](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/more-interviews.md)
 has what moves an application from the pile to a recruiter's call.
 

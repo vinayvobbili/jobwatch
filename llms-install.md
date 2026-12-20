@@ -1,7 +1,7 @@
 # Installing the jobwatch MCP server (for AI agents such as Cline)
 
 jobwatch is a local MCP server over stdio. It watches the job boards of companies you name, ranks new roles and tracks
-applications. It needs no API key and no account, and it never applies for anyone.
+applications. It needs no API key and no account, and the person reviews and submits every application.
 
 1. Check that [uv](https://docs.astral.sh/uv/) is installed: `uv --version`. If it isn't, install it as its
    documentation says.

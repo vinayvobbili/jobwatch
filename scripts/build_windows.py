@@ -47,7 +47,7 @@ TEST_IDENTITY = ("jobwatch.test", "CN=jobwatch-test", "jobwatch test build")
 MIN_WINDOWS = "10.0.17763.0"     # Windows 10 1809: the oldest the Store still takes desktop packages for
 TESTED_WINDOWS = "10.0.26100.0"  # Windows 11 24H2
 DESCRIPTION = ("Watch company job boards, get a ranked daily digest of new matches, and track every application. "
-               "Runs on your PC; never auto-applies.")
+               "Runs on your PC. You review and submit!")
 ASSETS = {"Square44x44Logo.png": 44, "Square150x150Logo.png": 150, "StoreLogo.png": 50, "Wide310x150Logo.png": None}
 ICON = ROOT / "jobwatch" / "static" / "icon-512.png"
 LAUNCHERS = {"jobwatch.exe": "open", "jobwatch-background.exe": "background"}

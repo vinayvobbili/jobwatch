@@ -31,7 +31,7 @@ NARRATION = {
     "press": "With the jobwatch extension, one press fills the whole application.",
     "fill": "Your answers go in. The ones to check wear an orange tag.",
     "why": "Tap a tag to see where its answer came from.",
-    "edit": "Change anything, then press Submit yourself. jobwatch never does.",
+    "edit": "Change anything you like. You review, and you submit!",
     "next": "Your edits teach the next draft.",
     "end": "",  # the end card's chips (Free, Open source, On your computer) say it; no voice over it
 }
@@ -40,7 +40,7 @@ HEADLINES = {
     "press": "One press<br><b>fills the form.</b>",
     "fill": "Answers go in.<br><b>Orange means check.</b>",
     "why": "Tap a tag.<br><b>See why.</b>",
-    "edit": "Edit freely.<br><b>You press Submit.</b>",
+    "edit": "Edit freely.<br><b>You submit!</b>",
     "next": "Your edits<br><b>teach the next draft.</b>",
 }
 POSES = {"hook": "worried", "press": "eager", "fill": "ready", "why": "detective", "edit": "focused",
@@ -54,7 +54,7 @@ def stickers(key: str) -> list:
             "press": [S("\U0001F446 Press once", "violet", 0.5)],
             "fill": [S("✓ From you", "green", 2.7), S("! Check", "orange", 3.4)],
             "why": [S("\U0001F50D Where it came from", "violet", 0.9)],
-            "edit": [S("✋ You press Submit", "pink", 3.0), S("\U0001F512 Never jobwatch", "violet", 4.2)],
+            "edit": [S("✋ You review", "pink", 3.0), S("\U0001F680 You submit!", "violet", 4.2)],
             "next": [S("↻ Learned from your edit", "green", 1.0)]}[key]
 
 

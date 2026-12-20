@@ -76,7 +76,7 @@ NARRATION = {
     "source": "A green tag links to its source. One click, and there is your own story.",
     "keep": "Looks right keeps an answer. Undo empties the field.",
     "answer": "One question needs you. Answer it on the page, and it leaves the list.",
-    "submit": "Then you press Submit. jobwatch never does.",
+    "submit": "Then you review, and you submit!",
     # what autofill.submitted does: the form's answers kept with the job, the job marked applied
     "sent": "jobwatch keeps what you sent with the job, every answer.",
     # pastfacts: kept answers (edits included) back a later draft of a like question; never pay, legal or self-ID
@@ -102,7 +102,7 @@ CITED_STORY = """\
 # --- Pip's slides ---------------------------------------------------------------------------------------------------
 
 SLIDES = {
-    "title": Slide("title", "launching", "Answers on the form.", "You check them. You press Submit.", name=True,
+    "title": Slide("title", "launching", "Answers on the form.", "You review and you submit!", name=True,
                    seconds=2.5),
     "problem": Slide("problem", "drizzle", "Same questions.<br><b>Every form.</b>", "",
                      ("Your details", "Your pay", "Why us?"), seconds=3.5),

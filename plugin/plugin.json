@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jobwatch",
   "version": "0.17.0",
-  "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. Never applies for you.",
+  "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. You review and submit!",
   "author": {
     "name": "Vinay Vobbilichetty",
     "url": "https://github.com/vinayvobbili"
@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "jobwatch",
         "shortDescription": "Track your job search",
-        "longDescription": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. Never applies for you.",
+        "longDescription": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and get ready for interviews. Your data stays on your computer. You review and submit!",
         "developerName": "Vinay Vobbilichetty",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

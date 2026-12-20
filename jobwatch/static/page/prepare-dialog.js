@@ -342,7 +342,7 @@ function openPrepare(ctl, review = null) {
       const ids = missing(), words = ids.map(id => PREP_WORDS[id]), next = applyNext();
       fill(body,
         review ? prepReviewBar(review, () => close(false)) : null,
-        h("p", { class: "muted small" }, "Nothing starts until you press a button here, and nothing is sent or submitted."),
+        h("p", { class: "muted small" }, "Nothing starts until you press a button here. You review and you submit!"),
         error ? h("p", { class: "error" }, error) : null,
         openNotice(ctl, close),
         h("div", { class: "prep-all" },

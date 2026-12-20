@@ -570,7 +570,7 @@ VIDEOS: dict[str, Video] = {
         closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "
                     "and say, open jobwatch. Without Claude, in a terminal, install uv, then jobwatch. "
                     "Next, watch Getting started.",
-        finale="It never applies for you.",
+        finale="You review and you submit!",
         finale_say="Less typing, more applying."),
 }
 

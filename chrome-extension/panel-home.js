@@ -148,8 +148,8 @@
   const KICKER = { form: 'scan', thread: 'reply', list: 'import-list', posting: 'posting', bubble: 'reply', idle: 'idle' };
   const WHY = {
     bubble: '',
-    form: 'Sure answers fill with one press; ones to check wait for you. Nothing is submitted.',
-    thread: 'jobwatch reads the open conversation and drafts a reply. It never presses Send.',
+    form: 'Sure answers fill with one press; ones to check wait for you. You review and submit!',
+    thread: 'jobwatch reads the open conversation and drafts a reply. You review it and send it!',
     list: 'Every page of the list is scrolled and read; jobwatch tracks the jobs it did not have.',
     posting: '',
     idle: 'Open an application, a LinkedIn conversation or a list of jobs. The tiles below work on any page.',
@@ -248,7 +248,7 @@
           r.drafted ? h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Draft' }), box) : null,
           (r.notes || []).length ? h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Check this before you send' }),
             h('ul', { class: 'checks' }, r.notes.map((n) => h('li', { textContent: n })))) : null,
-          r.drafted ? h('div', { class: 'meta', textContent: `Read from ${r.count} message${r.count === 1 ? '' : 's'} in the open conversation. jobwatch never presses Send: you do.` }) : null)),
+          r.drafted ? h('div', { class: 'meta', textContent: `Read from ${r.count} message${r.count === 1 ? '' : 's'} in the open conversation. You review it and press Send.` }) : null)),
       h('footer', {}, h('span', { class: 'count', textContent: r.drafted ? 'Edit it, then put it in the box.' : r.waiting ? 'Waiting on them.' : 'No draft for this one.' }),
         r.waiting ? h('button', { id: 'reply-followup', class: 'go', textContent: 'Draft a follow-up', onclick: () => draftReply(true) }) : null,
         h('button', { id: 'reply-again', class: 'ghost', textContent: 'Draft again', onclick: () => draftReply(!!r.followup) }),

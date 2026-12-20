@@ -117,8 +117,8 @@ TUTORIALS: dict[str, Video] = {
          Scene("Then you land on Today: your matches, ranked. This number says how well a job fits your resume. "
                "The filters start where you set them.", today_chips, demo="plain", name="today")],
         demo="empty", problem_cues=("Which version", "which job titles", "which of many"),
-        tagline="Finds jobs. Ranks them. Never applies for you.",
-        turn_say="Meet jobwatch. It finds jobs, ranks them for you, and never applies for you.",
+        tagline="Finds jobs. Ranks them. You review and submit!",
+        turn_say="Meet jobwatch. It finds jobs and ranks them for you. You review, and you submit!",
         closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
         closing_say="You are set up. Next, watch Your daily routine."),
     "jobwatch-02-daily-routine": Video(

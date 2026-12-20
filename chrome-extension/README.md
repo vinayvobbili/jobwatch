@@ -1,6 +1,6 @@
 # jobwatch for Chrome: application filler
 
-Fill the basics with Simplify or Chrome autofill, then jobwatch fills the rest.
+Fill the basics with Simplify or Chrome autofill, then jobwatch fills the rest. **You review and you submit!**
 
 The extension does what those tools don't, because it works with your jobwatch:
 
@@ -42,9 +42,9 @@ It fills only what is still empty. A field Simplify, Chrome or a password manage
 collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary
 self-identification questions) come from the applicant details in jobwatch's Settings, as a fallback for what is left.
 
-It presses only Add Another, to add list entries; never Save, Continue, Next or Submit. You press **Fill this
-application**, which reads the form and fills it in one go, check what the side panel points you to, and submit it
-yourself. With a work history in your profile, Fill then presses the page's own **Add Another** under Work Experience
+The only button it presses is Add Another, to add list entries; Save, Continue, Next and Submit are yours. You press
+**Fill this application**, which reads the form and fills it in one go, review what the side panel points you to, and
+submit. With a work history in your profile, Fill then presses the page's own **Add Another** under Work Experience
 once for each role the form lacks (at most 10 entries, one press per missing entry, each new entry filled from its role,
 an entry already there never touched) and the panel says "Added N entries" with each entry's row. Delete is never
 pressed: use the page's own trash icon to take one out. Turn it off in the options page ("After Fill, press the page's
@@ -200,7 +200,7 @@ that company, with the local model on your computer. The panel shows the draft (
 check before you send, and whether the draft was written on your computer: if you set `reply: {backend: chat}` in the
 watchlist the thread goes to that chat model instead, and the panel says so in amber. **Put in the message box** types
 the draft into LinkedIn's box (it asks before replacing text already there, and refuses if another conversation is open
-now). It never presses Send: you read it and send it yourself. Needs a jobwatch with the `reply` call (the button is
+now). You read it and send it yourself. Needs a jobwatch with the `reply` call (the button is
 absent on an older one).
 
 ## ATS check and cover letter for a job
@@ -220,7 +220,7 @@ press **Save this posting to jobwatch** first.
   written (on this Mac, or, if you set `reply: {backend: chat}`, by the chat model, in amber), and Copy. **Fill the cover
   letter box** types it into the form's cover letter box when the page has one, only if that box is empty; **Replace what
   is in the box** is a separate press. A form that takes the letter as a file gets no fill button: copy the letter and
-  attach it yourself. The extension never presses Submit.
+  attach it yourself. Submit stays yours.
 
 Both need a jobwatch with the `ats` and `cover` calls (the tiles are absent on an older one). The extension sends your
 jobwatch the page's address and the company and job title the page shows (not on LinkedIn or Indeed pages), nothing else.

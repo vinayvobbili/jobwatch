@@ -3,7 +3,7 @@
   "name": "jobwatch: Application Filler",
   "short_name": "jobwatch",
   "version": "0.17.0",
-  "description": "Fills job application forms from your details and your earlier answers. You review every field and press Submit yourself.",
+  "description": "Fills job application forms from your details and your earlier answers. You review every field, and you submit!",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "alarms", "idle", "scripting", "storage", "sidePanel", "tabs"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],

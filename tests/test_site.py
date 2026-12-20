@@ -202,8 +202,8 @@ def test_tutorials_section_serves_local_videos_lazily_with_captions_and_a_name()
 def test_hero_says_who_it_is_for_in_plain_words():
     hero = PAGE.split('<div class="hero">')[1].split('<div class="cta">')[0]
     assert ("For anyone applying to lots of companies: jobwatch checks the companies' own job pages for you every "
-            "day, ranks the new openings against your resume, and keeps track of every application. It helps fill "
-            'forms, and you always press Submit.<span class="free">Free, and it runs on your own '
+            "day, ranks the new openings against your resume, and keeps track of every application. When you apply, "
+            'jobwatch fills it in. You review and you submit!<span class="free">Free, and it runs on your own '
             'computer.</span>') in hero
     # "job" in the text color, "watch" in the gradient, read as one word; the nav brand matches
     assert '<h1 aria-label="jobwatch">job<span class="grad">watch</span></h1>' in hero

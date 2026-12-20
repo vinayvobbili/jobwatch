@@ -20,7 +20,7 @@ const TOUR = {
     steps: [
       { t: "Each card is a job you queued. Open Details to read the whole posting and see the gaps.", sel: ".cards .card" },
       { t: "Press Prepare on a card to see how a tailored resume and cover letter are made, and checked against the posting." },
-      { t: "Apply opens the company's own page. jobwatch never submits anything for you." },
+      { t: "Apply opens the company's own page. You review and submit!" },
     ] },
   applied: { title: "Applications", mood: "counting",
     lead: "Every application, from applied to offer, in one table.",

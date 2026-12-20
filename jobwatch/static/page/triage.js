@@ -36,7 +36,7 @@ function triageWays(where) {
 function triageButton() {
   return h("button", { class: "btn tri-open", type: "button", onclick: e => openTriage(e.currentTarget),
     title: "Go through these jobs one at a time, large: Q queues, S skips, U takes the last call back and the arrows " +
-      "step. Nothing is applied or sent." }, icon("zap", 13), "Quick triage");
+      "step. You apply when you're ready." }, icon("zap", 13), "Quick triage");
 }
 // Today's two buttons, side by side at the status row's right end. Until the list is in there is nothing to triage.
 function todayActs(ready = true, addJob = null) {
@@ -90,12 +90,12 @@ function openTriage(opener) {
   const next = deckKeyed(h("button", { class: "btn tri-step next", type: "button", onclick: () => step(1), title: "The next one, deciding nothing" },
     "Next", icon("chevron", 14)), "→");
   const skip = deckKeyed(actButton("skip", { onclick: () => decide("skipped"), title: "Skip it: it leaves Today (Undo brings it back)" }), "S");
-  const queue = deckKeyed(actButton("queue", { onclick: () => decide("queued"), title: "Queue it to apply later: nothing is applied or sent" }), "Q");
+  const queue = deckKeyed(actButton("queue", { onclick: () => decide("queued"), title: "Queue it, and apply when you're ready" }), "Q");
   const undoBtn = deckKeyed(h("button", { class: "btn tri-undo", type: "button", onclick: () => undo(), title: "Take the last call back" },
     icon("refresh", 13), "Undo"), "U");
   const details = deckKeyed(actButton("details", { onclick: () => openDetails(jobs[st.at].key) }), "D");
   const posting = deckKeyed(h("a", { class: "btn tri-posting", target: "_blank", rel: "noopener noreferrer",
-    title: "Read the posting on its own site, in a new tab (nothing is applied)" }, icon("external", 13), "Posting"), "O");
+    title: "Read the posting on its own site, in a new tab" }, icon("external", 13), "Posting"), "O");
   const legendKey = k => deck.legend.querySelector(`[data-k="${k}"]`);  // R and F show only while they do something
   deck.foot.append(back, h("div", { class: "tri-calls" }, skip, queue), h("div", { class: "tri-more" }, undoBtn, details, posting), next);
   deck.mount();

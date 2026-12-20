@@ -37,7 +37,7 @@ function overnightFields(save) {
       "On: at the time below, your best queued jobs with no packet yet get one (the tailored resume, keyword check, " +
       "cover letter and final check) through Claude's batch service, at half the normal price, ready to review in the " +
       "morning. It needs your Claude API key (AI & fit scores) and spends its credit. ", price, " Your credit's daily and monthly caps still hold; what " +
-      "they leave out is listed on the Queue. Nothing is applied to or sent. Closed, on-hold, applied and possible " +
+      "they leave out is listed on the Queue. You review and submit every application. Closed, on-hold, applied and possible " +
       "duplicate jobs are skipped. A night the computer was asleep runs once when jobwatch next starts."),
     o.on ? [
       field("Time", at, "On the hour or half hour."),

@@ -11,7 +11,7 @@
     {
       "name": "jobwatch",
       "source": "./plugin",
-      "description": "Watch company job boards, rank new matches into a daily digest, track every application and prep for interviews. Never applies for you."
+      "description": "Watch company job boards, rank new matches into a daily digest, track every application and prep for interviews. You review and submit!"
     }
   ]
 }

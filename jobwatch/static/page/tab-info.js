@@ -32,7 +32,7 @@ const TAB_INFO = {
       "See each job's fit score (the ring, out of 100), its pay and how long ago it was posted.",
       "Queue the jobs you want to apply to and Skip the rest. Every Skip has an Undo. Prepare and Apply wait on the Queue tab.",
       "Press Quick triage to go through the list one job at a time, large: Q queues, S skips, U undoes, the arrows step, " +
-        "R reads a missing posting and F scores. Nothing is applied or sent.",
+        "R reads a missing posting and F scores. You apply when you're ready.",
       "Narrow the list with the search box, the Posted within and Fit score chips, and the Companies list.",
       "Open Filters to see, in plain words, what jobwatch is leaving out and why.",
       "Press Check for new jobs to look at the boards right now, or leave it: it checks by itself every few hours.",
@@ -95,7 +95,7 @@ const TAB_INFO = {
       "Switch between Cards and a sortable Table.",
       "Add an application you found elsewhere, such as a referral or a recruiter.",
       "See what you sent: the resume, the cover letter and your form answers.",
-      "Draft a follow-up or thank-you email to read and send yourself. jobwatch never sends anything.",
+      "Draft a follow-up or thank-you email. You read it and send it yourself.",
     ],
     tips: [
       "Give each application a next step and a follow-up day, and the quiet ones come first when it is time to nudge.",

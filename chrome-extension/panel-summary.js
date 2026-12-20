@@ -89,7 +89,7 @@
         marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
       untaken.length ? h('div', { id: 'didnt-take', class: 'meta warnline' }, h('div', { textContent: `${untaken.length} the page didn't take:` }),
         h('ul', {}, untaken.slice(0, 6).map((u) => h('li', { textContent: `${short(u.question)}: ${u.error}` })))) : null,
-      h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; never Save, Continue or Submit.' }),
+      h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; Save, Continue and Submit are yours.' }),
       h('div', { class: 'hint rescan-line' }, h('span', { textContent: "A field filled wrong? " }), h('button', { id: 'copy-structure', class: 'link', textContent: 'Copy what jobwatch sees', title: "Copies this form's structure with every value and name removed, to send when a field isn't filled right", onclick: copyStructure })),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
@@ -125,7 +125,7 @@
     return h('div', { id: 'suggest-ask', class: 'ask' }, pip('eager', 54),
       h('div', { class: 'askbody' },
         h('div', { class: 'q', textContent: `Suggest answers for these ${n}?` }),
-        h('div', { class: 'meta', textContent: `Sends ${n === 1 ? 'the question' : 'the questions'}, the posting, your resume, stories and a few past answers to ${where}. Answers go in the form marked for you to check; nothing is submitted.` }),
+        h('div', { class: 'meta', textContent: `Sends ${n === 1 ? 'the question' : 'the questions'}, the posting, your resume, stories and a few past answers to ${where}. Answers go in the form marked for you to check, then you submit.` }),
         h('div', { class: 'acts' },
           h('button', { id: 'suggest-always', class: 'go', textContent: 'Yes, always', onclick: () => { state.ask = null; suggestNow(); chrome.storage.local.set({ autoDraft: true }); } }),
           h('button', { id: 'suggest-once', class: 'small', textContent: 'Just this form', onclick: () => { state.ask = null; chrome.storage.session.set({ [askedAt()]: 'yes' }); suggestNow(); } }),

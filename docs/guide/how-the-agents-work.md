@@ -245,8 +245,8 @@ llm:
 
 ## What it deliberately does not automate
 
-- **Applying.** No submitting, no mass applying. Forms ask legal questions you answer yourself, and recruiters recognize
-  mass applications ([why](../../README.md#why-it-doesnt-auto-apply)).
+- **Applying.** You review and submit, one application at a time. Forms ask legal questions you answer yourself, and
+  recruiters recognize mass applications ([why](../../README.md#why-it-doesnt-auto-apply)).
 - **Sending.** Emails and messages stay drafts.
 - **Judging a rejection or an offer.** An email is a proposal until you confirm it.
 - **Chasing cold applications.** By default, an application with no reply for 14 days (`quiet.cold`) is shown as cold, with no

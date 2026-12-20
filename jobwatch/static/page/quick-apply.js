@@ -8,7 +8,7 @@ let queueOrder = null, quickLive = null;  // queueOrder: the Queue's jobs as dra
 function quickApplyButton() {
   return h("button", { class: "btn tri-open qa-open", type: "button", onclick: e => openQuickApply(e.currentTarget),
     title: "Apply to your queued jobs one at a time, large: P prepares, A opens the form, S skips, N steps and U " +
-      "undoes. You submit each form yourself." }, icon("zap", 13), "Quick apply");
+      "undoes. You review and submit each form!" }, icon("zap", 13), "Quick apply");
 }
 // The jobs a run goes through, and how many queued ones it leaves out as closed.
 function quickJobs(queued) {

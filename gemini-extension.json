@@ -1,7 +1,7 @@
 {
   "name": "jobwatch",
   "version": "0.17.0",
-  "description": "Watch company job boards, rank new matches, track every application and prep for interviews. Never applies for you.",
+  "description": "Watch company job boards, rank new matches, track every application and prep for interviews. You review and submit!",
   "mcpServers": {
     "jobwatch": {
       "command": "uvx",

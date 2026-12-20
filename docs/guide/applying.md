@@ -594,7 +594,7 @@ then the extension fills the rest from what `jobwatch ui` knows:
 - **The application recorded.** When you submit, the job is marked applied and the answers you sent are kept
   with it, ready for interview prep.
 
-It fills only fields that are still empty, never submits for you, and talks only to jobwatch on your computer.
+It fills only fields that are still empty and talks only to jobwatch on your computer. You review and submit.
 
 Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi).
 Clicking its icon opens a review panel in Chrome's side panel. In an installed web app's window (a PWA, such as

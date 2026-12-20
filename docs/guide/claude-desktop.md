@@ -70,7 +70,7 @@ a Mac, it also adds your follow-ups to Apple Reminders.
 
 **What it doesn't do:**
 
-- It never applies, submits or sends anything. You press Submit, and you send every email.
+- It leaves applying and sending to you. Only you submit an application or send an email.
 - It has no account and reports nothing about your use to its author.
 - It doesn't open LinkedIn or Indeed pages. The exception is the tracking links in Indeed's alert emails, which it
   follows to learn a job's real address. (Version 0.14.0 and older could still open such a page in a few cases where

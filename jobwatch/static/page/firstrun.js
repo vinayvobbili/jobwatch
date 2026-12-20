@@ -62,7 +62,7 @@ function renderOnboarding() {
   const welcome = welcomeCard({ step: n },
     h("h2", {}, n === 0 ? "Welcome to jobwatch" : ONBOARD_STEPS[n]),
     h("p", {}, n === 0 ? "jobwatch finds companies hiring for the jobs you want, checks their careers pages and shows you the new jobs that match " +
-      "what you're looking for. It runs on your computer, and it never applies for you. A few questions first; " +
+      "what you're looking for. It runs on your computer, and you review and submit every application. A few questions first; " +
       "every one can wait." : `Step ${n + 1} of ${steps.length}. Everything is saved as you go, and you can change it later in Settings.`),
     n ? null : h("div", { class: "row ob-go" },
       h("button", { class: "btn primary", type: "button", onclick: start }, "Let's start", icon("arrow", 15)),
@@ -295,8 +295,8 @@ const HOW_SCENES = [
     <g class="hw-float later"><rect class="hw-paper" x="24" y="85" width="118" height="30" rx="8"/><path class="hw-line hw-strong" d="M36 95 H96"/>
       <path class="hw-line" d="M36 106 H78"/><circle class="hw-ok" cx="124" cy="100" r="10"/><path class="hw-tick" d="M119 100 L123 104 L130 96"/></g>
     ${HW_SPARK(184, 28, 8)}${HW_SPARK(20, 68, 6)}${HW_SPARK(150, 46, 5)}` },
-  { mood: "cheering", color: "var(--warn)", icon: "badge", title: "You press Submit",
-    text: "Queue the good ones and apply on each company's site. jobwatch never applies for you.", art: `
+  { mood: "cheering", color: "var(--warn)", icon: "badge", title: "You review and submit!",
+    text: "Queue the good ones and apply on each company's site. You're in charge of what goes out.", art: `
     <rect class="hw-ring" x="30" y="56" width="132" height="40" rx="20"/>
     <rect class="hw-btn" x="30" y="56" width="132" height="40" rx="20"/><rect class="hw-gloss" x="40" y="60" width="112" height="12" rx="6"/>
     <text class="hw-label" x="88" y="82">Submit</text>
