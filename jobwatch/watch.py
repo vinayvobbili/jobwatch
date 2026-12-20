@@ -29,6 +29,7 @@ from . import (
     lca,
     levels,
     linkedin,
+    managejudge,
     quiet,
     scorecontext,
     scoreread,
@@ -2133,6 +2134,7 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
         elif e.job.key in errors and not _only_limit(errors[e.job.key]):
             store.save_score_failure(e.job.key, rid, cfg.score_model, errors[e.job.key])
     gapjudge.after_scoring(cfg, store, [e.job.key for e in entries if e.job.key in results], rid, progress)
+    managejudge.in_background(cfg, store, [e for e in entries if e.job.key in results], progress)
     if entries:
         text, ok, lines = _scored_text(entries, results, errors, batch, asked)
         strong = [e for e in entries if (results.get(e.job.key) or {}).get("score", 0) >= STRONG_FIT]

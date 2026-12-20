@@ -138,8 +138,11 @@ def test_knockouts_come_from_the_reading_with_its_quotes():
 
 
 def test_a_kind_the_model_read_as_absent_or_preferred_hides_nothing():
+    assert knockout.check(job(), YOU, reading(), LIMIT) == []  # every kind read: none asked
+    # a requirements line it called optional is in dispute (managejudge.py): it hides nothing once a model says so
     fit = reading(item("jw_managing_5", "5+ years managing engineers.", "nice_to_have"))
-    assert knockout.check(job(), YOU, fit, LIMIT) == []  # every kind read: none required
+    cleared = knockout.replace(YOU, managed={knockout.managejudge.key("5+ years managing engineers."): False})
+    assert knockout.check(job(), cleared, fit, LIMIT) == []
 
 
 def test_a_board_s_clearance_field_counts_whatever_the_reading_says():

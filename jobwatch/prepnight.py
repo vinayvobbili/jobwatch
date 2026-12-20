@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from . import applynext, prepbatch, prepgate, prepmany, prepnotes, prepsteps
+from . import applynext, managejudge, prepbatch, prepgate, prepmany, prepnotes, prepsteps
 from .config import Config
 from .store import STAGES, Store
 
@@ -96,6 +96,8 @@ def run(cfg: Config, store: Store, now: datetime) -> dict:
     """Tonight's run: pick the jobs, trim to what the caps leave, and hand them to prepmany as batch work. The
     night's summary."""
     data = prepmany.load(store)
+    from .watch import queue
+    managejudge.in_background(cfg, store, queue(cfg, store))  # the disputed management asks, before the picks read them
     got = pick(cfg, store, data["items"])
     left_usd, why, _ = prepbatch.room(cfg, store, now)
     each = prepbatch.quote(store, 1, batch=True)["each"]

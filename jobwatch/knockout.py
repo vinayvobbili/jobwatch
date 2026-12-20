@@ -34,16 +34,18 @@ a posting with no headings has only its sentences that say required, must or min
 anywhere. A job whose fit score was made with the scorer's reading of the posting (aireading.py) takes the managing,
 years, degree, clearance and travel asks from that reading, each with the posting's words it quotes and the same checks
 of them (a preference, an aside or another way in is never a knockout); the patterns read the rest, and everything for
-a score made without one.
+a score made without one. One exception: a requirement line the pattern reads as people management while the reading
+requires none (a scorer that marked a whole requirements section optional) is disputed, and the pattern stands until
+a model of its own (managejudge.py) has read the line; its answer then decides.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import aifields, aireading, candidatefacts, degrees, hardreqs, prep, travel, workhistory
+from . import aifields, aireading, candidatefacts, degrees, hardreqs, managejudge, prep, travel, workhistory
 from .filters import onsite_elsewhere
 from .gaplist import gap_items
 from .scorecontext import Rule, guardrails
@@ -167,6 +169,8 @@ class Truth:
     relocate: str = ""                  # "yes" or "no"
     location: bool = False              # knockouts.location
     where: str = field(default="")      # where the answers came from, for the reason ("answers.yaml")
+    # managejudge.load's: {line key: whether a disputed line requires managing people}, as a model judged it
+    managed: dict = field(default_factory=dict, compare=False, hash=False)
 
 
 def _years(value) -> float | None:
@@ -316,14 +320,36 @@ def _name(topic: Topic) -> str:
     return base.upper() if len(base) <= 3 else base.replace("_", " ")
 
 
-def _managing(line: str, t: Truth) -> Hit | None:
-    if t.managing is None or _NOT_A_MANAGER.search(line):
-        return None
+def manage_asks(line: str) -> list[int | None]:
+    """The people management a line asks of you, by the pattern: the years each ask names (None for none); empty
+    when it asks none (leading, mentoring, an alternative, familiarity, "no direct reports")."""
+    if _NOT_A_MANAGER.search(line):
+        return []
+    out = []
     for m in _MANAGING.finditer(line):
         clause = _clause(line, m.start(), m.end())
         if _OR.search(clause) or _NOT_PEOPLE.search(m.group(0)) or _SOFT.search(clause):
             continue
-        asked = next((n for n, start, end in _years_asks(line) if start <= m.start() < end), None)
+        out.append(next((n for n, start, end in _years_asks(line) if start <= m.start() < end), None))
+    return out
+
+
+def disputed(text: str, fit: dict | None) -> list[str]:
+    """The requirement lines that ask people management by the pattern while the fit scorer's reading found the ask
+    but called it not required: that must-have call can be the one at fault (a scorer that read a whole requirements
+    section as optional), so these lines go to a model of their own (managejudge.py), and the pattern answers until
+    it has. A reading that found no people-management ask at all is the model's own call on what the line means, and
+    stands."""
+    asks = aireading.asks(fit, "managing")
+    if not asks or any(a.get("required") for a in asks):
+        return []
+    return [line for line in need_lines(text) if manage_asks(line)]
+
+
+def _managing(line: str, t: Truth) -> Hit | None:
+    if t.managing is None:
+        return None
+    for asked in manage_asks(line):
         if t.managing == 0 or (asked and t.managing < asked):
             you = "your answers say no direct reports" if t.managing == 0 else \
                 f"your answers say {t.managing:g} years"
@@ -420,9 +446,12 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
     gaps = gap_items((fit or {}).get("gaps") or [])
     read = {k for k in aireading.KINDS if aireading.reads(fit, k)}  # the kinds the fit scorer's reading answers
     out: list[Hit] = _read_hits(fit, t)
+    open_lines = set(disputed(text, fit))  # read as not required, though the pattern finds it asked
     for line in need_lines(text):
         found, named = _topic_hits(line, t)
-        hit = (None if "managing" in read else _managing(line, t)) or (found[0] if found else None) or \
+        pattern_managing = "managing" not in read or (line in open_lines and t.managed.get(managejudge.key(line))
+                                                      is not False)
+        hit = (_managing(line, t) if pattern_managing else None) or (found[0] if found else None) or \
             (None if named else _guardrail(line, t, gaps)) or (None if "years" in read else _overall(line, t)) or \
             (None if "degree" in read else _degree(line, t))
         if hit:
@@ -460,6 +489,8 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
 def mark(cfg, store, entries, t: Truth | None = None) -> None:
     """Fill each entry's knockouts (check) and knockout_kept (you chose to keep it anyway)."""
     t = t or for_config(cfg)
+    if not t.managed and getattr(store, "path", None):
+        t = replace(t, managed=managejudge.load(store.path))
     kept = store.knockouts_kept()
     for e in entries:
         e.knockouts = check(e.job, t, e.fit, cfg.filters_for(e.job))

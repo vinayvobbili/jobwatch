@@ -81,8 +81,10 @@ from . import (
     levels,
     llmorder,
     logos,
+    managejudge,
     mock,
     morning,
+    musthaves,
     mygreenhouse,
     nearby,
     notes,
@@ -2603,6 +2605,11 @@ def cmd_knockouts(args, cfg, store):
     """The queued and Today's jobs whose posting states a must-have your own files say you'd answer No to (see
     knockout.py), each with the posting's words; --keep KEY applies anyway (it stays in the picks for good), --flag
     KEY takes that back. --counts says only how many, by kind."""
+    if args.judge:  # the disputed people-management asks (managejudge.py), read by a model and kept
+        d = build_digest(cfg, store, include_seen=True, score_top=0)
+        asked, answered = managejudge.judge(cfg, store.path, [*queue(cfg, store), *d.entries, *d.flagged])
+        print(f"People-management lines in dispute: {asked}, answered by a model: {answered}")
+        return
     if args.keep or args.flag:
         for key in args.keep or args.flag:
             job, _ = store.find(key)
@@ -2647,6 +2654,21 @@ def cmd_knockouts(args, cfg, store):
             for h in e.knockouts:
                 print(f"    {knockout.LABELS[h.kind]}: {h.line}")
         print()
+
+
+def cmd_musthaves(args, cfg, store):
+    """Counts of stored fit scores with no must-have, and of readings that cleared a people-management ask (see
+    musthaves.py); --key shows one job's. Reads only."""
+    if args.key:
+        job, _ = store.find(args.key)
+        fit = json.loads(row["result"]) if (row := next((r for r in store.newest_scores() if r["key"] == job.key),
+                                                         None)) else None
+        if fit is None:
+            sys.exit(f"jobwatch musthaves: {job.key} has no fit score")
+        print(json.dumps(musthaves.detail(fit, job.description), indent=2, ensure_ascii=False))
+        return
+    for line in musthaves.lines(musthaves.for_store(store, tuple(args.status) if args.status else None)):
+        print(line)
 
 
 def cmd_rejections(args, cfg, store):
@@ -4889,8 +4911,19 @@ def build_parser() -> argparse.ArgumentParser:
                    "on does")
     p.add_argument("--skip", action="append", default=[], metavar="KEY", help="leave this job out (a key or its "
                    "ending)")
+    p.add_argument("--judge", action="store_true", help="have a model read the requirement lines whose people-"
+                   "management ask the fit scorer's reading calls optional (managejudge.py), and keep its answers")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_knockouts)
+
+    p = sub.add_parser("musthaves", help="how many stored fit scores read a posting's requirements as optional (no "
+                       "must-have at all) and how many of those cleared a people-management ask: counts only. Reads "
+                       "only: no model, changes nothing")
+    p.add_argument("--key", default=None, help="one job instead: its must-haves, the reading's people-management asks "
+                   "and the lines in dispute")
+    p.add_argument("--status", action="append", default=None, metavar="STATUS",
+                   help="only jobs in this status (repeatable: queued, new, ...)")
+    p.set_defaults(func=cmd_musthaves, read_only=True)
 
     p = sub.add_parser("rejections", help="every application by how it ended (rejected with no screen or interview, "
                        "rejected after one, in process, still open): days to the rejection, applicant system, "

@@ -5,7 +5,10 @@ asked (RULE, added to that prompt by score.sent_prompts) to add a few requiremen
 starting jw_: the travel the posting asks for, the years of experience, people management, degree and security
 clearance it requires, and whether the work is remote, hybrid or on-site, each quoting the posting's own sentence.
 No extra call, and no change to shortlist-ai: they ride in its own JobSpec, and split() takes them out before the
-resume is matched, so a fit score is never made from them.
+resume is matched, so a fit score is never made from them. RULE also says a requirements heading's lines are
+must-haves: a scorer can otherwise read a whole "Experience and Education Requirements" section as optional, and this
+reading's must-have calls with it. RULE is not part of a score's id (score.sent_prompts): an edit never makes stored
+scores stale, it applies to scores made from then on.
 
 A model's claim is kept only when it can be shown: its quote must be in the posting the model read (a paraphrase, or
 words the posting doesn't have, are dropped) and a figure it gives must be in its quote. A kind with a claim dropped
@@ -35,7 +38,11 @@ DEGREES = {"bachelor": 1, "master": 2, "doctorate": 3, "phd": 3}
 MOST = {"travel": 100, "years": 40, "managing": 30}  # a figure above these is no reading
 
 RULE = (
-    "- First list every requirement exactly as you would without this rule: a degree, years of experience, travel "
+    "- A heading that names requirements or minimum or basic qualifications (\"Requirements\", \"Experience and "
+    "Education Requirements\", \"Minimum Qualifications\", \"What you'll need\") says its lines are required: each is "
+    "must_have, as is a line saying the role requires it (\"typically requires\" too: it describes who is hired, not "
+    "a preference), unless the line itself says preferred, a plus or a bonus, or offers another way in.\n"
+    "- First list every requirement exactly as you would without the jw_ items: a degree, years of experience, travel "
     "and people management stay requirements of their own. Then, after them, add screening facts for a program to "
     "read, as extra items with core false and ids starting jw_ (copy the id forms exactly). They are in addition to "
     "the requirements and never replace one:\n"
