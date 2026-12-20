@@ -5,10 +5,10 @@ Today, Queue and Activity each make two calls. The panel goes as soon as the car
 drawn, each card holding the places of its pay, advice and bottom line (a quiet placeholder of the height of what
 comes), and when the second call lands the cards are drawn again in place: nothing rises in a second time, nothing
 moves, the values fade in, and no card is drawn twice. A second call that fails leaves
-the cards and says so inline with Retry. The one case that keeps the panel for the second call is an order or filter
-that needs it (Today's Top pay and Worth it, a pay chip; Queue's Worth it): until it lands the list is placeholders,
-not a wrong order. Read in the light and dark themes. The page's clock is Playwright's fake one; a call is held by
-keeping its route. The data is made up. Skipped where Playwright or its browser isn't installed."""
+the cards and says so inline with Retry. An order or filter that needs the second call (Today's Top pay and Worth it,
+a pay chip) draws the cards at once in the list's own order, says so, and orders them when it lands; Queue's Worth it
+still keeps the panel for it. Read in the light and dark themes. The page's clock is Playwright's fake one; a call is
+held by keeping its route. The data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from other test files by name, as test_progressive_browser's do)
 
 import pytest
@@ -232,18 +232,20 @@ def test_today_a_second_call_that_fails_leaves_the_cards_and_says_so(slow_today)
 
 
 @pytest.mark.parametrize("sort", ["pay", "worth"])
-def test_today_an_order_that_needs_the_second_call_keeps_the_panel_for_it(slow_today, sort):
+def test_today_an_order_needing_the_second_call_draws_the_cards_at_once_and_orders_them_when_it_lands(slow_today, sort):
     page = slow_today(hold_extra=True)
     page.evaluate(f"todayView.sort = '{sort}'")
     page.clock.run_for(3000)
     page.held.release()
     page.held_extra.seen(page)
     page.clock.run_for(2000)
-    expect(page.locator(TODAY_PANEL)).to_be_visible()                   # the list alone can't be shown in that order
-    assert page.locator("main .card.job").count() == 0
-    page.held_extra.release()
-    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
+    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)   # the list's own order, not a panel
     expect(page.locator(TODAY_PANEL)).to_have_count(0, timeout=10000)
+    expect(page.locator("main .showing")).to_contain_text("until")              # and it says the order is provisional
+    page.held_extra.release()
+    expect(page.locator("main .card.job .late-skel")).to_have_count(0, timeout=10000)
+    expect(page.locator("main .showing")).not_to_contain_text("until")
+    assert page.locator("main .card.job").count() >= 1 and page.errors == []
 
 
 @pytest.mark.parametrize("view, scheme, size", VIEWS)

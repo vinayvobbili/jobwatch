@@ -213,16 +213,17 @@ def test_a_part_that_fails_says_so_where_it_goes_with_retry_and_the_rest_stays(o
 
 
 def test_a_failed_pay_lookup_leaves_placeholders_not_object_text_and_retry_fills_the_list(opened):
-    """Sorting by Top pay needs the second call: until it comes the list is placeholders. When it failed, the page
-    once printed "[object HTMLCollection]" there."""
+    """Sorting by Top pay needs the second call: until it comes the cards stand in the order the list gives, with a
+    note. When it failed, the page once printed "[object HTMLCollection]" there."""
     page = opened("today", hold=["part=extra"])
     page.held["part=extra"].seen(page)
     expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
     page.get_by_role("button", name="Top pay", exact=True).first.click()
-    expect(page.locator("main .skel-card").first).to_be_visible()
+    expect(page.locator("main .showing")).to_contain_text("until", timeout=10000)
+    assert page.locator("main .card.job").count() >= 1                   # the cards stay, never a wiped list
     page.held["part=extra"].fail("the scorer is busy")
     expect(page.locator("main .part-error")).to_contain_text("Couldn't load each job's pay and advice", timeout=10000)
-    assert page.locator("main .skel-card").count() >= 1                  # placeholders, never a wiped list or text
+    assert page.locator("main .card.job").count() >= 1                   # still there, and no object text
     assert "[object" not in page.locator("main").inner_text()
     page.unroute_all()
     page.locator("main .part-error button", has_text="Retry").click()
@@ -240,14 +241,16 @@ def test_no_page_shows_object_text_waiting_loaded_or_failed(opened, watchlist, t
     """"[object HTMLCollection]" once filled Today's list while the pay call was on its way (no error at all)."""
     queue_two(watchlist)
     page = opened(tab, hold=calls)
+    if tab == "today":   # the second call goes out once the list is here (it takes the list's token)
+        page.held["part=list"].seen(page)
+        page.held["part=list"].release()
+        calls = calls[1:]
     for call in calls:
         page.held[call].seen(page)
-    if tab == "today":   # sorted by Top pay, the list waits for the second call: placeholders where the cards go
-        page.held["part=list"].release()
+    if tab == "today":   # sorted by Top pay, the cards stand in the list's order, with a note, till the second call
         expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
         page.get_by_role("button", name="Top pay", exact=True).first.click()
-        expect(page.locator("main .skel-card").first).to_be_visible()
-        calls = calls[1:]
+        expect(page.locator("main .showing")).to_contain_text("until", timeout=10000)
     assert_no_object_text(page)                      # while the calls are on their way
     for call in calls:
         held = page.held[call]
