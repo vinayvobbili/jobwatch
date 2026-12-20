@@ -82,6 +82,9 @@ Four short steps, then **Check for new jobs**. Just looking? `jobwatch ui --demo
 <details>
 <summary>🤖 <b>Run it from Claude</b>: Claude Code, or Claude Desktop with no terminal</summary>
 
+- **One click** (the Claude app's Code tab and Cowork): jobwatch is listed in
+  [Claude's plugin directory](https://claude.ai/customize/plugins/id/969780e2-cd17-4e0e-a3ca-2e25a1efd5b6%40anthropic-plugin-directory).
+  Sign in to Claude and add it from there.
 - **Claude Code** (the Claude app's Code tab, the terminal, and Cowork): `/plugin marketplace add
   vinayvobbili/jobwatch`, then `/plugin install jobwatch@jobwatch` (or Settings → Plugins → Add marketplace). The
   [plugin](https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md) brings the tools and a skill with
