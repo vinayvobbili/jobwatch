@@ -496,6 +496,13 @@ def changes_with_tests(changes: list[cichecks.Change], usual: float | None = Non
     return "\n".join(lines)
 
 
+def pill_answer(st: Status, checks: cichecks.Checks | None) -> dict:
+    """What the prod page's /api/deploy tells its header about these changes (`--status --json`): `behind`, `page`
+    and `tests`, as the page's pill rules (pageUpdates in app.js) read them."""
+    return {"behind": 0 if st.ahead or st.dirty else len(st.behind), "commit": st.commit[:7], "page": st.page,
+            "tests": checks.as_dict() if checks else None}
+
+
 def test_lines(checks: cichecks.Checks, now: datetime | None = None) -> str:
     """What the checks say about the changes prod lacks, in plain words (`--status`, and a deploy held back)."""
     if checks.mode == "none":

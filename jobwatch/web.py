@@ -66,7 +66,6 @@ from . import (
     cardfields,
     challenge,
     chat,
-    cichecks,
     closed_notice,
     cloudcredits,
     coachweb,
@@ -3891,8 +3890,7 @@ class App:
         seen = self._tests_seen if self._tests_seen and self._tests_seen[1] == key else None
         if seen:
             report = seen[2]
-            waiting = any(c.state in (cichecks.TESTING, cichecks.UNTESTED) for c in report.newer())
-            keep = 60 if report.mode == "unknown" else 30 if report.mode == "ci" and waiting else 300
+            keep = 60 if report.mode == "unknown" else 30 if report.mode == "ci" and report.waiting() else 300
         if (not seen or time.monotonic() - seen[0] >= keep) and not self._tests_reading:
             self._tests_reading = True
             threading.Thread(target=self._read_tests, args=(tree, key), name="jobwatch-read-tests", daemon=True).start()

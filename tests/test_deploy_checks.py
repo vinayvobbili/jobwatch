@@ -197,6 +197,19 @@ def test_what_had_passed_is_still_offered_while_a_newer_push_is_read():
     assert web.App._tests_of(app, Path(), ("b" * 40, "c" * 40))["mode"] == "checking"  # prod moved
 
 
+def test_the_page_looks_again_soon_while_the_newest_commit_is_still_tested():
+    """An update whose own run failed is offered once a later test-only commit passes: until then the page must ask
+    again after half a minute, not five (the pill came 10 minutes late)."""
+    update = cichecks.Change("b" * 40, "Show pay on the card", cichecks.FAILED)
+    tip = cichecks.Change("c" * 40, "tests: pay card", cichecks.TESTING)
+    report = cichecks.Checks("ci", [update], head=tip)
+    assert report.waiting() and report.as_dict()["head_waiting"]
+    tip.state = cichecks.PASSED
+    assert not report.waiting()
+    assert deploy.pill_answer(deploy.Status(Path(), "a" * 40, "t", "main", "c" * 40, ["Show pay"], page=["bbbbbbb"]),
+                              report)["page"] == ["bbbbbbb"]
+
+
 def test_the_page_is_told_the_test_state_and_passes_the_choice_on(role_server, monkeypatch, tmp_path):
     tip = "c" * 40
     report = cichecks.Checks("ci", [cichecks.Change(tip, "Add the Globex board", cichecks.FAILED, seconds=60)])

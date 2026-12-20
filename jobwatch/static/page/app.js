@@ -225,7 +225,7 @@ function deployState(d) {
   const t = d.tests || { mode: "checking", changes: [] };
   const newer = t.mode === "ci" ? t.changes.filter(c => c.newer) : t.mode === "unknown" ? t.changes : [];
   const ready = t.mode === "ci" ? t.ready : t.mode === "none" ? d.behind : 0;
-  return { ...t, newer, ready, waiting: newer.some(c => c.state === "testing" || c.state === "untested") };
+  return { ...t, newer, ready, waiting: !!t.head_waiting || newer.some(c => c.state === "testing" || c.state === "untested") };
 }
 const DEPLOY_STATES = { passed: ["check", "Tests passed"], failed: ["x", "Tests failed"], testing: ["clock", "Being tested"],
   cancelled: ["stop", "Not tested: run cancelled"], untested: ["question", "No test run"], unknown: ["question", "Test state unknown"] };

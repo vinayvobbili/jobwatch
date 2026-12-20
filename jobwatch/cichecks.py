@@ -104,10 +104,15 @@ class Checks:
         """The changes newer than the newest passed commit (all of them when none passed)."""
         return self.changes[:len(self.changes) - self.covered] if self.pick else list(self.changes)
 
+    def waiting(self) -> bool:
+        """A result is still to come: a newer change, or the target's own commit (a test-only or docs commit on top of
+        the updates, whose pass is what offers them), is being tested or has no run yet."""
+        return any(c.state in (TESTING, UNTESTED) for c in [*self.newer(), *([self.head] if self.head else [])])
+
     def as_dict(self, now: datetime | None = None) -> dict:
         """For the page: seconds are as of `now`, and the page counts on from there."""
         newer = {c.commit for c in self.newer()}
-        return {"mode": self.mode, "reason": self.reason, "usual": self.usual,
+        return {"mode": self.mode, "reason": self.reason, "usual": self.usual, "head_waiting": self.waiting(),
                 "tested": self.pick.commit if self.pick else "", "ready": self.covered if self.pick else 0,
                 "target": self.changes[0].commit if self.changes else "",
                 "changes": [{"commit": c.commit[:7], "title": c.title, "state": c.state, "workflows": c.workflows,

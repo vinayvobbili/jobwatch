@@ -3988,6 +3988,10 @@ def cmd_deploy(args):
             return
         if args.status:
             st = deploy.status(prod, target)
+            if args.json:
+                tests = deploy.ci_checks(prod, st.commit, st.target_commit, target != deploy.REF) if st.behind else None
+                print(json.dumps(deploy.pill_answer(st, tests), indent=2))
+                return
             print(st.line())
             if st.behind and not st.ahead:
                 print(deploy.test_lines(deploy.ci_checks(prod, st.commit, st.target_commit, target != deploy.REF)))
@@ -5535,6 +5539,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="list what would deploy, and change nothing")
     p.add_argument("--status", action="store_true", help="where prod stands: its commit, the changes it lacks, and "
                    "its environment (the scoring add-on and the other packages the page uses)")
+    p.add_argument("--json", action="store_true", help="with --status: only what the page's header reads (behind, "
+                   "page, tests), as JSON")
     p.add_argument("--repair-env", action="store_true", help="install into prod's virtualenv what the page uses (the "
                    "scoring add-on among it, editable from its checkout when the main virtualenv runs it so) and "
                    "say what it has: safe to run again, restarts nothing")
