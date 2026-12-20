@@ -1,6 +1,10 @@
-"""The videos' two chimes, the same bytes every time: four bells going up to open on, the same four going down to
-close on. `write` makes the pair; `check` fails a finished video that doesn't open on the rising one and close on the
-falling one.
+"""The videos' two chimes, the same bytes every time, made of the tour's own sound: the bells, kick, low boom and
+reverb of slidecast's calm stings, which the jobwatch tour (rendered 12/11) opened and closed on, under the calm bed
+music.py uses. To open, four bells climb C5 E5 G5 C6 out of the tour's rising swoosh and land on its Cmaj9 bell chord;
+to close, the tour's own ending: G5 E5 C5 G4 falling onto a wide Cmaj7. Both are in the bed's key (C major: Fmaj7 G6
+Em7 Am7) and ring through the same kind of reverb as its keys and pad, so they sound like its first and last bars,
+not a sound laid on top. `write` makes the pair; `check` fails a finished video that doesn't open on the rising one and
+close on the falling one.
 
     python scripts/videos/chimes.py VIDEO.mp4     # how well its start and end match them, and the notes heard there
 """
@@ -13,30 +17,52 @@ import sys
 import tempfile
 from pathlib import Path
 
-UP = (523.25, 659.25, 783.99, 1046.50)  # C5 E5 G5 C6
-DOWN = UP[::-1]
-RATE = 44100
-INTRO_SECONDS, OUTRO_SECONDS = 2.0, 2.5  # a Short's voice starts when the opening one ends
-INTRO_GAP, OUTRO_GAP = 0.16, 0.22  # between one note and the next
-FADE = 0.7
+UP = (523.25, 659.25, 783.99, 1046.50)  # C5 E5 G5 C6, then the Cmaj9 chord
+DOWN = (783.99, 659.25, 523.25, 392.00)  # G5 E5 C5 G4, then the wide Cmaj7: slidecast's calm outro, as the tour's
+RATE = 44100  # slidecast.sound's
+GAP = 0.16  # between one bell and the next, as in the tour's closing
+HIT = 0.75  # when the chord lands, after the fourth bell (the tour's closing chord lands here too)
+TOUR_HIT = 1.0  # where slidecast's calm opening lands its chord
+INTRO_SECONDS, OUTRO_SECONDS = 2.25, 2.5  # a Short's voice starts when the opening one ends
+# Each one's ring fades over its last seconds (the tour cut its closing so: 2.5 s, 1.2). The opening keeps more of its
+# ring, as the tour's uncut one rang on under its title card, so there is no hole before the first word.
+INTRO_FADE, OUTRO_FADE = 0.5, 1.2
+BELL, BELL_SECONDS = 0.25, 2.0  # a bell's level and ring, as the tour's closing bells
 MATCH = 0.5  # the least a video's start or end may match its chime
 MATCH_RATE = 8000
+PITCH_BAND = (350, 1200)  # where pitches() looks for each bell (G4 is 392 Hz)
+PARTIALS = (1, 2, 3.01)  # a bell's lowest partials (slidecast's bell)
 
 
-def chime(notes: tuple, gap: float, seconds: float):
-    """The notes as bells struck `gap` apart, ringing out over `seconds`: mono floats at RATE. Each new strike is the
-    loudest thing sounding, so the melody's direction is heard (and measured)."""
+def fade_out(x, seconds: float):
+    """`x` with its last `seconds` faded to nothing."""
     import numpy as np
 
-    out = np.zeros(int(seconds * RATE))
-    for k, note in enumerate(notes):
-        start = int(k * gap * RATE)
-        t = np.arange(len(out) - start) / RATE
-        bell = sum(a * np.sin(2 * np.pi * note * m * t) * np.exp(-t * d)
-                   for m, a, d in ((1, 1.0, 2.6), (2.0, 0.3, 5), (3.01, 0.12, 8)))
-        out[start:] += bell * np.minimum(t / 0.004, 1.0)
-    out *= np.clip((seconds - np.arange(len(out)) / RATE) / FADE, 0.0, 1.0)
-    return out / np.max(np.abs(out)) * 0.89
+    ramp = np.clip((len(x) - np.arange(len(x))) / (seconds * RATE), 0.0, 1.0)
+    return x * (ramp[:, None] if x.ndim == 2 else ramp)
+
+
+def opening():
+    """The tour's opening sting brought forward so its chord lands at HIT, with four bells climbing to it through
+    the swoosh: stereo floats at RATE, INTRO_SECONDS long."""
+    import numpy as np
+    from slidecast import sound  # the bell and the reverb are the stings' own, so the chimes share their timbre
+
+    n = int(INTRO_SECONDS * RATE)
+    lead = int((TOUR_HIT - HIT) * RATE)
+    out = sound.intro_sting(style="calm")[lead:lead + n].copy()
+    bells = np.zeros(n)
+    for k, hz in enumerate(UP):
+        sound._place(bells, BELL * sound._bell(hz, BELL_SECONDS), k * GAP)
+    out += sound._reverb(bells, 2.0, 0.4, seed=2)[:n]
+    return fade_out(out, INTRO_FADE)
+
+
+def closing():
+    """The tour's closing sting, cut to OUTRO_SECONDS and faded as the tour cut it: stereo floats at RATE."""
+    from slidecast import sound
+
+    return fade_out(sound.outro_sting(style="calm")[:int(OUTRO_SECONDS * RATE)].copy(), OUTRO_FADE)
 
 
 def write(folder: Path) -> tuple[Path, Path]:
@@ -45,9 +71,17 @@ def write(folder: Path) -> tuple[Path, Path]:
 
     folder.mkdir(parents=True, exist_ok=True)
     up, down = folder / "chime_up.wav", folder / "chime_down.wav"
-    write_wav(up, chime(UP, INTRO_GAP, INTRO_SECONDS))
-    write_wav(down, chime(DOWN, OUTRO_GAP, OUTRO_SECONDS))
+    write_wav(up, opening())
+    write_wav(down, closing())
     return up, down
+
+
+def stings(folder: Path):
+    """The pair as slidecast Stings at the tour's levels (the opening 0.75, the closing 0.7), written to `folder`."""
+    from slidecast import Sting
+
+    up, down = write(folder)
+    return Sting(str(up), volume=0.75), Sting(str(down), volume=0.7)
 
 
 def samples(path: Path):
@@ -78,28 +112,46 @@ def find(sound, want, *, closing: bool) -> tuple[float, int]:
 
 
 def pitches(sound, at: int, gap: float) -> list[float]:
-    """The strongest frequency (400 to 1200 Hz) just after each of the four strikes of a chime beginning at `at`."""
+    """The note each of the four strikes of a chime beginning at `at` adds: the frequency in PITCH_BAND that grew the
+    most, as a ratio, from just before the strike to just after it. The bells before it still ring (with their
+    reverb) and the bed plays on underneath, often on the same notes, so the loudest frequency after a strike is not
+    always the new one."""
     import numpy as np
+
+    size = int((gap - 0.02) * MATCH_RATE)
+    hz = np.fft.rfftfreq(1 << 14, 1 / MATCH_RATE)
+    band = (hz >= PITCH_BAND[0]) & (hz <= PITCH_BAND[1])
+
+    def spectrum(first: int):
+        piece = sound[first:first + size] if first >= at else np.zeros(size)  # before the chime: nothing of it
+        return np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 1 << 14))[band]
 
     found = []
     for k in range(len(UP)):
-        start = at + int((k * gap + 0.01) * MATCH_RATE)
-        piece = sound[start:start + int((gap - 0.02) * MATCH_RATE)]
-        spectrum = np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 1 << 14))
-        hz = np.fft.rfftfreq(1 << 14, 1 / MATCH_RATE)
-        spectrum[(hz < 400) | (hz > 1200)] = 0
-        found.append(round(float(hz[np.argmax(spectrum)])))
+        strike = at + int(k * gap * MATCH_RATE)
+        after, before = spectrum(strike + int(0.01 * MATCH_RATE)), spectrum(strike - size)
+        grown = after / (before + 0.1 * after.max() + 1e-12)
+        found.append(round(float(hz[band][np.argmax(grown)])))
     return found
 
 
+def heard_as(hz: float, note: float) -> bool:
+    """Is `hz` that bell: its note or one of its next partials (2x, 3.01x), within a quarter tone? A low bell under
+    the ones still ringing is sometimes heard by its octave, as the tour's closing G4 is."""
+    import math
+
+    return any(abs(12 * math.log2(hz / (note * m))) < 0.5 for m in PARTIALS)
+
+
 def measure(video: Path, up: Path, down: Path) -> list[tuple[str, float, list, bool]]:
-    """(which, match, the notes heard, whether they go the right way) for the video's opening and closing."""
+    """(which, match, the notes heard, whether they are its bells in order) for the video's opening and closing."""
     sound = samples(video)
     out = []
-    for which, path, gap, closing in (("opening", up, INTRO_GAP, False), ("closing", down, OUTRO_GAP, True)):
+    for which, path, notes, closing in (("opening", up, UP, False), ("closing", down, DOWN, True)):
         score, at = find(sound, samples(path), closing=closing)
-        heard = pitches(sound, at, gap) if score >= MATCH else []
-        out.append((which, score, heard, bool(heard) and heard == sorted(set(heard), reverse=closing)))
+        heard = pitches(sound, at, GAP) if score >= MATCH else []
+        right = bool(heard) and all(heard_as(hz, note) for hz, note in zip(heard, notes, strict=True))
+        out.append((which, score, heard, right))
     return out
 
 

@@ -1,0 +1,33 @@
+"""scripts/videos/sound_probe.py: a made-up C major groove is heard in C at its tempo, with its gap and its strikes."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+PROBE = Path(__file__).resolve().parents[1] / "scripts" / "videos" / "sound_probe.py"
+
+
+def test_a_c_major_groove_is_measured_for_key_chord_tempo_strikes_and_gap():
+    np = pytest.importorskip("numpy")
+    spec = importlib.util.spec_from_file_location("sound_probe", PROBE)
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    rate, beat, first = probe.RATE, 0.5, 0.1  # 120 BPM, the first beat 0.1 s in
+    t = np.arange(int(rate * 0.4)) / rate
+    pluck = sum(a * np.sin(2 * np.pi * hz * t) for hz, a in ((130.81, 1.5), (261.63, 1), (329.63, 1), (392.0, 1)))
+    pluck *= np.exp(-t * 20)
+    x = np.zeros(int(rate * 6))
+    for k in range(10):
+        at = int((first + k * beat) * rate)
+        x[at:at + len(pluck)] += pluck
+    x[int(5.3 * rate):] = 0  # a silent tail
+
+    ch = probe.chroma(x)
+    assert probe.key_of(ch) in ("C major", "A minor") and probe.chord_of(ch) == "C"
+    bpm, phase = probe.tempo(x)
+    assert abs(bpm - 120) < 2 and abs(phase - first) < 0.03
+    hits = probe.strikes(x)
+    assert len(hits) == 10 and all(abs(ms) <= 15 for ms in probe.off_grid(hits, 120, first)), hits
+    assert probe.gaps(x)[-1][1] == pytest.approx(6.0, abs=0.05)
+    assert probe.brightness(x)[0] < probe.brightness(np.random.default_rng(1).standard_normal(rate))[0]

@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 
 import captions  # noqa: E402
 import chimes  # noqa: E402
+import music  # noqa: E402
 import short_art as art  # noqa: E402
 import short_layers as layers  # noqa: E402
 import short_layout as layout  # noqa: E402
@@ -112,7 +113,7 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     beats, total = plan(spec, marks, spoken)
     # the end card runs until the closing chime, which starts after the last word, has rung out
     end_seconds = frames_of(max(spoken["end"] + CHIME_GAP + OUTRO_SECONDS, END_FLOOR))
-    up, down = chimes.write(work)  # every Short opens and closes on them: there is no way to leave one out
+    sound = music.tour_mix(work)  # the tour's bed and chimes: every Short opens and closes on them
     ffmpeg = slidecast.find_ffmpeg()
     clips = work / "clips"
     shutil.rmtree(clips, ignore_errors=True)
@@ -136,11 +137,7 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
                                             recording=work / f"{beat.focus}.mp4", recording_start=mark["start"],
                                             mask=mask))
             reel = slidecast.Reel(width=layout.W, height=layout.H, fps=layout.FPS, tts=tts,
-                                  renderer=slidecast.PlaywrightRenderer(browser=browser),
-                                  music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=2.5, duck=True,
-                                                        style="upbeat"),
-                                  intro=slidecast.Sting(str(up), volume=0.75),
-                                  outro=slidecast.Sting(str(down), volume=0.7),
+                                  renderer=slidecast.PlaywrightRenderer(browser=browser), **sound,
                                   lead_in=0, loudness=-16, close_on_title=False)
             # the first beat in two: its opening silent under the chime, then its line over the rest
             opening, rest = layers.split(files[0], INTRO_SECONDS)
@@ -156,7 +153,7 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
             reel.render(out, ffmpeg=ffmpeg, cache=False, workdir=work / "reel")
         finally:
             browser.close()
-    print(f"heard: {chimes.check(out, up, down)}", flush=True)
+    print(f"heard: {chimes.check(out, Path(sound['intro'].file), Path(sound['outro'].file))}", flush=True)
     cues = [(beat.start + a, beat.start + b, text) for beat in beats for a, b, text in beat.cues]
     cues += [(total + a, total + b, text) for a, b, text in end_cues]
     out.with_suffix(".vtt").write_text(captions.vtt(cues), encoding="utf-8")

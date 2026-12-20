@@ -1,5 +1,6 @@
-"""The videos' music bed, as `slidecast compose` writes it (the same bytes every time). The opening and closing
-chimes are chimes.py's.
+"""The videos' music bed, as `slidecast compose` writes it (the same bytes every time): the calm 84 BPM bed the tour
+plays under, used by every video (the Shorts and the extension's videos too, through `tour_mix`). The opening and
+closing chimes are chimes.py's.
 
 A render without it is silent where it should play, so a missing bed is an error, never a quiet fallback: the builder
 finds it (an explicit folder, the repo's demo out/, or a stable cache that a fresh worktree shares), composes it into
@@ -52,6 +53,18 @@ def music_dir(requested: Path | None = None, make: Callable[[Path], None] = comp
     if not complete(target):
         sys.exit(f"music files still missing in {target} after `slidecast compose`; pass --no-music to render silent.")
     return target
+
+
+def tour_mix(work: Path, folder: Path | None = None) -> dict:
+    """Every video's sound, as the tour (rendered 12/11) mixed it: the calm bed (music_dir's, or `folder`'s) at 0.3,
+    faded 1 s in and 3 s out and 16 dB down under the voice and the chimes, with chimes.py's opening and closing
+    written to `work`. Keywords for slidecast's Reel (or mix_music)."""
+    import chimes
+    from slidecast import Music
+
+    intro, outro = chimes.stings(work)
+    bed = Music(str(music_dir(folder) / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True, duck_db=16)
+    return {"music": bed, "intro": intro, "outro": outro}
 
 
 def opening_db(video: Path, seconds: float = 3.0) -> float:

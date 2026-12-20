@@ -21,14 +21,13 @@ from pathlib import Path
 import build
 import captions
 import cards
-import chimes
 import frame
 import narration_check
 import time_machine
 from common import Video
-from music import check_opening, music_dir
+from music import check_opening, music_dir, tour_mix
 from playwright.sync_api import sync_playwright
-from slidecast import MLXKokoroTTS, Music, Reel, Sting
+from slidecast import MLXKokoroTTS, Reel
 from slidecast import video as media
 from slidecast.ffmpeg import find_ffmpeg
 from slidecast.models import Clip
@@ -112,14 +111,9 @@ def join(video: Video, where: Path, music: Path, old_poster: Path, youtube: bool
     speech = [captions.seconds_of(s.with_suffix(".wav")) if line.strip() else 0.0
               for line, s in zip(lines, segments, strict=True)]
     out = where / f"{video.name}.mp4"
-    up, down = chimes.write(work)
     media.concat(segments, work / "_concat.mp4", ffmpeg=ffmpeg)
-    media.mix_music(
-        work / "_concat.mp4", out,
-        Music(str(music / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True, duck_db=16),
-        intro=Sting(str(up), volume=0.75),
-        outro=Sting(str(down), volume=0.7),
-        loudness=-16, ffmpeg=ffmpeg, speech=spans(lines, lengths, speech))
+    media.mix_music(work / "_concat.mp4", out, **tour_mix(work, music), loudness=-16, ffmpeg=ffmpeg,
+                    speech=spans(lines, lengths, speech))
     poster = where / f"{video.name}_poster.jpg"
     shutil.copyfile(old_poster, poster)
     media.embed_poster(out, poster, ffmpeg=ffmpeg)
