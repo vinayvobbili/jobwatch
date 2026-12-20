@@ -3082,13 +3082,26 @@ class App:
         return self._with_store(run)
 
     def get_job(self, q) -> dict:
-        key = (q.get("key") or [""])[0]
+        """One job in full (the details dialog). Called as the dialog does, in two: `part=list` is everything but why
+        the job has no score (`unscored`; `unscored_pending` says it is to be asked for), `part=extra` is that alone:
+        working it out reads the scorer's whole line, seconds of CPU on a big store once a write has dropped what
+        was kept, and the dialog must not wait for it. With no part, both together."""
+        key, part = (q.get("key") or [""])[0], _part(q)
+
+        def unscored(cfg, store, job, rec, fit):
+            # Only queued and Today's jobs are in the scorer's line: working it out for any other (an
+            # application) reads every job through the filters and tells nothing more.
+            return None if fit else unscored_reason(
+                cfg, store, job, self.scorer.reasons(cfg, store) if rec.get("status") in IN_LINE else {}, rec)
 
         def run(cfg, store):
             job, rec = store.find(key)
             known = load_contacts(cfg)
             resume = bool(cfg.resume and cfg.resume.is_file())
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
+            if part == "extra":
+                return {"key": job.key, "unscored": unscored(cfg, store, job, rec, fit)}
+            late = part == "list" and not fit and rec.get("status") in IN_LINE
             tl = timeline.for_job(store, job, rec)
             pay = self._pay(cfg, store, [(job, None)])
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
@@ -3114,10 +3127,8 @@ class App:
                     "skills": learn.job_gaps(cfg, store, job),
                     "fit": {**fit, "soft_gaps": extra} if fit and (extra := soft_gaps(fit)) else fit,
                     "can_score": resume and scorable(job) and bool(job.description.strip()),
-                    # Only queued and Today's jobs are in the scorer's line: working it out for any other (an
-                    # application) reads every job through the filters and tells nothing more.
-                    "unscored": None if fit else unscored_reason(
-                        cfg, store, job, self.scorer.reasons(cfg, store) if rec.get("status") in IN_LINE else {}, rec),
+                    "unscored": None if late else unscored(cfg, store, job, rec, fit),
+                    "unscored_pending": late,
                     "manual": job.source == MANUAL,
                     "duplicate_of": (same := dupes.check(store, job.key)) and same.to_dict(),
                     **roundsheets.for_card(cfg.prep.sheets, job, rec, tl),

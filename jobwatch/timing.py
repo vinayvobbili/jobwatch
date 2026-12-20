@@ -22,11 +22,13 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import APP_HOST, copymark
+from . import costs as costs_mod
 
 # The calls each tab makes when it opens, all at once: the page's own paths. {company} is a company with a tracked
 # job (see pick_company); a tab that needs one is left out when there is none.
@@ -38,6 +40,7 @@ TABS: dict[str, tuple[str, ...]] = {
     "Applications": ("/api/applications",),
     "Interviews": ("/api/interviews",),
     "Company": ("/api/company?q={company}",),
+    "Job": ("/api/job?key={job}",),   # a job opened from Today (its details dialog)
     "Comps": ("/api/comps?stages=screening,interviewing,offer",),
     "Referrals": ("/api/referrals",),
     "Skills": ("/api/skills",),
@@ -67,20 +70,31 @@ class Timing:
     ms: list[float] = field(default_factory=list)
     kb: float = 0.0
     error: str = ""
+    costs: list[costs_mod.Cost] = field(default_factory=list)   # per run, with `--cpu` (see costs.py)
 
     @property
     def median(self) -> float:
         return statistics.median(self.ms) if self.ms else 0.0
 
+    @property
+    def cpu_median(self) -> float:
+        """Seconds of CPU a run takes (this process's and its children's)."""
+        return statistics.median(c.total for c in self.costs) if self.costs else 0.0
+
     def to_dict(self) -> dict:
-        return {"tab": self.tab, "path": self.path, "runs": [round(m) for m in self.ms],
-                "median_ms": round(self.median), "max_ms": round(max(self.ms, default=0)), "kb": round(self.kb),
-                "error": self.error}
+        out = {"tab": self.tab, "path": self.path, "runs": [round(m) for m in self.ms],
+               "median_ms": round(self.median), "max_ms": round(max(self.ms, default=0)), "kb": round(self.kb),
+               "error": self.error}
+        if self.costs:
+            out |= {"cpu_s": [round(c.total, 2) for c in self.costs], "programs": [c.spawned for c in self.costs]}
+        return out
 
 
-def calls(tabs: list[str] | None = None, company: str = "", combined: bool = False) -> list[tuple[str, str]]:
-    """(tab, path) for the tabs named (all by default; case doesn't matter), a company's page only with a company.
-    `combined` adds the one-call forms of Today and the Queue (ONE_CALL), named for the tab they stand in for."""
+def calls(tabs: list[str] | None = None, company: str = "", combined: bool = False, job: str = ""
+          ) -> list[tuple[str, str]]:
+    """(tab, path) for the tabs named (all by default; case doesn't matter), a company's page only with a company
+    and a job's only with a job key. `combined` adds the one-call forms of Today and the Queue (ONE_CALL), named for
+    the tab they stand in for."""
     wanted = {t.lower() for t in tabs or ()}
     unknown = wanted - {t.lower() for t in TABS}
     if unknown:
@@ -94,24 +108,32 @@ def calls(tabs: list[str] | None = None, company: str = "", combined: bool = Fal
                 if not company:
                     continue
                 path = path.format(company=urllib.parse.quote(company))
+            if "{job}" in path:
+                if not job:
+                    continue
+                path = path.format(job=urllib.parse.quote(job, safe=""))
             out.append((tab, path))
     return out
 
 
-def measure(get: Get, wanted: list[tuple[str, str]], runs: int = 3, clock: Callable[[], float] = time.perf_counter
-            ) -> list[Timing]:
+def measure(get: Get, wanted: list[tuple[str, str]], runs: int = 3, clock: Callable[[], float] = time.perf_counter,
+            meter: Callable[[], contextlib.AbstractContextManager[costs_mod.Cost]] | None = None) -> list[Timing]:
     """Each call `runs` times (the first one is the cold one), slowest median first. A call that fails stops
-    being repeated and says why."""
+    being repeated and says why. `meter` (costs.watch, for a server in this process) also records each run's CPU
+    seconds and the programs it started."""
     out = []
     for tab, path in wanted:
         t = Timing(tab, path)
         for _ in range(runs):
             start = clock()
             try:
-                status, size = get(path)
+                with meter() if meter else contextlib.nullcontext() as cost:
+                    status, size = get(path)
             except Exception as e:  # a refused connection, a timeout
                 t.error = f"{type(e).__name__}: {e}"
                 break
+            if cost:
+                t.costs.append(cost)
             t.ms.append((clock() - start) * 1000)
             t.kb = size / 1024
             if status >= 400:
@@ -142,6 +164,13 @@ def render(rows: list[Timing]) -> str:
     for t in rows:
         lines.append(f"{t.median:>11.0f}  {t.kb:>6.0f}  {' '.join(f'{m:.0f}' for m in t.ms):<22}  {t.tab}: {t.path}"
                      + (f"  ({t.error})" if t.error else ""))
+    if any(t.costs for t in rows):
+        lines += ["", "CPU seconds a run takes (this process's and its children's; the load on the computer doesn't "
+                      "change them), and the programs it started:"]
+        for t in rows:
+            started = Counter(p for c in t.costs for p in c.spawned)
+            lines.append(f"{t.cpu_median:>8.2f}s  {' '.join(f'{c.total:.2f}' for c in t.costs):<22}  {t.tab}: {t.path}"
+                         + "".join(f"\n{'':>10}  started {n}x: {p}" for p, n in started.items()))
     lines += ["", "each tab draws its head and placeholders at 0 ms; its first data waits on:",
               f"{'first data':>10}  {'complete':>8}  tab: waits on"]
     for w in waits(rows):
@@ -197,6 +226,18 @@ def pick_company(client: Client) -> str:
         try:
             if rows := rows_of(client.json(path)):
                 return rows[0]["company"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return ""
+
+
+def pick_job(client: Client) -> str:
+    """A job to open the Job tab on: the first one Today lists, else the first application."""
+    for path, rows_of in (("/api/digest?part=list", lambda d: d["jobs"]),
+                          ("/api/applications", lambda d: d["applications"])):
+        try:
+            if rows := rows_of(client.json(path)):
+                return rows[0]["key"]
         except (OSError, ValueError, KeyError):
             continue
     return ""

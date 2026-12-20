@@ -3780,7 +3780,7 @@ def _on_lifeline_end(server):
 def cmd_timing(args):
     from urllib.parse import urlparse
 
-    from . import timing
+    from . import costs, timing
 
     server = copied = None
     if args.load and (args.cold or args.url):
@@ -3788,13 +3788,21 @@ def cmd_timing(args):
     if args.cold and (args.url or not args.copy):
         raise ValueError("--cold starts a server of its own and builds indexes in the store: use it with --copy, "
                          "not --url")
+    if args.cpu and args.url:
+        raise ValueError("--cpu counts this process's CPU and the programs it starts: not with --url")
     with _killable(), contextlib.ExitStack() as held:
         if args.url:
             u = urlparse(args.url if "//" in args.url else f"//{args.url}")
             host, port = u.hostname or "127.0.0.1", u.port or 8765
             token = timing.page_token(host, port)
         else:
-            cfg_path = config.locate(args.config)
+            if args.demo:   # made-up data on a throwaway folder: none of your own is read
+                from .demo import session
+
+                cfg_path = session.make()
+                held.callback(session.remove, cfg_path)
+            else:
+                cfg_path = config.locate(args.config)
             if not cfg_path.is_file():
                 raise ValueError(f"no watchlist at {cfg_path}")
             if args.copy:
@@ -3814,10 +3822,12 @@ def cmd_timing(args):
             host, port = "127.0.0.1", server.server_address[1]
         try:
             client = timing.Client(host, port, token, gzip=not args.no_gzip)
-            company = args.company or ("" if args.tab and "company" not in {t.lower() for t in args.tab}
-                                       else timing.pick_company(client))
+            tabs = {t.lower() for t in args.tab or ()}
+            company = args.company or ("" if tabs and "company" not in tabs else timing.pick_company(client))
+            job = args.job or ("" if tabs and "job" not in tabs else timing.pick_job(client))
             with timing.busy(args.load):
-                rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined), args.runs)
+                rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined, job), args.runs,
+                                      meter=costs.watch if args.cpu else None)
             for path in args.profile if server else ():
                 print(f"-- where {path} spends its time\n{timing.profile(server.app, path)}", file=sys.stderr)
         finally:
@@ -5568,8 +5578,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--url", help="a running page, such as jobwatch.localhost:8765 (its token is read from the page)")
     p.add_argument("-n", "--runs", type=int, default=3, help="times each call is made (default 3; the first is cold)")
     p.add_argument("--tab", action="append", help="only this tab (repeat for more): Page, Today, Queue, Counts, "
-                   "Applications, Interviews, Company, Comps, Referrals, Skills, Activity, Settings")
+                   "Applications, Interviews, Company, Job, Comps, Referrals, Skills, Activity, Settings")
     p.add_argument("--company", help="the company the Company tab opens (default: the first with an application)")
+    p.add_argument("--job", help="the job (its key) the Job tab opens (default: the first one Today lists)")
+    p.add_argument("--demo", action="store_true", help="time the page over made-up sample data on a throwaway "
+                   "folder: none of your own is read")
+    p.add_argument("--cpu", action="store_true", help="also give each call's CPU seconds (the load on the computer "
+                   "doesn't change them) and the programs it started; for the server started here (not --url)")
     p.add_argument("--no-gzip", action="store_true", help="don't ask for compressed replies")
     p.add_argument("--copy", action="store_true", help="run over a copy of the store made in a temporary folder "
                    "(read from the real one without changing it), so Today's seen marks stay out of the real store")

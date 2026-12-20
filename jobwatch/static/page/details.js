@@ -4,9 +4,12 @@ async function openDetails(key) {
   dialog.classList.remove("with-chat");
   overlay.style.display = "flex";
   try {
-    const j = await dialogLoad(dialog, "Opening the job", () => api("/api/job?key=" + encodeURIComponent(key)), { kind: "details" });
+    // the job first; why it has no score comes after (part=extra), as it reads the scorer's whole line
+    const j = await dialogLoad(dialog, "Opening the job", () => api("/api/job?part=list&key=" + encodeURIComponent(key)), { kind: "details" });
     dialog.classList.add("with-chat");
     const alt = altLink(j);
+    const fitSlot = h("div", { style: "display:contents" }, fitBox(j.fit, j.key) || noFitBox(j));
+    const scoreSlot = h("span", { style: "display:contents" }, detailsScore(j));
     const sheetSlot = h("div", { style: "display:contents" }, sheetChip(j, j.sheets_base));
     // a round added, moved or finished changes which sheet is the one to start with
     const sheetAfter = async () => {
@@ -17,7 +20,7 @@ async function openDetails(key) {
     };
     fill(dialog,
       h("div", {},
-        h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitBox(j.fit, j.key) || noFitBox(j),
+        h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitSlot,
           closeButton(closeDetails)),
         fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
@@ -47,7 +50,7 @@ async function openDetails(key) {
         resumeScoreSection(j),
         atsSection(j),
         peopleList(j, { full: true, head: true }),
-        h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), detailsScore(j),
+        h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), scoreSlot,
           j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
             link(j.candidate_home, "Your applications there ↗")) : null,
           APPLIED.includes(j.status) ? [j.sheets?.length && j.sheets_base
@@ -70,7 +73,18 @@ async function openDetails(key) {
             "What are they likely to ask in interviews?", "Draft a short note to a recruiter here"],
       })));
     watchPay([j], "details");
+    if (j.unscored_pending) lateReason(j, fitSlot, scoreSlot);
   } catch (e) { dialog.classList.remove("with-chat"); showError(dialog, e); }
+}
+// Why a job has no score, asked for after the dialog is up: the score box and the Score button are drawn again with it.
+async function lateReason(j, fitSlot, scoreSlot) {
+  try {
+    const { unscored } = await api("/api/job?part=extra&key=" + encodeURIComponent(j.key));
+    if (!fitSlot.isConnected) return;  // closed, or another job opened since
+    j.unscored = unscored; j.unscored_pending = false;
+    fill(fitSlot, noFitBox(j));
+    fill(scoreSlot, detailsScore(j));
+  } catch (e) { /* the box keeps saying "not scored yet" and Score still works */ }
 }
 // Every stage a job can be put at from its details, in the order a search goes.
 const DETAIL_STAGES = ["queued", "applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed", "skipped", "snoozed"];
