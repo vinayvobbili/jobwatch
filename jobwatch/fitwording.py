@@ -41,8 +41,12 @@ Pick the one closest to the posting; the two focus areas are short, and are what
 asks for most.
 
 The summary is one paragraph of 2 to 4 sentences, under 420 characters in all, so that it takes no more than four
-lines, first person without "I" at the start. It leads with the experience this posting asks for most and keeps only
-the strongest points, from the resume's own lines and numbers: the bullets below carry the rest.
+lines, first person without "I" at the start. It covers what the person has done over the last five years or so, at a
+high level, in plain sentences a person would say out loud, and makes the reader want to read on. It leads with what
+they have built recently (their AI projects, where the resume shows them) rather than with job titles such as
+incident commander or detection engineer, and keeps one short clause for this posting's own field: the bullets below
+carry the proof. Years of experience belong in it; tool counts, case counts, percentages and other measured results do
+not, they stay in the bullets.
 
 POSTING:
 <<<

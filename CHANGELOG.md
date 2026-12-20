@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: a tailored resume's summary is asked for as a high-level account of recent work in plain sentences, led by
+  what you built rather than job titles; tool and case counts and percentages stay in the job bullets.
 - New: **Prepare several at once** on the Queue tab. Tick jobs and each gets the full packet (tailored resume, keyword
   check, score, cover letter, final check, How this was made) in the background, now at the normal price or
   overnight at half price through the Message Batches API. Each job shows waiting, running, ready or failed with a
