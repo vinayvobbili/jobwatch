@@ -35,7 +35,11 @@ def _client(cfg: Config):
         chat.check("claude", c.keychain, c.key_command)  # puts the key from the keychain in the environment
     except chat.ChatUnavailable as e:
         raise BatchUnavailable(str(e)) from None
-    import anthropic
+    try:
+        import anthropic
+    except ImportError:  # a plain install: the Claude SDK comes with the add-on
+        from .ai import INSTALL_SCORE
+        raise BatchUnavailable(f"the batch service needs the Claude add-on: {INSTALL_SCORE}") from None
     return anthropic.Anthropic()
 
 
@@ -58,11 +62,10 @@ def price(model: str, usage: dict, batch: bool = True) -> float:
 
 
 def submit(cfg: Config, requests: dict[str, dict]) -> str:
-    """Send {custom id: request} as one batch; its id."""
-    from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
-    from anthropic.types.messages.batch_create_params import Request
+    """Send {custom id: request} as one batch; its id. The requests are the SDK's Request shape as plain dicts (its
+    types are TypedDicts), so nothing here needs the SDK itself."""
     got = _client(cfg).messages.batches.create(requests=[
-        Request(custom_id=cid, params=MessageCreateParamsNonStreaming(**_sendable(p))) for cid, p in requests.items()])
+        {"custom_id": cid, "params": _sendable(p)} for cid, p in requests.items()])
     return got.id
 
 
