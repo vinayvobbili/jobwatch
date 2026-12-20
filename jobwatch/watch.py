@@ -2141,7 +2141,26 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
         store.log("score", text, ok, lines, by=by,
                   notable=any(news(cfg, e, results[e.job.key], before[e.job.key]) for e in strong),
                   jobs=[e.job.key for e in entries if e.job.key in results or e.job.key in errors])
+    _alert(cfg, store, [e for e in entries if e.job.key in results], results, before)
     return len(results), errors
+
+
+def _alert(cfg: Config, store: Store, entries: list[Entry], results: dict[str, dict], before: dict) -> None:
+    """The high-fit notice (instant.py) for the jobs just scored; a failure there never stops scoring."""
+    from . import instant
+    if not cfg.notify.fit_at:
+        return
+    found = [{"key": e.job.key, "title": e.job.title, "company": e.job.display_company, "url": e.job.url,
+              "fit": results[e.job.key], "before": before[e.job.key], "rec": e.record,
+              "shown": not rejection(e.job, cfg.filters_for(e.job), results[e.job.key],
+                                     first_seen=e.record.get("first_seen"))}
+             for e in entries if (results[e.job.key].get("score") or 0) >= cfg.notify.fit_at]
+    if not found:
+        return
+    try:
+        instant.scored(cfg, store, found)
+    except Exception as e:
+        print(f"  high-fit notice not sent: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 STRONG_FIT = 75  # a fit score from this on is a strong fit: the page tells you when one comes in

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from . import prepbatch, prepmany, prepnight, prepnotes
+from . import prepbatch, prepgate, prepmany, prepnight, prepnotes
 from .store import STAGES
 
 
@@ -43,8 +43,9 @@ def view(cfg, store) -> dict:
         except KeyError:
             continue
         since = datetime.fromisoformat(item.get("since") or now.isoformat())
+        gate = prepgate.state(cfg, store, item["key"]) if item["state"] == "ready" else None
         items.append({**item, "seconds": max(0, int((now - since).total_seconds())),
-                      "applied": rec.get("status") in STAGES})
+                      "applied": rec.get("status") in STAGES, "gate": gate})
     items.sort(key=lambda i: (i.get("added") or "", i["key"]))
     o = cfg.prepare.overnight
     night = {"on": o.on, "at": o.at, "ready": o.ready, "min_fit": o.min_fit, "last": data["night"].get("last", ""),

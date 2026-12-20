@@ -48,6 +48,7 @@ from . import (
     reminders,
     report,
     searchsettings,
+    slots,
     sources,
     stillopen,
     stories,
@@ -1422,7 +1423,9 @@ def set_round(
     can be edited. Only write what the person told you; never invent a round, a person or an outcome. A dated round
     that is the next one replaces a next step that only says the person is waiting: the answer then has next_step
     (the new line); next_step_offer instead means the step might be the person's own words, so ask before changing it
-    with mark_job. Returns the rounds as get_rounds does."""
+    with mark_job. Returns the rounds as get_rounds does, and `clashes`: when a round was added or moved to a time
+    another application's round or the person's own calendar holds, each with `said` (tell the person; nothing was
+    changed)."""
     cfg, store = _open()
     try:
         fields = {"kind": kind, "day": day, "time": time, "length": length, "who": who, "mode": mode,
@@ -1430,7 +1433,34 @@ def set_round(
         done = timeline.change(store, key, action, round_id, cfg=cfg,
                                **{k: v for k, v in fields.items() if v is not None})
         job, rec = store.find(key)
-        return {**timeline.payload(store, job, rec), **{k: v for k, v in done.items() if k.startswith("next_step")}}
+        timed = action in ("add", "edit") and (day is not None or time is not None)
+        return {**timeline.payload(store, job, rec), **{k: v for k, v in done.items() if k.startswith("next_step")},
+                "clashes": slots.clashes(cfg, store, job.key) if timed else []}
+    except (ValueError, KeyError) as e:
+        raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
+    finally:
+        store.close()
+
+
+@server.tool(annotations=READ)
+def suggest_times(
+    key: Key,
+    zone: Annotated[str, Field(description=(
+        "The recruiter's time zone, when their email or the round's note says it: an IANA name (America/Chicago) or "
+        "ET, CT, MT, PT; empty for the person's own."))] = "",
+    length: Annotated[int | None, Field(description=(
+        "Minutes the meeting lasts; leave it out to use the next round's length."))] = None,
+) -> dict:
+    """Free interview times for an application's next round, for the person's reply to a recruiter: weekdays from
+    tomorrow inside their working hours (calendar.hours) and the recruiter's, clear of their other rounds and, when
+    they set one up, their own calendar's busy times. Returns times [{start, end, said}], text (ready lines for a
+    reply, in the recruiter's zone), zone, length, calendar (read, none, or why it wasn't read), busy (how many busy
+    spans were avoided) and clashes (the application's rounds that overlap something). Put `text` in a draft for the
+    person to send; nothing is sent or booked. Never ask for or repeat the calendar's address: it is a secret."""
+    cfg, store = _open()
+    try:
+        got = slots.suggest(cfg, store, key, zone, length)
+        return {**got, "clashes": slots.clashes(cfg, store, key)}
     except (ValueError, KeyError) as e:
         raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
     finally:

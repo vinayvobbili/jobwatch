@@ -55,6 +55,7 @@ function prepManyPanel() {
           "was made stays with the job.", onclick: act("/api/prepare/many/dismiss", i.key) }, "Dismiss")),
       // under the row, the width of it: why it stopped, and the notes that shaped it
       i.state === "failed" ? h("p", { class: "pm-why small" }, i.why || "It stopped.") : null,
+      i.state === "ready" ? prepGateLine(i.gate) : null,
       i.notes?.length ? h("p", { class: "small muted" }, "Shaped by: ", i.notes.map((n, k) => [k ? "; " : "", h("q", {}, n.text)])) : null);
   };
   const nightBlock = () => {

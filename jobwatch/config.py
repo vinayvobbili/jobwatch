@@ -23,6 +23,8 @@ from ruamel.yaml.util import load_yaml_guess_indent
 
 from . import GUIDE, degrees, dupes, titlematch
 from .filters import Filters, staffing_source
+from .instant import Notify
+from .instant import parse as _notify
 from .prepset import Prepare
 from .prepset import parse as _prepare
 from .score import Provider, check_prompts
@@ -802,20 +804,28 @@ def _age_decay(raw, path: Path) -> AgeDecay:
 @dataclass(frozen=True)
 class Calendar:
     """calendar in the watchlist: remind, the minutes before an interview or call that the calendar feed has a
-    reminder (see ics.py); 0 for none. Follow-up days are all-day events and never have one."""
+    reminder (see ics.py); 0 for none. Follow-up days are all-day events and never have one. hours: your working
+    hours on this computer's clock, the times "Suggest times" offers (slots.py)."""
     remind: int = 0
+    hours: str = "09:00-17:00"
 
 
 def _calendar(raw, path: Path) -> Calendar:
     if raw is None:
         return Calendar()
     if not isinstance(raw, dict):
-        raise ConfigError(f"{path}: calendar looks like {{remind: 30}}, got {raw!r}")
+        raise ConfigError(f"{path}: calendar looks like {{remind: 30, hours: \"09:00-17:00\"}}, got {raw!r}")
     unknown = set(raw) - set(Calendar.__dataclass_fields__)
     if unknown:
         raise ConfigError(f"{path}: unknown calendar setting(s): {', '.join(sorted(unknown))}")
+    hours = str(raw.get("hours") or Calendar.hours).strip()
+    from .slots import hours as read_hours
+    try:
+        read_hours(hours)
+    except ValueError as e:
+        raise ConfigError(f"{path}: {e}") from None
     return Calendar(_between(raw.get("remind", Calendar.remind), "calendar.remind", path, 0, 10080,
-                             "minutes before an interview; 0 for no reminder"))
+                             "minutes before an interview; 0 for no reminder"), hours)
 
 
 @dataclass(frozen=True)
@@ -1311,6 +1321,7 @@ class Config:
     pace: Pace = field(default_factory=Pace)
     calendar: Calendar = field(default_factory=Calendar)
     morning: Morning = field(default_factory=Morning)
+    notify: Notify = field(default_factory=Notify)  # notify: a notification when a new job scores a high fit
     quiet: Quiet = field(default_factory=Quiet)
     apply_next: ApplyNext = field(default_factory=ApplyNext)
     knockouts: Knockouts = field(default_factory=Knockouts)
@@ -1641,7 +1652,8 @@ def locate(explicit: str | Path | None = None) -> Path:
 SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "keywords", "focus", "resume",
             "connections", "connections_skip", "employer", "stories", "resume_kit", "scoring",
             "chat", "prep", "reply", "llm", "prepare",
-            "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
+            "learning", "display", "pace", "calendar", "morning", "notify", "pay", "comps", "goals", "applicant",
+            "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
             "apply_next", "knockouts", "updates", "ats")
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
@@ -2124,7 +2136,7 @@ def load(explicit: str | Path | None = None) -> Config:
         list_view=list_view,
         story_fit=story_fit, **look,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
-        morning=_morning(raw.get("morning"), path),
+        morning=_morning(raw.get("morning"), path), notify=_notify(raw.get("notify"), path),
         quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
         knockouts=_knockouts(raw.get("knockouts"), path), updates=_updates(raw.get("updates"), path),
         autoread=_autoread(raw.get("autoread"), path),
@@ -2158,6 +2170,7 @@ def defaults() -> dict:
             "autoread": asdict(AutoRead()),
             "calendar": asdict(Calendar()),
             "morning": asdict(Morning()),
+            "notify": asdict(Notify()),
             "knockouts": asdict(Knockouts()),
             "updates": asdict(Updates()),
             "speech": asdict(Speech()),
@@ -2258,8 +2271,10 @@ filters:
 
 # `jobwatch calendar` writes your follow-up days and interviews as a .ics file; the page serves the same feed
 # to subscribe to. remind: minutes before an interview or call to be reminded (0: no reminder).
+# hours: your working hours, the times "Suggest times" offers for an interview (weekdays, this computer's clock).
 # calendar:
 #   remind: 30
+#   hours: "09:00-17:00"
 
 # The morning digest: after the day's first scheduled check, a macOS notification names the best new matches
 # (the ones Today shows, not applied to or skipped) and opens a digest page. Nothing new, no notification.
@@ -2267,6 +2282,13 @@ filters:
 # morning:
 #   notify: on
 #   top: 3
+
+# A notification as soon as a new job scores at or above fit_at (0: off), any time of day: one per job, several
+# that land together as one, none for jobs you queued, applied to, skipped or that closed, none from before it was
+# on. During the quiet hours they wait and come after.
+# notify:
+#   fit_at: 85
+#   quiet: "22:00-07:00"
 
 # An application with no news (a stage change or a note) for this many days has gone quiet: the Applications
 # page groups them, `jobwatch quiet` lists them with what to do next, and one that's quiet for `long` days

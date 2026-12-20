@@ -142,16 +142,17 @@ function fitBox(fit, key, stay = 0, worth = null, docs = null) {
 // The badges of what is kept for a job: its resume score and its last ATS check, side by side. A job card keeps the
 // place even while it is empty (:empty hides it), so a check run on the page puts its badge there at once (setAts;
 // `keep` puts the new check on the record the card is drawn from, so a redraw shows it too).
-function docBadges(rs, ats, key, compact = false, keep = null) {
+function docBadges(rs, ats, key, compact = false, keep = null, gate = null) {
   const box = h("span", { class: "docscores" + (compact ? " compact" : ""), "data-docs": key });
-  const draw = () => fill(box, resumeBadge(rs, key, compact), atsBadge(ats, key));
-  box.setAts = now => { keep?.(now); ats = now; draw(); };
+  // the ready bar's "needs work" (prep-gate.js) holds only for the check it was found on: a new check redraws without it
+  const draw = () => fill(box, resumeBadge(rs, key, compact), atsBadge(ats, key), prepGateBadge(gate));
+  box.setAts = now => { keep?.(now); if (now !== ats) gate = null; ats = now; draw(); };
   box.setScore = now => { rs = now; draw(); };
   draw();
   return box;
 }
 const jobDocs = job => docBadges(seenJob(job).resume_score, job.prepare?.ats, job.key, false,
-  now => { job.prepare = { ...job.prepare, ats: now }; });
+  now => { job.prepare = { ...job.prepare, ats: now }; }, job.prepare?.gate);
 const appDocs = a => docBadges(seenJob(a).resume_score, a.ats, a.key, true, now => { a.ats = now; });
 // A new ATS result goes to every place on the page that shows this job's badges, and to its Prepare button's dot.
 function showAts(key, now) {

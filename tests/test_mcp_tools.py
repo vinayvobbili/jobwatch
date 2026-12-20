@@ -67,7 +67,7 @@ def test_overlapping_tools_point_to_each_other(tool, sibling):
 
 
 VERBS = {"add", "check", "dismiss", "draft", "fetch", "find", "get", "import", "list", "mark", "open", "rate", "read",
-         "remove", "save", "set", "tailor"}
+         "remove", "save", "set", "suggest", "tailor"}
 
 
 def test_tool_names_start_with_a_verb():

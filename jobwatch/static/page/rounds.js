@@ -415,10 +415,11 @@ function roundsSection(j, onChange = () => {}) {
   const ctx = { j, today: todayIso() };
   let adding = false, said = "";  // said: what looking in the notes came to, when there is nothing to show
   let offer = "";  // a next step built from the round just added, when the one there may be the person's own words
+  let clashes = [];  // what the round just set overlaps (rounds-suggest.js)
   ctx.act = async body => {
     try {
       const rs = await api("/api/rounds", { key: j.key, ...body });
-      j.rounds = rs; detailsDirty = true; offer = rs.next_step_offer || "";
+      j.rounds = rs; detailsDirty = true; offer = rs.next_step_offer || ""; clashes = rs.clashes || [];
       if (typeof rs.next_step === "string") j.next_step = rs.next_step;  // a waiting line was replaced by the round
       onChange(rs); draw();
       return rs;
@@ -455,7 +456,8 @@ function roundsSection(j, onChange = () => {}) {
       h("button", { class: "btn ghost small", type: "button", onclick: () => { offer = ""; draw(); } }, "No thanks")) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
       n ? roundsChip(rs) : null,
-      h("span", { style: "flex:1" }), addBtn), form, offerRow, n ? roundsList(rs, ctx) : roundsEmpty(), who,
+      h("span", { style: "flex:1" }), suggestTimesButton(j), addBtn), form, offerRow,
+      roundClashRow(clashes, () => { clashes = []; draw(); }), n ? roundsList(rs, ctx) : roundsEmpty(), who,
       // under the timeline, out of the way: it is for what was never recorded, and only when asked
       fromNotes ? h("div", { class: "rfoot" }, fromNotes, said ? h("span", { class: "muted small rsaid", role: "status" }, said) : null) : null);
     who.refresh();

@@ -1,0 +1,12 @@
+/* The ready bar's "Needs work" badge (prep-gate.js): a warm chip with a gloss, beside the keyword badge. */
+.gate-badge { --c: var(--warn); display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 8%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); cursor: help; }
+.gate-badge small { color: var(--muted); font-weight: 500; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ready-bar-set { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--line); }
+.ready-bar-set h4 { margin: 0 0 8px; }
+.ready-bar-set .field { grid-column: span 2; }  /* the four chips on one line */
+.gate-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 0; }
+.gate-line b { color: var(--warn); }
+:root[data-style="mono"] .gate-badge { color: var(--text); border: 1px dashed var(--text); background: transparent; }

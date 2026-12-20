@@ -7,13 +7,26 @@ Nothing here applies to a job or marks it: each step only makes or checks a docu
 
 from __future__ import annotations
 
-from . import ats, callrec, cover, prepare, prepcheck, prepset, redonote, resumeredo, resumescore, stillopen, tailor
+from . import (
+    ats,
+    callrec,
+    cover,
+    prepare,
+    prepcheck,
+    prepgate,
+    prepset,
+    redonote,
+    resumeredo,
+    resumescore,
+    stillopen,
+    tailor,
+)
 from .config import Config
 from .package import Package
 from .store import Store
 
-ORDER = ("tailor", "ats", "cover", "check", "score")
-WORDS = {"open": "open check", "tailor": "resume", "ats": "ATS check", "cover": "cover letter",
+ORDER = ("tailor", "ats", "gate", "cover", "check", "score")
+WORDS = {"open": "open check", "tailor": "resume", "ats": "ATS check", "gate": "ready bar", "cover": "cover letter",
          "check": "final check", "score": "resume score"}
 NO_BATCH = ("score",)  # shortlist-ai scores the resume with no batch path: left for a press in the morning
 
@@ -33,6 +46,9 @@ def missing(cfg: Config, store: Store, key: str) -> list[str]:
     out = ["tailor"] if builds else []
     if builds or not ats_ or ats_.get("older"):
         out.append("ats")
+    if "ats" in out or ((kept or builds) and prepgate.missing(cfg, store, job.key)):
+        if cfg.prepare.ats_floor:
+            out.append("gate")
     if not letter:
         out.append("cover")
     if builds or not letter or ((kept or letter) and (not check or check.get("older"))):
@@ -44,7 +60,7 @@ def missing(cfg: Config, store: Store, key: str) -> list[str]:
 
 def redo_steps(what: list[str]) -> list[str]:
     """The steps of a redo with a note: the resume (then the keyword check), a new letter, then the final check."""
-    return (["tailor", "ats"] if "resume" in what else []) + (["cover"] if "cover" in what else []) + ["check"]
+    return (["tailor", "ats", "gate"] if "resume" in what else []) + (["cover"] if "cover" in what else []) + ["check"]
 
 
 def is_open(cfg: Config, store: Store, key: str) -> tuple[bool, str]:
@@ -82,6 +98,8 @@ def run(cfg: Config, store: Store, key: str, step: str, notes: dict[str, str] | 
             got = ats.check(cfg, store, key, wait=True)
             return "The posting names no keywords" if got.get("score") is None else \
                 f"{got.get('found_n', 0)} of {got.get('total', 0)} keywords"
+        if step == "gate":
+            return prepgate.run(cfg, store, key)
         if step == "cover":
             with _recording(cfg, store, key, "cover"), callrec.what("Cover letter"):
                 got = cover.draft(cfg, store, key, tone=cover.DEFAULT_TONE,

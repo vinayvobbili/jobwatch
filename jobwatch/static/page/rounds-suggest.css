@@ -1,0 +1,26 @@
+/* "Suggest times" (rounds-suggest.js): the dialog's pickers, the free times as glossy chips, the reply text, and the
+   clash warning on the rounds card. */
+.dialog.rounds-dialog.suggest-dialog { width: min(88vw, 980px); max-height: 88vh; overflow: auto; overscroll-behavior: contain; }
+.suggest-dialog .d-head h2 { margin: 0 0 0 6px; font-size: 20px; }
+.sg-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px 24px; margin: 14px 0; }
+.sg-result { display: grid; gap: 12px; min-height: 120px; }
+.sg-times { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px; }
+.sg-time { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; font-weight: 600;
+  font-variant-numeric: tabular-nums; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--panel)), var(--panel));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), var(--shadow); animation: rise .4s cubic-bezier(.2, .7, .2, 1) both; }
+.sg-time .ico { color: var(--accent); }
+.sg-text { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
+.sg-none { display: flex; align-items: center; gap: 12px; padding: 18px; border-radius: 14px; color: var(--muted);
+  border: 1px dashed var(--line); }
+.sg-cal { display: flex; align-items: center; gap: 4px; margin: 0; }
+.rsuggest { margin-right: 6px; }
+.rclash { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin: 8px 0; border-radius: 12px;
+  color: var(--text); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 12%, transparent), transparent); }
+.rclash > .ico { color: var(--bad); margin-top: 2px; }
+.rclash ul { margin: 4px 0 0; padding-left: 18px; }
+.rclash > div { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .sg-time { animation: none; } }

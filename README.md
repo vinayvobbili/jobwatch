@@ -124,8 +124,8 @@ Already have Python? `pipx install jobwatch` works too.
 - AI is optional. Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#readme):
   `uv tool install "jobwatch[score]"` (or pip). They can come from a local model or any OpenAI-compatible provider.
 - Extras: `jobwatch[local]` (fit scores with a local model on any OpenAI-compatible server, `LOCAL_LLM_URL` if it
-  isn't at `http://127.0.0.1:8010/v1`), `jobwatch[video]` (drill videos) and `jobwatch[lca]` (H-1B wage filings as a
-  second pay source).
+  isn't at `http://127.0.0.1:8010/v1`), `jobwatch[video]` (drill videos), `jobwatch[lca]` (H-1B wage filings as a
+  second pay source) and `jobwatch[calendar]` (Suggest times also avoids your own calendar's busy times).
 - `jobwatch service install` keeps it always running.
 - Prefer a terminal? `jobwatch init`, `jobwatch find --add "Globex"`, then `jobwatch run` daily.
   [More on the page and the command line →](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/the-page.md)

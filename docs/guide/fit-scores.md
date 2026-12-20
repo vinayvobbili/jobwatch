@@ -333,6 +333,19 @@ by it, and the scores made before keep showing, unflagged: a new scorer never ma
 (`--compare` shows it), mark them stale (below) or, for the ones `jobwatch score --keep-old` kept from the
 scorer before, `jobwatch score --redo-kept --batch-api` scores them again with the new scorer, at half price.
 
+## A notice when a strong fit lands
+
+While the page runs, a job newly scored at 85 or more brings a notification with its title and a link, once per job;
+several at once come as one notice. It fires on the score, never the fetch, and only for new jobs your filters
+show: nothing for jobs you applied to, skipped, held or found closed, and no notices for old jobs on the first run or
+a rescore. Quiet hours (22:00 to 07:00 by default) hold notices until morning. In the watchlist:
+
+```yaml
+notify:
+  fit_at: 85                 # false: no notices
+  quiet: "22:00-07:00"
+```
+
 ## Closed postings are not scored
 
 A score costs a call (a paid one with `claude`, a quota or minutes of your Mac otherwise), so nothing is spent on a

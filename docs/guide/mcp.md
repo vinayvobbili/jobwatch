@@ -16,7 +16,8 @@
 - **Applying:** `mark_job`, `mark_company_jobs` (a status for every job at one company), `list_queued_jobs`, `check_postings`, `add_application`, `list_applications`,
   `get_rounds` and `set_round` (an application's interview rounds as a timeline: add, edit, finish or delete one; `kind` is
   one of recruiter_screen, coding_assessment (a take-home or timed online coding test), hiring_manager, technical,
-  system_design, panel, executive, hr, informal or offer_call),
+  system_design, panel, executive, hr, informal or offer_call; a round set at a time something else holds comes back
+  with `clashes`), `suggest_times` (free times for the next round, in the recruiter's time zone, as text for your reply),
   `find_duplicates` (`get_job` and `list_queued_jobs` give each job's `duplicate_of`; `get_job`, `list_jobs`,
   `list_queued_jobs` and `list_applications` also give its `sources`, every way it was seen with when, and
   `ingested`, when jobwatch first recorded it), `get_company`,

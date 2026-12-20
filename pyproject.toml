@@ -42,8 +42,10 @@ mcp = []
 # Chrome's real side panel over the DevTools protocol (Playwright doesn't attach to it)
 video = ["slidecast[mlx]>=0.5.1", "pillow>=10.1", "websockets>=13"]
 lca = ["openpyxl>=3.1"]
+# your own calendar's busy times for "Suggest times" (busytimes.py): its rounds work without these
+calendar = ["icalendar>=6", "recurring-ical-events>=3"]
 dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-split>=0.10", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49",
-       "time-machine>=2.14"]
+       "time-machine>=2.14", "icalendar>=6", "recurring-ical-events>=3"]
 # dev: xdist runs the suite in parallel (scripts/check, CI); pytest-split shares it over CI's runners by
 # .test_durations (refresh: `serial heavy -- python -m pytest -n 4 --store-durations`, then drop the few ids the
 # pre-push privacy audit flags: a missing test counts as an average one); playwright is the page's

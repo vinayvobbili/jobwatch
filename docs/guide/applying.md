@@ -369,6 +369,13 @@ prepare:
   overnight: {on: true, at: "22:00", ready: 5, min_fit: 80}
 ```
 
+A packet counts as ready once its tailored resume shows enough of the posting's real keywords: the **ready bar**,
+70% by default (Settings > AI > Prepare, or `prepare: {ats_floor: 70}`; 0 turns it off). Under the bar, Prepare adds
+the missing keywords you already confirmed, then rebuilds the resume once around the facts that show the rest, while
+your Claude caps leave room. Still under, the packet says **Needs work** with the keywords it misses, and the
+overnight run doesn't count it toward the shelf. It never adds a keyword you haven't confirmed. You review and submit
+every application.
+
 **What should change?** sits under the resume and the cover letter in the Prepare dialog. Type a line ("lead with the
 detection work"), pick **This job** or **Every job in tonight's batch**, and **Now** or **Tonight's batch**; tick
 **keep for later nights too** to keep a batch note. A note can only reorder, pick or reword facts already in your

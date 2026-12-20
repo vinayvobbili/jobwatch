@@ -35,6 +35,9 @@ class Overnight:
     min_fit: int = 80   # no packet for a job whose fit score is below this
 
 
+ATS_FLOOR = 70  # prepare.ats_floor: the share of a posting's real keywords a ready packet's resume shows (prepgate.py)
+
+
 @dataclass(frozen=True)
 class Prepare:
     model: str = ""
@@ -42,6 +45,7 @@ class Prepare:
     check_model: str = ""
     check_effort: str = ""
     overnight: Overnight = Overnight()
+    ats_floor: int = ATS_FLOOR  # 0: no bar, every finished packet counts as ready
 
 
 def _as_typed(raw):
@@ -95,11 +99,15 @@ def parse(raw, path: Path) -> Prepare:
     unknown = set(raw) - set(Prepare.__dataclass_fields__)
     if unknown:
         raise ConfigError(f"{path}: unknown prepare setting(s): {', '.join(sorted(unknown))}")
-    got = {k: str(v).strip() for k, v in raw.items() if v not in (None, "") and k != "overnight"}
+    got = {k: str(v).strip() for k, v in raw.items() if v not in (None, "") and k not in ("overnight", "ats_floor")}
     for k in ("effort", "check_effort"):
         if got.get(k) and got[k] not in EFFORTS:
             raise ConfigError(f"{path}: prepare.{k} is one of {', '.join(EFFORTS)}, got {got[k]!r}")
-    return Prepare(**got, overnight=_overnight(raw.get("overnight"), path))
+    floor = raw.get("ats_floor", ATS_FLOOR)
+    floor = 0 if floor is False else ATS_FLOOR if floor in (None, "") else floor  # `ats_floor: off` is no bar
+    if isinstance(floor, bool) or not isinstance(floor, int) or not 0 <= floor <= 100:
+        raise ConfigError(f"{path}: prepare.ats_floor is a whole number from 0 to 100 (0: no bar), got {floor!r}")
+    return Prepare(**got, overnight=_overnight(raw.get("overnight"), path), ats_floor=floor)
 
 
 def _step(cfg: Config, want: str) -> tuple[str, str]:

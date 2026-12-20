@@ -4,9 +4,10 @@ person to review one by one in the morning and apply.
 
 Which jobs: the Queue's apply order (applynext.py) without what isn't to be applied to now (closed, on hold, already
 applied, a possible duplicate), at or above `min_fit`, best fit first, until `ready` packets wait for review: ready
-ones not yet applied to count, as do jobs still being prepared. A job with a note of its own for tonight
-(prepnotes.py) is redone with it whatever the count. The credit's caps bound it too (prepbatch.room): what they
-leave out is said. The night's summary (what was picked, what was left out and why) is kept for the Queue to show.
+ones not yet applied to count, as do jobs still being prepared. A packet under the ready bar (prepgate.py) doesn't
+count and isn't made again: it is listed as needing work, with the keywords it misses. A job with a note of its own
+for tonight (prepnotes.py) is redone with it whatever the count. The credit's caps bound it too (prepbatch.room): what
+they leave out is said. The night's summary (what was picked, what was left out and why) is kept for the Queue to show.
 
 A night missed while this computer was off or asleep runs at the next start, once: the run is due when the last
 scheduled time is later than the last run. Turning it on doesn't run at once: the first run is the next scheduled
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from . import applynext, prepbatch, prepmany, prepnotes, prepsteps
+from . import applynext, prepbatch, prepgate, prepmany, prepnotes, prepsteps
 from .config import Config
 from .store import STAGES, Store
 
@@ -57,20 +58,25 @@ def pick(cfg: Config, store: Store, items: dict) -> dict:
     moving = [k for k, it in items.items() if it["state"] in prepmany.ACTIVE]
     left = [{"company": p.entry.job.display_company, "title": p.entry.job.title, "why": p.not_now}
             for p in order.not_now]
-    shelf, picked = [], []
+    shelf, picked, weak = [], [], set()
     ranked = sorted(order.ranked, key=lambda p: -float((p.entry.fit or {}).get("score") or 0))
     for p in ranked:
         key = p.entry.job.key
         if key in moving or key in redo:
             continue
         if _packet_done(cfg, store, key):
-            shelf.append(key)
+            if gate := prepgate.state(cfg, store, key):  # under the bar: not ready, and not made again each night
+                weak.add(key)
+                left.append({"company": p.entry.job.display_company, "title": p.entry.job.title,
+                             "why": prepgate.needs_work(gate)})
+            else:
+                shelf.append(key)
     room = max(0, o.ready - len(shelf) - len(moving))
     for p in ranked:
         job, key, fit = p.entry.job, p.entry.job.key, (p.entry.fit or {}).get("score")
         d = p.entry.duplicate
         say = {"company": job.display_company, "title": job.title}
-        if key in moving or key in shelf or key in redo or p.entry.record.get("status") in STAGES:
+        if key in moving or key in shelf or key in weak or key in redo or p.entry.record.get("status") in STAGES:
             continue
         if d and not d.back and not d.reposted:
             left.append({**say, "why": f"Possibly the same opening as {d.other.title}: check it first"})

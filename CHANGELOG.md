@@ -5,6 +5,17 @@
 - Fixed: **a resume taken off a form can be attached again.** After Remove from the form, or the page's own remove
   button, the extension's side panel reads the box as empty (even when the page keeps the old name or file behind it),
   offers Attach it again, and no longer records a removed file as sent.
+- New: **a ready bar for packets.** A packet counts as ready once its tailored resume shows 70% of the posting's real
+  keywords (`prepare.ats_floor`, Settings > AI > Prepare). Under it, Prepare adds keywords you already confirmed and
+  rebuilds the resume once within your Claude caps; still under, the packet says "Needs work" with what it misses,
+  and the overnight shelf doesn't count it. It never adds a keyword you haven't confirmed.
+- New: **a notice when a strong fit lands.** A job newly scored at 85 or more (`notify.fit_at`) brings one
+  notification, grouped when several land, held during quiet hours (`notify.quiet`, 22:00-07:00). Never for jobs you
+  applied to, skipped, held or found closed, and no flood of old jobs on a first run or a rescore.
+- New: **Suggest times** by an application's rounds offers free times in the recruiter's time zone, as text for your
+  reply (you send it), and a round set on top of another shows the clash. The MCP tool `suggest_times` does the same.
+  With `jobwatch[calendar]` and your calendar's private iCal address in the Keychain, it also avoids your busy times,
+  repeating events and time zones included. Your hours: `calendar.hours`.
 - Fixed: **overnight packets cost less and are quoted honestly.** A batch request no longer pays to write a prompt cache
   nothing reads, and the final check is no longer asked (and paid for) again when its step is replayed. The estimate is
   what your batched packets really cost, with how long they took, in place of a figure several times too low.

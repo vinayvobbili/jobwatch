@@ -353,6 +353,16 @@ def no_real_notifications(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_high_fit_notices(monkeypatch):
+    """A job a test scores high is lined up for a high-fit notice (instant.py): it is kept here, never shown. A test
+    of the notice passes its own `show`."""
+    from jobwatch import instant
+    shown: list[tuple] = []
+    monkeypatch.setattr(instant, "_show", lambda *a: shown.append(a))
+    return shown
+
+
+@pytest.fixture(autouse=True)
 def no_copy_marks_leak(tmp_path_factory, monkeypatch):
     """A test that opens a marked copy makes its process silent (copymark.register): forget it at both ends. The
     real page's launchd job isn't read either, so no test sees this Mac's live state file (tests/test_copymark.py

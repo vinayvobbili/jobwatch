@@ -11,7 +11,8 @@ let preparedHeard = null;  // preparedHeard(key): the open Quick apply reads aga
 const PREP_RUNNING = new Map();  // job key -> that job's button, while a step of it runs
 const PREP_EDITS = new Map();    // job key -> its cover letter panel, kept while it holds an unsaved edit
 const PREP_FAILED = new Map();   // job key -> {step: why it failed}, since the page loaded (only successes are saved)
-const PREP_WORDS = { tailor: "resume", ats: "ATS check", cover: "cover letter", score: "resume score", check: "final check" };
+const PREP_WORDS = { tailor: "resume", ats: "ATS check", gate: "ready bar", cover: "cover letter", score: "resume score",
+  check: "final check" };
 const PREP_NO_RESUME = "The resume failed.";  // why a resume score asked for alongside a failed build wasn't started
 // How long a step takes: this browser's last runs of it, else what to expect the first time.
 const PREP_USUAL = { tailor: "a few seconds", ats: "a few seconds", cover: "a minute or two (the local model)",

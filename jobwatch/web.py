@@ -92,6 +92,7 @@ from . import (
     importruns,
     insights,
     insightsjobs,
+    instant,
     interviewerweb,
     interviews,
     joblist,
@@ -148,6 +149,8 @@ from . import (
     scorecontext,
     scorestate,
     scorestats,
+    slots,
+    slotsweb,
     sources,
     speech,
     stillopen,
@@ -623,6 +626,10 @@ class Refresher:
             except Exception as e:  # never take the page down: say why, and try again later
                 self.error = f"{type(e).__name__}: {e}"
                 uilog.say(f"jobwatch: scheduled check for new jobs failed: {self.error}")
+            try:  # high-fit notices that waited out the quiet hours or the gap since the last one (instant.py)
+                self.app._with_store(instant.flush)
+            except Exception as e:
+                uilog.say(f"jobwatch: high-fit notice failed: {type(e).__name__}: {e}")
             try:
                 if self.mail_due():
                     self.read_mail()
@@ -2956,9 +2963,12 @@ class App:
             except (ValueError, KeyError, TypeError) as e:
                 raise ApiError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
             job, rec = store.find(body.get("key") or "")
+            # a round set at a time something else holds: another application's round, or your calendar (slots.py)
+            timed = body.get("action") in ("add", "edit") and {"day", "time"} & fields.keys()
             # next_step: the next step as it is now; next_step_offer: a line the page offers to put there
             return {**roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
                     "next_step": rec.get("next_step") or "",
+                    "clashes": slots.clashes(cfg, store, job.key) if timed else [],
                     **{k: v for k, v in done.items() if k == "next_step_offer"}}
         return self._with_store(run)
 
@@ -4454,6 +4464,7 @@ ROUTES = {
     **coachweb.ROUTES,  # the Coaching tab's Resume and Profile sections
     **interviewerweb.ROUTES,  # Who's interviewing you, on the Details dialog's rounds
     **prepmanyweb.ROUTES,  # Prepare several, the nightly packets and the notes for tonight
+    **slotsweb.ROUTES,  # Suggest times on an application's rounds
 }
 
 

@@ -543,6 +543,35 @@ calendar:
   remind: 30    # 0 (the default): no reminder
 ```
 
+## Suggesting interview times
+
+**Suggest times** by an application's Interview rounds offers six free times over the next week (weekdays, a
+morning and an afternoon a day, clear of your other rounds by 15 minutes) in the recruiter's time zone, with yours
+beside each when they differ. Pick their zone (Eastern, Central, Mountain, Pacific) and the length, edit the text,
+and press **Copy for my reply** to paste it into your answer. You send the reply yourself. The MCP tool
+`suggest_times` does the same for the assistant, which can then draft the reply for you to send.
+
+When you set a round's day and time (on the page or with `set_round`), jobwatch checks it against your other rounds
+and your calendar, and shows any clash under the rounds.
+
+Your own hours (the times you can meet, in your time zone) go in the watchlist:
+
+```yaml
+calendar:
+  hours: "09:00-17:00"
+```
+
+To also avoid what's on your own calendar, give jobwatch its private iCal address (Google Calendar: Settings >
+your calendar > Secret address in iCal format; Apple and Outlook have one too), and install the calendar extra
+(`pip install 'jobwatch[calendar]'`). The address is a secret: on a Mac it goes in the Keychain,
+
+```
+security add-generic-password -s jobwatch-calendar -a "$USER" -w
+```
+
+and elsewhere in the `JOBWATCH_CALENDAR_ICS` environment variable. jobwatch reads only when you're busy (never
+titles), handles repeating events and time zones, and never logs, shows or sends the address to a model.
+
 ## Follow-ups in Apple Reminders
 
 On a Mac, jobwatch can keep each follow-up day in the Reminders app. It is off until you ask, in the watchlist:
