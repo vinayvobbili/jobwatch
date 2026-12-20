@@ -66,6 +66,11 @@ class Spec:
     bed: str = music.BED  # its music (music.BPM names them); neighbouring Shorts get different ones
 
 
+def thumbnail_path(out: Path) -> Path:
+    """Where a Short's designed thumbnail goes: beside its MP4, named after it (several Shorts share a folder)."""
+    return out.with_name(out.stem + "_thumbnail.jpg")
+
+
 def frames_of(seconds: float) -> float:
     return round(seconds * layout.FPS) / layout.FPS
 
@@ -209,13 +214,13 @@ def build(spec: Spec, record: Callable[[Path, dict], dict], work: Path, out: Pat
     slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"),
                            at=shot.start + offset if offset >= 0 else shot.end + offset, ffmpeg=ffmpeg)
     if spec.thumbnail:
-        short_thumb.render(spec.thumbnail, out.with_name("thumbnail.jpg"))
+        short_thumb.render(spec.thumbnail, thumbnail_path(out))
     return out
 
 
 def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | None = None, doc: str = "") -> None:
     """The command every Short has: `build [--work DIR] [--out MP4] [--voice V] [--reuse-recording]
-    [--burn-captions]`, `dry`, and `thumbnail [--out MP4]` (thumbnail.jpg beside that MP4)."""
+    [--burn-captions]`, `dry`, and `thumbnail [--out MP4]` (NAME_thumbnail.jpg beside that MP4)."""
     ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["build", "dry", "thumbnail"],
                     help="dry: record a still after each beat, no video; thumbnail: only the designed thumbnail")
@@ -231,7 +236,7 @@ def main(spec: Spec, record: Callable[[Path, dict], dict], argv: list[str] | Non
     if args.command == "thumbnail":
         if not spec.thumbnail:
             ap.error("this Short has no designed thumbnail")
-        print(f"Wrote {short_thumb.render(spec.thumbnail, out.with_name('thumbnail.jpg'))}")
+        print(f"Wrote {short_thumb.render(spec.thumbnail, thumbnail_path(out))}")
         return
     if args.command == "dry":
         seconds = {k: max(v, 3.0) for k, v in spec.seconds.items()}

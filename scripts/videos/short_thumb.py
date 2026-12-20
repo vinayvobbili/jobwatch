@@ -2,7 +2,7 @@
 it, a chat (a question bubble and Pip's typing dots), Pip and the jobwatch name, on the Shorts' background, readable at
 phone-grid size.
 
-    python scripts/videos/short_pip.py thumbnail [--out MP4]     # thumbnail.jpg beside the Short
+    python scripts/videos/short_pip.py thumbnail [--out MP4]     # NAME_thumbnail.jpg beside the Short
 
 Everything that must be seen sits in the middle 4:5 of the frame (y 285 to 1635), which is what a grid crop keeps.
 """
@@ -36,7 +36,8 @@ def page(thumb: Thumb) -> str:
     under = "".join(f"<span>{html.escape(line)}</span>" for line in thumb.under)
     body = (f'<style>{CSS}</style><i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>'
             f'<div class="thumb"><div class="who"><img src="{art.ICON}" alt="">{art.store_assets.wordmark()}</div>'
-            f'<h1><b>{html.escape(thumb.name)}</b></h1><p>{under}</p>'
+            f'<h1 style="font-size:{min(280, int(1000 / (0.6 * len(thumb.name))))}px">'  # long names shrink to fit
+            f'<b>{html.escape(thumb.name)}</b></h1><p>{under}</p>'
             f'<div class="ask">{html.escape(thumb.question)}</div>'
             f'<div class="reply"><div class="mascotbox" data-pose="{thumb.pose}" data-size="440"></div>'
             f'<div class="typing"><i></i><i></i><i></i></div></div></div>')
