@@ -17,6 +17,9 @@
 - Changed: **past rejections at a company are weighed by how far they got.** Two after a screen or interview in the
   past 6 months say "Hold off", never "Skip it". Rejections with no call on record never hold a job back: two or more
   only add "find a referral first". Older ones don't count, and a live conversation there still outweighs them.
+- Fixed: **a company-wide office policy** ("hybrid for our office-based roles") no longer makes a remote job read
+  as on-site or hybrid.
+- Fixed: **"C2C" meaning a finance process** ("Billing Specialist (C2C)") no longer marks a company as a staffing firm.
 - Fixed: **a job found closed leaves Today at once**, with a toast that says why and an Undo. It stays on the
   company's page, marked closed; a queued job stays in the queue, marked.
 - Fixed: **a posting put up by a hiring intermediary** ("Globex is collaborating with Initech to connect them

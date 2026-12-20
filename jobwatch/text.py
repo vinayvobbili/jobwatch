@@ -7,7 +7,7 @@ import html
 import re
 from html.parser import HTMLParser
 
-from . import money
+from . import money, officescope
 from .countries import countries_in
 
 _BLOCK = {"p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr", "section", "article"}
@@ -586,9 +586,9 @@ _NO_OFFICE = re.compile(r"\b(?:not|no|never|without|nor|isn't|aren't|doesn't|don
 def office_time(text: str) -> str | None:
     """The words in a posting saying the work includes time in an office ("our office in Denver (LoDo) 2/week",
     "hybrid"); None when it says none, or says there is none ("there is no minimum in-office requirement", "not a
-    hybrid role")."""
+    hybrid role"), or says it of other roles (officescope.py)."""
     for m in _OFFICE_TIME.finditer(text or ""):
-        if not _NO_OFFICE.search(text[max(0, m.start() - 40):m.start()]):
+        if not _NO_OFFICE.search(text[max(0, m.start() - 40):m.start()]) and not officescope.scoped(text, m):
             return " ".join(m.group(0).split())
     return None
 

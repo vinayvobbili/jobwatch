@@ -31,6 +31,11 @@ _CLAUSE_END = re.compile(r"[.;!?\n]|\bbut\b")
 # Terms a posting turns away ("No agencies or C2C", "C2C arrangements are not accepted").
 _REFUSED_BEFORE = re.compile(r"\b(?:no|not|cannot|unable)\b|n['’]t\b", re.I)
 _CHIP = re.compile(r"\b(?:chip|die)[- ]to[- ](?:chip|die)\b|\b(?:PCIe|NVLink|SerDes)\b", re.I)  # a chip's C2C link
+# C2C is also a finance process ("Contract to Cash") and a kind of market: beside these words, with no word of
+# employment terms, it isn't corp-to-corp ("Billing Specialist (C2C)").
+_PROCESS = re.compile(r"\b(?:billing|invoic\w*|cash|collections?|receivables?|payments?|order[- ]to|quote[- ]to|"
+                      r"commerce|marketplaces?|consumers?|customers?)\b", re.I)
+_TERMS = re.compile(r"\b(?:w-?2|1099|corp|rates?|consultants?|candidates?)\b", re.I)
 _REFUSED_AFTER = re.compile(r"(?:\b(?:not|never)|n['’]t)\s+(?:be(?:ing)?\s+)?(?:accepted|available|considered|"
                             r"eligible|offered|supported|permitted|allowed|an option)\b", re.I)
 _HIRING = re.compile(r"\b(?:hir|recruit|seek|search|looking|position|role|opening|opportunit|candidate)", re.I)
@@ -78,13 +83,16 @@ def staffing_evidence(job: Job) -> tuple[str, str, str] | None:
 
 def _agency_wording(text: str) -> re.Match | None:
     """The first wording in a posting that only an agency's would use (_AGENCY_PHRASE). Not counted: contract terms
-    the posting turns away ("No C2C"), a chip's C2C link, and "on behalf of our client" said of work done for
-    clients, not of hiring."""
+    the posting turns away ("No C2C"), a chip's C2C link, a finance process's C2C, and "on behalf of our client"
+    said of work done for clients, not of hiring."""
     for m in _AGENCY_PHRASE.finditer(text):
         before = _CLAUSE_END.split(text[max(0, m.start() - 80):m.start()])[-1]
         after = _CLAUSE_END.split(text[m.end():m.end() + 80])[0]
         if m["terms"] and (_REFUSED_BEFORE.search(before) or _REFUSED_AFTER.search(after)
                            or _CHIP.search(f"{before} {after}")):
+            continue
+        near = f"{before} {after}"
+        if m["terms"] and m["terms"].lower() == "c2c" and _PROCESS.search(near) and not _TERMS.search(near):
             continue
         if m["behalf"] and before.strip(" \t*•·-–\"'(") and not _HIRING.search(f"{before} {after}"):
             continue

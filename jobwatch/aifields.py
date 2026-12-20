@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from . import aireading
+from . import aireading, arrangement, officescope
 from .openplaces import others_considered
 from .text import LOWEST, annual, state_list
 from .text import dollar_pay as pattern_pay
@@ -99,10 +99,13 @@ def relocation_asked(text: str, fit: dict | None = None) -> tuple[str, re.Match 
 
 def on_site_asked(text: str, fit: dict | None = None) -> tuple[str, re.Match | None]:
     """The posting's words asking for you in an office (hardreqs._ON_SITE)."""
-    claims, values = _only(fit, "arrangement")
+    claims = arrangement.claims(text, fit)
+    values = {c.get("value") for c in claims}
     if len(values) == 1 and (value := values.pop()) in aireading.ARRANGEMENTS:
         return ("", None) if value == "remote" else _said(claims[0]["quote"])
-    return _found("_ON_SITE", text)
+    from . import hardreqs  # as in _found
+    m = next((m for m in hardreqs._ON_SITE.finditer(text) if not officescope.scoped(text, m)), None)
+    return (hardreqs._phrase(m), m) if m else ("", None)
 
 
 def _model_pay(fit: dict | None) -> tuple[int, int, str, str] | None:

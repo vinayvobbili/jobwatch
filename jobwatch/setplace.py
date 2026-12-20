@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from . import officescope
 from .models import Job
 from .store import MANUAL, Store
 from .text import split_locations
@@ -84,7 +85,7 @@ def _around(text: str, m: re.Match, wide: int = 60) -> str:
 def _verdict(job: Job) -> tuple[str, str]:
     for where, text, rx in (("its place", "; ".join(job.locations), _IN_PLACE), ("its title", job.title, _IN_TITLE),
                             ("its posting", job.description, _IN_TEXT)):
-        if m := rx.search(text):
+        if m := next((m for m in rx.finditer(text) if rx is not _IN_TEXT or not officescope.scoped(text, m)), None):
             word = m.group(0).lower()
             kind = "hybrid" if "hybrid" in word or "week" in word else "on-site"
             return kind, f"{where} says: {_around(text, m)}"

@@ -7,7 +7,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from jobwatch import aireading, knockout, travel
+from jobwatch import aifields, aireading, knockout, travel
 from jobwatch.filters import Filters, onsite_elsewhere
 from jobwatch.knockout import Truth
 from jobwatch.models import Job
@@ -27,6 +27,28 @@ YOU = Truth(managing=0.0, career=8, degree=1, clearance=False)
 def job(text=POSTING):
     return Job("lever", "globex", "1", "Platform Lead", "https://example.com/1", company_name="Globex",
                description=text)
+
+
+@pytest.mark.parametrize("policy, counts", [
+    ("Hybrid Work Model: we have a flexible hybrid working environment for our office-based roles.", False),
+    ("Hybrid Work Model\nWe have a flexible hybrid working environment for our office-based roles.", False),
+    ("Some roles follow a hybrid schedule.", False),
+    ("This role is hybrid, like our other office-based roles.", True),
+])
+def test_an_office_policy_for_other_roles_says_nothing_of_this_one(policy, counts):
+    """A job its board marks remote everywhere was said to be on-site, on a company-wide benefits line."""
+    text = f"{POSTING}\n{policy}"
+    remote = job(text)
+    remote.locations, remote.remote = ["Austin, TX", "Chicago, IL"], True
+    f = Filters(locations=["Denver", "remote"])
+    quote = policy.split("\n")[-1].split(" for our")[0]  # a model may quote only the part before the scope
+    cached = {"reading": aireading.parse(
+        [SimpleNamespace(id="jw_read", kind="nice_to_have", description="read"),
+         SimpleNamespace(id="jw_arrangement_hybrid", kind="nice_to_have", description=quote)],
+        job(text).to_text())}
+    for fit in (None, cached):  # the pattern, and a quote kept from before the model was told
+        assert onsite_elsewhere(remote, f, fit).startswith("on-site in" if counts else "marked remote by its board")
+        assert bool(aifields.on_site_asked(text, fit)[0]) >= counts
 
 
 def item(id, description, kind="must_have"):

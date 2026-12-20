@@ -95,6 +95,12 @@ def test_ordinary_postings_are_not_flagged(company, text):
     assert staffing_firm(job(company, text)) is None
 
 
+def test_c2c_naming_a_finance_process_is_not_contract_terms():
+    assert staffing_firm(job(title="Billing Specialist (C2C)", text="")) is None
+    assert staffing_firm(job(title="Java Developer (C2C)", text="")) == STAFFING_WARNING
+    assert staffing_firm(job(title="Billing Consultant", text="Billing consultants on C2C.")) == STAFFING_WARNING
+
+
 def test_it_is_a_warning_beside_the_others_and_never_a_filter():
     j = job("Globex Staffing", "On behalf of our client, hiring now.")
     assert rejection(j, Filters()) is None  # on the agency's own board: its own jobs, shown with the warning
