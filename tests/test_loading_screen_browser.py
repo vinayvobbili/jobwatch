@@ -166,8 +166,8 @@ def test_the_line_changes_every_10_seconds_and_never_repeats_itself(slow_today):
     page = slow_today(seed=300)
     page.clock.run_for(1500)
     seen = [line_now(page)]
-    page.clock.run_for(6000)
-    assert line_now(page) == seen[0]                                    # not yet
+    # No "not yet" check partway: install() leaves the fake clock running in real time, so the panel's seconds also
+    # hold however long the page's setup took, and where the 10 s boundary falls is not the test's to know.
     for _ in range(6):
         page.clock.run_for(10000)
         seen.append(line_now(page))
