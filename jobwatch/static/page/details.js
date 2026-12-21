@@ -18,9 +18,23 @@ async function openDetails(key) {
         fill(sheetSlot, sheetChip(now, now.sheets_base));
       } catch (e) { toast(e.message); }
     };
+    // Top: the title, company, place, pay and the fit. Then what an applied job is waiting on, Why and Gaps to read, the
+    // skills it asks for, the facts around the job in a quiet strip, and the posting folded at the end (job-dialog.js).
+    // Pip is the round button at the dialog's corner (job-pip.js), not a pane.
+    const actions = h("div", { class: "row actions jd-actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), scoreSlot,
+      j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
+        link(j.candidate_home, "Your applications there ↗")) : null,
+      APPLIED.includes(j.status) ? [j.sheets?.length && j.sheets_base
+        ? h("a", { class: "btn", href: j.sheets_base + encodeURIComponent(j.sheets[0]), target: "_blank", rel: "noopener",
+          title: `Your prep sheet, ${j.sheets[0]}, in a new tab` }, "Prep sheet ↗")
+        : h("button", { class: "btn", onclick: () => openPrepPage(j.key),
+          title: "Their asks next to your resume, gaps, what you sent, questions to expect, in a new tab" }, "Prep sheet ↗"),
+        h("button", { class: "btn", onclick: () => openPrep(j.key),
+          title: "Find a story, a mock interview and drafted answers for this job" }, "Practice")] : null,
+      h("span", { class: "muted small" }, "· key "), h("code", { class: "small" }, j.key));
     fill(dialog,
-      h("div", {},
-        h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitSlot,
+      h("div", { class: "jd" },
+        h("div", { class: "row jd-title", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitSlot,
           closeButton(closeDetails)),
         fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
@@ -29,8 +43,7 @@ async function openDetails(key) {
         j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
         h("div", { class: "staff-row" }, travelBadge(j), staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), returnshipBadge(j)),
         travelLine(j),
-        detailsFacts(j),
-        appliedElsewhere(j),
+        actions,
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
           j.next_step) : j.next_step || j.follow_up ? nextLine(j, todayIso()) : null,
@@ -40,38 +53,22 @@ async function openDetails(key) {
           h("div", { class: "note-full", title: "The whole note, newest first" }, noteTimeline(j.note))] : null,
         linkNote(j),
         j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", dupeNote(j.duplicate_of)) : null,
-        payRow(j),
-        payWhy(j),
-        j.why_points?.length ? h("div", { class: "gaps full whybox" }, h("b", { class: "gaps-head" }, "Why"),
-          whyBullets(j.why_points)) : null,
-        gapsLine(j.fit),
-        storyNote(j.fit),
-        whyScore(j.fit),
+        h("div", { class: "jd-read" }, jobWhy(j), gapsLine(j.fit), storyNote(j.fit), whyScore(j.fit)),
+        gapChips(j.skills),
+        jobStrip(detailsFacts(j), appliedElsewhere(j), payRow(j), payWhy(j)),
         resumeScoreSection(j),
         atsSection(j),
         peopleList(j, { full: true, head: true }),
-        h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), scoreSlot,
-          j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
-            link(j.candidate_home, "Your applications there ↗")) : null,
-          APPLIED.includes(j.status) ? [j.sheets?.length && j.sheets_base
-            ? h("a", { class: "btn", href: j.sheets_base + encodeURIComponent(j.sheets[0]), target: "_blank", rel: "noopener",
-              title: `Your prep sheet, ${j.sheets[0]}, in a new tab` }, "Prep sheet ↗")
-            : h("button", { class: "btn", onclick: () => openPrepPage(j.key),
-              title: "Their asks next to your resume, gaps, what you sent, questions to expect, in a new tab" }, "Prep sheet ↗"),
-            h("button", { class: "btn", onclick: () => openPrep(j.key),
-              title: "Find a story, a mock interview and drafted answers for this job" }, "Practice")] : null,
-          h("span", { class: "muted small" }, "· key "), h("code", { class: "small" }, j.key)),
         APPLIED.includes(j.status) || hasPackage(j.package) ? sentSection(j) : null,
-        gapChips(j.skills),
-        j.text ? [h("div", { class: "d-head" }, icon("file", 14), "The posting"), h("div", { class: "posting" }, j.text)] : null),
-      h("div", { class: "job-chat" }, chatBox({
-        key: j.key, about: ` about ${j.company}`, intro: `Ask anything about ${j.title}: how you fit, what to lead with, how to prepare.`,
-        suggestions: APPLIED.includes(j.status)
-          ? ["Prep me for a recruiter call about this role", "What did I tell them? Sum up what I sent",
-            "What are they likely to ask in interviews?", "Draft a short follow-up note to the recruiter"]
-          : ["How well do I fit this role, honestly?", "What should my resume lead with for this one?",
-            "What are they likely to ask in interviews?", "Draft a short note to a recruiter here"],
-      })));
+        postingFold(j),
+        jobPipDock({
+          key: j.key, about: ` about ${j.company}`, intro: `Ask anything about ${j.title}: how you fit, what to lead with, how to prepare.`,
+          suggestions: APPLIED.includes(j.status)
+            ? ["Prep me for a recruiter call about this role", "What did I tell them? Sum up what I sent",
+              "What are they likely to ask in interviews?", "Draft a short follow-up note to the recruiter"]
+            : ["How well do I fit this role, honestly?", "What should my resume lead with for this one?",
+              "What are they likely to ask in interviews?", "Draft a short note to a recruiter here"],
+        })));
     watchPay([j], "details");
     if (j.unscored_pending) lateReason(j, fitSlot, scoreSlot);
   } catch (e) { dialog.classList.remove("with-chat"); showError(dialog, e); }

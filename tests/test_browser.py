@@ -593,7 +593,6 @@ def test_the_job_details_close_button_has_an_x_and_the_word_and_esc_closes_the_d
         sync_api.expect(close).to_have_text("Close")
         sync_api.expect(close.locator("svg.ico")).to_have_count(1)
         sync_api.expect(close).to_have_attribute("title", "Close (Esc)")
-        sync_api.expect(page.locator("#dialog .job-chat")).to_have_count(1)  # the card with the chat panel beside it
         page.keyboard.press("Tab")  # the keyboard's focus, so :focus-visible applies
         close.focus()
         sync_api.expect(close).to_have_css("outline-style", "solid")

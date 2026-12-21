@@ -121,9 +121,9 @@ function pipChat(o = {}) {
     ...o,
   };
 }
-// A job's own chat, beside its posting in the details.
-function chatBox({ key, about = "", intro, suggestions }) {
-  return ChatDock.box(pipChat({ key, about, hello: () => chatHonest({ intro, suggestions }) }));
+// A job's own chat, in the slide-over panel of its details (job-pip.js); onclose gives it a Close button.
+function chatBox({ key, about = "", intro, suggestions, onclose }) {
+  return ChatDock.box(pipChat({ key, about, onclose, hello: () => chatHonest({ intro, suggestions }) }));
 }
 
 // What the floating chat greets you with on each tab. Every question is one its data answers (chat.home_context):

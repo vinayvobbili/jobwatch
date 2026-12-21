@@ -1,0 +1,12 @@
+/* Pip in a job's dialog (job-pip.js): the page's round Ask button at the dialog's bottom right corner, and the job's chat
+   in a panel that slides in from the right, over the dialog. */
+.jd-pip-dock { position: sticky; bottom: 16px; height: 0; margin-top: 64px; z-index: 3; }
+.jd-pip-dock > .cd-fab { position: absolute; right: -14px; bottom: 0; animation: none; }
+.jd-pip-panel { position: absolute; right: -14px; bottom: 68px; width: min(460px, 92vw); height: min(720px, calc(100vh - 190px));
+  border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .55); opacity: 0; visibility: hidden; transform: translateX(40px);
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility 0s .26s; }
+.jd-pip-panel.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.jd-pip-panel .cd-chat { border: 2px solid transparent;
+  background: linear-gradient(var(--cd-panel), var(--cd-panel)) padding-box, var(--cd-grad) border-box; }
+@media (prefers-reduced-motion: reduce) { .jd-pip-panel { transition: none; transform: none; } }
+@media print { .jd-pip-dock { display: none !important; } }
