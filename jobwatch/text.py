@@ -571,6 +571,17 @@ def remote_offer(text: str) -> str | None:
     return None
 
 
+# "Will consider remote in the US for exceptional candidates": remote for a few, not the role's arrangement.
+_RARELY = re.compile(r"^[^.;\n]{0,60}\b(?:exceptional|extraordinary|rare|rarely|select|case[- ]by[- ]case|exception)",
+                     re.I)
+
+
+def remote_rare(text: str) -> bool:
+    """Whether the posting's remote offer is only for a few ("will consider remote for exceptional candidates")."""
+    return any(not _NOT.search(text[max(0, m.start() - 40):m.start()]) and _RARELY.search(text[m.end():])
+               for m in _REMOTE_OFFER.finditer(text or ""))
+
+
 # A posting that asks for time in an office: "our office in Denver 2/week", "hybrid", "on-site 3 days a week".
 # "hybrid" before a technology word ("hybrid, multi-cloud and on-prem environments") is not work arrangement.
 _OFFICE_TIME = re.compile(

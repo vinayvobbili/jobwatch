@@ -24,6 +24,7 @@ from .text import (
     remote_abroad,
     remote_in_listed_countries,
     remote_offer,
+    remote_rare,
     remote_title,
     remote_us_wide,
     state_list,
@@ -221,9 +222,12 @@ def onsite_elsewhere(job: Job, f: Filters, fit: dict | None = None) -> str | Non
     fit score, whose reading of the posting says whether it asks for office time (see arrangement.py)."""
     if not (there := _elsewhere(job, f, fit)) or _office_company(job, f):
         return None  # a nearby office: office_shown says so, as a reason to ask
-    if remote_offer(job.description) and any(w.lower() == "remote" for w in f.locations):
-        return None  # remote by arrangement: the queue says to ask
     places, home = there
+    offered = remote_offer(job.description) and any(w.lower() == "remote" for w in f.locations)
+    if offered and not remote_rare(job.description):
+        return None  # remote by arrangement: the queue says to ask
+    if offered:  # remote for exceptional candidates only: on-site, said plainly beside the offer
+        return f"on-site in {places}, not {home} or remote; remote is only considered for exceptional candidates"
     if _flagged(job, fit):  # the card's own chip says (Remote): don't say on-site beside it
         return f"marked remote by its board, but listed in {places}, not {home}"
     return f"on-site in {places}, not {home}{' or remote' if len(f.locations) > len(_wanted(f)) else ''}"

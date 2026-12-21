@@ -177,6 +177,15 @@ def test_a_title_that_says_remote_is_a_remote_job_in_the_us(title, remote):
     assert reject_reason(job(title=title, locations=["London, UK"]), f) == "location"  # remote abroad: still out
 
 
+def test_remote_for_exceptional_candidates_only_is_said_in_the_place_note():
+    f = Filters(locations=["Denver", "Remote"], home_state="CO")
+    rare = job(description="Based in Austin. Will consider remote in the US for exceptional candidates.")
+    assert onsite_elsewhere(rare, f) == ("on-site in Austin, TX, not Denver or remote; "
+                                         "remote is only considered for exceptional candidates")
+    assert remote_offered(rare, f)  # still shown, with the stretch verdict
+    assert onsite_elsewhere(job(description="Based in Austin. We will consider remote candidates."), f) is None
+
+
 @pytest.mark.parametrize("text, offer", [
     ("Hybrid culture. In-office 3 days per week unless designated remote.", "unless designated remote"),
     ("Based in Austin; remote candidates will also be considered.", "remote candidates will also be considered"),
