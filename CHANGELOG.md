@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **Today opens with less work.** Each read of a fit score matched every gap line against every guardrail with
+  the line's accents dropped again for each rule; a line is now matched once per set of rules. Keyword relevance and
+  the "tech office near you" title check are kept by posting text and title, and a job's score is read once per list,
+  not twice. A warm Today list takes about 0.7 s of CPU instead of 1.5 s, its second call 0.25 s instead of 0.35 s, and
+  the first of each after a restart several seconds fewer. `jobwatch timing` now times Today's second call with the list's token, as the page makes it (before,
+  it timed a call that worked the whole day out again), and `--top N` lists more of a profile.
 - Fixed: **a board behind a bot check is no longer "Busy (429)".** An HTTP 429 that carries the
   `cf-mitigated: challenge` bot-check header is not "slow down": it is not asked five times, Activity says "Blocked by the site's
   bot check", and the board is paused to one attempt a week. A plain 429 behaves as before.

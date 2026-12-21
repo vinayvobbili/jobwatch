@@ -8,6 +8,7 @@ there. Kept in filters.nearby_offices, which lets their jobs past the place rule
 
 from __future__ import annotations
 
+import functools
 import re
 from collections import Counter
 from pathlib import Path
@@ -36,10 +37,12 @@ _IT = re.compile(r"\bIT\b|(?i:\b(information technology|systems? admin\w*|networ
                  r"database\w*|data engineer\w*|cloud|penetration|pen ?test\w*|red team\w*)\b)")
 
 
+@functools.lru_cache(maxsize=1 << 18)
 def tech_role(title: str) -> bool:
     """Whether a job says the company has a tech office there: an IT, cyber, automation, AI, forward deployed or
     software role (rolekinds.py), and not a field or customer-facing one (a Customer Engineer or an Account
-    Executive in Boulder covers the region's customers from home)."""
+    Executive in Boulder covers the region's customers from home). Kept by title: tech_seen asks of every job seen
+    after each check of the boards, and most titles come again and again."""
     title = title or ""
     return bool(set(role_kinds(title)) - {OTHER[0]} or _IT.search(title)) and not _FIELD.search(title)
 

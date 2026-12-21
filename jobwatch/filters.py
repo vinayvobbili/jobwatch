@@ -451,11 +451,27 @@ def unnamed_client(job: Job) -> bool:
     return not kept_open(job) and agency_name(job.display_company) and not _CLIENT_NAMED.search(job.description)
 
 
+# relevance's answers by (keywords, title, posting text): every list (Today, the queue, the scorer's line) asks again
+# of the same postings, which only change when the text or the keywords do, and either is a new key.
+_RELEVANCE: dict[tuple, tuple[float, tuple[str, ...]]] = {}
+_RELEVANCE_MOST = 20_000  # answers kept before starting afresh
+
+
 def relevance(job: Job, keywords: dict[str, float]) -> tuple[float, list[str]]:
     """A cheap, explainable ranking: the weights of the keywords the posting mentions, doubled in the title.
 
     Keywords are case-insensitive whole words or phrases, plural included ("agent" matches "agents";
     "C++" is fine). Prefix one with "re:" to write a regex instead."""
+    asked = (tuple(keywords.items()), job.listed_title, job.description)
+    if (hit := _RELEVANCE.get(asked)) is None:
+        if len(_RELEVANCE) >= _RELEVANCE_MOST:
+            _RELEVANCE.clear()
+        score, hits = _relevance(job, keywords)
+        hit = _RELEVANCE[asked] = (score, tuple(hits))
+    return hit[0], list(hit[1])
+
+
+def _relevance(job: Job, keywords: dict[str, float]) -> tuple[float, list[str]]:
     score, hits = 0.0, []
     for kw, weight in keywords.items():
         pattern = kw[3:] if kw.startswith("re:") else r"(?<!\w)" + re.escape(kw) + r"(?:s|es)?(?!\w)"

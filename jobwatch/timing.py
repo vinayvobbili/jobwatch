@@ -57,6 +57,10 @@ FIRST_DATA: dict[str, tuple[str, ...]] = {
     "Settings": (),
 }
 
+# A call the page makes with the token of the one before it (Today's extra part reads the jobs its list kept, see
+# web.get_digest): timed as the page makes it, after that call (made untimed, as a peek that marks nothing seen).
+FOLLOWS: dict[str, str] = {"/api/digest?part=extra": "/api/digest?part=list"}
+
 # The one-call forms Today and the Queue used before they were split in two, for `--combined`: they wait on everything.
 ONE_CALL: dict[str, tuple[str, ...]] = {"Today (one call)": ("/api/digest",), "Queue (one call)": ("/api/queue",)}
 
@@ -116,19 +120,34 @@ def calls(tabs: list[str] | None = None, company: str = "", combined: bool = Fal
     return out
 
 
+def as_page(path: str, fetch_json: Callable[[str], dict]) -> str:
+    """The path as the page asks for it: a call in FOLLOWS gets the token of the call it follows, made first."""
+    if not (before := FOLLOWS.get(path)):
+        return path
+    token = (fetch_json(before + "&peek=1") or {}).get("token") or ""
+    return f"{path}&token={urllib.parse.quote(token)}"
+
+
 def measure(get: Get, wanted: list[tuple[str, str]], runs: int = 3, clock: Callable[[], float] = time.perf_counter,
-            meter: Callable[[], contextlib.AbstractContextManager[costs_mod.Cost]] | None = None) -> list[Timing]:
+            meter: Callable[[], contextlib.AbstractContextManager[costs_mod.Cost]] | None = None,
+            prepare: Callable[[str], str] | None = None) -> list[Timing]:
     """Each call `runs` times (the first one is the cold one), slowest median first. A call that fails stops
     being repeated and says why. `meter` (costs.watch, for a server in this process) also records each run's CPU
-    seconds and the programs it started."""
+    seconds and the programs it started. `prepare` (as_page) turns a path into the one asked for, before each run and
+    outside its time."""
     out = []
     for tab, path in wanted:
         t = Timing(tab, path)
         for _ in range(runs):
+            try:
+                asked = prepare(path) if prepare else path
+            except Exception as e:
+                t.error = f"{type(e).__name__}: {e}"
+                break
             start = clock()
             try:
                 with meter() if meter else contextlib.nullcontext() as cost:
-                    status, size = get(path)
+                    status, size = get(asked)
             except Exception as e:  # a refused connection, a timeout
                 t.error = f"{type(e).__name__}: {e}"
                 break
@@ -253,7 +272,7 @@ def profile(app, path: str, top: int = 12) -> str:
 
     from .web import ROUTES
 
-    url = urlsplit(path)
+    url = urlsplit(as_page(path, lambda p: _get(app, p)))
     route = ROUTES[("GET", url.path)]
     prof = cProfile.Profile()
     prof.enable()

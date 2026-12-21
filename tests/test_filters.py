@@ -470,3 +470,11 @@ def test_relevance_matches_whole_words_only():
 def test_relevance_counts_plurals():
     assert relevance(job(description="Build AI agents and LLMs"), {"agent": 1, "LLM": 1, "agentic": 1})[1] == [
         "agent", "LLM"]
+
+
+def test_relevance_is_kept_but_follows_a_changed_posting_or_keywords():
+    posting = job(title="Platform Engineer", description="Rust services")
+    assert relevance(posting, {"Rust": 1}) == (1, ["Rust"])
+    assert relevance(posting, {"Rust": 1}) == (1, ["Rust"])           # kept
+    assert relevance(posting, {"Rust": 3}) == (3, ["Rust"])           # a reweighted keyword
+    assert relevance(job(title="Platform Engineer", description="Kotlin services"), {"Rust": 1}) == (0, [])

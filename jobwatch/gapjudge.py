@@ -40,12 +40,28 @@ Reply with JSON only, no prose: {"verdicts": [{"item": 1, "needs": false}]}"""
 
 _CACHE: dict[Path, tuple[int, dict]] = {}
 
+# tripped's answers for the rules last asked about: (those rules, {line: the rules it trips}). Every read of a score
+# asks again of the same gap lines (Today reads hundreds per call), and the rules are the same tuple until the file
+# changes (gaptier.load_rules), so a line is matched once per rules; other rules start afresh.
+_TRIPPED: tuple[tuple, dict[str, list]] = ((), {})
+_TRIPPED_MOST = 50_000  # lines kept before starting afresh
+
 
 def tripped(line: str, rules: tuple) -> list:
     """Every rule the line trips (as written, or with its accents dropped)."""
+    global _TRIPPED
     from .scorecontext import plain
 
-    return [r for r in rules if any(r.pattern.search(t) for t in {line, plain(line)})]
+    known, answers = _TRIPPED
+    if (known is not rules and known != tuple(rules)) or len(answers) > _TRIPPED_MOST:
+        answers = {}
+        _TRIPPED = (rules if isinstance(rules, tuple) else tuple(rules), answers)
+    if (hit := answers.get(line)) is not None:
+        return list(hit)
+    texts = {line, plain(line)}
+    found = [r for r in rules if any(r.pattern.search(t) for t in texts)]
+    answers[line] = found
+    return list(found)
 
 
 def key(line: str, hits: list) -> str:

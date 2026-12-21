@@ -1536,7 +1536,7 @@ def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
             continue
         same = same or index.match(job, record)
         rel, hits = relevance(job, cfg.keywords)
-        entries.append(e := Entry(job, record, rel, hits, fit=brief(fits.get(job.key)), duplicate=same,
+        entries.append(e := Entry(job, record, rel, hits, fit=brief(fit), duplicate=same,
                                   focus=focus_hits(job, cfg.focus), staffing=cfg.staffing(job)))
         if same:
             e.warnings.append(same.line)

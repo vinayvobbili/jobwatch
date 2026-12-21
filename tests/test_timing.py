@@ -75,6 +75,17 @@ def test_a_tab_waits_only_on_what_its_first_data_needs():
     assert next(w["tab"] for w in timing.waits(rows)) == "Today (one call)"    # slowest first
 
 
+def test_todays_extra_part_is_timed_with_its_lists_token_as_the_page_asks():
+    # without the list's token the server works the whole day out again, which the page never makes it do
+    asked = []
+    rows = timing.measure(lambda path: (asked.append(path), (200, 10))[1],
+                          [("Today", "/api/digest?part=extra"), ("Today", "/api/hidden")], runs=2,
+                          prepare=lambda p: timing.as_page(p, lambda before: {"token": f"t{len(asked)}"}))
+    assert asked == ["/api/digest?part=extra&token=t0", "/api/digest?part=extra&token=t1", "/api/hidden",
+                     "/api/hidden"]
+    assert all(not r.error for r in rows)
+
+
 def test_measure_stops_repeating_a_failing_call_and_says_why():
     def get(path):
         if path == "/api/gone":

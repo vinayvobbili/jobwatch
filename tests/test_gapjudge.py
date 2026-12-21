@@ -55,6 +55,19 @@ def test_an_edited_rule_is_asked_again_and_internal_rules_are_never_sent(tmp_pat
     assert gapjudge.pending([{"gaps": [ANY_OF]}], internal, {}) == []
 
 
+def test_a_line_is_matched_once_per_rules_and_new_rules_match_it_again():
+    # each read of a score asks again of the same lines: the answer is kept, but only for the rules it came from
+    accented = "Runs workloads on Kéttle Cloud"
+    assert gapjudge.tripped(accented, RULES) == list(RULES)       # matched with its accents dropped
+    assert gapjudge.tripped(accented, RULES) == list(RULES)       # the kept answer is the same
+    other = (Rule("no-teapot", re.compile(r"\bTeapot\b", re.I)),)
+    assert gapjudge.tripped(accented, other) == []                # other rules: matched afresh
+    assert gapjudge.tripped("Teapot fleet", other) == list(other)
+    assert gapjudge.tripped(accented, RULES) == list(RULES)       # and back
+    gapjudge.tripped(accented, RULES).clear()                     # a caller changing its list changes no kept answer
+    assert gapjudge.tripped(accented, RULES) == list(RULES)
+
+
 def test_a_reply_that_is_not_an_answer_keeps_nothing():
     items = [("k1", ANY_OF, list(RULES))]
     for reply in ("", "no idea", '{"verdicts": [{"item": 2, "needs": false}]}',

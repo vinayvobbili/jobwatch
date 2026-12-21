@@ -3827,9 +3827,11 @@ def cmd_timing(args):
             job = args.job or ("" if tabs and "job" not in tabs else timing.pick_job(client))
             with timing.busy(args.load):
                 rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined, job), args.runs,
-                                      meter=costs.watch if args.cpu else None)
+                                      meter=costs.watch if args.cpu else None,
+                                      prepare=lambda p: timing.as_page(p, client.json))
             for path in args.profile if server else ():
-                print(f"-- where {path} spends its time\n{timing.profile(server.app, path)}", file=sys.stderr)
+                print(f"-- where {path} spends its time\n{timing.profile(server.app, path, args.top)}",
+                      file=sys.stderr)
         finally:
             if server:
                 server.shutdown()
@@ -5602,6 +5604,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", action="append", default=[], metavar="PATH", help="also list the functions one "
                    "call (such as /api/queue) spends its time in; repeat it for more (not with --url); with --cold, "
                    "the first call of a freshly started server")
+    p.add_argument("--top", type=int, default=12, metavar="N", help="with --profile: how many functions it lists "
+                   "(default 12)")
     p.add_argument("--after", action="append", default=[], metavar="PATH", help="with --cold --profile: a call made "
                    "first, as the page makes it, so the profiled call is the one that follows (repeat it, in order)")
     p.add_argument("--after-write", action="store_true", help="with --cold --profile: the call made again after a "
