@@ -10,13 +10,15 @@
 .jd-actions { margin: 10px 0 4px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 
 /* the main reading area: Why beside Gaps on a wide dialog, one under the other on a narrow one */
-.jd-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 6px 44px;
-  margin: 16px 0 6px; font-size: 16.5px; line-height: 1.6; color: var(--text); }
+.jd-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 6px 44px;
+  margin: 16px 0 6px; font-size: 16.5px; line-height: 1.6; color: var(--text); align-items: start; }
 .jd-read > * { grid-column: 1 / -1; max-width: 75ch; min-width: 0; }
-.jd-read > :is(.jd-why, .gaps) { grid-column: auto; }
+.jd-read > .jd-why, .jd-read > .jd-side { grid-column: auto; }
+.jd-read > .jd-side { max-width: none; }
+.jd-read > .jd-why:only-child, .jd-read > .jd-side:only-child { grid-column: 1 / -1; max-width: 75ch; }
 .jd-h, .jd-read .gaps-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 800;
   letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
-.jd-read .gaps { font-size: inherit; color: var(--text); margin: 8px 0 4px; }
+.jd-read .gaps { font-size: inherit; color: var(--text); margin: 0 0 4px; }
 .jd-read .gaps b { font-weight: 800; }
 .jd-read .gaplist li { padding-left: 20px; line-height: 1.6; }
 .jd-read .gaplist li + li { margin-top: 10px; }
@@ -35,10 +37,10 @@
 .jd-callout.skip > .ico { color: var(--bad); }
 .jd-callout > div { min-width: 0; font-weight: 600; }
 
-/* "Asks for, not on your resume" and the rest of the details under the reading area */
-.jd > div:has(> .chips) { margin: 14px 0 4px; max-width: 80ch; }
-.jd > div:has(> .chips) .chips { gap: 7px; }
-.jd > div:has(> .chips) .chip { font-size: 13.5px; padding: 3px 11px; }
+/* "Asks for, not on your resume" under Gaps, in the right column */
+.jd-side > div:has(> .chips) { margin: 14px 0 4px; max-width: 80ch; }
+.jd-side > div:has(> .chips) .chips { gap: 7px; }
+.jd-side > div:has(> .chips) .chip { font-size: 13.5px; padding: 3px 11px; }
 
 /* the quiet strip: stage, dates, pay and the like, smaller and calmer */
 .jd-strip { margin: 18px 0 8px; padding: 12px 14px 8px; border-radius: 14px; border: 1px solid var(--line);

@@ -16,6 +16,10 @@ import why_shots
 from playwright.sync_api import sync_playwright
 from screenshots import serving
 
+from jobwatch import config
+from jobwatch.models import Job
+from jobwatch.store import Store
+
 POSTING = "\n\n".join(
     f"{head}\n" + "\n".join(f"- {line} {n}" for n, line in enumerate(
         ["Design and run production services in Python", "Own the on-call rotation with your team",
@@ -24,12 +28,28 @@ POSTING = "\n\n".join(
 WIDTHS = {"standard": 1440, "wide": 1920, "full": 2450}
 
 
+NOTE = ("Long shot: posting is on-site in Austin, will consider remote in the second round if they are open to it. "
+        "Ask the recruiter about the relocation budget before the first call.")
+
+
+def seed(folder: Path) -> Path:
+    """why_shots' jobs, with an undated note on the first one so the History block shows."""
+    path = why_shots.seed(folder)
+    cfg = config.load(path)
+    store = Store(cfg.state)
+    try:
+        store.track(Job(source="greenhouse", company="globex", id="0", title="", url="").key, note=NOTE)
+    finally:
+        store.close()
+    return path
+
+
 def shoot(out: Path, name: str) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     why_shots.JOBS = tuple((c, t, loc, pay, POSTING, fit) for c, t, loc, pay, _, fit in why_shots.JOBS)
     taken = []
     with (tempfile.TemporaryDirectory() as tmp, sync_playwright() as p,
-          serving(why_shots.seed(Path(tmp)), band=False) as url):
+          serving(seed(Path(tmp)), band=False) as url):
         browser = p.chromium.launch()
         for theme in ("light", "dark"):
             for width, px in WIDTHS.items():

@@ -55,9 +55,9 @@ async function openDetails(key) {
           h("div", { class: "note-full", title: "The whole note, newest first" }, noteTimeline(j.note))] : null,
         linkNote(j),
         j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", dupeNote(j.duplicate_of)) : null,
-        h("div", { class: "jd-read" }, jobWhy(j), gapsLine(j.fit), storyNote(j.fit), whyScore(j.fit)),
-        gapChips(j.skills),
-        jobStrip(detailsFacts(j), appliedElsewhere(j), payRow(j), payWhy(j)),
+        // Why on the left; Gaps, the skills it asks for and the quiet strip stacked in the right column (under Why when narrow)
+        h("div", { class: "jd-read" }, jobWhy(j), h("div", { class: "jd-side" }, gapsLine(j.fit), storyNote(j.fit), whyScore(j.fit),
+          gapChips(j.skills), jobStrip(detailsFacts(j), appliedElsewhere(j), payRow(j), payWhy(j)))),
         resumeScoreSection(j),
         atsSection(j),
         peopleList(j, { full: true, head: true }),
@@ -123,7 +123,7 @@ function detailsFacts(j) {
 function appliedElsewhere(j) {
   if (j.status !== "queued" || appliedAlready(j)) return null;
   const note = h("input", { type: "text", "aria-label": "Note (optional)", placeholder: "Note (optional): referred by…, applied with…" });
-  note.value = j.note || "";
+  // (empty: the job's whole note is shown in History; this one is only for what you add as you mark it applied)
   const markIt = async () => {
     const listed = [...queueJobs, ...todayJobs].find(x => x.key === j.key);  // (its keys: one opening, several postings)
     closeDetails();
@@ -153,7 +153,8 @@ function noteTimeline(note) {
   const hold = jobHold(note), order = noteOrder(note);
   return h("ul", { class: "timeline" }, ...noteEntries(note).map(([day, text], n) => {
     const held = order[n] === hold?.index;
-    return h("li", { class: held ? "tl-hold" : null }, h("span", { class: "day" }, day),
+    // an undated line has no date column, so its text starts at the left edge
+    return h("li", { class: held ? "tl-hold" : day ? null : "undated" }, day ? h("span", { class: "day" }, day) : null,
       h("span", {}, held ? [holdBadge(), hold.text] : text));
   }));
 }
