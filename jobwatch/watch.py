@@ -559,8 +559,9 @@ def _pause_dead_boards(store: Store, report: FetchReport, by: str, now: datetime
             store.pause_board(entry, now)
             paused.append(entry)
             why = failures.label(c["fail_kind"], c["fail_raw"]).split(" (")[0].lower()
-            store.log("boards", f"Paused {entry}: {why} for {c['fail_streak']} checks. Resume or Remove it under "
-                                "Boards needing attention.", ok=False,
+            n = c["fail_streak"]
+            store.log("boards", f"Paused {entry}: {why} for {n} check{'' if n == 1 else 's'}. Resume or Remove it "
+                                "under Boards needing attention.", ok=False,
                       detail=[failures.plain(c["fail_kind"], c["fail_raw"]), f"Details: {c['fail_raw']}",
                               "It stays on your watchlist and is asked again once a week, in case the company "
                               "is back."],

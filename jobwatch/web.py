@@ -3104,6 +3104,7 @@ class App:
             late = part == "list" and not fit and rec.get("status") in IN_LINE
             tl = timeline.for_job(store, job, rec)
             pay = self._pay(cfg, store, [(job, None)])
+            now = self._advice_now(cfg, store, [(job, rec)], pay)[job.key]
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
@@ -3142,8 +3143,9 @@ class App:
                     "closed_state": closed_state(rec),
                     "closed_how": store.closed_how(job.key) if closed_state(rec) == "closed" else None,
                     # every Why bullet: a card folds a long list, and Details is where the rest is read
-                    "why_points": (self._advice_now(cfg, store, [(job, rec)], pay)[job.key]["why_points"] or {}).get(
-                        "alone", []),
+                    "why_points": (now["why_points"] or {}).get("alone", []),
+                    # the place note's link ("has an office in <city>", the same one the card's Why row uses)
+                    "advice": now["advice"],
                     **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen", "next_step",
                                                "round", "follow_up", "applied_at")},
                     "length": length_of(rec)}

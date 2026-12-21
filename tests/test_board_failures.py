@@ -139,6 +139,27 @@ def test_a_board_that_is_gone_or_refuses_is_not_asked_again(monkeypatch, code, e
     assert clock.calls == 1 and clock.waits == []
 
 
+def test_a_429_with_a_bot_challenge_is_blocked_at_once_and_paused_for_a_week(monkeypatch):
+    challenge = http_error(429)
+    challenge.headers["cf-mitigated"] = "challenge"
+    clock = Clock(monkeypatch, [challenge, io.BytesIO(b"{}")])
+    with pytest.raises(sources.BotChecked) as caught:
+        sources.get_json("https://careers.globex.test/api")
+    assert clock.calls == 1 and clock.waits == []  # not asked five times
+    kind = failures.classify(caught.value)
+    assert kind == "bot_check" == failures.classify(str(caught.value))  # the kind survives being kept as text
+    assert failures.label(kind, str(caught.value)) == "Blocked by the site's bot check"
+    c = {"fail_kind": kind, "fail_streak": 1, "fail_since": NOW.isoformat()}
+    assert failures.should_pause(c, NOW)  # the first check, not the third
+    paused = {**c, "paused_at": NOW.isoformat()}
+    assert not failures.retry_due(paused, NOW + timedelta(days=6))
+    assert failures.retry_due(paused, NOW + timedelta(days=7))
+    # a plain 429 is still "Busy" and asked again
+    clock = Clock(monkeypatch, [http_error(429), io.BytesIO(b"{}")])
+    sources.get_json("https://careers.globex.test/api")
+    assert clock.calls == 2 and failures.label("busy", "HTTP 429") == "Busy (429)"
+
+
 def test_a_name_that_does_not_exist_is_not_asked_again(monkeypatch):
     gone = urllib.error.URLError(socket.gaierror(socket.EAI_NONAME, "Name or service not known"))
     clock = Clock(monkeypatch, [gone, io.BytesIO(b"{}")])

@@ -2,6 +2,8 @@
 async function openDetails(key) {
   const overlay = document.getElementById("overlay"), dialog = document.getElementById("dialog");
   dialog.classList.remove("with-chat");
+  detailSiblings.begin(key, overlay.style.display === "flex");
+  overlay.dataset.job = key;
   overlay.style.display = "flex";
   try {
     // the job first; why it has no score comes after (part=extra), as it reads the scorer's whole line
@@ -35,7 +37,7 @@ async function openDetails(key) {
     fill(dialog,
       h("div", { class: "jd" },
         h("div", { class: "row jd-title", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitSlot,
-          closeButton(closeDetails)),
+          detailSiblings.nav(j.key), closeButton(closeDetails)),
         fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter`

@@ -87,6 +87,12 @@ class Refused(SourceError):
     kind = "blocked"
 
 
+class BotChecked(Refused):
+    """HTTP 429 with a bot challenge header (`cf-mitigated: challenge`): not "slow down", so never asked
+    again within the run, and the board is paused to one attempt a week (failures.py)."""
+    kind = "bot_check"
+
+
 class Unavailable(SourceError):
     """The site answered, but not with the page: maintenance, an outage, a bot challenge, or a redirect to its home
     page. It says nothing about whether a posting is still up (see unavailable_page)."""
@@ -268,6 +274,9 @@ class Meter:
             if self.spent:
                 raise OutOfTime(f"stopped reading: {self.spent}") from e
             raise
+        except BotChecked:
+            self.stop("the site's bot check blocked jobwatch")  # not a single request more this run
+            raise
         except (Slow, ServerError, Unreachable):
             if time.monotonic() >= self.until:  # the limit cut this one short
                 self._check()
@@ -438,6 +447,8 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
                 raise NotFound(f"{url}: HTTP {e.code}") from None
             if e.code in (401, 403):
                 raise Refused(f"{url}: {CHALLENGED if _challenged(e.headers or {}) else f'HTTP {e.code}'}") from None
+            if e.code == 429 and _challenged(e.headers or {}):  # a bot check, not "slow down": no retries
+                raise BotChecked(f"{url}: HTTP 429, the site's bot check (cf-mitigated: challenge)") from None
             if e.code in (429, 503) and busy < retries and _pause(_wait(e, busy, most)):
                 busy += 1
                 continue

@@ -400,9 +400,12 @@ function gapChips(skills) {
 let sentChanged = false;  // the Applications cards show counts from the package
 let detailsDirty = false;  // a stage changed in the job details: the page behind redraws on close
 function closeDetails() {
-  document.getElementById("overlay").style.display = "none";
+  const overlay = document.getElementById("overlay");
+  overlay.style.display = "none";
+  delete overlay.dataset.job;
   if ((sentChanged && tab === "applied") || detailsDirty) render();
   sentChanged = false; detailsDirty = false;
   sheetFocusBack();
+  detailSiblings.end();
 }
 document.getElementById("overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeDetails(); });

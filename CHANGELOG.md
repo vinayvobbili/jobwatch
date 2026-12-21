@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a board behind a bot check is no longer "Busy (429)".** An HTTP 429 that carries the
+  `cf-mitigated: challenge` bot-check header is not "slow down": it is not asked five times, Activity says "Blocked by the site's
+  bot check", and the board is paused to one attempt a week. A plain 429 behaves as before.
+- Added: **previous and next arrows in the job dialog** ("3 of 12", also the Left and Right keys) step through the jobs
+  of the list it was opened from; Esc closes it and the focus goes back to where it was opened. The place note in Why
+  now links its city, as the card does.
+
 - Fixed: **a job added from a page is no longer called "Jobs".** The extension takes the posting's own title (its
   JobPosting markup, then og:title, then the most specific h1) before the page's title, and skips a section name
   ("Jobs", "Careers", "Open positions"). A link to a page that lists several postings now says so ("paste the posting's

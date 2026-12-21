@@ -29,6 +29,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "busy": ("Busy{code}", "the site asked jobwatch to slow down"),
     "server": ("Server error{code}", "the site had a problem on its side"),
     "blocked": ("Blocked{code}", "the site refuses to be read by programs"),
+    "bot_check": ("Blocked by the site's bot check", "jobwatch asks again once a week"),
     "unreadable": ("Unreadable", "the site's job list is malformed"),
     "unavailable": ("Unavailable", "the site is down for maintenance or sent a different page"),
     "network": ("No connection", "jobwatch couldn't reach the site"),
@@ -48,6 +49,7 @@ _BLOCKED_WHY = (
 _RULES = (
     ("unsupported", re.compile(re.escape(UNKNOWN_SOURCE), re.I)),
     ("not_found", re.compile(r"HTTP 4(04|10)\b")),
+    ("bot_check", re.compile(r"HTTP 429\b.*bot check", re.I)),  # an error kept as text (sources.BotChecked)
     ("blocked", re.compile(r"HTTP 40[13]\b|bot challenge|prove they are human|robots\.txt|asks robots", re.I)),
     ("busy", re.compile(r"HTTP 429\b|too many requests", re.I)),
     ("server", re.compile(r"HTTP 5\d\d\b")),
@@ -105,7 +107,10 @@ def challenged(kind: str, raw: str = "") -> bool:
 
 def should_pause(c: dict, now: datetime) -> bool:
     """Whether a board with these counts (Store.board_checks) is dead enough to pause: not paused already, and
-    PAUSE_CHECKS checks in a row failed with a kind in PAUSE_KINDS, over at least PAUSE_FOR."""
+    PAUSE_CHECKS checks in a row failed with a kind in PAUSE_KINDS, over at least PAUSE_FOR. A bot check
+    (sources.BotChecked) pauses at once: asking again soon only digs the hole deeper."""
+    if c and not c.get("paused_at") and c.get("fail_kind") == "bot_check":
+        return True
     return bool(c and not c.get("paused_at") and c.get("fail_kind") in PAUSE_KINDS
                 and c.get("fail_streak", 0) >= PAUSE_CHECKS and c.get("fail_since")
                 and now - datetime.fromisoformat(c["fail_since"]) >= PAUSE_FOR)
