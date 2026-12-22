@@ -31,7 +31,7 @@
   const { WD_DROPDOWN, WD_DATE_INPUT, helpOf, comboValue, optionTexts, openCombo, closeCombo, secretControl,
     siteSearch } = P; // page-combo.js
   const { setNative, settle, typeInto, fillWorkdayText, fillMonthBox, fillDate, submitsByName, press, stays, suggestBox,
-    fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
+    fillSuggested, fillCombo, searchCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
     noteBox, boxEmptied, staleRows, clearBox, redrawn } = P; // page-write.js
   const { marks, holds, unmark, mark, reveal } = P; // page-marks.js
   const { nameOf, sending, collect, watch, unwatch } = P; // page-submit.js
@@ -374,6 +374,8 @@
         }
         return { id: item.id, ok: true, picked: want ? 'Ticked' : 'Not ticked' };
       }
+      // a School or Field of Study dropdown's list is a search: the name typed, and the entry that is it picked
+      if (item.kind === 'combobox' && /^education\.(school|field)$/.test(item.key || '')) return { id: item.id, ...(await searchCombo(els[0], value, item.exact === true)) };
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
       const text = els[0].tagName === 'INPUT' ? JW.oneLine(value) : value;
       if (reg.search && globalThis.JWWorkday.takesMany(els[0])) return { id: item.id, ...(await globalThis.JWWorkday.searchMany(els[0], value)) }; // Skills: one entry per item

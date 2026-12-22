@@ -2,8 +2,11 @@
 /** The side panel's rows: one per question of the form, with its answer and where it came from. Loaded before sidepanel.js (sidepanel.html), sharing its top-level names. */
 'use strict';
 
+  // a School or Field of Study dropdown's list is a search: what the scan read is only its first page (page.js searchCombo)
+  const searched = (item) => item.kind === 'combobox' && /^education\.(school|field)$/.test(item.key || '');
   const pick = (item) => {
     if (!item.options.length || !item.value) return '';
+    if (searched(item)) return JW.listedIndex(item.options, item.value) >= 0 ? item.options[JW.listedIndex(item.options, item.value)] : '';
     const i = JW.optionIndex(item.value, item.options);
     return i < 0 ? null : item.options[i];
   };
@@ -73,7 +76,7 @@
       meta.className = `meta${p === null ? ' bad' : ''}`;
       if (listed) meta.className = 'meta';
       meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
-        : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
+        : p ? `Will pick: ${p}` : searched(item) && item.value ? `Will search the page's list for "${item.value}" and pick it` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
       if ((JW.holdsValue(item) || item.onPage) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
       will.textContent = item.skipped ? 'Skipped' : item.byHand && !JW.willFill(item) ? 'Answered on the page' :item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) || (item.result && item.result.ok) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };

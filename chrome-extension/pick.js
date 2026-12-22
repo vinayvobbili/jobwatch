@@ -39,7 +39,7 @@ export async function pickListed(items, results, settings, refill) {
       r.error = `${r.error} (${p.by || 'the model'} offered "${p.option}", a different certification: not taken)`;
       return;
     }
-    again.push({ id: r.id, kind: byId.get(r.id).kind, value: p.option, exact: true, by: p.by || 'the model' });
+    again.push({ id: r.id, kind: it.kind, key: it.key, value: p.option, exact: true, by: p.by || 'the model' });
   });
   if (!again.length) return results;
   const redone = new Map((await refill(again)).map((r) => [r.id, r]));

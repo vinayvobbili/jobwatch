@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job Application for Site Reliability Engineer at Umbrella</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
+  .field, .select { margin: 14px 0; } label { display: block; font-weight: 600; }
+  input[type=text] { width: 100%; padding: 6px; }
+  .select__control { border: 1px solid #999; border-radius: 4px; padding: 6px; min-height: 36px; cursor: pointer; }
+  .select__input { border: 0; outline: 0; width: 200px; } .select__placeholder { color: #888; }
+  .select__menu { border: 1px solid #999; background: #fff; max-height: 240px; overflow: auto; }
+  .select__option, .select__menu-notice { padding: 6px; }
+</style>
+</head>
+<body>
+<!-- Greenhouse's Education entries as its job boards draw them: a block per entry under a plain "Education" line (no
+     heading, no number), a School dropdown whose list is a server search (100 schools from A when opened, any other
+     only for words typed) and a Degree dropdown. Made-up schools. -->
+<h1 class="section-header">Site Reliability Engineer</h1>
+<div class="company-name">at Umbrella</div>
+<script>
+  window.__schools = [
+    ...Array.from({ length: 130 }, (_, i) => `Abbot College ${String(i + 1).padStart(3, '0')}`),
+    'Globex Institute of Technology - Online', 'Globex Institute of Technology', 'University of Springfield at Shelbyville',
+    'University of Springfield', 'Shelbyville Community College',
+  ].sort();
+</script>
+<form id="application-form" action="#" novalidate>
+  <div class="field"><label for="first_name">First Name *</label><input type="text" id="first_name" name="first_name" required data-controlled></div>
+  <div class="education--container">
+    <div class="education--form"><hr><div class="education--header"><p class="body">Education</p></div>
+      <div class="select"><div class="select__container"><label id="school--0-label" for="school--0">School<span>*</span></label>
+        <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+          <input id="school--0" class="select__input" role="combobox" type="text" aria-labelledby="school--0-label" aria-expanded="false" aria-autocomplete="list" aria-haspopup="true" aria-required="true" data-search="__schools"></div></div></div></div>
+      <div class="select"><div class="select__container"><label id="degree--0-label" for="degree--0">Degree<span>*</span></label>
+        <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+          <input id="degree--0" class="select__input" role="combobox" type="text" aria-labelledby="degree--0-label" aria-expanded="false" aria-autocomplete="list" aria-haspopup="true" aria-required="true" data-options="High School|Associate's Degree|Bachelor's Degree|Master's Degree|Doctor of Philosophy (Ph.D.)"></div></div></div></div>
+    </div>
+    <div class="education--form"><hr><div class="education--header"><p class="body">Education</p></div>
+      <div class="select"><div class="select__container"><label id="school--1-label" for="school--1">School<span>*</span></label>
+        <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+          <input id="school--1" class="select__input" role="combobox" type="text" aria-labelledby="school--1-label" aria-expanded="false" aria-autocomplete="list" aria-haspopup="true" aria-required="true" data-search="__schools"></div></div></div></div>
+      <div class="select"><div class="select__container"><label id="degree--1-label" for="degree--1">Degree<span>*</span></label>
+        <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+          <input id="degree--1" class="select__input" role="combobox" type="text" aria-labelledby="degree--1-label" aria-expanded="false" aria-autocomplete="list" aria-haspopup="true" aria-required="true" data-options="High School|Associate's Degree|Bachelor's Degree|Master's Degree|Doctor of Philosophy (Ph.D.)"></div></div></div></div>
+    </div>
+    <button type="button" class="add-another-button">Add another</button>
+  </div>
+  <button type="submit">Submit application</button>
+</form>
+<div class="confirmation" hidden>Thank you for applying.</div>
+<script src="/fixture.js"></script>
+</body>
+</html>

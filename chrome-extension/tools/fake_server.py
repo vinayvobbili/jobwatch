@@ -161,6 +161,7 @@ class State:
         self.draft_rules: dict[str, tuple[str, str]] = {}
         self.drafts_at = {"label": "Claude", "local": False}  # /ext/ping's drafts: where a form draft is written
         self.pay: dict | None = None  # /ext/context's pay (jobwatch/paysuggest.py); None: a jobwatch without it
+        self.education: list[dict] = []  # /ext/context's education (the profile's degrees); not sent when empty
         self.page_url = ""  # a real jobwatch page "/" sends the browser on to: where a tag's source link lands
 
     def resume(self) -> dict:
@@ -225,7 +226,8 @@ def _handler(state: State):
                 self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS, "work_history": WORK_HISTORY,
                                  "resume": state.resume() if known or state.general_for_unknown else None,
                                  "can_tailor": bool(job) and state.can_tailor, "kit_ready": state.can_tailor,
-                                 **({"pay": state.pay} if state.pay else {})})
+                                 **({"pay": state.pay} if state.pay else {}),
+                                 **({"education": state.education} if state.education else {})})
             elif url.path == "/ext/resume" and (known or state.general_for_unknown):
                 general = parse_qs(url.query).get("general", [""])[0] == "1" or not state.tailored
                 name = "resume.pdf" if general else TAILORED

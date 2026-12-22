@@ -231,6 +231,8 @@
   function sectionsOf(el) {
     const out = [];
     const add = (t) => { if (t && t.length < 120 && !out.includes(t)) out.push(t); };
+    const site = adapter();
+    if (site.section) add(site.section(el)); // an entry the site marks only by its place (Greenhouse's Education)
     for (let node = el, box = el.parentElement; box && box !== document.body && out.length < 6; node = box, box = box.parentElement) {
       add(headingBeside(node));
       add(boxHeading(box, el));

@@ -7,7 +7,7 @@
   const JW = globalThis.JW;
   const { clean, textOf, wait, waitFor, visible, deepAll } = P; // page-see.js
   const { onScreen, comboStandIn } = P; // page-labels.js
-  const { WD_DATE_INPUT, comboValue, windowed, walkList, comboListbox, comboOptions, openCombo, closeCombo } = P; // page-combo.js
+  const { WD_DATE_INPUT, comboControl, comboValue, windowed, walkList, comboListbox, comboOptions, openCombo, closeCombo } = P; // page-combo.js
 
   // --- filling -------------------------------------------------------------------------------
 
@@ -172,9 +172,8 @@
       });
     }
     if (i < 0 && !long && el.tagName === 'INPUT') {
-      typeInto(el, value);
       typed = value;
-      await waitFor(() => comboOptions(el).length, 700);
+      await typeAndWait(el, value, 700);
       opts = comboOptions(el);
       i = JW.optionIndex(value, opts.map(textOf));
       if (i < 0) i = JW.placeIndex(value, opts.map(textOf));
@@ -190,6 +189,68 @@
     if (!(await waitFor(() => showsChoice(el, picked, typed, was), 400))) {
       return { ok: false, error: `The page didn't take "${picked}": pick it yourself` };
     }
+    return { ok: true, picked };
+  }
+
+  const listText = (el) => comboOptions(el).map(textOf).join('\n');
+  /** Whether a dropdown's menu says its search found nothing ("No options"), with no option in it. */
+  const foundNone = (el) => {
+    const around = comboControl(el).parentElement;
+    const notice = around && around.querySelector('[class*="notice" i], [class*="no-options" i], [class*="menu" i]');
+    return !comboOptions(el).length && !!notice && /^\s*no\b/i.test(notice.textContent || '');
+  };
+  const loading = (el) => {
+    const around = comboControl(el).parentElement;
+    return !!(around && around.querySelector('[class*="loading" i]'));
+  };
+
+  /** Type `text` into a dropdown's box and wait (up to `ms`) for the list to be the one for that search: changed from
+   * the list shown before typing and done loading. A list opened before typing (the first page of a long one) is still
+   * on screen while the site searches: read at once, it was taken for the search's answer. */
+  async function typeAndWait(el, text, ms) {
+    const before = listText(el);
+    typeInto(el, text);
+    await waitFor(() => !loading(el) && ((listText(el) && listText(el) !== before) || foundNone(el)), ms);
+    await wait(80); // the rest of the rows are drawn with the first
+  }
+
+  /**
+   * A School or Field of Study dropdown, whose list is a search (Greenhouse's School shows the first 100 schools from A
+   * when opened, any other only for words typed): the entry that is `value` (JW.listedIndex: exactly, else the only one
+   * starting with it or holding its words), from the list as opened, else from a search for the whole name, then for
+   * its own longest words (a list that words the school its own way). With none, the box is emptied again and the
+   * entries the searches listed go back as `choices` for a model to judge (pick.js); `exact` (that pick) searches for
+   * the entry's own words only.
+   */
+  async function searchCombo(el, value, exact) {
+    if (el.tagName !== 'INPUT') return fillCombo(el, value);
+    const was = comboValue(el);
+    await openCombo(el);
+    const seen = new Map();
+    let opts = comboOptions(el);
+    let i = JW.listedIndex(opts.map(textOf), value);
+    let typed = '';
+    const W = globalThis.JWWorkday;
+    const tries = exact ? [value] : [...new Set([value, ...(W ? W.keyWords(value) : [])])];
+    for (const text of tries) {
+      if (i >= 0) break;
+      typed = text;
+      await typeAndWait(el, text, 5000);
+      opts = comboOptions(el);
+      opts.forEach((o) => seen.size < 60 && textOf(o) && seen.set(JW.normalize(textOf(o)), textOf(o)));
+      i = JW.listedIndex(opts.map(textOf), value);
+    }
+    if (i < 0) {
+      if (typed) typeInto(el, '');
+      await closeCombo(el);
+      const choices = [...seen.values()];
+      return { ok: false, choices, error: choices.length ? `No entry in the page's list is plainly "${value}": pick it yourself` : `The page's list has nothing for "${value}": pick it yourself` };
+    }
+    const picked = textOf(opts[i]);
+    press(opts[i]);
+    await wait(60);
+    if (comboOptions(el).length) await closeCombo(el);
+    if (!(await waitFor(() => showsChoice(el, picked, typed, was), 600))) return { ok: false, error: `The page didn't take "${picked}": pick it yourself` };
     return { ok: true, picked };
   }
 
@@ -309,6 +370,6 @@
   }
 
   Object.assign(P, { setNative, settle, typeInto, fillWorkdayText, fillMonthBox, fillDate, submitsByName, press, stays,
-    suggestBox, fillSuggested, fillCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
+    suggestBox, fillSuggested, fillCombo, searchCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
     noteBox, boxEmptied, staleRows, clearBox, redrawn });
 })();

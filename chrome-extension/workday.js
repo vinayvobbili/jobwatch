@@ -199,5 +199,5 @@ globalThis.JWWorkday = (() => {
   /** Whether `el` is a search box that takes many entries: Workday names the field formField-skills. */
   const takesMany = (el) => !!el.closest('[data-automation-id="formField-skills"]');
 
-  return { search, searchMany, takesMany, choose };
+  return { search, searchMany, takesMany, choose, keyWords };
 })();

@@ -390,7 +390,11 @@
         }
         const got = educationValue(ek, edu, f);
         item.note = got.note || (f.typeahead ? 'A search box: jobwatch types the first three letters, presses Enter and picks the one match.' : '');
-        if (got.value && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'education', value: got.value, checked: true });
+        // a School or Field of Study dropdown lists only a first page of a long list when opened (Greenhouse's: 100
+        // schools from A), the rest only for words typed: its value isn't checked against what the scan read, Fill
+        // searches the list for it (page-write.js searchCombo) and says so when the list has no entry that is it
+        const searched = f.kind === 'combobox' && (ek === 'school' || ek === 'field');
+        if (got.value && (searched || !(isChoice(f) && optionIndex(got.value, f.options) < 0))) Object.assign(item, { source: 'education', value: got.value, checked: true });
         else if (got.pick) item.pick = got.pick;
         return item;
       }

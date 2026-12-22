@@ -40,6 +40,7 @@ ROUTES = [
     (r"^/.+_JR-123-1/apply/applyManually$", "apply-steps.html"),  # a whole application, step by step
     (r"^/.+/apply/applyManually$", "workday.html"),  # Workday's My Experience step
     (r"^/initech/jobs/\d+$", "greenhouse.html"),
+    (r"^/umbrella/jobs/\d+$", "greenhouse-education.html"),  # Education entries whose School list is a search
     (r"^/embed/job_app$", "greenhouse.html"),
     (r"^/openings/file$", "cover-file.html"),
     (r"^/openings/[^/]+$", "cover.html"),

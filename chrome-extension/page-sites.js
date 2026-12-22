@@ -13,7 +13,14 @@
       wrapper: '.field, .select, .text-input-wrapper, [class*="field-wrapper" i], [class*="question" i]',
       label: 'label, .label, [class*="label" i]',
       title: () => pick('.app-title, .job__title h1, h1.section-header, h1'),
-      company: () => pick('.company-name', /^at\s+/i) },
+      company: () => pick('.company-name', /^at\s+/i),
+      // an Education entry (School, Degree): a block of its own under a plain "Education" line, no heading or number
+      // (its ids count on after a remove), so it is numbered by its place: unnumbered, every School was read as no
+      // entry's, matched to nothing, and left to the person (seen live)
+      section: (el) => {
+        const entry = el.closest('.education--form');
+        return entry ? `Education ${[...document.querySelectorAll('.education--form')].indexOf(entry) + 1}` : '';
+      } },
     { name: 'lever', match: (h) => h === 'jobs.lever.co',
       wrapper: '.application-question',
       label: '.application-label, label',

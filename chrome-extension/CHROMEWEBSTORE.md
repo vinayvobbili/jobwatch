@@ -291,6 +291,8 @@ the verdict is kept, and the next read of the form uses it. Such an answer is of
 (at that step or an earlier one, across page loads). A job-alerts or contact form's "Thank you for your interest" now
 asks "Was this a job application?" instead of adding a job.
 • Forms drawn inside web components are read and filled like any other.
+• Greenhouse's Education entries are filled: each School dropdown (a search list) gets the school of that entry's
+degree, typed in and picked only when the list has it plainly; otherwise it says so for you to pick (added 2026-12-21).
 • A form embedded from another site (an ATS form framed in a company's careers page) is named in the panel with an
 "Allow <site>" button; Chrome then asks the user for that one site, and the form is read again.
 

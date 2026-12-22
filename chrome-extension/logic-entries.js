@@ -246,11 +246,14 @@
    */
   function entrySchools(fields, education) {
     const shown = new Map(); // entry n -> the school the page shows ('' for none)
+    const levels = new Map(); // entry n -> the degree the page shows chosen
     for (const f of fields) {
       const e = f.kind !== 'date' ? educationEntry(f.sections, f.hint) : null;
       if (!e) continue;
       if (!shown.has(e.n)) shown.set(e.n, '');
-      if (educationKey(f.question, f.hint) === 'school' && f.filled && f.current) shown.set(e.n, f.current);
+      const key = educationKey(f.question, f.hint);
+      if (key === 'school' && f.filled && f.current) shown.set(e.n, f.current);
+      if (key === 'degree' && f.filled && f.current) levels.set(e.n, f.current);
     }
     const same = (a, b) => {
       const x = normalize(a);
@@ -264,6 +267,13 @@
       const i = education.findIndex((d, k) => !used.has(k) && same(d.school, school));
       out.set(n, i); // -1: a school the profile doesn't have
       if (i >= 0) used.add(i);
+    }
+    // an entry with no school yet whose Degree is chosen (by the person, or an earlier Fill) is the degree on file at
+    // that level, so its School gets that degree's school, never the other one's
+    for (const [n, level] of levels) {
+      if (out.has(n)) continue;
+      const hits = education.map((d, k) => k).filter((k) => !used.has(k) && degreeOption(education[k].level, [level], education[k].degree) === 0);
+      if (hits.length === 1) { out.set(n, hits[0]); used.add(hits[0]); }
     }
     const free = education.map((_, k) => k).filter((k) => !used.has(k));
     for (const n of [...shown.keys()].sort((a, b) => a - b)) if (!out.has(n)) out.set(n, free.length ? free.shift() : null);
@@ -308,6 +318,22 @@
 
   const SEARCH_PICK =/\b(school|university|college|field of study|major|degree)\b/;
 
+  /** The entry of a searched list (a School dropdown's results) that is `want`: the one that says it exactly (case,
+   * marks, "&" for "and" and a leading "The" aside), else the only one that starts with it as whole words ("Globex
+   * University - Springfield" for "Globex University"), else the only one holding all its words in order. -1 when
+   * none, or several at the first test that finds any: which one is a judgement, never a guess. */
+  function listedIndex(texts, want) {
+    const n = (s) => normalize(String(s || '').replace(/&/g, ' and ')).replace(/^the /, '');
+    const w = n(want);
+    if (!w) return -1;
+    const all = (texts || []).map(n);
+    for (const test of [(t) => t === w, (t) => t.startsWith(`${w} `), (t) => ` ${t} `.includes(` ${w} `)]) {
+      const hits = all.map((t, i) => (test(t) ? i : -1)).filter((i) => i >= 0);
+      if (hits.length) return hits.length === 1 ? hits[0] : -1;
+    }
+    return -1;
+  }
+
   /** {value, note} for a field in a work experience entry, from that entry's role. */
   function workValue(key, role, f) {
     if (key === 'title') return { value: role.title || '' };
@@ -350,6 +376,6 @@
     return best;
   }
   Object.assign(JW, { datePart, parseDate, GENERIC, shapeOf, fitsShape, workEntry, educationEntry, educationKey, degreeOption,
-    educationValue, entryOwn, workKey, entryRoles, entrySchools, uploadedFiles, uploadedAlready, SEARCH_PICK, workValue,
+    educationValue, entryOwn, workKey, entryRoles, entrySchools, uploadedFiles, uploadedAlready, SEARCH_PICK, listedIndex, workValue,
     matchPastAnswer });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

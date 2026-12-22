@@ -1113,3 +1113,30 @@ const gpa = (n) => plan.find((it) => it.edu === n && it.key === 'education.gpa')
 console.log(JSON.stringify({ map: [...JW.entrySchools(fields, edu)], one: gpa(1).value || '', two: gpa(2).value || '' }));""")
     assert got["map"] == [[1, 1], [2, 0], [3, None]]
     assert got["one"] == "" and got["two"] == "3.9"
+
+
+@needs_node
+def test_a_school_dropdown_whose_list_is_a_search_keeps_the_profiles_school_and_picks_only_a_plain_match(tmp_path):
+    """Seen live: a School dropdown shows only the first 100 schools from A when opened; the profile's school was not
+    among them, so the plan dropped it and both Schools went to Need you. The plan keeps the school for Fill to search
+    for; the search's results are matched exactly, else by a unique whole-word start or containment, never a guess;
+    an entry whose Degree is already chosen gets that degree's school."""
+    got = run_js(tmp_path, """
+const edu = [{ school: 'Globex Institute of Technology', degree: 'MS in Physics', level: "Master's" },
+  { school: 'University of Springfield', degree: 'BS in Chemistry', level: "Bachelor's" }];
+const first = ['Aardvark College', 'Abbot University'];
+const f = (n, question, kind, options, current) => ({ id: `${n}${question}`, kind, question, options, sections: [`Education ${n}`], filled: !!current, current: current || '' });
+const fields = [f(1, 'School', 'combobox', first), f(1, 'Degree', 'combobox', ["Bachelor's Degree", "Master's Degree"], "Bachelor's Degree"),
+  f(2, 'School', 'combobox', first), f(2, 'Degree', 'combobox', ["Bachelor's Degree", "Master's Degree"])];
+const plan = JW.buildPlan(fields, {}, [], { education: edu });
+const L = JW.listedIndex;
+console.log(JSON.stringify({ schools: plan.filter((it) => it.key === 'education.school').map((it) => [it.value, it.checked]),
+  exact: L(['Globex Institute of Technology - Online', 'The Globex Institute of Technology'], 'Globex Institute of Technology'),
+  start: L(['Springfield College', 'University of Springfield - Shelbyville'], 'University of Springfield'),
+  inside: L(['Old University of Springfield Campus', 'Springfield Tech'], 'University of Springfield'),
+  twoStart: L(['University of Springfield - North', 'University of Springfield - South'], 'University of Springfield'),
+  none: L(['Springfield Tech', 'Shelbyville University'], 'University of Springfield') }));""")
+    # entry 1's Degree is chosen as Bachelor's: its School is the bachelor's school, entry 2 the other one
+    assert got["schools"] == [["University of Springfield", True], ["Globex Institute of Technology", True]]
+    assert (got["exact"], got["start"], got["inside"]) == (1, 1, 0)
+    assert got["twoStart"] == -1 and got["none"] == -1

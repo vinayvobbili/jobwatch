@@ -9,6 +9,12 @@
   days sent. With every slot used, Apply next, `jobwatch queue` and `list_queued_jobs` put the job under Not now with
   the day it opens, the overnight packets leave it out (and say why), Batch Prepare's quick picks pass it over, and a
   packet already made waits on its row behind a "Limit reached, opens ..." button instead of Review.
+- Fixed: **the extension fills Greenhouse's Education School dropdowns.** Greenhouse draws each Education entry under
+  a plain "Education" line, so its School and Degree weren't read as an entry's, and the School list shows only its
+  first 100 schools until you type, so your school was never in it and School stayed in Need you. Entries are now
+  numbered by their place, each School gets the school of that entry's degree (the Degree already chosen there decides,
+  else your profile's order), and Fill types the name, waits for the search's own results and picks the entry that is
+  plainly your school (exact, else the only one starting with or holding the name); with none it says so for you to pick.
 - Fixed: **attaching a file under a name already in the package replaces the old copy** instead of keeping both
   ("Resume-2.pdf"). The old one is moved to the package's `.removed` folder; a copy marked as sent is never replaced.
 - Fixed: **`jobwatch contact` no longer lists a site as a person.** A note like "applied from Indeed" took the site

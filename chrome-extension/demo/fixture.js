@@ -22,9 +22,12 @@ document.querySelectorAll('[data-controlled]').forEach((el) => {
   });
 });
 
-// react-select look-alike: the menu is built on mousedown or ArrowDown, an option is chosen on click.
+// react-select look-alike: the menu is built on mousedown or ArrowDown, an option is chosen on click. With
+// data-search (Greenhouse's School): the list named there is searched as a server would, a moment after each key, the
+// menu saying "Loading..." meanwhile; opened with nothing typed it shows only the first 100 entries.
 document.querySelectorAll('.select__control').forEach((control) => {
   const input = control.querySelector('input');
+  const search = input.dataset.search ? window[input.dataset.search] : null;
   const options = (input.dataset.options || '').split('|');
   const holder = control.querySelector('.select__value-container');
   let menu = null;
@@ -37,10 +40,31 @@ document.querySelectorAll('.select__control').forEach((control) => {
     menu.id = `${input.id}-listbox`;
     input.setAttribute('aria-controls', menu.id);
     input.setAttribute('aria-expanded', 'true');
+    let asked = 0;
+    const notice = (kind, text) => {
+      const n = document.createElement('div');
+      n.className = `select__menu-notice select__menu-notice--${kind}`;
+      n.textContent = text;
+      menu.replaceChildren(n);
+    };
     const draw = () => {
-      menu.innerHTML = '';
       const typed = input.value.toLowerCase();
-      options.filter((o) => o.toLowerCase().includes(typed)).forEach((o) => {
+      if (search) {
+        const mine = ++asked;
+        notice('loading', 'Loading...');
+        setTimeout(() => {
+          if (mine !== asked || !menu) return;
+          const found = search.filter((o) => o.toLowerCase().includes(typed)).slice(0, 100);
+          if (!found.length) return notice('no-options', 'No options');
+          list(found);
+        }, 250);
+        return;
+      }
+      list(options.filter((o) => o.toLowerCase().includes(typed)));
+    };
+    const list = (shown) => {
+      menu.innerHTML = '';
+      shown.forEach((o) => {
         const opt = document.createElement('div');
         opt.className = 'select__option';
         opt.setAttribute('role', 'option');
