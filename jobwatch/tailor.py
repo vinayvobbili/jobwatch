@@ -101,7 +101,10 @@ def _run(argv: list[str], timeout: int, stdin: str | None = None) -> subprocess.
 
 
 def _fail(step: str, done: subprocess.CompletedProcess) -> TailorError:
-    return TailorError(f"resume-kit {step} failed: " + _trim(done.stderr or done.stdout or f"exit {done.returncode}"))
+    """Why a resume-kit step failed: the last lines of what it said (stderr, else stdout; a blank stderr isn't
+    saying anything), and its exit code, never a bare "failed"."""
+    said = _trim((done.stderr or "").strip() or (done.stdout or "").strip() or f"exit {done.returncode}, no output")
+    return TailorError(f"resume-kit {step} failed: {said}")
 
 
 def _versions(argv: list[str]) -> list[dict]:
@@ -318,7 +321,7 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
     if fitted.get("note") and not fitted.get("full"):  # resume-kit's own "add content" line says less than this
         notes = [n for n in notes if not SHORT.search(n)] + [f"Fitting the page with your facts: {fitted['note']}"]
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
-            "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
+            "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0, "spill": spill,
             "problems": [_trim(n, 300) for n in notes], "added": added,
             "auto_added": [a["term"] for a in said_words], "not_shown": words.get("not_shown") or [],
             "wording": {**shown, **({"tried": words["tried"]} if words.get("tried") else {})} if words else None,
@@ -412,12 +415,17 @@ def add_term(cfg: Config, store: Store, key: str, term: str, near: str = "", sai
         line = {}
     try:
         r = tailor(cfg, store, key, versions, write=False)  # a keyword's rebuild doesn't ask a model again
+        missed = bool(r.get("spill"))  # only a build that produced no resume or spilled past its target is a miss: a
+        # nonzero exit alone (a last page short of full, say) leaves a good resume and keeps the keyword
     except TailorError as e:
-        r = {"ok": False, "problems": [str(e)]}
-    if not r["ok"]:  # too long, or a fact check: back to the resume it was
+        r, missed = {"ok": False, "problems": [str(e)]}, True
+    if missed:  # too long, or a fact check: back to the resume it was
         _run([*argv, "add-term", name, term, "--remove"], DRAFT_TIMEOUT)
-        tailor(cfg, store, key, versions, write=False)
-        why = "; ".join(r["problems"][:2]) or "the build failed"
+        try:
+            tailor(cfg, store, key, versions, write=False)
+        except TailorError as e:
+            r["problems"] = [*r["problems"], f"and rebuilding without it failed too: {e}"]
+        why = "; ".join(r["problems"][:3]) or "resume-kit gave no reason"
         raise TailorError(f"{term} was taken off again: with it the resume missed its page target or a fact check "
                           f"({why}). Make room in the version (drop a bullet or a skills line), then add it again.")
     return {**r, "term": term, "line": {k: line.get(k) for k in ("line", "before", "after")}

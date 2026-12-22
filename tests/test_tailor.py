@@ -555,3 +555,18 @@ def test_tailoring_ends_with_a_keyword_pass_whose_supported_keyword_one_click_ad
     with pytest.raises(tailor.TailorError, match="taken off again"):
         ats.act(cfg, store, "c1", "confirm", "AI agents", said="Built triage agents with tool calling at Globex")
     assert kit.terms == [rag["add"]]
+
+
+def test_a_keyword_stays_when_the_build_has_a_resume_and_goes_with_the_reason_when_it_has_none(ctx, kit):
+    """add_term judges the rebuild by what it made, not its exit code: a good non-spilled resume that exits 1 (a last
+    page short of full) keeps the keyword; no resume at all takes it off and says resume-kit's own words."""
+    cfg, store = ctx
+    kit.versions = ["initech-staff-data-engineer"]
+    kit.build_code, kit.build_out = 1, "initech: 2 page(s) -> /x/y.pdf\n  page 2 is 80% full; add content\n"
+    r = tailor.add_term(cfg, store, "c1", "RAG", said="built it")
+    assert kit.terms == ["RAG"] and r["ok"] is False and r["term"] == "RAG"
+    kit.build_out, kit.build_err = None, "error: x fails fact checks:\n  kafka: only coursework"
+    why = r"Kafka was taken off again.*fails fact checks:\n  kafka: only coursework"
+    with pytest.raises(tailor.TailorError, match=why):
+        tailor.add_term(cfg, store, "c1", "Kafka", said="built it")
+    assert kit.terms == ["RAG"]
