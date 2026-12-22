@@ -419,14 +419,19 @@
     return els.some((el) => el.isConnected && (el.type === 'file' || onScreen(el)));
   }
 
-  /** A whole new entry on the step (the person pressed the page's "Add Another"): a heading with fields under it that the
-   * scan never saw. Three or more new boxes, so one follow-up question or a menu's search box doesn't read the step again. */
+  /** A whole new entry on the step (the person pressed the page's "Add Another", or the page drew one by itself after the
+   * scan): a heading with fields under it that the scan never saw. Three or more new boxes, so one follow-up question or
+   * a menu's search box doesn't read the step again; or a numbered entry of a list section, however few its boxes
+   * (Workday's "Websites 1" with its one URL box, drawn after the scan: the panel counted it as an entry to add). */
   const reported = new WeakSet(); // boxes already said to be new once: a box the scan never takes can't ask for a read again
+  const ENTRY = /^(work|employment|education|school|degree|reference|project|language|certification|web ?site)/i;
   function entryAdded() {
     const known = new Set(scanned.flat());
     const fresh = deepAll('input:not([type=hidden]), textarea, select')
       .filter((n) => !known.has(n) && !reported.has(n) && n.type !== 'file' && onScreen(n));
-    if (fresh.length < 3 || !fresh.some((n) => /^(work|employment|education|school|degree|reference|project|language|certification)/i.test(sectionsOf(n)[0] || ''))) return false;
+    const heads = fresh.map((n) => sectionsOf(n)[0] || '');
+    const numbered = heads.some((h) => ENTRY.test(h) && /\s\d+$/.test(h));
+    if (!numbered && (fresh.length < 3 || !heads.some((h) => ENTRY.test(h)))) return false;
     fresh.forEach((n) => reported.add(n));
     return true;
   }

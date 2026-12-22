@@ -30,6 +30,14 @@
   days sent. With every slot used, Apply next, `jobwatch queue` and `list_queued_jobs` put the job under Not now with
   the day it opens, the overnight packets leave it out (and say why), Batch Prepare's quick picks pass it over, and a
   packet already made waits on its row behind a "Limit reached, opens ..." button instead of Review.
+- Fixed: **the extension fills Workday's My Experience list sections.** Work Experience and Education shown only as an
+  Add button were never added to (only sections that already had an entry were); now each gets one entry per role or
+  degree on file. Each certificate goes in the Attachments box of its own certification entry (it said "no box for
+  supporting documents" before the entry existed, then put every file in the first entry's box). A blank "Websites 1"
+  the page draws after the first read makes the panel read the step again and is filled with the late fill, instead of
+  being counted as an entry to add and left empty. When adding entries stops short, the panel reads the form again and
+  says why: it used to keep its first read, so the check of what the page kept looked up fields under old numbers and
+  called Skills "emptied again".
 - Fixed: **the extension fills Greenhouse's Education School dropdowns.** Greenhouse draws each Education entry under
   a plain "Education" line, so its School and Degree weren't read as an entry's, and the School list shows only its
   first 100 schools until you type, so your school was never in it and School stayed in Need you. Entries are now

@@ -101,7 +101,7 @@
   async function fillLate(mine) {
     const now = state;
     if (!now || now === mine) return;
-    const late = now.items.filter((it) => (it.entry || it.edu || it.cert || it.certDoc) && JW.willFill(it));
+    const late = JWFill.late(now.items);
     if (!late.length) return;
     Object.assign(now, { filling: Date.now(), fillStage: { answers: late.length } });
     render();
@@ -140,9 +140,14 @@
   async function addEntries(mine) {
     if (state !== mine || !entriesToAdd(mine)) return;
     busy = true;
-    const got = await send({ type: 'growEntries', tabId });
+    const sent = await send({ type: 'growEntries', tabId });
     busy = false;
-    if (state !== mine || !got.ok || got.off) return;
+    if (state !== mine || sent.off) return;
+    // a run that broke off still read the form (each read numbers its fields anew) and may have pressed Add: the form is
+    // read again and the reason said. Before, the panel kept its first read, so the check of what the page kept looked
+    // up the old numbers among the new fields and called Skills "emptied again" (an entry's box had its number), and the
+    // entries left to add were never named (seen live: one blank certification entry, the rest silently not added)
+    const got = sent.ok ? sent : { added: [], tried: [], pressed: 1, notInList: [], stopped: `Adding entries stopped: ${sent.error || 'the page did not answer'}.` };
     // read again after any press, not only after an entry was filled: one it pressed and couldn't fill shows as to fill;
     // and after certifications the form's list lacks were found, which the read before counted (seen live: every one on
     // file missing from the list, and the panel still said "your profile has 3, the form 1" and offered to add 2)

@@ -80,6 +80,28 @@ console.log(JSON.stringify([
 
 
 @needs_node
+def test_sections_shown_only_as_add_buttons_get_their_entries_and_each_certificate_its_own_entry_s_box(tmp_path):
+    """Seen live on Workday: Work Experience and Education were each a bare Add button and were never added to; every
+    certificate was "attach it yourself: no box" before its entry existed, then all went in the first entry's box."""
+    got = run_js(tmp_path, f"""const C = require({json.dumps(str(EXT / "certs.js"))});
+const certs = [{{ id: 'a', name: 'Globex Cloud Practitioner', file: true, file_name: 'a.pdf' }}, {{ id: 'b', name: 'Initech Certified Analyst', file: true, file_name: 'b.pdf' }}];
+const name = (n, certId) => ({{ id: `0:n${{n}}`, kind: 'text', cert: n, key: 'cert.name', certId }});
+const box = (n) => ({{ id: `0:b${{n}}`, frameId: 0, kind: 'file', question: 'Attachments', sections: [`Certifications ${{n}}`, 'Certifications'] }});
+console.log(JSON.stringify([
+  JWFill.toAdd([], {{ workCount: 2, eduCount: 1, addable: {{ work: 0, education: 0 }} }}),
+  C.documents([], certs, true),
+  C.documents([name(1, 'a'), box(1)], certs, true).rows.map((r) => r.id),
+  C.documents([name(1, 'b'), box(1), name(2, 'a'), box(2)], certs, true).rows.map((r) => r.id),
+  JWFill.late([{{ site: 1, kind: 'text', value: 'https://x.example.com', checked: true }}, {{ kind: 'text', value: 'y', checked: true }}]).length,
+]));""")
+    assert got[0] == [{"kind": "work", "have": 0, "want": 2}, {"kind": "education", "have": 0, "want": 1}]
+    assert got[1] == {"rows": [], "needs": []}  # the boxes come with the entries Add Another opens
+    assert got[2] == ["0:b1~cert~a"]  # the second waits for its own entry
+    assert got[3] == ["0:b2~cert~a", "0:b1~cert~b"]
+    assert got[4] == 1
+
+
+@needs_node
 def test_a_refused_row_stays_refused_after_the_form_is_read_again(tmp_path):
     got = run_js(tmp_path, """
 const school = (id, edu, value) => ({ id, kind: 'text', key: 'education.school', edu,

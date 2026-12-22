@@ -293,6 +293,10 @@ asks "Was this a job application?" instead of adding a job.
 • Forms drawn inside web components are read and filled like any other.
 • Greenhouse's Education entries are filled: each School dropdown (a search list) gets the school of that entry's
 degree, typed in and picked only when the list has it plainly; otherwise it says so for you to pick (added 2026-12-21).
+• Workday's My Experience step: Work Experience and Education shown only as an Add button get their entries, each
+certificate goes in its own certification entry's Attachments box, a blank "Websites 1" the page draws by itself is
+filled instead of counted as an entry to add, and a run of Add that stops short says why instead of leaving the panel
+on its first read (added 2026-12-21). No new permission or file.
 • A form embedded from another site (an ATS form framed in a company's careers page) is named in the panel with an
 "Allow <site>" button; Chrome then asks the user for that one site, and the form is read again.
 

@@ -305,8 +305,8 @@
         noDraft: !!rule || !!(opts && opts.noAi && (f.kind === 'textarea' || f.kind === 'text')) };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
-        // where certificate files may go (certs.js documents)
-        Object.assign(item, { multiple: !!f.multiple, asksCerts: !!(root.JWCerts && root.JWCerts.asksCerts(f)), onBox: [...(f.listed || []), ...(f.held || [])] });
+        // where certificate files may go (certs.js documents): its headings say which certification entry's box it is
+        Object.assign(item, { multiple: !!f.multiple, asksCerts: !!(root.JWCerts && root.JWCerts.asksCerts(f)), onBox: [...(f.listed || []), ...(f.held || [])], sections: f.sections || [] });
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
         if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
         // the page lists this very file as uploaded (Workday keeps files as rows, no input holds them): never a second copy

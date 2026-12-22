@@ -1,9 +1,9 @@
 /**
  * Add Another, once per missing entry: after Fill has put the first work experience in, open one more entry for each role
  * of the profile's work history the form doesn't have yet, and fill that entry from its role (the same plan as for any
- * entry). Education the same way, but only for a person with more than one degree on file; certifications one per
- * certification on file, from none (the section's own Add) when the form has such a section; languages and website
- * links the same way (more-entries.js says which and how many). The press itself is
+ * entry). Education one per degree on file, certifications one per certification on file, languages and website links
+ * the same way (more-entries.js says which and how many); each from none (the section's own Add) when the form shows
+ * the section with no entry yet. The press itself is
  * add-entry.js (only an Add or Add Another button under that section); this decides how many and fills what the new
  * entry shows, never an entry that is already there.
  *
@@ -29,12 +29,14 @@
   const MAX = 10; // entries in all, however long the profile's list is
   const READS = 8; // reads of a new entry before it is given up on
   const READ_GAP_MS = 400;
+  // every section from none too (its own Add): a Workday tenant's My Experience may show Work Experience and Education
+  // as a bare Add button (seen live: both left empty while a certification entry was added)
   const SECTIONS = [
     { kind: 'work', own: 'entry', want: (r) => r.workCount || 0, name: 'work experience', a: 'title', b: 'company', pre: 'work' },
-    { kind: 'education', own: 'edu', want: (r) => (r.eduCount > 1 ? r.eduCount : 0), name: 'education', a: 'school', b: 'degree', pre: 'education' },
-    { kind: 'cert', own: 'cert', want: (r) => r.certCount || 0, name: 'certification', a: 'name', b: 'issuer', pre: 'cert', fromNone: true },
-    { kind: 'language', own: 'lang', want: (r) => r.langCount || 0, name: 'language', a: 'name', b: 'level', pre: 'language', fromNone: true },
-    { kind: 'website', own: 'site', want: (r) => r.siteCount || 0, name: 'website', a: 'url', b: '', pre: 'site', fromNone: true },
+    { kind: 'education', own: 'edu', want: (r) => r.eduCount || 0, name: 'education', a: 'school', b: 'degree', pre: 'education' },
+    { kind: 'cert', own: 'cert', want: (r) => r.certCount || 0, name: 'certification', a: 'name', b: 'issuer', pre: 'cert' },
+    { kind: 'language', own: 'lang', want: (r) => r.langCount || 0, name: 'language', a: 'name', b: 'level', pre: 'language' },
+    { kind: 'website', own: 'site', want: (r) => r.siteCount || 0, name: 'website', a: 'url', b: '', pre: 'site' },
   ];
 
   const valueOf = (rows, pre, key) => (rows.find((r) => r.key === `${pre}.${key}`) || {}).value || '';
@@ -82,7 +84,7 @@
       const entries = state.first.items.filter((it) => it[s.own]);
       const have = entries.reduce((m, it) => Math.max(m, it[s.own]), 0);
       const addFrame = (state.first.addable || {})[s.kind];
-      if (!have && !(s.fromNone && addFrame !== undefined)) return s.kind === 'work' && step ? `The page shows no ${s.name} entry.` : '';
+      if (!have && addFrame === undefined) return s.kind === 'work' && step ? `The page shows no ${s.name} entry.` : '';
       if (have >= cap) return '';
       const pressed = await deps.press(have ? entries.find((it) => it[s.own] === have).frameId : addFrame, s.kind);
       if (!pressed.ok) return pressed.error;

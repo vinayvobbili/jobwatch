@@ -65,10 +65,33 @@
     return { value, note: value ? '' : point && point.year ? `Your profile gives only the year (${point.year}): type the month here (MM/${point.year}).` : 'Your profile has no date for it.' };
   }
 
-  /** The upload box of a form's certifications section, or one for supporting documents/attachments: its row, or null. */
+  const DOCS = /\b(certific\w*|licen[cs]e|supporting|documentation|attachments?)\b/;
+  const isDocBox = (it) => it.kind === 'file' && !it.resumeField && !it.leave && DOCS.test(norm([it.question, ...(it.sections || []).slice(0, 3)].join(' ')));
+  /** The entry a documents box sits in ("Certifications 2"'s own Attachments: its nearest certifications heading has a
+   * number), else 0: one box for the whole section. */
+  const boxEntry = (it) => {
+    const near = (it.sections || []).map(norm).find((t) => SECTION.test(t)) || '';
+    const n = near.match(/ (\d+)$/);
+    return n ? Number(n[1]) : 0;
+  };
+
+  /** The upload box of a form's certifications section, or one for supporting documents/attachments: its row, or null.
+   * A box of one entry's own is not the section's. */
   function docBox(items) {
-    const near = (it) => norm([it.question, ...(it.sections || []).slice(0, 3)].join(' '));
-    return (items || []).find((it) => it.kind === 'file' && !it.resumeField && !it.leave && /\b(certific\w*|licen[cs]e|supporting|documentation|attachments?)\b/.test(near(it))) || null;
+    return (items || []).find((it) => isDocBox(it) && !boxEntry(it)) || null;
+  }
+
+  /** Which certification on file each certification entry holds: Map(certification id -> entry n), from the entry's
+   * name row (planned for it, or the name the page already shows). */
+  function heldBy(items, certs) {
+    const out = new Map();
+    for (const it of items || []) {
+      if (!it.cert || it.key !== 'cert.name') continue;
+      // the name the page shows first: an entry may hold another certification than the one planned for its place
+      const c = it.current ? certs.find((x) => sameCert(x.name, it.current)) : it.certId ? certs.find((x) => x.id === it.certId) : null;
+      if (c && !out.has(c.id)) out.set(c.id, it.cert);
+    }
+    return out;
   }
 
   /** Whether an upload box's own heading or text asks for certifications ("Resume/CV and Certifications", "upload any
@@ -84,18 +107,31 @@
    * doesn't), and what the person must give: { rows, needs: [{ question, error }] }. They go in the documents box of a
    * certifications section (`hasSection`: a row of one, or its Add button), else in a box that takes several files and
    * asks for certifications, beside the resume. A certification with no registered file is never guessed at.
+   *
+   * Workday draws an Attachments box inside each certification entry, none before the entry is added: a certificate
+   * goes in the box of the entry holding its certification, and one whose entry isn't on the form yet waits for Add
+   * (grow-entries.js adds it; the read after it gives the box). Before this, a section with no entry yet said "the form
+   * shows no box" for every certificate, and the first entry's box took them all (seen live).
    */
   function documents(items, certs, hasSection) {
+    const own = new Map(); // entry n -> its own documents box
+    for (const it of items || []) if (hasSection && isDocBox(it) && boxEntry(it) && !own.has(boxEntry(it))) own.set(boxEntry(it), it);
+    const entries = (items || []).some((it) => it.cert);
     let box = hasSection ? docBox(items) : null;
     if (!box) box = (items || []).find((it) => it.kind === 'file' && it.multiple && it.asksCerts && !it.leave) || null;
     if ((!hasSection && !box) || !(certs || []).length) return { rows: [], needs: [] };
+    const held = heldBy(items, certs);
+    // the boxes come with the entries: a section whose entries have their own, or one with no entry yet
+    const waits = hasSection && !box && (own.size > 0 || !entries);
     const rows = [];
     const needs = [];
     for (const c of certs) {
-      if (c.file && box) {
-        const there = !!globalThis.JW && !!globalThis.JW.uploadedAlready(box.onBox, c.file_name);
-        rows.push({ id: `${box.id}~cert~${c.id}`, frameId: box.frameId, kind: 'file', question: `Certificate for ${c.name}`, options: [], required: false, filled: there, current: there ? c.file_name : '',
-          key: 'cert.file', source: 'cert', certId: c.id, value: c.file_name, checked: !there, certDoc: true, sections: box.sections, note: '', tier: there ? 'left' : 'ready' });
+      const at = own.get(held.get(c.id)) || box;
+      if (c.file && !at && waits) continue;
+      if (c.file && at) {
+        const there = !!globalThis.JW && !!globalThis.JW.uploadedAlready(at.onBox, c.file_name);
+        rows.push({ id: `${at.id}~cert~${c.id}`, frameId: at.frameId, kind: 'file', question: `Certificate for ${c.name}`, options: [], required: false, filled: there, current: there ? c.file_name : '',
+          key: 'cert.file', source: 'cert', certId: c.id, value: c.file_name, checked: !there, certDoc: true, sections: at.sections, note: '', tier: there ? 'left' : 'ready' });
       } else if (!c.file) {
         needs.push({ question: `Certificate document needed: ${c.name}`, error: 'No certificate file is registered for it: put it in the cert_files folder of your profile as ' +
           `${c.id}.pdf (or name it in cert_details), then press Rescan. "jobwatch certs" lists what is registered.` });

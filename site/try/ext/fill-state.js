@@ -19,17 +19,14 @@
   const NAMES = { work: 'Work Experience', education: 'Education', cert: 'Certification', language: 'Language', website: 'Website' };
 
   /**
-   * The entries the form lacks for what the profile holds: [{ kind, have, want }], one per section short of it. Work
-   * experience once the form shows an entry, education only for more than one degree, certifications once the form
-   * has a certifications section (`addable.cert`, its Add button) or an entry of one. The same rules as grow-entries.js.
+   * The entries the form lacks for what the profile holds: [{ kind, have, want }], one per section short of it, once
+   * the form shows an entry of that section or its Add button (`addable`). The same rules as grow-entries.js.
    */
   function toAdd(items, { workCount = 0, eduCount = 0, certCount = 0, langCount = 0, siteCount = 0, addable = {} } = {}) {
     const most = (key) => Math.max(0, ...(items || []).map((it) => it[key] || 0));
     const out = [];
     const short = (kind, have, want) => { if (Math.min(want, MAX) > have) out.push({ kind, have, want: Math.min(want, MAX) }); };
-    if (workCount && most('entry')) short('work', most('entry'), workCount);
-    if (eduCount > 1 && most('edu')) short('education', most('edu'), eduCount);
-    for (const [kind, key, want] of [['cert', 'cert', certCount], ['language', 'lang', langCount], ['website', 'site', siteCount]]) {
+    for (const [kind, key, want] of [['work', 'entry', workCount], ['education', 'edu', eduCount], ['cert', 'cert', certCount], ['language', 'lang', langCount], ['website', 'site', siteCount]]) {
       if (want && (most(key) || (addable && addable[kind] !== undefined))) short(kind, most(key), want);
     }
     return out;
@@ -131,7 +128,13 @@
     return n;
   }
 
-  const api = { outcome, still, carry, toAdd, missing, kept };
+  /** After Add Another and the read after it: the rows of the form's list entries still to fill (an entry drawn too late
+   * for the add's own fill, a certificate's box that came with its entry). Website and language entries too: a blank
+   * "Websites 1" the page drew by itself after the first read was left empty while the panel called it an entry to add
+   * (seen live). */
+  const late = (items) => (items || []).filter((it) => (it.entry || it.edu || it.cert || it.certDoc || it.site || it.lang) && willFill(it));
+
+  const api = { outcome, still, carry, toAdd, missing, kept, late };
   globalThis.JWFill = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
