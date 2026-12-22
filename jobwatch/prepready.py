@@ -1,5 +1,5 @@
 """Which queued jobs are "ready to review and apply": the packet Batch Prepare, the overnight run or a Prepare made is
-finished, so the Queue puts them first, under their own heading (static/page/queue-ready.js).
+finished, so the Queue puts them first, each with a "Ready to apply" badge (static/page/queue-ready.js).
 
 A job is ready when all of these hold (`blocked` says which one does not, in plain words; "" is ready):
 - its own TAILORED resume is kept (Package.resume): a general resume never counts;

@@ -140,8 +140,7 @@ async function renderQueue() {
     fill(list, pg.items.flatMap((j, i) => {
       const apart = queueView.sort === "next" && j.apply_next && j.apply_next.rank == null && !parted;
       parted = parted || apart;
-      return [readyBreak(j, pg.items[i - 1]),
-        apart ? h("div", { class: "an-sep" }, h("h3", {}, "Not now"),
+      return [apart ? h("div", { class: "an-sep" }, h("h3", {}, "Not now"),
           h("p", {}, "Left out of the order, each with its reason.")) : null, queueCard(j, i)];
     }));
     fill(pager, pg.nav);
@@ -275,6 +274,6 @@ function queueCard(job, i) {
       remove(),
       detailsButton(job)]),
     scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ready: job.ready, ...j }, 0)),
-  ], i, ready ? readyStrip(job) : null);
+  ], i, ready ? readyStrip(job) : null, ready ? readyBadge(job) : null);
 }
 

@@ -1,20 +1,7 @@
-/* The Queue's first group: packets that are finished and wait for your review (queue-ready.js). */
-.rd-head.an-sep { position: relative; margin: 4px 0 2px; padding: 12px 16px 12px 22px; border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line));
-  background: linear-gradient(120deg, color-mix(in srgb, var(--good) 14%, var(--panel-solid)), var(--panel-solid) 70%);
-  box-shadow: 0 12px 28px -20px color-mix(in srgb, var(--good) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
-  animation: rise .3s both; }
-.rd-bar { position: absolute; left: 8px; top: 12px; bottom: 12px; width: 5px; border-radius: 999px;
-  background: linear-gradient(180deg, var(--good), var(--accent)); }
-.rd-title { display: flex; align-items: center; gap: 9px; color: var(--good); }
-.rd-head.an-sep h3 { font-size: 17px; text-transform: none; letter-spacing: -.01em; color: var(--text); }
-.rd-count { min-width: 26px; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 800; text-align: center;
-  font-variant-numeric: tabular-nums; color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--good) 72%, #fff), var(--good));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
-:root[data-theme="dark"] .rd-count { color: #10121a; }
-.rd-title .btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.rd-rest.an-sep { margin-top: 14px; }
-/* on a card: what is ready, and when it was made */
+/* The Queue's finished packets (queue-ready.js): a green badge on the meta line, and a quiet line under the card. */
+.badge.ready { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0; cursor: help;
+  color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
 .rd-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
 .rd-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-weight: 650;
   font-variant-numeric: tabular-nums; color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent);
