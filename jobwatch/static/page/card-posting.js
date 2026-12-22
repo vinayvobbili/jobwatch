@@ -291,11 +291,13 @@ function appliedAlready(job) {
 // submitted.
 function applyButton(job, then) {
   if (closedState(job) === "closed" || !(job.apply_url || job.url)) return null;
-  const href = job.apply_url || job.url, hold = jobHold(job.note);
+  const href = job.apply_url || job.url, hold = jobHold(job.note), where = aggregatorTip(job, href);
   return actButton("apply", { href, target: "_blank", rel: "noopener", class: hold ? "later held" : null,
     "aria-label": "Apply (opens the application form in a new tab)",
-    title: hold ? `This job is on hold: ${hold.text}` : "Open the application form. With the jobwatch browser extension, " +
-      "click its icon there to fill the form; it marks the job applied when you submit.",
+    title: hold ? `This job is on hold: ${hold.text}`
+      : where ? `${where}.` + (isManual(job) ? " Add its link under Details to apply there." : "")
+      : "Open the application form. With the jobwatch browser extension, " +
+        "click its icon there to fill the form; it marks the job applied when you submit.",
     onclick: e => {
       const link = e.currentTarget;
       if (!hold) return applyChecked(job, e, link, then);

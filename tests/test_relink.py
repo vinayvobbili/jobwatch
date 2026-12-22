@@ -297,6 +297,21 @@ def test_repay_reads_a_pay_from_text_given_and_keeps_the_saved_text(store, cfg, 
     assert job.pay() == "$150K–$160K" and job.description == TEXT.strip()
 
 
+def test_the_page_s_relink_keeps_the_old_link_and_refuses_in_plain_words(store, cfg, pages):
+    from jobwatch.relinkweb import post_relink
+    from jobwatch.web import ApiError, App
+
+    key = applied_job(store)
+    app = App(cfg.path)
+    got = post_relink(app, {"key": key, "url": POSTING})
+    assert got["also_on"] == LINKEDIN and got["url"] == POSTING and "Also on" in got["said"]
+    assert store.find(key)[0].url == POSTING and store.find(key)[1]["alert_url"] == LINKEDIN
+    with pytest.raises(ApiError, match="already has that link"):
+        post_relink(app, {"key": key, "url": POSTING})
+    with pytest.raises(ApiError, match="no job matches"):
+        post_relink(app, {"key": "manual:nobody:nothing", "url": POSTING})
+
+
 def test_a_linkedin_link_is_not_read(store, cfg, pages):
     key = applied_job(store)
     store.set_url(key, "https://globex.example/careers/old")

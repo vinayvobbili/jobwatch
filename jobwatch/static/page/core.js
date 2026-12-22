@@ -220,18 +220,24 @@ function link(url, text, cls) {
 // posting, and only a job with no company posting yet keeps its LinkedIn, Indeed or other aggregator link there. These say
 // which site a link goes to (for the tooltip) and offer the other one (`alert_url`: the page the job came in by).
 const JOB_SITES = [[/(^|\.)linkedin\.com$/i, "LinkedIn"], [/(^|\.)indeed\.com$/i, "Indeed"], [/(^|\.)builtin(sf)?\.com$/i, "Built In"],
-  [/(^|\.)theladders\.com$/i, "The Ladders"], [/(^|\.)(ziprecruiter|glassdoor|simplyhired|wellfound|monster|dice|jooble|adzuna|careerbuilder|lensa)\.com$/i, null]];
+  [/(^|\.)theladders\.com$/i, "The Ladders"], [/(^|\.)jobright\.ai$/i, "Jobright"],
+  [/(^|\.)(ziprecruiter|glassdoor|simplyhired|wellfound|monster|dice|jooble|adzuna|careerbuilder|lensa)\.com$/i, null]];
 function jobSite(url) {
   let host;
   try { host = new URL(url).hostname.toLowerCase(); } catch { return ""; }
   const hit = JOB_SITES.find(([re]) => re.test(host));
   return hit ? hit[1] || host.replace(/^www\./, "").split(".")[0].replace(/^./, c => c.toUpperCase()) : "";
 }
-// "Opens the posting on the company's board" or "Opens the LinkedIn posting": the title link's tooltip.
+// Where a link opens, said plainly when it is an aggregator's or an alert source's (jobSite): "Opens on Jobright, from an
+// alert email; the company's own page isn't linked yet". "" for the company's own board or careers host.
+function aggregatorTip(job, url) {
+  const site = jobSite(url);
+  if (!site) return "";
+  return `Opens on ${site}${/-alert$/.test(job.via || "") ? ", from an alert email" : ""}; the company's own page isn't linked yet`;
+}
+// "Opens the posting on the company's board" or "Opens on LinkedIn, ...": the title link's tooltip.
 function titleLinkTip(job) {
-  const site = jobSite(job.url);
-  return site ? `Opens the ${site} posting (jobwatch hasn't found this job on the company's own board)`
-    : "Opens the posting on the company's board";
+  return aggregatorTip(job, job.url) || "Opens the posting on the company's board";
 }
 // The job's title as a link, its tooltip the full title and where the link goes.
 function jobTitleLink(job, cls, text) {

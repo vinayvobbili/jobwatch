@@ -153,7 +153,7 @@ def test_the_title_says_where_it_opens_and_the_other_link_is_kept(today):
     assert alt.get_attribute("title") == "Also posted on LinkedIn"
     assert both.locator(".jc-title a.altlink").count() == 0
     only = today.locator('[data-variant="linkedin only"]')
-    assert "Opens the LinkedIn posting" in only.locator(".jc-title a.title").get_attribute("title")
+    assert "Opens on LinkedIn" in only.locator(".jc-title a.title").get_attribute("title")
     assert only.locator("a.altlink").count() == 0
 
 

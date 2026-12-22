@@ -1235,7 +1235,9 @@ def test_each_card_action_has_its_own_icon_class_and_accessible_name(tmp_path):
     each other in every view that draws the shared card, and keep a name for screen readers."""
     js = tmp_path / "actions.js"
     js.write_text(page_const("ACT") + page_const("actLabel") + page_function("actButton")
-                  + page_function("detailsButton") + page_function("applyButton") + page_const("NO_SCORE_BUTTON")
+                  + page_function("detailsButton") + page_const("JOB_SITES") + page_function("jobSite")
+                  + page_function("aggregatorTip") + page_const("isManual") + page_function("applyButton")
+                  + page_const("NO_SCORE_BUTTON")
                   + page_const("SCORING_WORD") + page_const("scoringNow") + page_function("unscoredNote")
                   + page_function("scoreButton") + """
 const h = (tag, attrs, ...kids) =>

@@ -35,7 +35,10 @@ may read it.
 **A job's title opens the company's own posting** (and so do Apply and Details' Open the posting) whenever jobwatch
 knows it, on Today, Queue, Applications, Interviews and the company page; its tooltip says so ("Opens the posting on
 the company's board"). Only a job whose posting jobwatch hasn't found on the company's board keeps the LinkedIn or
-Indeed link, and its tooltip says that ("Opens the LinkedIn posting"). A job that has both shows the other one as a
+Indeed (or Jobright, Built In...) link, and the tooltips of its title and of Apply say where it really opens ("Opens on
+Jobright, from an alert email; the company's own page isn't linked yet"). For a job from an alert email, Details has a
+box to paste the company's own page: it becomes the job's link, the old one stays as the second link, and the posting's
+text is read from it (the same as `jobwatch relink KEY URL`). A job that has both shows the other one as a
 small, plain **LinkedIn ↗** (or Indeed) link at the end of the meta line under the title (company · place · age; in
 Details, under its title), tooltip "Also posted on LinkedIn": the recruiter or poster, people you know, whether it is
 still open. A job read straight from a company's board has no LinkedIn page of its own, so the same spot holds a

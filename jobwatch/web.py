@@ -136,6 +136,7 @@ from . import (
     referrals,
     rehearse,
     rejections,
+    relinkweb,
     reminders,
     reply,
     report,
@@ -4495,6 +4496,7 @@ ROUTES = {
     **interviewerweb.ROUTES,  # Who's interviewing you, on the Details dialog's rounds
     **prepmanyweb.ROUTES,  # Prepare several, the nightly packets and the notes for tonight
     **slotsweb.ROUTES,  # Suggest times on an application's rounds
+    **relinkweb.ROUTES,  # Details: the company's own link for a job that came in by an alert email
 }
 
 

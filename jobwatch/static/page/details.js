@@ -46,6 +46,7 @@ async function openDetails(key) {
         h("div", { class: "staff-row" }, travelBadge(j), staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), limitChip(j), returnshipBadge(j)),
         travelLine(j),
         actions,
+        relinkBox(j, () => { openDetails(j.key); redrawInPlace(); }),
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
           j.next_step) : j.next_step || j.follow_up ? nextLine(j, todayIso()) : null,
