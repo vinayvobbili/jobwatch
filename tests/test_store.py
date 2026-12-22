@@ -4,7 +4,7 @@ from datetime import UTC
 import pytest
 
 from jobwatch.models import Job
-from jobwatch.store import MANUAL, Store
+from jobwatch.store import ITER_CHUNK, MANUAL, Store
 
 
 def job(id_: str, title: str = "Engineer") -> Job:
@@ -28,6 +28,23 @@ def test_a_long_read_does_not_hold_up_a_write(store, tmp_path):
     other.save_logo("globex", "globex.com", "image/png", b"x")
     other.close()
     assert reading.fetchone() is not None
+
+
+def test_a_caller_may_write_inside_an_iter_jobs_loop_while_the_page_commits(store, tmp_path):
+    """A read cursor held across a write pins a stale snapshot: once the page commits, the upgrade fails at once with
+    "database is locked" (the busy timeout never applies). iter_jobs must hold no cursor while it yields."""
+    store.sync("lever", "globex", [job(str(i)) for i in range(ITER_CHUNK + 5)])
+    page = Store(tmp_path / "sub" / "state.db")
+    seen = 0
+    for j, _ in store.iter_jobs():
+        if seen == 0:
+            with page.db:
+                page.db.execute("UPDATE jobs SET note='x' WHERE key=?", (j.key,))
+        with store.db:
+            store.db.execute("UPDATE jobs SET note='y' WHERE key=?", (j.key,))
+        seen += 1
+    page.close()
+    assert seen == ITER_CHUNK + 5
 
 
 def test_sync_reports_only_new_roles(store):

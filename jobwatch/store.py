@@ -477,6 +477,7 @@ def _letters(text: str | None) -> str:
 # an application still at applied with none is cold (quiet.uncontacted).
 _ROW = ("SELECT *, EXISTS (SELECT 1 FROM closed_confirmed c WHERE c.key=jobs.key AND c.closed=jobs.closed) "
         "AS closed_confirmed, EXISTS (SELECT 1 FROM interview_rounds r WHERE r.key=jobs.key) AS has_rounds FROM jobs")
+ITER_CHUNK = 500  # jobs read per query by Store.iter_jobs: the posting text held at once is this many jobs'
 _ROW_ID = _ROW.replace("SELECT *,", "SELECT rowid AS rid, *,", 1)  # the same, with when it was recorded (the order)
 
 def closed_state(rec: dict) -> str | None:
@@ -1596,8 +1597,19 @@ class Store(NoteEntries):
         if not include_closed:
             sql += " AND closed IS NULL"
         # (jobs first seen together: in the order they were recorded)
-        for r in self.db.execute(sql + " ORDER BY first_seen DESC, rowid", args):
-            yield Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k != "data"}
+        # Never a cursor held open across a yield: an open read cursor pins a read snapshot, and a caller that writes
+        # in its loop, once another connection (the page) commits, is refused at once with "database is locked"
+        # (the busy timeout never applies to that upgrade). The order is read whole (row ids only), then the rows
+        # in chunks, each fetched completely before its first job is handed out.
+        order = [r[0] for r in self.db.execute(sql.replace(_ROW, "SELECT rowid FROM jobs", 1)
+                                               + " ORDER BY first_seen DESC, rowid", args).fetchall()]
+        for i in range(0, len(order), ITER_CHUNK):
+            chunk = order[i:i + ITER_CHUNK]
+            rows = {r["rid"]: r for r in self.db.execute(
+                f"{_ROW_ID} WHERE rowid IN ({','.join('?' * len(chunk))})", chunk).fetchall()}
+            for rid in chunk:
+                if (r := rows.get(rid)) is not None:  # (a job deleted since the order was read is skipped)
+                    yield Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k not in ("data", "rid")}
 
     def iter_where(self, include_closed: bool = False) -> Iterator[Job]:
         """Every job with only what says where it is and who posts it (source, board, company name, title and
@@ -1605,7 +1617,8 @@ class Store(NoteEntries):
         posting's text for nothing. SQLite picks the fields out, so no posting is parsed here."""
         sql = (f"SELECT key, source, company, json_extract(data, '$.company_name'), {_LISTED_TITLE}, "
                "json_extract(data, '$.locations') FROM jobs" + ("" if include_closed else " WHERE closed IS NULL"))
-        for key, source, company, name, title, places in self.db.execute(sql):
+        # (fetched whole, no cursor open while the caller works: see iter_jobs; there is no text, so it is small)
+        for key, source, company, name, title, places in self.db.execute(sql).fetchall():
             yield Job(source, company, key.removeprefix(f"{source}:{company}:"), title or "", "",
                       company_name=name or "", locations=json.loads(places) if places else [])
 
