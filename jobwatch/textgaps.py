@@ -72,12 +72,15 @@ def scan(cfg, store: Store, statuses: tuple[str, ...] = STATUSES, every: bool = 
         if (job.salary_min is None or modelpay.would_keep(job, fit)) and \
                 (pay := aifields.parse_pay(job.description, fit)):
             out.pay.append((job, _pay_words(pay)))
-            if apply and store.read_pay(job.key):
-                out.applied += 1
         if note := remote_tied(job, f):
             out.place.append((job, note))
         if only_an_alert_says_remote(job, rec):
             out.alert.append((job, "; ".join(job.locations)))
+    if apply:
+        # Written only after the read above ends: a write made while iter_jobs' cursor is open holds a read snapshot,
+        # and once the page (or anything else) commits, SQLite refuses the upgrade at once ("database is locked",
+        # whatever the busy timeout) instead of waiting.
+        out.applied = sum(1 for job, _ in out.pay if store.read_pay(job.key))
     return out
 
 

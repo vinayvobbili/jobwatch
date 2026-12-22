@@ -86,3 +86,23 @@ def test_apply_sets_the_pays_and_never_a_place(stocked, capsys):
     store.close()
     cli.main(["-c", str(stocked), "text-gaps"])
     assert "Pay in the text, none on the job: 0" in capsys.readouterr().out
+
+
+def test_apply_writes_while_another_connection_commits_mid_scan(stocked, monkeypatch):
+    """The page commits a write while the scan is still reading: the scan's pay writes must not hit "database is
+    locked" (a write on a connection whose read snapshot went stale fails at once, whatever the busy timeout)."""
+    cfg = config.load(stocked)
+    store, page = Store(cfg.state), Store(cfg.state)
+    reading_of, once = store.reading_of, []
+
+    def reading_of_after_a_page_write(key):
+        if not once:
+            once.append(1)
+            with page.db:
+                page.db.execute("UPDATE jobs SET data=data || ' ' WHERE key='lever:initech:5'")
+        return reading_of(key)
+
+    monkeypatch.setattr(store, "reading_of", reading_of_after_a_page_write)
+    assert textgaps.scan(cfg, store, apply=True).applied == 1
+    page.close()
+    store.close()
