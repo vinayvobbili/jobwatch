@@ -589,7 +589,8 @@ def test_apply_is_the_dialogs_next_step_only_once_the_package_is_ready(page, que
     assert request(queued, "POST", "/api/mark", {"keys": [KEY], "status": "applied"},
                    headers={"X-Jobwatch-Token": TOKEN})[0] == 200
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # back from the form's tab
-    sync_api.expect(step).to_contain_text("Marked applied")
+    sync_api.expect(step).to_have_attribute("data-ready", "applied")  # the dialog follows the application
+    sync_api.expect(step).to_contain_text("left Ready to Apply")
     assert step.get_by_role("link").count() == 0
     assert page.errors == []
 
