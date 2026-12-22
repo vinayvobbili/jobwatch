@@ -561,7 +561,8 @@ def test_held_pay_never_reaches_the_page_before_the_persons_click(stack, ext, pa
         card.get_by_text("Put in form").click()
         harness.wait_until(lambda: page.input_value("#sal") == "172000", 10, "the pay after the click")
         harness.wait_until(lambda: PAY_WHY in [t["why"] for t in tag_info(ext, url)], 10, "the pay's mark and reason")
-        assert panel.locator("#waiting").count() == 0
+        # the page is marked before the panel is told the fill is done, so the card goes a moment after the mark
+        harness.wait_until(lambda: not panel.locator("#waiting").count(), 10, "the card to go once the pay is in")
     finally:
         stack.server.pay = None
         ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
