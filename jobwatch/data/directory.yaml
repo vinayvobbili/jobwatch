@@ -145,9 +145,6 @@ companies:
   - name: Lowe's
     look: talent.lowes.com
     kinds: [retail]
-  - name: Starbucks
-    look: careers.starbucks.com
-    kinds: [retail, hospitality]
   - name: Kroger
     look: www.krogerfamilycareers.com
     kinds: [retail]

@@ -8,6 +8,7 @@ import types
 import pytest
 
 from jobwatch import alerts
+from jobwatch import store as store_module
 from jobwatch.models import Job
 from jobwatch.store import Scores, Store
 
@@ -20,7 +21,8 @@ def job(i: int) -> Job:
 
 
 @pytest.fixture
-def store(tmp_path):
+def store(tmp_path, monkeypatch):
+    monkeypatch.setattr(store_module, "ITER_CHUNK", 10)  # 300 jobs must span many chunks (the real one is 500)
     s = Store(tmp_path / "state.db")
     s.sync("lever", "globex", [job(i) for i in range(300)])
     yield s
