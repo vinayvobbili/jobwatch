@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: **Apply next waits for an answer.** A queued job at a company where you applied in the past 30 days, and
+  that application is still open with no answer, is no longer ranked: it is under Not now as "Application in flight
+  (applied Dec 1)", and the overnight packets leave it out. An older open application that never answered, and
+  rejections there, leave the job in the order with its flag, as before.
 - Added: **a company's limit on applications** ("2 applications per 60 days"). `jobwatch limit set NAME MAX DAYS`
   (`clear`, `list`; the `set_company_limit` tool over MCP) keeps it, and every application there counts from the day
   it was sent, rejected and withdrawn ones too. Its jobs show a chip after the company line ("2 of 2 used, opens

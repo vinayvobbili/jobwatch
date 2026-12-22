@@ -34,6 +34,7 @@ OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops sayin
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
 IN_FLIGHT = ("applied", "screening", "interviewing", "offer")  # an application still open
 TALKING = ("screening", "interviewing", "offer")  # they're talking to you: past rejections there aren't a no
+IN_FLIGHT_DAYS = 30  # an open application there this recent: Apply next waits for its answer before another
 # Past advice: applied or further, or skipped by you. A skipped job's card keeps Queue as the way back, never a
 # suggestion to take it.
 DECIDED = (*STAGES, "skipped")
@@ -215,6 +216,14 @@ class History:
     def in_flight_keys(self, entry: Entry) -> list[str]:
         """The job keys of those applications (in_flight), so a page can link them."""
         return [key for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
+
+    def in_flight_lately(self, entry: Entry) -> list[str]:
+        """The days (oldest first) of applications at the company sent in the past IN_FLIGHT_DAYS and still open, with
+        no outcome yet (in_flight: not rejected, withdrawn or likely closed): Apply next waits on them. Older ones that
+        never answered, and rejections, don't."""
+        since = (self.today - timedelta(days=IN_FLIGHT_DAYS)).isoformat()
+        return sorted(day for key, applied, status in self._at(entry)
+                      if status in IN_FLIGHT and key not in self.gone and (day := applied[:10]) and day >= since)
 
     def in_play_keys(self, entry: Entry) -> list[str]:
         """The job keys behind in_play's count."""

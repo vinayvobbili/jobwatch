@@ -62,7 +62,7 @@ class Limit:
         return {"company": self.name, "max": self.max, "days": self.days, "source": self.source, "rule": self.rule}
 
 
-def _short(day: str) -> str:
+def short_day(day: str) -> str:
     """ "2026-11-04" -> "Nov 4" """
     d = date.fromisoformat(day)
     return f"{d:%b} {d.day}"
@@ -87,19 +87,19 @@ class Standing:
     def chip(self) -> str:
         """ "2 of 2 used, opens Jan 3" or "1 of 2 used, 1 left" """
         used = f"{len(self.used)} of {self.limit.max} used"
-        return f"{used}, opens {_short(self.opens)}" if self.full and self.opens else f"{used}, {self.left} left"
+        return f"{used}, opens {short_day(self.opens)}" if self.full and self.opens else f"{used}, {self.left} left"
 
     @property
     def sent(self) -> str:
         """ "Nov 4, Dec 1" """
-        return ", ".join(_short(d) for d in self.used)
+        return ", ".join(short_day(d) for d in self.used)
 
     @property
     def why(self) -> str:
         """The reason to hold off, as advice and Apply next say it."""
         n = len(self.used)
         return (f"{self.limit.name} takes {self.limit.rule} and you sent {n} ({self.sent}): the next one opens "
-                f"{_short(self.opens)}") if self.full and self.opens else ""
+                f"{short_day(self.opens)}") if self.full and self.opens else ""
 
     def to_dict(self) -> dict:
         return {**self.limit.to_dict(), "used": list(self.used), "used_n": len(self.used), "full": self.full,

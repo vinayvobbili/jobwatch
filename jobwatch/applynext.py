@@ -33,7 +33,8 @@ its place by the rules above, with its age ("posted 77 days ago") as one of its 
 Not now, with the reason, and left out of the order: a posting that is closed, the same opening as one you
 already applied to, skipped or queued earlier (a possible duplicate of an application too), a job whose note says
 it is out of the queue or on hold ("2026-11-02: Out of the queue ..."; a later "Back in the queue" lifts it), a job
-at a company whose limit on applications is used up until the day the next one opens (applylimit.py), and a
+at a company whose limit on applications is used up until the day the next one opens (applylimit.py), a job at a
+company with an application from the past IN_FLIGHT_DAYS still open and unanswered (History.in_flight_lately), and a
 job whose posting states a must-have your own files say you'd answer No to (knockout.py), unless you chose to apply
 anyway.
 
@@ -46,8 +47,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from . import knockout, rolespread
-from .advice import BUSY, TURNED_DOWN, WEEK, History
+from . import applylimit, knockout, rolespread
+from .advice import BUSY, IN_FLIGHT_DAYS, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
 from .contacts import last_contact
 from .filters import STAFFING_VIA, STAFFING_WARNING, kept_open
@@ -308,6 +309,14 @@ def _excluded(entry: Entry) -> str:
     return ""
 
 
+def _in_flight(entry: Entry, history: History) -> str:
+    """ "Application in flight (applied Dec 1)": an open application at the company from the past IN_FLIGHT_DAYS, with
+    no answer yet, so this one waits for it (History.in_flight_lately); "" when there is none."""
+    if not (days := history.in_flight_lately(entry)):
+        return ""
+    return f"Application in flight (applied {', '.join(applylimit.short_day(d) for d in days)})"
+
+
 def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None = None) -> Order:
     """The jobs in the order to apply to them (see the module's doc). `entries`: the queue (watch.queue)."""
     now = now or datetime.now(UTC)
@@ -317,7 +326,8 @@ def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None 
     for e in entries:
         limit = history.apply_limit(e)  # the company's limit on applications (applylimit.py), None when it has none
         said = limit.to_dict() if limit else None
-        if why := _excluded(e) or (f"Application limit: {limit.why}" if limit and limit.why else ""):
+        if why := _excluded(e) or (f"Application limit: {limit.why}" if limit and limit.why else "") \
+                or _in_flight(e, history):
             left.append(Pick(e, not_now=why, limit=said))
             continue
         pick = _pick(cfg, e, history, now, still_listed(e, checks, watched, now))
@@ -460,7 +470,10 @@ def rules(cfg: Config | None = None) -> Rules:
             "job you already applied to; the same opening as one you already applied to, skipped or queued earlier "
             "(the one queued first stays in the order); a job whose note says it is out of the queue or on hold; a job "
             "at a company that limits applications (`jobwatch limit set`) when every one its window allows is used, "
-            "rejected and withdrawn ones included, until the day the next one opens; and "
+            "rejected and withdrawn ones included, until the day the next one opens; a job at a company where an "
+            f"application you sent in the past {IN_FLIGHT_DAYS} days is still open with no answer (it waits for that "
+            "answer; an older one that never answered, or a rejection there, leaves the job in the order with its "
+            "flag); and "
             "a job whose posting states a must-have your own files say you'd answer No to (years managing people, a "
             "tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the "
             "queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card "

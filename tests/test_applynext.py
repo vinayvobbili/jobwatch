@@ -270,9 +270,25 @@ def test_the_fit_score_then_fewer_hard_gaps_then_fewer_missing_must_haves_break_
     assert got.ranked[4].reasons[-1].text == "not scored yet"  # an unscored job comes after the scored ones
 
 
-def test_a_weak_role_at_a_company_with_an_application_in_flight_is_held_back_and_flagged(setup):
+# An open application there older than IN_FLIGHT_DAYS (one from the past 30 days leaves the job out: see the next tests)
+OLDER = "2026-10-20"
+
+
+def test_an_open_application_there_from_the_past_30_days_leaves_the_job_out_until_it_answers(setup):
     cfg, store = setup
     save_job(store, company="Globex", title="Platform Engineer", status="applied", applied="2026-11-20")
+    save_job(store, company="Umbrella", title="Data Engineer", status="rejected", applied="2026-11-25")  # an answer
+    save_job(store, company="Initech", title="Data Engineer", status="applied", applied="2026-10-25")  # 35 days: no
+    got = order(cfg, store, [entry(job(1, company="Globex", days=1), fit=92),
+                             entry(job(2, company="Umbrella", days=1), fit=80),
+                             entry(job(3, company="Initech", days=1), fit=70)], now=NOW)
+    assert keys(got) == ["2", "3"]  # a rejection there, or an older open one, stays rankable
+    assert [p.not_now for p in got.not_now] == ["Application in flight (applied Nov 20)"]
+
+
+def test_a_weak_role_at_a_company_with_an_application_in_flight_is_held_back_and_flagged(setup):
+    cfg, store = setup
+    save_job(store, company="Globex", title="Platform Engineer", status="applied", applied=OLDER)
     got = order(cfg, store, [entry(job(1, company="Globex", days=1), fit=70, people=2),
                              entry(job(2, company="Initech", days=30), fit=60)], now=NOW)
     assert keys(got) == ["2", "1"]
@@ -284,7 +300,7 @@ def test_a_weak_role_at_a_company_with_an_application_in_flight_is_held_back_and
 
 def test_a_role_related_to_the_application_there_and_within_a_level_is_not_flagged(setup):
     cfg, store = setup
-    save_job(store, company="Globex", title="Platform Engineer", status="applied", applied="2026-11-20")
+    save_job(store, company="Globex", title="Platform Engineer", status="applied", applied=OLDER)
     save_job(store, company="Globex", title="Sales Director", status="queued")  # queued: never counts
     got = order(cfg, store, [entry(job(1, company="Globex", days=1, title="Senior Platform Engineer"), fit=70)],
                 now=NOW)
@@ -293,7 +309,7 @@ def test_a_role_related_to_the_application_there_and_within_a_level_is_not_flagg
 
 def test_a_strong_fit_at_a_company_with_an_application_in_flight_is_only_flagged(setup):
     cfg, store = setup
-    save_job(store, company="Globex", title="Platform Engineer", status="interviewing", applied="2026-11-01")
+    save_job(store, company="Globex", title="Platform Engineer", status="interviewing", applied=OLDER)
     got = order(cfg, store, [entry(job(1, company="Globex", days=1), fit=92),
                              entry(job(2, company="Initech", days=30), fit=60)], now=NOW)
     assert keys(got) == ["1", "2"]
@@ -302,8 +318,8 @@ def test_a_strong_fit_at_a_company_with_an_application_in_flight_is_only_flagged
 
 def test_the_in_flight_flag_names_the_applications_by_key_for_a_page_to_link_and_the_line_stays_plain(setup):
     cfg, store = setup
-    first, _ = save_job(store, company="Globex", title="Platform Engineer", status="applied", applied="2026-11-20")
-    second, _ = save_job(store, company="Globex", title="Data Engineer", status="screening", applied="2026-11-22")
+    first, _ = save_job(store, company="Globex", title="Platform Engineer", status="applied", applied=OLDER)
+    second, _ = save_job(store, company="Globex", title="Data Engineer", status="screening", applied="2026-10-22")
     save_job(store, company="Globex", title="Old Engineer", status="rejected", applied="2026-10-01")
     got = order(cfg, store, [entry(job(1, company="Globex", days=1)), entry(job(2, company="Initech", days=1))],
                 now=NOW)

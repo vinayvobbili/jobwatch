@@ -26,7 +26,7 @@ from .test_loading_screen_browser import snap
 expect = sync_api.expect
 GLOBEX_ML = "lever:globex:aaaa-1111"      # 10 days old, the posted pay reaches the floor; you know three people there
 INITECH = "ashby:initech:c1"              # posted today, pay above the floor; you know one person there
-ACME = "greenhouse:acme:101"              # 3 days old, but you applied at Acme this week and the fit is only fair
+ACME = "greenhouse:acme:101"              # 3 days old, but an Acme application is open and the fit is only fair
 GLOBEX_OLD = "lever:globex:bbbb-2222"     # 90 days old: check it is still open
 HOOLI = "manual:hooli:platform-engineer"  # no posting date, not scored
 UMBRELLA = "manual:umbrella:field-engineer"  # its posting is closed
@@ -50,7 +50,7 @@ def watchlist(tmp_path):
 @pytest.fixture
 def queue(watchlist, jobs):
     """Six queued jobs (one of them with its posting closed), three people at Globex and one at Initech, and an
-    application at Acme from this week."""
+    open application at Acme from 35 days ago."""
     cfg = config.load(watchlist)
     store = Store(cfg.state)
     try:
@@ -62,8 +62,9 @@ def queue(watchlist, jobs):
             store.db.execute("UPDATE jobs SET closed=? WHERE key=?", (closed, UMBRELLA))
             store.db.execute("INSERT INTO closed_confirmed (key, closed, confirmed_at, how) VALUES (?, ?, ?, 'page')",
                              (UMBRELLA, closed, closed))
+        # open, no answer, but older than IN_FLIGHT_DAYS: Acme's queued role stays ranked, held back and flagged
         save_job(store, company="Acme", title="Sales Director", status="applied",
-                 applied=(date.today() - timedelta(days=4)).isoformat())
+                 applied=(date.today() - timedelta(days=35)).isoformat())
         store.set_status([GLOBEX_ML, INITECH, ACME, GLOBEX_OLD], "queued")
         old, _ = store.find(GLOBEX_OLD)  # the fake board's date is read as today: make it the 90 days it should be
         old.posted = datetime.now(UTC) - timedelta(days=90, hours=1)
