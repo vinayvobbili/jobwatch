@@ -43,3 +43,14 @@ def test_one_states_range_is_named_for_a_job_elsewhere():
     assert job(locations=["Remote"], **pay).pay() == "$120K–$150K (California range)"
     for places in (["Austin, TX", "Oakland, CA"], ["San Francisco"], []):
         assert job(locations=places, **pay).pay() == "$120K–$150K", places
+
+
+def test_a_range_with_words_between_its_figures_is_read_and_one_across_markets_says_so():
+    said = ("Initech's pay reflects several US geographic markets. The base salary for this role ranges from "
+            "$140,000/year in our lowest geographic market up to $185,000/year in our highest geographic market.")
+    assert parse_pay(said) == (140000, 185000, "")
+    assert job(description=said, salary_min=140000, salary_max=185000).pay() == "$140K–$185K (lowest to highest market)"
+    assert parse_pay("Globex pays between $150K for a new hire and $190K for this level.") == (150000, 190000, "")
+    # two figures in different sentences, or a gap with another figure, are never one range
+    assert parse_pay("Pay starts from $150,000 for new grads. Revenue grew to $900,000 last year.") is None
+    assert parse_pay("Up from $20,000 to a $5,000 bonus and $180,000 in stock.") is None

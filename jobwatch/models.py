@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from . import payplace
-from .text import RATE_UNITS, is_remote, pay_label, repaired_top, sane_pay
+from .text import RATE_UNITS, is_remote, pay_label, repaired_top, sane_pay, spans_markets
 
 TENANT_NAMED = ("workday", "eightfold", "oracle", "taleo")
 
@@ -138,8 +138,11 @@ class Job:
             return ""
         high = self.salary_max or self.salary_min
         label = pay_label(self.salary_min, high, self.pay_per, self.currency)
-        place = payplace.elsewhere(self.description, self.salary_min, high, self.locations)
-        return f"{label} ({place} range)" if place else label
+        if place := payplace.elsewhere(self.description, self.salary_min, high, self.locations):
+            return f"{label} ({place} range)"
+        # a range from the lowest-paid market to the highest: the top is not the offer where the person lives
+        markets = spans_markets(self.description, self.salary_min, high)
+        return f"{label} (lowest to highest market)" if markets else label
 
     def age_days(self, now: datetime | None = None) -> int | None:
         if not self.posted:

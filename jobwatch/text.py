@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import html
+import itertools
 import re
 from html.parser import HTMLParser
 
@@ -89,6 +90,12 @@ _SECOND = r"(?:USD\s*|(?:US|CA|C|AU|A|NZ|SG|S|HK|MX)(?=\$))?"
 _A_YEAR = r"(?:\s*(?:/|per\s+|a\s+)\s*(?:year|yr|annum)\b\.?|\s+annually\b)?"
 _RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?" + _A_YEAR + r"\s*(?:-|–|—|to)\s*" + _SECOND + r"\$?\s?" + _NUMBER
                     + _K)
+# A range with words between its figures, within one sentence: "ranges from $130,000/year in our lowest market up to
+# $195,000/year in our highest", "between $150K for this level and $190K". No sentence end and no other "$" in the gap,
+# which is short (non-greedy, bounded): never two unrelated figures across sentences.
+_GAP = r"(?:[^.;!?\n$]|\.(?=\d)){1,80}?"
+_SPREAD = re.compile(r"\b(?:from|between)\s+" + _AMOUNT + r"\s*(?:USD)?" + _A_YEAR + r"(?=\s)" + _GAP
+                     + r"\s(?:(?:up\s+)?to|and)\s+" + _SECOND + r"\$\s?" + _NUMBER + _K, re.I)
 _NOT_ANNUAL = re.compile(r"\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(hour|hr|month|mo|week|wk|day)\b", re.I)
 # "$75 an hour", "$70/hr": one amount, an hourly wage
 _HOURLY = re.compile(_AMOUNT + r"(?=\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr)\b)", re.I)
@@ -261,6 +268,33 @@ def _us_wide_range(text: str, first: re.Match) -> tuple[re.Match, int, int] | No
     return None
 
 
+def _spread(text: str) -> tuple[int, int, str, str] | None:
+    """The first yearly range said with words between its figures (_SPREAD), as dollar_pay gives it."""
+    for m in _SPREAD.finditer(text):
+        sign = text.index("$", m.start())
+        low, high = _dollars(m.group(1), m.group(2)), _dollars(m.group(3), m.group(4) or m.group(2))
+        if _LOWEST <= low <= high and not _NOT_ANNUAL.match(text, m.end()):
+            return low, high, "", _which_dollar(text, sign, m.end())
+    return None
+
+
+# A range said to run from the lowest-paid market to the highest ("in our lowest geographic market up to ... in our
+# highest"): its top is the costliest place's pay, not the offer where the person lives.
+_MARKETS = re.compile(r"\b(?:geographic|geo|labor|pay|cost)\s+(?:markets?|zones?|tiers?)\b"
+                      r"|\b(?:lowest|highest)\s+(?:\w+\s+)?(?:markets?|zones?|tiers?)\b", re.I)
+
+
+@functools.lru_cache(maxsize=4096)
+def spans_markets(text: str, low: int, high: int) -> bool:
+    """True when the posted range low-high is said, in its own sentence, to run across geographic markets."""
+    for m in itertools.chain(_RANGE.finditer(text or ""), _SPREAD.finditer(text or "")):
+        if (_dollars(m.group(1), m.group(2)), _dollars(m.group(3), m.group(4) or m.group(2))) == (low, high):
+            start = max(text.rfind(c, 0, m.start()) for c in ".;!?\n") + 1
+            ends = [i for c in ".;!?\n" if (i := text.find(c, m.end())) >= 0]
+            return bool(_MARKETS.search(text, start, min(ends, default=len(text))))
+    return False
+
+
 def dollar_pay(text: str) -> tuple[int, int, str, str] | None:
     """parse_pay's (low, high, per) and the dollar it is in: USD, or CAD, AUD... when the text marks it ("CA$",
     "A$", "$120,000 - $150,000 CAD"; see _which_dollar). Of several yearly ranges the first, unless it is one
@@ -277,6 +311,8 @@ def dollar_pay(text: str) -> tuple[int, int, str, str] | None:
         elif low >= _LOWEST:
             m, low, high = _us_wide_range(text, m) or (m, low, high)
             return low, high, "", _which_dollar(text, m.start(), m.end())
+    if found := _spread(text):
+        return found
     for m in _USD_AFTER.finditer(text):
         low, high = _dollars(m.group(1), None), _dollars(m.group(2), None)
         if not (_NOT_ANNUAL.match(text, m.end()) or high < low):

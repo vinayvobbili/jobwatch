@@ -6,6 +6,12 @@
   that application is still open with no answer, is no longer ranked: it is under Not now as "Application in flight
   (applied Dec 1)", and the overnight packets leave it out. An older open application that never answered, and
   rejections there, leave the job in the order with its flag, as before.
+- Fixed: **a pay range with words between its figures is read** ("ranges from $140,000/year in our lowest geographic
+  market up to $185,000/year in our highest", "between $150K for a new hire and $190K"), within one sentence and with
+  no other figure between, so such a job no longer shows "pay not posted" with an estimate, and Apply next checks its
+  posted top against your floor. A range said to run across geographic markets reads "$140K–$185K (lowest to highest
+  market)", so its top isn't taken for your offer. A board's jobs get it at their next fetch; a job added by hand or
+  from an alert with `jobwatch text-gaps --apply`.
 - Added: **a company's limit on applications** ("2 applications per 60 days"). `jobwatch limit set NAME MAX DAYS`
   (`clear`, `list`; the `set_company_limit` tool over MCP) keeps it, and every application there counts from the day
   it was sent, rejected and withdrawn ones too. Its jobs show a chip after the company line ("2 of 2 used, opens
