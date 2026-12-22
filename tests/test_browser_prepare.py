@@ -503,7 +503,7 @@ def test_a_reload_restores_the_button_and_dialog_from_what_is_saved_without_runn
     card = reload_card(page)
     sync_api.expect(card.get_by_role("button", name="Review", exact=True)).to_be_visible()
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 0
-    assert "Jordan_Rivera_Resume_X.pdf" in card.locator(".rd-chip").first.get_attribute("title")  # the Ready strip
+    assert "Jordan_Rivera_Resume_X.pdf" in card.locator(".badge.ready").get_attribute("title")  # the Ready badge
     assert [r for r in requests if "api/cover" in r] == []  # the list reads no letter
     score = ats_badge(card).inner_text()
     assert score.startswith("Keywords ") and "older" not in score
