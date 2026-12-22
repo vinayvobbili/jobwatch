@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/vinayvobbili/jobwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/vinayvobbili/jobwatch/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/jobwatch)](https://pypi.org/project/jobwatch/)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-vinayvobbili-jobwatch-c4e25a3b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-vinayvobbili-jobwatch-c4e25a3b)
+
 [Home page](https://vinayvobbili.github.io/jobwatch/)
 
 Watch the job boards of the companies you care about and get a short, ranked digest of **new** roles that
