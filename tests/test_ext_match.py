@@ -146,6 +146,35 @@ def test_a_page_on_a_supported_board_with_another_posting_id_is_another_posting(
     assert how(ctx[1], "https://jobs.lever.co/globex/ffff-9999/apply", "Globex", "Machine Learning Engineer") is None
 
 
+WD_FORM = "https://vandelay.wd5.myworkdayjobs.com/Careers/job/Boulder-CO/Platform-Engineer_JR2041-1/apply?source=careers"
+
+
+def test_a_form_finds_the_job_kept_at_its_posting_link_written_another_way(ctx):
+    """The form's address has /apply, a tracking query and the posting's copy suffix (-1); the job was kept at the
+    posting's link with a locale and no suffix. Another requisition on that board is another posting."""
+    store = ctx[1]
+    store.add("Vandelay", "Platform Engineer", status="queued",
+              url="https://vandelay.wd5.myworkdayjobs.com/en-US/Careers/job/Boulder-CO/Platform-Engineer_JR2041")
+    assert how(store, WD_FORM) == ("manual:vandelay:platform-engineer", "board")
+    assert how(store, WD_FORM.replace("JR2041-1", "JR2042-1")) is None
+
+
+def test_a_form_for_a_job_kept_from_another_board_is_told_by_its_name(ctx):
+    """A careers site on another board whose Apply opens this form: the job was kept from that board, whose id is not
+    the requisition, so the page's company and title tell it (as /ext/posting finds it), unless a posting of the
+    form's own board has the name too (then this one may be another opening)."""
+    from jobwatch.models import Job
+    store = ctx[1]
+    site = "https://jobs.lever.co/vandelay/aaaa-2222"
+    store.sync("lever", "vandelay", [Job("lever", "vandelay", "aaaa-2222", "Platform Engineer", site,
+                                         company_name="Vandelay")])
+    assert how(store, WD_FORM, "Vandelay", "Platform Engineer") == ("lever:vandelay:aaaa-2222", "name")
+    other = "https://vandelay.wd5.myworkdayjobs.com/Careers/job/Remote/Platform-Engineer_JR2077"
+    store.sync("workday", "vandelay.wd5/Careers", [Job("workday", "vandelay.wd5/Careers", "JR2077", "Platform Engineer",
+                                                      other, company_name="Vandelay")])
+    assert how(store, WD_FORM, "Vandelay", "Platform Engineer") is None
+
+
 def test_linkedin_and_indeed_pages_are_never_matched_by_what_their_title_says(ctx):
     for page in ("https://www.linkedin.com/jobs/view/4000000099/", "https://www.indeed.com/viewjob?jk=ffffffffffffffff"):
         assert how(ctx[1], page, "Globex", "Machine Learning Engineer") is None

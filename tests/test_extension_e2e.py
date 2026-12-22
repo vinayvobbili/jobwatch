@@ -29,7 +29,7 @@ import hostile_check  # noqa: E402
 import panel_states  # noqa: E402
 import store_assets  # noqa: E402
 import two_lists  # noqa: E402
-from fake_server import State  # noqa: E402
+from fake_server import NOT_TRACKED, State  # noqa: E402
 
 FEATURES = State().features  # what the fake jobwatch's /ext/ping says, put back after a test changes it
 
@@ -164,7 +164,7 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     # in): no Fill button is left, and Next says what is left, then the page's own button the person presses
     assert page.input_value("#first_name") == "Jordan" and panel.locator("#fill").count() == 0
     assert "filled" in panel.inner_text("#summary-line") and "fill these in" not in panel.inner_text("#next")
-    assert "answer what needs you" in panel.inner_text("#next") and "presses only Add Another to add list entries; Save, Continue and Submit are yours" in panel.inner_text("body")
+    assert "answer what needs you" in panel.inner_text("#next") and "presses only a section's Add or Add Another; Save, Continue and Submit are yours" in panel.inner_text("body")
     # no checkboxes: sure answers are ready, shaky ones wait under Check these, the rest is folded away
     assert panel.locator(".row input[type=checkbox]").count() == 0
     assert panel.locator("#g-need").evaluate("(d) => d.tagName === 'DETAILS' && !d.open")
@@ -688,6 +688,18 @@ def test_a_resume_that_could_not_be_built_says_so_and_the_general_one_is_labeled
     panel.locator("#resume-general").click()
     harness.wait_until(lambda: state(page).get("resume") == "resume.pdf", 15, "the general resume")
     assert panel.locator("#resume-tag").inner_text() == "General"
+    page.close()
+
+
+def test_a_build_refused_as_not_tracked_offers_to_save_the_posting_not_try_again(stack, ext, panels):
+    """Seen live: "Couldn't build a tailored resume: jobwatch doesn't track this job yet", with only Try again (the same
+    answer) and Attach general resume: the card's own button saves the posting and tailors."""
+    stack.server.can_tailor, stack.server.tailor_error = True, NOT_TRACKED
+    url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector("#resume-failed")
+    assert not panel.locator("#resume-retry").count() and panel.locator("#resume-build").count() == 1
     page.close()
 
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **Fill's Add Another no longer stops with "jobwatch took too long to answer".** Every read of the form asked
+  jobwatch for your past answers, and finding them read every job in the store (seconds on a big store, past the
+  extension's 20 on a busy Mac). Only the jobs whose package keeps answers are read now.
+- Fixed: **an application form finds the job it is for.** Its address with /apply, a tracking query or the posting's
+  copy suffix (R0123456-1) finds a job kept at the posting's link; a job kept from another board (a careers site whose
+  Apply opens another system's form) is told by its company and title, as Save this posting finds it. A resume build for a job jobwatch
+  doesn't track offers "Save the posting and tailor one" instead of Try again.
 - Fixed: **the review dialog follows the application.** It kept saying "Next: apply" after you applied: it now reads
   the job again when you come back to its tab or window, and every 20 seconds while the form is open, says Applied
   when the extension recorded it, takes the job out of Ready to Apply and offers the next packet in the morning review.

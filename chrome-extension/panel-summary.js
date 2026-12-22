@@ -89,7 +89,7 @@
         marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `${CHECK[JW.markTone(it)]}. Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
       untaken.length ? h('div', { id: 'didnt-take', class: 'meta warnline' }, h('div', { textContent: `${untaken.length} the page didn't take:` }),
         h('ul', {}, untaken.slice(0, 6).map((u) => h('li', { textContent: `${short(u.question)}: ${u.error}` })))) : null,
-      h('div', { class: 'hint', textContent: 'jobwatch presses only Add Another to add list entries; Save, Continue and Submit are yours.' }),
+      h('div', { class: 'hint', textContent: "To add list entries jobwatch presses only a section's Add or Add Another; Save, Continue and Submit are yours." }),
       h('div', { class: 'hint rescan-line' }, h('span', { textContent: "A field filled wrong? " }), h('button', { id: 'copy-structure', class: 'link', textContent: 'Copy what jobwatch sees', title: "Copies this form's structure with every value and name removed, to send when a field isn't filled right", onclick: copyStructure })),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill

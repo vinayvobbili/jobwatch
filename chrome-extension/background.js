@@ -346,6 +346,9 @@ async function analyze(tabId, skip) {
     throw Object.assign(new Expected(`The form is in a frame from ${JW.hostOf(blocked[0])}, which Chrome lets jobwatch read only once you allow that site.`), { blocked });
   }
   if (!fields.length) throw new Expected('No form fields found on this page. Open the application form and try again.');
+  // names a step doesn't show are the ones this address was told by before (track keeps the posting's)
+  const before = (await chrome.storage.session.get(ctxKey(tabId)))[ctxKey(tabId)];
+  if (before && before.url === url && before.info) info = { company: info.company || before.info.company || '', title: info.title || before.info.title || '' };
 
   // the page's company and title go along: on the company's own careers page of a job found on LinkedIn, they are what tells the job
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
@@ -408,6 +411,13 @@ async function track(tabId, any) {
   const body = { company: company || (page && page.company) || '', title: title || (page && page.title) || '', page_url: url,
     ...(text ? { text } : {}), ...(any ? {} : { only_with_text: true }) };
   const r = await api('/ext/posting', { method: 'POST', body, settings });
+  // the names the posting was saved or found by are the ones every later call (tailor, ATS check, resume) tells the
+  // job by: the page's own may be empty on a form step, and then the job just saved was "not tracked" a moment later
+  if ((body.company && !company) || (body.title && !title)) {
+    const key = ctxKey(tabId);
+    const kept = (await chrome.storage.session.get(key))[key] || {};
+    if (kept.url === url) await chrome.storage.session.set({ [key]: { ...kept, info: { company: body.company, title: body.title } } });
+  }
   return { ...r, link: `${settings.serverUrl}/#${r.where}` };
 }
 

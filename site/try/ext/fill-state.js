@@ -37,7 +37,7 @@
   function missing(items, counts, stopped) {
     return toAdd(items, counts).map(({ kind, have, want }) => ({
       question: `${NAMES[kind]} ${have + 1}${want > have + 1 ? ` to ${want}` : ''}`,
-      error: `not on the form: your profile has ${want}, the form ${have}. ${stopped ? `${stopped} ` : ''}Press the page's Add Another, then Rescan and Fill.`,
+      error: `not on the form: your profile has ${want}, the form ${have}. ${stopped ? `${stopped} ` : ''}Press the page's ${have ? 'Add Another' : 'Add'}, then Rescan and Fill.`,
     }));
   }
 

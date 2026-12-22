@@ -261,14 +261,23 @@ def _with_ids(store: Store, pid: str, jk: str) -> tuple[Job, dict] | None:
     return next(((j, r) for j, r in found if r["status"] in ("queued", *STAGES)), found[0] if found else None)
 
 
-def _by_name(store: Store, company: str, title: str) -> tuple[Job, dict] | None:
+def _on_board(job: Job, board: tuple[str, str]) -> bool:
+    """Whether the job is kept from this (source, board), or added by hand with a link to a posting on it."""
+    ref = (job.source, job.company) if job.source != MANUAL else sources.posting_ref(job.url or "")
+    return bool(ref) and tuple(ref[:2]) == board
+
+
+def _by_name(store: Store, company: str, title: str, board: tuple[str, str] | None = None) -> tuple[Job, dict] | None:
     """The one open job at this company with this title (the same words, what's in brackets aside), else None: with
-    two or more it doesn't guess."""
+    two or more it doesn't guess. `board`: the (source, board) of the page's own posting, whose jobs are left out
+    (another posting id there is another opening), and whose jobs with that name make it no guess at all."""
     if not (company.strip() and title.strip()):
         return None
     like = [(j, r) for j, r in store.open_at(linkedin.company_names(company)[-1])
             if linkedin.same_company(j.display_company, company)
             and any(linkedin.same_words(t, title) for t in j.titles)]
+    if board and any(_on_board(j, board) for j, _ in like):
+        return None
     return like[0] if len(like) == 1 else None
 
 
@@ -289,11 +298,15 @@ def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[J
             pass
     if got := store.with_url(_links(url)):
         return *got, "link"
+    if pid and (got := store.with_req(*ref)):  # the same posting, its id or link written another way
+        return *got, "board"
     li, jk = _page_ids(url)
     if got := _with_ids(store, li, jk):
         return *got, "linkedin" if li else "indeed"
     on_site = urlparse(url).netloc.lower().endswith(("linkedin.com", "indeed.com"))
-    if not (pid or on_site) and (got := _by_name(store, company, title)):
+    # on a supported board, a job of that board with the same name is another opening there; one kept from another
+    # board (a careers site whose Apply opens this form) is told by its name, as on a company's own careers page
+    if not on_site and (got := _by_name(store, company, title, ref[:2] if pid else None)):
         return *got, "name"
     return None
 

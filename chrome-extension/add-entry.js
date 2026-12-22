@@ -50,7 +50,7 @@ globalThis.JWAdd = (() => {
   /** Press it once and wait for new boxes: { ok, added } or { ok: false, error }. */
   async function press(kind) {
     const button = find(kind);
-    if (!button) return { ok: false, error: `The page shows no Add Another button under ${NAMES[kind] || kind}.` };
+    if (!button) return { ok: false, error: `The page shows no Add or Add Another button under ${NAMES[kind] || kind}.` };
     const before = new Set(boxes());
     button.click();
     const end = Date.now() + WAIT_MS;
@@ -59,7 +59,7 @@ globalThis.JWAdd = (() => {
       if (fresh.length) return { ok: true, added: fresh.length };
       await new Promise((r) => setTimeout(r, 50));
     }
-    return { ok: false, error: "Pressed Add Another, but no new boxes showed up." };
+    return { ok: false, error: `Pressed ${nameOf(button)}, but no new boxes showed up.` };
   }
 
   /** The sections jobwatch may add nothing to and that have none yet: each one's heading, under a plain Add button (a

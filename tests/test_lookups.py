@@ -113,6 +113,17 @@ def test_find_answers_by_every_word_newest_first(with_answers):
     assert answers.find(with_answers, "visa") == []
 
 
+def test_answers_read_only_the_jobs_whose_package_keeps_them(with_answers, monkeypatch):
+    # every form read (GET /ext/context) asks for these: reading every job for them took past the extension's 20 s
+    closed = with_answers.add("Umbrella", "Closed Role", status="applied", applied="2026-09-05")
+    with_answers.package(closed.key).write(answers=[{"question": "Start date?", "answer": "In a month."}])
+    with_answers.set_closed(closed.key, True)
+    monkeypatch.setattr(Store, "iter_jobs", lambda *a, **k: pytest.fail("read every job"))
+    found = answers.find(with_answers)
+    assert [f["company"] for f in found] == [
+        "Globex", "Globex", "Acme Robotics", "Acme Robotics", "Umbrella", "Hooli Inc"]
+
+
 def test_answers_without_a_query_list_each_question_once_with_its_latest_answer(with_answers):
     found = answers.find(with_answers)
     assert [f["question"] for f in found] == [

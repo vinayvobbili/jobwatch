@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from . import reuse
 from .localday import local_day
-from .package import MANIFEST, Package
+from .models import Job
+from .package import MANIFEST, Package, _safe
 from .store import Store
 
 # The list of every question shows this much of each answer: cover letters and essays run to pages, and 200
@@ -24,14 +25,25 @@ def _when(rec: dict) -> str:
     return rec.get("applied_at") or local_day(rec.get("status_at")) or local_day(rec.get("first_seen"))
 
 
+def _with_answers(store: Store) -> list[tuple[Job, dict]]:
+    """(job, record) of the jobs, closed ones too, whose package keeps form answers, newest first. The package folders
+    say which (a few hundred); only those jobs are read. Reading every job for it (a quarter of a million, with their
+    postings' text) took 6 seconds on an idle Mac and past the extension's 20 on a busy one, on every form read
+    (GET /ext/context), so Fill's Add Another stopped with "jobwatch took too long to answer"."""
+    if not store.packages.is_dir():
+        return []
+    kept = {p.parent.name for name in (MANIFEST, reuse.LOG) for p in store.packages.glob(f"*/{name}")}
+    keys = [k for (k,) in store.db.execute("SELECT key FROM jobs ORDER BY first_seen DESC, rowid") if _safe(k) in kept]
+    return store.jobs_with_keys(keys)
+
+
 def find(store: Store, query: str = "", full: bool = False) -> list[dict]:
     """The form answers whose question contains every word of the query (any case), newest application first:
     key, company, title, applied (its day), question, answer. Without a query, each distinct question once, with
     the start of its latest answer (a query for it gives the whole one; full: the whole one at once) and asked (how
     many applications had it). A password or private number an earlier version saved shows as secretfields.MASK."""
     words = query.lower().split()
-    rows = [(job, rec) for job, rec in store.iter_jobs(include_closed=True)
-            if any((Package(store.packages, job.key).dir / name).is_file() for name in (MANIFEST, reuse.LOG))]
+    rows = _with_answers(store)
     rows.sort(key=lambda r: (_when(r[1]), r[1].get("first_seen") or ""), reverse=True)
     rules, hits = reuse.Rules(store.path.parent), []
     for job, rec in rows:

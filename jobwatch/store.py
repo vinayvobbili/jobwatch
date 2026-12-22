@@ -40,7 +40,7 @@ from .models import Job, shown_company
 from .notestore import NoteEntries
 from .package import POSTING, Package
 from .score import resume_family, unjudged
-from .sources import SOURCES, candidate_home, detect
+from .sources import SOURCES, candidate_home, detect, posting_ref
 from .text import names_one_role, parse_pay, without_site_chrome
 
 # queued: to apply to next. After applying: applied, then screening, interviewing, offer, or it ends: rejected (they
@@ -1727,6 +1727,22 @@ class Store(NoteEntries):
         if not rows:
             return None
         return Job.from_dict(json.loads(rows[0]["data"])), {k: rows[0][k] for k in rows[0].keys() if k != "data"}
+
+    def with_req(self, source: str, board: str, pid: str) -> tuple[Job, dict] | None:
+        """The job a board's posting id names written another way: a key or a link on that board with the same
+        requisition, its copy suffix aside (the form says R0123456-1 where the job was kept as R0123456), or
+        under another locale (/en-US/). The one queued or applied to when several are."""
+        digits = re.sub(r"\D", "", re.sub(r"-\d{1,2}$", "", pid))
+        if len(digits) < 4:
+            return None
+        found = []
+        for r in self.db.execute(f"{_ROW} WHERE instr(key, ?) OR instr(json_extract(data, '$.url'), ?) ORDER BY key",
+                                 (digits, digits)).fetchall():
+            job = Job.from_dict(json.loads(r["data"]))
+            ref = (job.source, job.company, job.id) if job.source != MANUAL else posting_ref(job.url or "")
+            if ref and ref[:2] == (source, board) and _same_req(pid, ref[2]):
+                found.append((job, {k: r[k] for k in r.keys() if k != "data"}))
+        return next((f for f in found if f[1]["status"] in ("queued", *STAGES)), found[0] if found else None)
 
     def open_at(self, name: str) -> list[tuple[Job, dict]]:
         """The open (not closed) jobs whose company's name or board holds `name`, spaces and punctuation aside, at any

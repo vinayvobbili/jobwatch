@@ -25,7 +25,10 @@
         : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
     }
     if (stuck) {
-      acts.push(res.build === 'failed'
+      // a job jobwatch doesn't track: one press saves its posting and tailors, never a Try again that says the same
+      acts.push(res.build === 'failed' && res.untracked
+        ? h('button', { id: 'resume-build', class: 'small go', textContent: 'Save the posting and tailor one', onclick: () => { state.pressed = true; trackThenBuild(); } })
+        : res.build === 'failed'
         ? h('button', { id: 'resume-retry', class: 'small go', textContent: 'Try again', onclick: () => buildResume() })
         : h('button', { id: 'resume-add-posting', class: 'small', textContent: 'Add the posting', title: 'Add this job to jobwatch, to paste its posting there', onclick: (e) => addPosting(e.currentTarget) }));
       if (r) acts.push(h('button', { id: 'resume-general', class: 'small', textContent: 'Attach general resume', onclick: () => attachGeneral() }));
@@ -145,7 +148,8 @@
       return resumeChecks();
     }
     // nothing goes in: the card says why, with Try again and Attach general resume
-    Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file' });
+    // jobwatch's own words for a job it doesn't track (autofill.NOT_TRACKED): the card offers to save the posting
+    Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file', untracked: /doesn't track this job/.test(r.error || '') });
     Object.assign(item, { which: 'general', checked: false, accepted: false });
     drawResume();
     count();
