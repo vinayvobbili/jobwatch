@@ -820,7 +820,7 @@ def _fill(job: Job, data: dict):
         if isinstance(low, (int, float)) and isinstance(high, (int, float)):
             job.set_pay(annual(low, per), annual(high, per), str(pay.get("currency") or "USD"), per)
     if job.salary_min is None and (found := parse_pay(job.description)):
-        job.set_pay(*found[:2], "USD", found[2])
+        job.set_pay(*found[:2], "USD", found[2], read="text")
     try:
         posted = datetime.fromisoformat(str(data.get("datePosted", ""))[:10])
         job.posted = posted.replace(tzinfo=UTC)

@@ -92,8 +92,35 @@ def test_a_job_without_a_stored_pay_reads_it_from_its_score_then_its_text(tmp_pa
     assert store.reading_of(jobs[0].key) is None
     store.save_score(jobs[0].key, "r1", {"score": 70, **reading(item("jw_pay_120000_160000_usd_year",
                                                                   "Salary: $120,000 - $160,000 a year"), text=text)})
-    assert store.read_pay(jobs[0].key) and store.find(jobs[0].key)[0].salary_min == 120000  # the model's range
+    assert store.find(jobs[0].key)[0].salary_min == 120000  # the score kept the model's range at once
+    assert not store.read_pay(jobs[0].key)
     assert store.read_pay(jobs[1].key) and store.find(jobs[1].key)[0].salary_min == 90000  # no score: the pattern
+    store.close()
+
+
+def test_the_scorers_pay_fields_are_kept_over_a_pattern_read_and_survive_the_next_fetch(tmp_path):
+    text = ("Initech platform work.\nThe base salary ranges from $140,000/year in our lowest geographic market up to "
+            "$185,000/year in our highest geographic market.\nA referral bonus of $5,000 is paid.\n")
+    store = Store(tmp_path / "state.db")
+    job = Job("lever", "initech", "7", "Platform Lead", "https://example.com/7", description=text)
+    job.set_pay(5000 * 30, 5000 * 30, "USD", read="text")  # a pattern's wrong read
+    store.sync("lever", "initech", [job])
+    said = "The base salary ranges from $140,000/year in our lowest geographic market up to $185,000/year"
+    store.save_score(job.key, "r1", {"score": 80, **reading(item("jw_pay_140000_185000_usd_year_markets", said),
+                                                            text=text)})
+    kept = store.find(job.key)[0]
+    assert (kept.salary_min, kept.salary_max, kept.pay_read) == (140000, 185000, "model")
+    assert kept.pay() == "$140K–$185K (lowest to highest market)"
+    again = Job("lever", "initech", "7", "Platform Lead", "https://example.com/7", description=text)
+    again.set_pay(150000, 150000, "USD", read="text")
+    store.sync("lever", "initech", [again])  # the board's next fetch, same text: the model's read stays
+    assert store.find(job.key)[0].salary_max == 185000
+    store.sync("lever", "initech", [Job("lever", "initech", "7", "Platform Lead", "https://example.com/7",
+                                        description=text + "Updated.", salary_min=150000, salary_max=170000)])
+    assert store.find(job.key)[0].salary_max == 170000  # new text, a board's own pay: no stale model read
+    # a figure the quote doesn't show is no reading
+    bad = reading(item("jw_pay_140000_999000_usd_year", said), text=text)
+    assert aifields.model_pay(bad) is None
     store.close()
 
 

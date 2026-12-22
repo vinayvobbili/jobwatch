@@ -114,7 +114,7 @@ def _pay_after(job, posting, text: str) -> tuple[str, str]:
     if posting and posting.salary_min is not None:
         seen.set_pay(posting.salary_min, posting.salary_max, posting.currency, posting.pay_per)
     if (seen.salary_min is None or seen.pay_from_card) and (found := parse_pay(text)):
-        seen.set_pay(*found[:2], "USD", found[2])
+        seen.set_pay(*found[:2], "USD", found[2], read="text")
     if seen.salary_min is None:
         return "none", ""
     return ("kept" if seen.pay() == job.pay() else "set"), seen.pay()

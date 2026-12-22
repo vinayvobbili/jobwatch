@@ -70,6 +70,13 @@ class Job:
     # date worked out from "2 weeks ago", so shown as "about". The company's own board, read later, replaces either.
     pay_from_card: bool = False
     posted_approx: bool = False
+    # How a pay read from the posting's words was read: "model" (the fit scorer's reading, modelpay.py), "text" (the
+    # pattern, text.dollar_pay); "" for a board's own pay field, a job site's card or one set by hand. A model's read
+    # is kept, with a hash of the text it read (pay_text) and whether it said the range spans markets (pay_markets),
+    # until the text changes: a later pattern read never replaces it.
+    pay_read: str = ""
+    pay_text: str = ""
+    pay_markets: bool = False
 
     @property
     def key(self) -> str:
@@ -117,15 +124,17 @@ class Job:
         kinds = [("remote", any(is_remote(p) for p in places)), ("onsite", any(not is_remote(p) for p in places))]
         return [k for k, has in kinds if has]
 
-    def set_pay(self, low: int, high: int | None, currency: str = "", per: str = "") -> None:
+    def set_pay(self, low: int, high: int | None, currency: str = "", per: str = "", read: str = "") -> None:
         """Keep a posted pay: the year's range, and the rate it was worked out from when it wasn't yearly. Every
         board's pay passes here, so an implausible one never shows (see sane_pay): a minimum under the floor is
-        kept as 0, "only the top is known" (pay() reads "up to $415K"), and a range wholly under it is no pay."""
+        kept as 0, "only the top is known" (pay() reads "up to $415K"), and a range wholly under it is no pay.
+        `read`: "text" when the pattern read it from the posting's words (see pay_read; modelpay.py sets "model")."""
         kept = sane_pay(low, high)
         self.salary_min, self.salary_max = kept if kept else (None, None)
         self.currency = currency or self.currency
         self.pay_per = per if kept and per in RATE_UNITS else ""
         self.pay_from_card = False
+        self.pay_read, self.pay_text, self.pay_markets = (read if kept else ""), "", False
 
     @property
     def is_rate(self) -> bool:
@@ -141,7 +150,7 @@ class Job:
         if place := payplace.elsewhere(self.description, self.salary_min, high, self.locations):
             return f"{label} ({place} range)"
         # a range from the lowest-paid market to the highest: the top is not the offer where the person lives
-        markets = spans_markets(self.description, self.salary_min, high)
+        markets = self.pay_markets or spans_markets(self.description, self.salary_min, high)
         return f"{label} (lowest to highest market)" if markets else label
 
     def age_days(self, now: datetime | None = None) -> int | None:
@@ -180,7 +189,7 @@ class Job:
             del d["posted_title"]  # only a job the person retitled carries it
         if self.country is None:
             del d["country"]
-        for mark in ("pay_from_card", "posted_approx"):
+        for mark in ("pay_from_card", "posted_approx", "pay_read", "pay_text", "pay_markets"):
             if not d[mark]:
                 del d[mark]
         return d

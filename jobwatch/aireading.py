@@ -71,7 +71,8 @@ RULE = (
     "jw_relocation_notoffered;\n"
     "  - the pay range the posting states: jw_pay_<low>_<high>_<currency>_<period> with whole numbers, a three-letter "
     "currency and year, month, week, day or hour, e.g. jw_pay_120000_160000_usd_year; both figures must be in the "
-    "sentence.\n"
+    "sentence. When the sentence says the range runs from the lowest-paid geographic market (zone, tier) to the "
+    "highest, end the id with _markets, e.g. jw_pay_120000_160000_usd_year_markets;\n"
     "  - the real employer, only when whoever posted the job is an intermediary hiring for a named company "
     "(\"Globex is collaborating with Initech to connect them with professionals\", \"Globex is recruiting for our "
     "client Initech\"): jw_employer_<the employer's name, its words joined by _>, e.g. jw_employer_initech_labs; "
@@ -87,7 +88,8 @@ RULE = (
 _ID = re.compile(r"^jw_(?P<kind>read|travel|years|managing|degree|clearance|arrangement|eligibility|authorization"
                  r"|sponsorship|relocation)(?:_(?P<value>[a-z]+|\d{1,3}))?"
                  r"(?:_\d+)?$")
-_PAY = re.compile(r"^jw_pay(?:_(?P<low>\d{1,7})_(?P<high>\d{1,7})_(?P<cur>[a-z]{3})_(?P<per>[a-z]+))?$")
+_PAY = re.compile(r"^jw_pay(?:_(?P<low>\d{1,7})_(?P<high>\d{1,7})_(?P<cur>[a-z]{3})_(?P<per>[a-z]+)"
+                  r"(?P<markets>_markets)?)?$")
 _EMPLOYER = re.compile(r"^jw_employer_(?P<name>[a-z0-9_]+)$")
 _FIGURE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*([kK])?\b")
 _PIECES = re.compile(r"\.{3,}|…")
@@ -149,14 +151,16 @@ def _figures(quote: str) -> set[int]:
 
 
 def _pay(m: re.Match, claim: dict) -> dict | None:
-    """A pay claim ({low, high, currency, period} added), when both figures are in its quote and in order."""
+    """A pay claim ({low, high, currency, period, markets} added), when both figures are in its quote and in order;
+    markets: the model said the range runs from the lowest-paid geographic market to the highest."""
     if not m["low"]:
         return None
     low, high = int(m["low"]), int(m["high"])
     shown = _figures(claim["quote"])
     if not 0 < low <= high or m["per"] not in PERIODS or not {low, high} <= shown:
         return None
-    return {**claim, "low": low, "high": high, "currency": m["cur"].upper(), "period": m["per"]}
+    return {**claim, "low": low, "high": high, "currency": m["cur"].upper(), "period": m["per"],
+            "markets": bool(m["markets"])}
 
 
 def _employer(m: re.Match, item, posting: str) -> dict | None:

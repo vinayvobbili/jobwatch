@@ -528,7 +528,7 @@ def _salary(job: Job, text: str) -> None:
     currency the text gives it in (otherpay)."""
     if job.salary_min is None and (found := otherpay.pay_in(text)):
         low, high, per, currency = found
-        job.set_pay(low, high, currency if currency != "USD" else job.currency or "USD", per)
+        job.set_pay(low, high, currency if currency != "USD" else job.currency or "USD", per, read="text")
 
 
 def parse_greenhouse(data: dict, board: str) -> list[Job]:

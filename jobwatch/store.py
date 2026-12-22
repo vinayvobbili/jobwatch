@@ -16,7 +16,6 @@ from pathlib import Path
 
 from . import (
     actjobs,
-    aifields,
     aireading,
     applylimit,
     copymark,
@@ -26,6 +25,7 @@ from . import (
     interviewerdb,
     lazyfit,
     linkedin,
+    modelpay,
     notestore,
     origin,
     passlog,
@@ -1057,9 +1057,15 @@ class Store(NoteEntries):
             own = self._own_titles([j.key for j in jobs])
             reposts = read_before and not searched(source)
             folded = self.folded(source, company)
+            # the fit scorer's pay read stays while the text is the one it read (modelpay.carry)
+            model_paid = {r["key"]: Job.from_dict(json.loads(r["data"])) for r in self.db.execute(
+                "SELECT key, data FROM jobs WHERE source=? AND company=? AND json_extract(data, '$.pay_read')=?",
+                (source, company, modelpay.MODEL))}
             for job in jobs:
                 if job.key in folded:  # one entry for one opening: it lives under the other key now
                     continue
+                if old := model_paid.get(job.key):
+                    modelpay.carry(old, job)
                 if reposts and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
@@ -1997,7 +2003,7 @@ class Store(NoteEntries):
             if posting.posted and (not job.posted or job.posted_approx):
                 job.posted, job.posted_approx = posting.posted, posting.posted_approx
         if (job.salary_min is None or (posting and job.pay_from_card)) and (pay := parse_pay(job.description)):
-            job.set_pay(*pay[:2], "USD", pay[2])
+            job.set_pay(*pay[:2], "USD", pay[2], read="text")
         with self.db:
             # slim=NULL: text dropped by prune that is read again stays (sync keeps a slim job's text dropped)
             self.db.execute("UPDATE jobs SET data=?, slim=NULL WHERE key=?", (json.dumps(job.to_dict()), job.key))
@@ -2035,9 +2041,12 @@ class Store(NoteEntries):
         # (the saved text has the fit scorer's reading of it, when it has one: aifields.py)
         fit = self.reading_of(key) if text is None else None
         posting = job.description if text is None else text
-        if job.salary_min is not None or not (pay := aifields.parse_pay(posting, fit)):
+        if fit and job.pay_read != modelpay.MODEL and modelpay.keep(job, fit):
+            pass  # the scorer's own read: replaces a pattern's (modelpay.py)
+        elif job.salary_min is not None or not (pay := parse_pay(posting)):
             return False
-        job.set_pay(*pay[:2], "USD", pay[2])
+        else:
+            job.set_pay(*pay[:2], "USD", pay[2], read="text")
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
         kept = self.package(job.key)
@@ -2343,7 +2352,7 @@ class Store(NoteEntries):
                   locations=[location.strip()] if location.strip() else [],
                   description=without_site_chrome(description.strip()))
         if job.description and (pay := parse_pay(job.description)):
-            job.set_pay(*pay[:2], "USD", pay[2])
+            job.set_pay(*pay[:2], "USD", pay[2], read="text")
         now = _now()
         how = came or ("link" if url else "pasted" if job.description else "hand")
         with self.db:
@@ -2528,6 +2537,21 @@ class Store(NoteEntries):
             self.db.execute("DELETE FROM score_stale WHERE key=?", (key,))  # scored again: no longer marked
         if aireading.asks(result, "employer") and self.has(key):
             self.name_employer(key, result)
+        if aireading.asks(result, "pay") and self.has(key):
+            self.keep_model_pay(key, result)
+
+    def keep_model_pay(self, key: str, fit: dict | None) -> bool:
+        """Keep the pay the fit scorer's reading gives as the job's (modelpay.py): no model call, only what a score
+        already holds. True when the job's pay changed."""
+        job, rec = self.find(key)
+        if not modelpay.keep(job, fit):
+            return False
+        with self.db:
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+        kept = self.package(job.key)
+        if rec["status"] in STAGES or (kept.dir / POSTING).is_file():
+            kept.keep_posting(job, again=True)
+        return True
 
     def save_score_failure(self, key: str, resume: str, model: str, error: str):
         """A job that failed to score for this resume (and prompts) with this model, and why, so a restart doesn't

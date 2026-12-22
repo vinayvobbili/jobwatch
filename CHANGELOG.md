@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **the fit scorer's own pay read is kept as the job's pay.** The scoring call already returns the posting's
+  range as fields (low, high, currency, period), checked against the posting's words. It now also says when the
+  range spans geographic markets. Scoring keeps that range on the job, marked as the model's, so the card, Apply
+  next's floor check and the queue all use it. A pattern's read never replaces it, and a board's next fetch keeps it
+  while the text is the same. There is no extra model call: an unscored job keeps the pattern's answer, and
+  `jobwatch text-gaps --apply` backfills from scores already made. Stored scores stay valid; nothing is re-scored.
 - Changed: **Apply next waits for an answer.** A queued job at a company where you applied in the past 30 days, and
   that application is still open with no answer, is no longer ranked: it is under Not now as "Application in flight
   (applied Dec 1)", and the overnight packets leave it out. An older open application that never answered, and

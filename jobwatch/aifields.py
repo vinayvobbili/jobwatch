@@ -110,11 +110,17 @@ def on_site_asked(text: str, fit: dict | None = None) -> tuple[str, re.Match | N
 
 def _model_pay(fit: dict | None) -> tuple[int, int, str, str] | None:
     """The one pay range the model quoted, as (yearly low, yearly high, the rate it came from or "", currency)."""
+    found = model_pay(fit)
+    return found[:4] if found else None
+
+
+def model_pay(fit: dict | None) -> tuple[int, int, str, str, bool] | None:
+    """_model_pay's range and whether the model said it runs from the lowest-paid geographic market to the highest."""
     claims = aireading.asks(fit, "pay")
     if len(claims) == 1 and (c := claims[0]) and c.get("period") in aireading.PERIODS:
         low, high = annual(c["low"], c["period"]), annual(c["high"], c["period"])
         if LOWEST <= low <= high:
-            return low, high, "" if c["period"] == "year" else c["period"], c["currency"]
+            return low, high, "" if c["period"] == "year" else c["period"], c["currency"], bool(c.get("markets"))
     return None
 
 

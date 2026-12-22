@@ -3,7 +3,9 @@
 Three gaps, each found from what jobwatch already has (no network, no model):
 
   pay     the text states a pay (parse_pay) and the job has none: an alert or a list gave no pay, and the text came
-          later. --apply sets it, the way `jobwatch repay KEY` does one job (a pay that is there is never changed).
+          later; or the fit scorer's stored reading gives a pay the job hasn't kept (modelpay.py: it replaces a
+          pattern's read, never a board's field or one set by hand). --apply sets it, the way `jobwatch repay KEY`
+          does one job. No model call: only scores already made are read.
   place   the job is tagged remote, and its text ties it to the company's offices (filters.remote_tied): "within
           commuting distance of any of our offices", "join our team in our Boulder or Tempe offices". Never changed:
           the card's advice says to confirm first, and the person decides.
@@ -21,7 +23,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import aifields, origin
+from . import aifields, modelpay, origin
 from .filters import rejection, remote_tied
 from .models import Job
 from .store import MANUAL, Store
@@ -66,7 +68,9 @@ def scan(cfg, store: Store, statuses: tuple[str, ...] = STATUSES, every: bool = 
         if not every and rec["status"] != "queued" and rejection(job, f, first_seen=rec.get("first_seen")):
             continue
         out.looked += 1
-        if job.salary_min is None and (pay := aifields.parse_pay(job.description, store.reading_of(job.key))):
+        fit = store.reading_of(job.key)
+        if (job.salary_min is None or modelpay.would_keep(job, fit)) and \
+                (pay := aifields.parse_pay(job.description, fit)):
             out.pay.append((job, _pay_words(pay)))
             if apply and store.read_pay(job.key):
                 out.applied += 1
