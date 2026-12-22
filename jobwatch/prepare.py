@@ -56,6 +56,24 @@ def save_ats(store: Store, job: Job, posting: Job, result: dict, resume: Path) -
     tmp.replace(where / ATS_FILE)
 
 
+def drop_general_ats(store: Store, apply: bool = True) -> list[str]:
+    """The folders (job keys, as kept) whose saved ATS check read the general resume, not the job's own: their saved
+    result is removed (`apply`), so no card shows it as the job's. Only the result goes: what a model read from the
+    posting (ats-terms.json) stays, so the real check later costs no second read."""
+    root = cover.folder_of(store, "x").parent
+    found = []
+    for path in sorted(root.glob(f"*/{ATS_FILE}")):
+        try:
+            general = json.loads(path.read_text(encoding="utf-8")).get("tailored") is False
+        except (OSError, ValueError, AttributeError):
+            continue
+        if general:
+            found.append(path.parent.name)
+            if apply:
+                path.unlink(missing_ok=True)
+    return found
+
+
 def saved_ats(cfg: Config, store: Store, job: Job, raw: bool = False) -> dict | None:
     """The job's last ATS check, with `older` true when its posting text or its resume is not what was read
     ({score, found, missing, checks, file, tailored, read_with, chars, at, older}, and the keyword pass's keys when it

@@ -102,7 +102,7 @@ def test_keywords_the_fixes_took_out_go_back_on_and_the_count_and_bar_judge_the_
     tailor.tailor(cfg, store, "c1")
     put_back = []
     monkeypatch.setattr(atsauto, "run", lambda cfg, store, key: put_back.append(key) or [{"term": "TypeScript"}])
-    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True: {
+    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True, general=True: {
         "found_n": 15, "total": 29, "missing": [{"term": "Glean", "sort": atsterms.ABSENT}]})
     got = prepcheck.run(cfg, store, "c1")
     key = store.find("c1")[0].key

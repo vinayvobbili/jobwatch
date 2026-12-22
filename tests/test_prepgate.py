@@ -21,8 +21,8 @@ def gate(tmp_path, monkeypatch):
     cfg = SimpleNamespace(prepare=prepset.Prepare(ats_floor=70))
     monkeypatch.setattr(prepgate, "_path", lambda store, key: tmp_path / key / prepgate.FILE)
     monkeypatch.setattr(prepgate, "_resume", lambda cfg, store, key: w.resume)
-    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True: w.checks.pop(0) if len(w.checks) > 1
-                        else w.checks[0])
+    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True, general=True:
+                        w.checks.pop(0) if len(w.checks) > 1 else w.checks[0])
     monkeypatch.setattr(atsauto, "run", lambda cfg, store, key: [{"term": t} for t in w.added])
     monkeypatch.setattr(prepbatch, "room", lambda cfg, store, now=None: (w.room, "" if w.room else "today's cap", None))
     monkeypatch.setattr(prepbatch, "quote", lambda store, jobs, batch: {"each": 0.4})

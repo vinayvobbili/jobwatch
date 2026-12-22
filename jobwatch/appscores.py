@@ -12,7 +12,6 @@ from datetime import date
 from statistics import median
 
 from . import prepare, resumescore, tailor
-from .autofill import resume_for
 from .config import Config
 from .localday import local_day
 from .models import Job
@@ -47,12 +46,12 @@ def _resume(cfg: Config, store: Store, job: Job) -> dict:
 
 
 def _ats(cfg: Config, store: Store, job: Job, ats: dict | None) -> dict:
-    if ats:
+    if ats and ats.get("tailored") is not False:
         return _why("The posting names no keywords.")
     if not (store.linked(job) or job).description.strip():
         return _why("Not checked: no posting text was read for this job, so there are no keywords to look for.")
-    if not resume_for(cfg, store, job):
-        return _why("Not checked: there is no resume to read (none kept for this job, and no general one set).")
+    if not store.package(job.key).resume():  # a keyword pass is only of the job's own resume, never the general
+        return _why("Not checked: General resume, not this job's. Build the resume first.")
     return _why("Never checked.", "check")
 
 
@@ -65,14 +64,15 @@ def missing(cfg: Config, store: Store, job: Job, fit: dict | None, resume_score:
         out["fit"] = _fit(cfg, job)
     if not resume_score:
         out["resume"] = _resume(cfg, store, job)
-    if not ats or ats.get("score") is None:
+    if not ats or ats.get("score") is None or ats.get("tailored") is False:
         out["ats"] = _ats(cfg, store, job, ats)
     return out
 
 
 def keyword_figure(ats: dict | None) -> tuple[int, int] | None:
-    """(found, total) keywords of a kept check, as the page counts them; None with no figure."""
-    if not ats or ats.get("score") is None:
+    """(found, total) keywords of a kept check, as the page counts them; None with no figure (also for a check of the
+    general resume, which is not the job's)."""
+    if not ats or ats.get("score") is None or ats.get("tailored") is False:
         return None
     total = ats.get("total", len(ats["found"]) + len(ats["missing"]))
     return (ats.get("found_n", len(ats["found"])), total) if total else None

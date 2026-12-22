@@ -100,6 +100,7 @@ from . import (
     portals,
     posteddates,
     prep,
+    prepare,
     profile,
     profilegaps,
     promptbook,
@@ -3511,6 +3512,10 @@ def cmd_ats(args, cfg, store):
         if not rows:
             print("No keyword has been ignored yet.")
         return
+    if args.drop_general:
+        gone = prepare.drop_general_ats(store, apply=not args.dry_run)
+        print(f"{len(gone)} saved keyword check(s) of the general resume " + ("found" if args.dry_run else "removed"))
+        return
     if not args.key:
         raise ValueError("name a job: jobwatch ats KEY")
     chosen = [(a, t) for a in ats.ACTIONS if (t := getattr(args, a))]
@@ -5313,6 +5318,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--undo", action="append", metavar="TERM", help="forget an --ignore or --gap")
     p.add_argument("--ignored", action="store_true", help="list every ignored keyword and where: what the counter "
                    "got wrong")
+    p.add_argument("--drop-general", action="store_true", help="remove every saved check that read your general "
+                   "resume (no resume was built for the job), so no card shows it as the job's; --dry-run counts them")
+    p.add_argument("--dry-run", action="store_true", help="with --drop-general: only count")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_ats)
 

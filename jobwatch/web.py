@@ -3572,10 +3572,12 @@ class App:
     def get_ats(self, q) -> dict:
         """The ATS check of the job's resume (see ats.py): missing keywords and what a parser would trip on."""
         key = (q.get("key") or [""])[0]
+        general = (q.get("general") or [""])[0] == "1"  # only a press on a check button reads the general resume
 
         def run(cfg, store):
             try:
-                return ats.check(cfg, store, key, wait=False)  # the facts are judged behind it: facts_pending
+                # the facts are judged behind it: facts_pending
+                return ats.check(cfg, store, key, wait=False, general=general)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             except ValueError as e:

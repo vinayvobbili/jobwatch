@@ -112,7 +112,7 @@ def run(cfg: Config, store: Store, key: str) -> list[dict]:
     from . import ats  # ats imports tailor, which imports this
     job, _ = store.find(key)
     try:
-        now = ats.check(cfg, store, job.key)
+        now = ats.check(cfg, store, job.key, general=False)
     except ValueError:
         return []
     row = kept(store, job.key)

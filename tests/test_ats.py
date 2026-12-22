@@ -393,7 +393,9 @@ def test_an_add_already_on_the_resume_says_so_and_the_rest_go_on(ctx, capsys, mo
 
 def test_the_page_endpoint_returns_the_check_and_errors_plainly(ctx):
     _, _, key, path = ctx
-    got = App(path).get_ats({"key": [key]})
+    with pytest.raises(ApiError, match="General resume, not this job's"):  # the page's own re-check never reads it
+        App(path).get_ats({"key": [key]})
+    got = App(path).get_ats({"key": [key], "general": ["1"]})
     assert got["title"] == "Senior Platform Engineer" and got["missing"]
     with pytest.raises(ApiError, match="no job"):
         App(path).get_ats({"key": ["nope"]})

@@ -237,6 +237,11 @@ function atsPanel(job, full = false) {
     const file = h("span", { class: "small" }, `${r.file}${r.tailored ? "" : " (general resume, not tailored)"}`);
     const parser = r.checks.length ? h("div", { class: "problems" }, r.checks.join("\n")) : null;
     if (r.score == null) return fill(out, stale, h("span", { class: "badge" }, "no keywords"), file, parser);
+    if (r.tailored === false) {  // a count of the general resume is not this job's result: said so, greyed, no headline
+      out.dataset.tone = "";
+      return fill(out, h("div", { class: "ats-general small muted" }, h("strong", {}, "General resume, not this job's. Build the resume first."),
+        ` ${r.file} was read, so ${f.found} of ${f.total} keywords says nothing about this job.`), parser);
+    }
     if (!full) {
       const counts = [[(r.auto_added || []).length, "added that you confirmed before"],[by("supported").length + by("judged").length, "your facts show"], [by("ask").length, "to ask you"],
         [by("absent").length, "not in your facts"], [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
@@ -283,27 +288,31 @@ function atsPanel(job, full = false) {
   // The check answers at once; a model judging the missing keywords against your facts may still be at work behind
   // it (facts_pending). The page waits for that on one long request (/api/ats/facts holds until it's done), then
   // checks again, which is cached by then. The word match shows meanwhile.
-  let awaiting = false;
+  let awaiting = false, general = false;  // general: the last check was pressed for a job with no resume of its own
   const afterFacts = async r => {
     if (!full || !r.facts_pending || awaiting) return;
     awaiting = true;
     try {
       for (let i = 0; i < 3; i++) {
         const w = await api("/api/ats/facts?wait=1&key=" + encodeURIComponent(job.key));
-        if (!w.pending) { await run(); break; }
+        if (!w.pending) { await check(general); break; }
       }
     } catch (e) { /* the word match stands; the next check asks again */ }
     finally { awaiting = false; }
   };
-  const run = async () => {
+  // A press on a check button reads the general resume when the job has none of its own (general=1); a re-check the page
+  // starts by itself (restore, after the facts) never does: the server refuses it.
+  const check = async asked => {
+    general = asked;
     try {
-      const r = await api("/api/ats?key=" + encodeURIComponent(job.key));
+      const r = await api("/api/ats?key=" + encodeURIComponent(job.key) + (asked ? "&general=1" : ""));
       keep(r);
       draw(r);
       afterFacts(r);
       return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check", r.checks.join(" ")];
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
   };
+  const run = () => check(true);
   // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run.
   // In the keyword pass, one kept from before facts were judged (or judged the older way) is checked again at once.
   const restore = () => {
@@ -311,7 +320,7 @@ function atsPanel(job, full = false) {
     if (!r) return;
     draw(r);
     if (full && !r.error && !r.older && (r.facts_pending || r.facts_v !== ATS_FACTS_V)
-        && (r.missing || []).some(m => (m.sort || "ask") === "ask")) run();
+        && r.tailored !== false && (r.missing || []).some(m => (m.sort || "ask") === "ask")) check(false);
   };
   return { el: out, run, restore };
 }

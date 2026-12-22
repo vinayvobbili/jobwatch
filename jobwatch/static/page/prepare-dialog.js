@@ -50,7 +50,7 @@ function prepState(job, ran) {
       else if (r?.state === "warn" && !/^Not ready to send/.test(r.detail || "")) {
         asks.push(`Resume needs a look: ${firstSentence(r.detail)}`);
       } else if (name) fine.push(`Resume: ${name}`);
-    } else if (id === "ats" && saved.ats) {
+    } else if (id === "ats" && saved.ats && saved.ats.tailored !== false) {
       const a = saved.ats, f = a.score == null ? null : atsFigures(a);
       const why = [a.older ? "the posting or the resume changed since" : "", f?.todo ? `${f.todo} missing to decide on` : "",
         f?.short ? `${f.short} hard requirement${f.short === 1 ? "" : "s"} short` : "", a.checks?.length ? "the file needs a look" : ""]
@@ -207,7 +207,7 @@ function openPrepare(ctl, review = null) {
   const missing = () => {
     const s = state, ids = [], builds = s.can_tailor && !s.resume;
     if (builds) ids.push("tailor");
-    if (builds || !s.ats || s.ats.older) ids.push("ats");
+    if (builds || (s.resume && (!s.ats || s.ats.older))) ids.push("ats");  // never a check of the general resume
     if (!s.cover) ids.push("cover");
     if (builds || !s.cover || ((s.resume || s.cover) && (!s.check || s.check.older))) ids.push("check");
     if ((builds || (s.resume && !s.score.score)) && !scoring()) ids.push("score");
@@ -246,7 +246,7 @@ function openPrepare(ctl, review = null) {
   };
   const rows = () => {
     const s = state, r = s.resume, a = s.ats, c = s.cover, sc = s.score.score, old = s.score.older_score;
-    const af = a && a.score != null ? atsFigures(a) : null, held = r && s.resume_review?.auto_draft;
+    const af = a && a.score != null && a.tailored !== false ? atsFigures(a) : null, held = r && s.resume_review?.auto_draft;
     return [
       row("tailor", "file", "Tailored resume",
         "resume-kit picks and orders your confirmed facts by what this posting asks for, and builds the PDF.",
@@ -262,6 +262,7 @@ function openPrepare(ctl, review = null) {
       row("ats", "search", "ATS check",
         "Which of the posting's keywords the resume's text shows, the way an applicant tracking system reads it.",
         !a ? ["none", "Not checked"] : a.score == null ? ["ok", "The posting names no keywords"]
+          : a.tailored === false ? ["none", "General resume, not this job's. Build the resume first"]
           : [a.older ? "old" : fitClass(a.score) === "lo" ? "low" : "ok",
             `${af.found} of ${af.total} real keywords` + (af.todo ? ` · ${af.todo} to decide on` : "") +
             (a.older ? " · older" : "")],

@@ -424,10 +424,10 @@ def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, 
     sync_api.expect(action(dialog, "tailor").locator(".pa-why")).to_contain_text("Tailoring needs resume-kit")
     close_dialog(page, dialog)
     assert "set up resume-kit" in card.locator(".prepare-go").get_attribute("title")
-    dialog = ats_dialog(page, card)
-    assert "general resume" in dialog.inner_text()
+    dialog = prepare_dialog(page)
+    assert "Not checked" in action(dialog, "ats").inner_text()  # the general resume is never read by Prepare
     close_dialog(page, dialog)
-    assert steps == ["ats read resume.txt"]  # nothing was built or drafted
+    assert steps == []  # nothing was built, drafted or checked
     assert card.get_by_role("button", name="Prepare", exact=True).is_enabled()  # no resume built: still Prepare
     assert page.errors == []
 

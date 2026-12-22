@@ -138,7 +138,7 @@ def recheck(cfg: Config, store: Store, key: str) -> dict:
     the resume's as it is now, not the one the check replaced. Never a rebuild here: it would undo the check's fixes.
     {found, total, percent, passed} (passed: True with no bar). Raises what ats.check raises."""
     from . import ats
-    got = ats.check(cfg, store, key, wait=True)
+    got = ats.check(cfg, store, key, wait=True, general=False)
     passed = True
     if cfg.prepare.ats_floor:
         before = kept(store, key)
@@ -158,12 +158,12 @@ def run(cfg: Config, store: Store, key: str) -> str:
     before = kept(store, key)
     digest = _resume(cfg, store, key)
     redo = before.get("redo", "") if before.get("resume") == digest or before.get("redo") == "started" else ""
-    got = ats.check(cfg, store, key, wait=True)
+    got = ats.check(cfg, store, key, wait=True, general=False)
     added: list[str] = list(before.get("added") or []) if redo else []
     if not _passes(floor, got):
         if done := atsauto.run(cfg, store, key):
             added += [d["term"] for d in done]
-            got = ats.check(cfg, store, key, wait=True)
+            got = ats.check(cfg, store, key, wait=True, general=False)
     why = ""
     if not _passes(floor, got) and redo != "done":
         terms = [m["term"] for m in got["missing"] if m.get("sort") in BACKED]
@@ -178,7 +178,7 @@ def run(cfg: Config, store: Store, key: str) -> str:
             except tailor.TailorError as e:
                 why = f"the rebuild didn't finish: {e}"
             redo = "done"
-            got = ats.check(cfg, store, key, wait=True)
+            got = ats.check(cfg, store, key, wait=True, general=False)
     row = _record(cfg, store, key, got, added, redo, why)
     ok, pct = row["passed"], row["percent"]
     if pct is None:

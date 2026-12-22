@@ -466,7 +466,7 @@ def test_a_redo_with_a_note_from_the_page_runs_the_ready_bar_as_prepare_does(wat
     ran = []
     monkeypatch.setattr(resumeredo, "redo",
                         lambda cfg, store, key, note: ran.append(("redo", note)) or {"pdf": "R.pdf"})
-    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True: ran.append("ats") or
+    monkeypatch.setattr(ats, "check", lambda cfg, store, key, wait=True, general=True: ran.append("ats") or
                         {"score": 56, "found_n": 15, "total": 27})
     monkeypatch.setattr(prepgate, "run", lambda cfg, store, key: ran.append("gate") or "Ready: 74% of the keywords")
     got = app.post_tailor({"key": "c1", "note": "Lead with the detection work"})

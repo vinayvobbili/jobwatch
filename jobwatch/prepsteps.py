@@ -44,7 +44,7 @@ def missing(cfg: Config, store: Store, key: str) -> list[str]:
     builds = tailor.ready(cfg.resume_kit) and not kept
     ats_, letter, check = s.get("ats"), s.get("cover"), s.get("check")
     out = ["tailor"] if builds else []
-    if builds or not ats_ or ats_.get("older"):
+    if (kept or builds) and (builds or not ats_ or ats_.get("older")):  # never a keyword check of the general resume
         out.append("ats")
     if "ats" in out or ((kept or builds) and prepgate.missing(cfg, store, job.key)):
         if cfg.prepare.ats_floor:
@@ -110,7 +110,7 @@ def run(cfg: Config, store: Store, key: str, step: str, notes: dict[str, str] | 
                         got = tailor.tailor(cfg, store, key)
             return f"Built {got['pdf']}" + (" (needs your review)" if got.get("auto_draft") else "")
         if step == "ats":
-            got = ats.check(cfg, store, key, wait=True)
+            got = ats.check(cfg, store, key, wait=True, general=False)
             return "The posting names no keywords" if got.get("score") is None else \
                 f"{got.get('found_n', 0)} of {got.get('total', 0)} keywords"
         if step == "gate":

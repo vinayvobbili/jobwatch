@@ -380,8 +380,15 @@ def _figure(r: dict | None) -> dict | None:
     return {"found": len(r["found"]), "total": len(r["found"]) + len(r["missing"]), "at": r.get("at", "")}
 
 
+class NoTailored(ValueError):
+    """The job has no tailored resume of its own, and the check was not asked to read the general one."""
+
+
+NO_TAILORED = "General resume, not this job's. Build the resume first."
+
+
 def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans: bool = True,
-          ai: bool = True, wait: bool = True) -> dict:
+          ai: bool = True, wait: bool = True, general: bool = True) -> dict:
     """The ATS check of a job's resume: {key, company, title, file, tailored, given, read_with, chars, terms_by, score
     (0-100, must-haves count double), found_n and total (x of y real keywords), covered_n (how many of the missing
     your facts show), facts_by (who judged the facts for keywords in other words, atsjudge.py; "" for no model),
@@ -392,14 +399,18 @@ def check(cfg: Config, store: Store, key: str, resume: Path | None = None, plans
     posting, when the resume changed since), checks}.
     `resume`: a file to check instead of the one kept with the job (given: true); plans: False leaves out the
     proposed lines (resume-kit takes seconds); ai: False reads the keywords with the patterns only (a report over
-    many jobs). terms_by: who read the keywords, "" for the patterns. ValueError when there's no posting text, no
-    resume or nothing can read it."""
+    many jobs). terms_by: who read the keywords, "" for the patterns. `general`: False for every automatic or batch
+    caller (Prepare, the night run, the ready bar): with no resume of the job's own it raises NoTailored before any
+    model call, never reading the general resume as if it were the job's; only a press on a check button asks for it.
+    ValueError when there's no posting text, no resume or nothing can read it."""
     job, _ = store.find(key)
     posting = store.linked(job) or job
     if not posting.description.strip():
         raise ValueError(f"{job.display_company}: {job.title} has no posting text to take keywords from: add it first")
     took = None if resume else newerbuild.adopt(cfg, store, job.key)
     kept = None if resume else store.package(job.key).resume()
+    if not resume and not kept and not general:
+        raise NoTailored(NO_TAILORED)
     path = resume or resume_for(cfg, store, job)
     if not path:
         raise ValueError("no resume to check: tailor one for this job, or set one in Settings > Resume")

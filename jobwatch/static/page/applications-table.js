@@ -31,7 +31,7 @@ function daysToReject(a) {
 }
 // The share of the posting's keywords found, 0 to 1; null with no check or a posting that names none.
 function keywordShare(a) {
-  const f = a.ats && a.ats.score != null ? atsFigures(a.ats) : null;
+  const f = a.ats && a.ats.score != null && a.ats.tailored !== false ? atsFigures(a.ats) : null;  // not a general resume's count
   return f && f.total ? f.found / f.total : null;
 }
 // What a column sorts by for one application; null (no number) goes last whichever way the column is sorted.
@@ -188,7 +188,7 @@ function appSummary(list, d, redraw) {
   } else if (can.length) {
     run = h("button", { class: "btn small as-check", type: "button", onclick: () => runKeywordChecks(can),
       title: "Reads each resume's text for its posting's keywords, one after another: on this computer, no model, nothing paid. " +
-        "Where no resume is kept for a job, your general one is read, and the cell says so." },
+        "Only jobs with a resume built for them: your general resume is never read here." },
       icon("search", 13), `Check keywords for ${can.length}`);
   }
   return h("div", { class: "app-sum" },
