@@ -110,10 +110,13 @@ async function renderQueue() {
     }
     const sorted = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
       : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
-    const ordered = sorted.filter(j => !onHold(j));  // held jobs have their own list, under this one (queue-hold.js)
+    const live = sorted.filter(j => !onHold(j));  // held jobs have their own list, under this one (queue-hold.js)
     const held = sorted.filter(onHold);
-    fill(heldHost, onHoldList(held));
     const table = jobsView() === "table";
+    // finished packets first (queue-ready.js); the sheet keeps the columns' own order
+    const first = table ? { ordered: live, ready: [] } : readyFirst(live), ordered = first.ordered;
+    queueReady = first.ready;
+    fill(heldHost, onHoldList(held));
     // what Quick apply goes through: the cards as shown, then the held jobs (it asks before applying to one)
     queueOrder = [...(table ? sheetOrder("queue", shownColumns("queue", jobColumns("queue")), ordered) : ordered), ...held];
     list.classList.toggle("sheet-host", table);
@@ -137,8 +140,9 @@ async function renderQueue() {
     fill(list, pg.items.flatMap((j, i) => {
       const apart = queueView.sort === "next" && j.apply_next && j.apply_next.rank == null && !parted;
       parted = parted || apart;
-      return [apart ? h("div", { class: "an-sep" }, h("h3", {}, "Not now"),
-        h("p", {}, "Left out of the order, each with its reason.")) : null, queueCard(j, i)];
+      return [readyBreak(j, pg.items[i - 1]),
+        apart ? h("div", { class: "an-sep" }, h("h3", {}, "Not now"),
+          h("p", {}, "Left out of the order, each with its reason.")) : null, queueCard(j, i)];
     }));
     fill(pager, pg.nav);
   };
@@ -263,13 +267,14 @@ function queueCard(job, i) {
   if (jobsView() === "table") return queueRow(job);
   const remove = () => queueRemove(job);
   if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i);
+  const ready = !!job.ready && queueReady.some(j => j.key === job.key);  // a finished packet: Review leads, then Apply
   return jobCard(job, [
-    ...preparedFoot([prepareButton(job), applyButton(job)],
+    ...preparedFoot([ready ? readyReviewButton(job) : prepareButton(job), applyButton(job)],
     [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),  // only some have it: first
       closedState(job) === "closed" ? skipClosedButton(job) : holdButton(job),
       remove(),
       detailsButton(job)]),
-    scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),
-  ], i);
+    scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ready: job.ready, ...j }, 0)),
+  ], i, ready ? readyStrip(job) : null);
 }
 

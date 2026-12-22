@@ -125,6 +125,7 @@ from . import (
     prepmanyweb,
     prepnight,
     prepnotes,
+    prepready,
     prepset,
     prepsteps,
     preptrace,
@@ -2576,10 +2577,12 @@ class App:
             cards = self._cards(cfg, store, entries, part=part)
             if part == "extra":
                 return cards
-            said = applynext.order(cfg, store, entries).by_key()
+            ordered = applynext.order(cfg, store, entries)
+            said = ordered.by_key()
+            ready = prepready.packets(cfg, store, ordered)  # packets finished, for the Queue's first group
             notes = {e.job.key: e.record.get("note") for e in entries}
-            return [{**c, "apply_next": said[c["key"]].to_dict(), "hold": applynext.hold(notes.get(c["key"]))}
-                    for c in cards]
+            return [{**c, "apply_next": said[c["key"]].to_dict(), "hold": applynext.hold(notes.get(c["key"])),
+                     "ready": ready.get(c["key"])} for c in cards]
         posts = self.posts
         out = self._with_store(run)
         self._queue_kept[part] = (posts, time.monotonic(), out)

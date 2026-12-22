@@ -8,6 +8,11 @@
   next's floor check and the queue all use it. A pattern's read never replaces it, and a board's next fetch keeps it
   while the text is the same. There is no extra model call: an unscored job keeps the pattern's answer, and
   `jobwatch text-gaps --apply` backfills from scores already made. Stored scores stay valid; nothing is re-scored.
+- Added: **Ready to Apply, first in the Queue.** Jobs whose packet is finished (their own tailored resume, a cover
+  letter, an ATS check of that resume that passes the ready bar), from Batch Prepare, the overnight run or a Prepare,
+  come first under a "Ready to Apply" heading with their count, best fit first, then the newest packet. Each card shows
+  Resume, Letter and ATS chips and when the packet was made ("Prepared last night 11:12 PM"); Review opens the morning
+  review. A job under Not now (a company limit, an application in flight, on hold, closed) is never in it.
 - Changed: **Apply next waits for an answer.** A queued job at a company where you applied in the past 30 days, and
   that application is still open with no answer, is no longer ranked: it is under Not now as "Application in flight
   (applied Dec 1)", and the overnight packets leave it out. An older open application that never answered, and
