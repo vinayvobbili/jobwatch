@@ -412,10 +412,12 @@ def rejections(cfg, store: Store):
             store.package(job.key).keep_resume_score(
                 {"score": resume, "must_haves_met": 2, "must_haves_total": 4, "gaps": [], "unmet": [], "flags": [],
                  "summary": "", "version": "demo", "scored_by": "local", "scored_at": today.isoformat()})
+        if has_text:  # a keyword pass reads only the job's own resume, so each of these keeps one
+            store.package(job.key).attach(f"Resume_{company}.txt", cfg.resume.read_bytes())
         if words:
             found, total = words
             terms = [{"term": f"skill {n}", "kind": "must", "count": 1} for n in range(total)]
-            prepare.save_ats(store, job, job, {"file": cfg.resume.name, "tailored": False, "checks": [],
+            prepare.save_ats(store, job, job, {"file": cfg.resume.name, "tailored": True, "checks": [],
                                                "score": round(100 * found / total), "found_n": found, "total": total,
                                                "found": terms[:found], "missing": terms[found:]}, cfg.resume)
 
@@ -464,7 +466,7 @@ def insights_demo(cfg, store: Store, n: int = 76):
         resume = max(package.dir.glob("Resume_*.txt"))
         if i % 9:  # every ninth is left for the Check button
             score = max(20, min(95, round(30 + 50 * good + rng.uniform(-10, 10))))
-            prepare.save_ats(store, job, job, {"file": resume.name, "tailored": False, "checks": [], "score": score,
+            prepare.save_ats(store, job, job, {"file": resume.name, "tailored": True, "checks": [], "score": score,
                                                "found_n": score // 10, "total": 10, "found": [], "missing": []}, resume)
         if i % 4:
             package.keep_resume_score({"score": round(50 + 40 * good + rng.uniform(-8, 8)), "must_haves_met": 2,

@@ -69,7 +69,8 @@ the person, in the file or in Settings in `jobwatch ui`) set it.
    user knows there (a referral is worth asking for before applying). A job's `staffing` says the company is a
    staffing firm (`marked` by the user, or `guessed` from the posting): its job ranks after other companies' and is
    never left out, so ask the client's name before applying. `set_company_staffing` marks a company a staffing
-   firm, or takes the mark off, only when the user says so. `get_job` gives a
+   firm, or takes the mark off, only when the user says so. `set_company_limit` records a company's limit on
+   applications (how many it allows in a period), or clears it, only when the user says so. `get_job` gives a
    posting's full text for tailoring a resume. With resume-kit installed, `tailor_resume` first checks the job is
    still open (when it is closed or can't be confirmed it builds nothing: give the user the link, and pass `anyway`
    only when they ask), then builds a resume for one job and keeps it with the application (the browser extension attaches it), and ends with a keyword pass:

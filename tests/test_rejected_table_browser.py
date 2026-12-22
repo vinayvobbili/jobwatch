@@ -58,7 +58,8 @@ def test_rejected_without_an_interview_takes_the_table_with_its_scores(rejected,
     assert first[:4] == ["74", "66", "56", "41"] and all(t.startswith("–") for t in first[4:])
     sort.click()
     assert column(page, "Resume").all_inner_texts()[:4] == ["41", "56", "66", "74"]
-    expect(column(page, "Resume").nth(5).locator(".tn.none")).to_have_attribute("title", appscores_why())
+    soylent = page.locator("table.apps tbody tr", has_text="Soylent")  # keeps no resume; Vandelay's is kept, not scored
+    expect(soylent.locator("td:nth-child(5) .tn.none")).to_have_attribute("title", appscores_why())
     snap(page, "rejected-table")
     # the head row stays under the nav while the page scrolls
     page.set_viewport_size({"width": 2000, "height": 500})

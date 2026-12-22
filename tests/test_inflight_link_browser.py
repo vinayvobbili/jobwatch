@@ -35,9 +35,10 @@ def queue(watchlist, jobs):
                 "score": 90, "must_haves_met": 4, "must_haves_total": 4, "gaps": [], "summary": "",
                 "scored_by": "claude:claude-sonnet-5-5", "flags": []})
         day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
-        save_job(store, company="Initech", title="Support Engineer", status="applied", applied=day(4))
-        save_job(store, company="Globex", title="Platform Engineer", status="applied", applied=day(5))
-        save_job(store, company="Globex", title="Data Engineer", status="screening", applied=day(3))
+        # older than IN_FLIGHT_DAYS: a fresher open application sends the queued job to Not now (no reason to link)
+        save_job(store, company="Initech", title="Support Engineer", status="applied", applied=day(34))
+        save_job(store, company="Globex", title="Platform Engineer", status="applied", applied=day(35))
+        save_job(store, company="Globex", title="Data Engineer", status="screening", applied=day(33))
         save_job(store, company="Globex", title="Field Engineer", status="rejected", applied=day(20))
     finally:
         store.close()

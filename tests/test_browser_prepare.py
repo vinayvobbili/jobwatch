@@ -152,7 +152,9 @@ def close_dialog(page, dialog):
 
 def prepare_dialog(page, card=None):
     """The dialog the card's button opens, once it has read where the job stands."""
-    (card or page.locator(CARD)).locator(".prepare-go").click()
+    card = card or page.locator(CARD)
+    # a finished packet is under Ready to Apply, whose Review opens this same dialog (stepping through the group)
+    (card.locator("[data-review]") if card.locator("[data-review]").count() else card.locator(".prepare-go")).click()
     dialog = page.locator(".prep-dialog")
     sync_api.expect(dialog.locator(".prep-act")).to_have_count(5)
     return dialog
@@ -163,7 +165,8 @@ def action(dialog, step: str):
 
 
 def finished(card):
-    sync_api.expect(card.locator(".prepare-go:not([aria-busy])")).to_have_count(1, timeout=60000)
+    # (the button, or Review once the packet is finished and the card has moved under Ready to Apply)
+    sync_api.expect(card.locator(".prepare-go:not([aria-busy]), [data-review]")).to_have_count(1, timeout=60000)
 
 
 def prepare(page, card=None):
@@ -500,7 +503,7 @@ def test_a_reload_restores_the_button_and_dialog_from_what_is_saved_without_runn
     card = reload_card(page)
     sync_api.expect(card.get_by_role("button", name="Review", exact=True)).to_be_visible()
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 0
-    assert "Resume: Jordan_Rivera_Resume_X.pdf" in card.locator(".prepare-go").get_attribute("title")
+    assert "Jordan_Rivera_Resume_X.pdf" in card.locator(".rd-chip").first.get_attribute("title")  # the Ready strip
     assert [r for r in requests if "api/cover" in r] == []  # the list reads no letter
     score = ats_badge(card).inner_text()
     assert score.startswith("Keywords ") and "older" not in score
