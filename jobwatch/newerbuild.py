@@ -115,7 +115,7 @@ def adopt(cfg, store: Store, key: str) -> str | None:
         carried = {k: v for k, v in pkg.file(kept.name).items() if k in CARRIED}
         data = path.read_bytes()
         pkg.remove(kept.name)
-        name = pkg.attach(path.name, data, "resume", auto_draft=bool(carried.get("auto_draft")))
+        name = pkg.attach(path.name, data, "resume", auto_draft=bool(carried.get("auto_draft")), keep_both=True)
         pkg.mark(name, **carried)
         store.log("resume", f"Took your newer resume build for {job.display_company}: {job.title}", True,
                   [path.name], by="resume-kit", jobs=[job.key])

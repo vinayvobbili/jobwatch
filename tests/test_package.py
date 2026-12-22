@@ -19,16 +19,25 @@ def pkg(tmp_path):
 def test_files_are_copies_kept_once_under_safe_names(pkg):
     assert pkg.attach("Jane Doe Resume.pdf", b"%PDF-1") == "Jane_Doe_Resume.pdf"
     assert pkg.attach("../elsewhere/Jane Doe Resume.pdf", b"%PDF-1") == "Jane_Doe_Resume.pdf"  # same bytes: once
-    assert pkg.attach("Jane Doe Resume.pdf", b"%PDF-2") == "Jane_Doe_Resume-2.pdf"  # a rebuilt one: both kept
     assert pkg.attach("notes", b"x", kind="other") == "notes"
     assert pkg.dir.name == "ashby_initech_c1" and (pkg.dir / "Jane_Doe_Resume.pdf").read_bytes() == b"%PDF-1"
-    assert [f["kind"] for f in pkg.data()["files"]] == ["other", "resume", "resume"]
-    assert pkg.resume().name == "Jane_Doe_Resume-2.pdf"  # the latest resume
+    assert [f["kind"] for f in pkg.data()["files"]] == ["other", "resume"]
+    assert pkg.resume().name == "Jane_Doe_Resume.pdf"
     for bad in (b"", b"x" * (20 * 1024 * 1024 + 1)):
         with pytest.raises(ValueError):
             pkg.attach("a.pdf", bad)
     with pytest.raises(ValueError, match="kind"):
         pkg.attach("a.pdf", b"x", kind="photo")
+
+
+def test_a_same_name_attach_replaces_the_old_copy_but_never_one_that_was_sent(pkg):
+    pkg.attach("Resume.pdf", b"%PDF-1")
+    assert pkg.attach("Resume.pdf", b"%PDF-2") == "Resume.pdf"
+    assert (pkg.dir / "Resume.pdf").read_bytes() == b"%PDF-2"
+    assert [p.read_bytes() for p in (pkg.dir / ".removed").iterdir()] == [b"%PDF-1"]  # moved aside, not lost
+    pkg.mark_sent("Resume.pdf", "resume")
+    assert pkg.attach("Resume.pdf", b"%PDF-3") == "Resume-2.pdf"  # what was sent stays where it is
+    assert (pkg.dir / "Resume.pdf").read_bytes() == b"%PDF-2"
 
 
 def test_files_are_dated_in_local_time_and_listed_newest_first(pkg, monkeypatch):

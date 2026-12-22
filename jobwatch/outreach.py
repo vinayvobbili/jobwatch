@@ -74,7 +74,8 @@ platform product data cloud infrastructure operations operation technical techno
 specialist consultant developer company department group division office remote hybrid united states north america
 careers jobs apply application candidate candidates you your our their the this that will please thank thanks
 monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september
-october november december""".split())
+october november december indeed linkedin glassdoor ziprecruiter monster dice greenhouse lever ashby workday
+workable wellfound builtin google gmail zoom teams slack""".split())  # sites and tools: "applied via Indeed" is no one
 
 # A cue before a name says what the person is to the job. A posting is read with the strong cues only; your own notes
 # also take the weak ones ("call with", "met"), since you wrote them about people you dealt with.
@@ -174,7 +175,7 @@ def _from_notes(store: Store, job: Job, rec: dict) -> list[dict]:
     for j, r in rows:
         lines = [("", r.get("next_step") or ""), *prep.note_entries(r.get("note") or "")]
         for day, text in lines:
-            for p in people_in(text, job.display_company, strict=False):
+            for p in people_in(text, " ".join(x.display_company for x, _ in rows), strict=False):  # a company is no one
                 at = f"{j.display_company}: {j.title}" if j.key != job.key else "this job"
                 found.setdefault(p["name"].lower(), {
                     **p, "source": "notes", "why": f"in your notes on {at}" + (f" ({day})" if day else "")})

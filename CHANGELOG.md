@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **attaching a file under a name already in the package replaces the old copy** instead of keeping both
+  ("Resume-2.pdf"). The old one is moved to the package's `.removed` folder; a copy marked as sent is never replaced.
+- Fixed: **`jobwatch contact` no longer lists a site as a person.** A note like "applied from Indeed" took the site
+  as a first name after the cue "from". Job boards, mail and chat tools, and the companies of your tracked jobs are
+  never taken as names in your notes.
+
 - Fixed: **Today opens with less work.** Each read of a fit score matched every gap line against every guardrail with
   the line's accents dropped again for each rule; a line is now matched once per set of rules. Keyword relevance and
   the "tech office near you" title check are kept by posting text and title, and a job's score is read once per list,

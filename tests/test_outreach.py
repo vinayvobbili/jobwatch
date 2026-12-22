@@ -137,6 +137,7 @@ def test_a_person_named_twice_is_listed_once_with_the_most_useful_role():
                                                                    ("Lee Chen", "contact"), ("Ana", "contact")]),
     ("Phone screen with the team on Friday about Kubernetes", []),
     ("Call with Initech Recruiting", []),
+    ("Applied from Indeed; message via LinkedIn, then met Ana", [("Ana", "contact")]),
 ])
 def test_your_notes_may_name_just_a_first_name_and_use_a_loose_cue(text, want):
     assert names(outreach.people_in(text, "Initech", strict=False)) == want

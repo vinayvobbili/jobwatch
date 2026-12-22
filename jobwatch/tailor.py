@@ -302,7 +302,7 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
                 stale = {pdf.name} if spill else {pdf.name, f"{pdf.stem}.spill.pdf"}
                 for old in sorted(stale & files):
                     pkg.remove(old)
-            kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto)
+            kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto, keep_both=True)
         shown = {k: words[k] for k in WORDING_KEYS if k in words} | ({"version": name} if words else {})
         # the same bytes again (a review, a rebuild that changed nothing) keep their entry: say what they are now
         pkg.mark(kept, auto_draft=auto or None, wording=shown or None)

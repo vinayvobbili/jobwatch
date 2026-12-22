@@ -184,8 +184,11 @@ class Package:
             self.dir.mkdir(parents=True, exist_ok=True)
             path.write_text(f"<!-- saved {date.today().isoformat()} -->\n{job.to_text()}", encoding="utf-8")
 
-    def attach(self, name: str, data: bytes, kind: str | None = None, auto_draft: bool = False) -> str:
-        """Add a copy of a file; returns the name it's kept under. The same file twice is kept once. `auto_draft`
+    def attach(self, name: str, data: bytes, kind: str | None = None, auto_draft: bool = False,
+               keep_both: bool = False) -> str:
+        """Add a copy of a file; returns the name it's kept under. The same file twice is kept once. A different file
+        under a name in the package replaces the old copy (moved to .removed/, and one that was sent stays), unless
+        `keep_both`: a rebuilt resume keeps the earlier build, suffixed "-2". `auto_draft`
         marks a resume built from a draft nobody tailored yet (see tailor.py): its headline and summary aren't this
         job's."""
         if not data:
@@ -198,11 +201,13 @@ class Package:
             if kind and self.file(existing).get("kind") != kind:  # said again as another kind: that is what it is
                 self.mark(existing, kind=kind)
             return existing
-        m = self._manifest()
         digest = hashlib.sha256(data).hexdigest()
         stem, dot, ext = _safe(Path(name).name).rpartition(".")
         stem, ext = (stem, dot + ext) if dot and stem else (_safe(Path(name).name), "")
         final, n = f"{stem}{ext}", 2
+        if not keep_both and (old := self.file(final)) and not old.get("sent"):
+            self.remove(final)
+        m = self._manifest()
         while final in m["files"] or final in (MANIFEST, POSTING) or (self.dir / final).exists():
             final, n = f"{stem}-{n}{ext}", n + 1
         self.dir.mkdir(parents=True, exist_ok=True)
