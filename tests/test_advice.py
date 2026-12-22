@@ -573,7 +573,8 @@ def test_a_score_that_comes_in_changes_the_cards_advice_and_bottom_line(watchlis
     store = Store(cfg.state)
     store.set_status([key], "applied")
     store.close()
-    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "why_points": None}
+    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "why_points": None,
+                                                               "apply_limit": None}
 
 
 def test_a_stale_score_advises_like_any_score(watchlist):
@@ -740,7 +741,8 @@ def test_a_skipped_job_gets_no_queue_it_however_it_is_judged(watchlist):
     for status in ("skipped", "applied", "rejected"):
         e = entry(abroad(), fit(85), status=status)
         assert verdict(e, history, advise(cfg, e, history)) is None
-        assert App._advice(cfg, e, history, {}) == {"advice": None, "verdict": None, "why_points": None}
+        assert App._advice(cfg, e, history, {}) == {"advice": None, "verdict": None, "why_points": None,
+                                                    "apply_limit": None}
     j = abroad()
     store.sync(j.source, j.company, [j])
     store.set_status([j.key], "skipped")

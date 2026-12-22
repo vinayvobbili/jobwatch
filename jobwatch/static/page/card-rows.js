@@ -166,7 +166,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
   // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
   const tags = [stage, job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-    dupeBadge(job.duplicate_of), knockoutBadge(job), travelBadge(job), staffingBadge(job), returnshipBadge(job),
+    dupeBadge(job.duplicate_of), knockoutBadge(job), travelBadge(job), staffingBadge(job), limitChip(job), returnshipBadge(job),
     job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
       `+${job.same_title}`) : null].filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.

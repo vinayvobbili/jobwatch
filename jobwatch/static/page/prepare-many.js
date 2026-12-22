@@ -29,9 +29,11 @@ function pmItemRow(i, data, act) {
   return h("li", { class: "pm-item", "data-state": i.state },
     h("div", { class: "pm-what" }, h("b", {}, i.company), " ", h("span", {}, i.title),
       h("span", { class: "small muted" }, i.mode === "batch" ? " · half price" : " · now", i.by === "night" ? " · overnight" : "",
-        i.usd ? ` · ${pmMoney(i.usd)} so far` : "")),
+        i.usd ? ` · ${pmMoney(i.usd)} so far` : ""), limitChip(i)),
     h("div", { class: "row pm-acts" },
-      i.state === "ready" ? h("button", { class: "btn primary", type: "button", "data-k": `review:${i.key}`,
+      // a packet whose company's limit is used up (card-limit.js) still opens, but never reads as a go-ahead
+      i.state === "ready" && limitFull(i) ? limitReviewButton(i, () => openPrepReview([i.key], 0, batchLoad))
+        : i.state === "ready" ? h("button", { class: "btn primary", type: "button", "data-k": `review:${i.key}`,
         onclick: () => openPrepReview([i.key], 0, batchLoad) }, icon("eye", 13), i.reviewed ? "Open again" : "Review") : null,
       i.state === "failed" ? h("button", { class: "btn", type: "button", "data-k": `retry:${i.key}`,
         title: "Run it again now, at the normal price", onclick: act("/api/prepare/many/retry", i.key) },
@@ -78,12 +80,16 @@ function prepBatchView(data, { act, pick }) {
   // ready to review first, then failed, then what is still moving
   const rank = s => ["ready", "failed", "running", "asking", "waiting"].indexOf(s);
   const items = [...data.items].sort((a, b) => rank(a.state) - rank(b.state)), review = data.review;
+  // ready, not reviewed, but its company's limit is used up: left out of the run of reviews (prepmanyweb.view)
+  const waiting = items.filter(i => i.state === "ready" && !i.reviewed && !i.applied && limitFull(i)).length;
   return h("div", { class: "pm-cols" },
     h("div", { class: "pm-col" },
       review.length ? h("button", { class: "pm-ready", type: "button", "data-k": "ready",
         onclick: () => openPrepReview(review, 0, batchLoad) },
         icon("sparkle", 18), h("b", {}, `${review.length} packet${review.length === 1 ? "" : "s"} ready to review`),
         h("span", { class: "small" }, "Opens each one in turn: read the resume and the letter, redo what should change, then apply.")) : null,
+      waiting ? h("p", { class: "pm-waiting small muted" }, icon("lock", 13),
+        ` ${waiting} more ${waiting === 1 ? "waits" : "wait"} for a company's application limit: see the row for the day it opens.`) : null,
       data.hold?.why ? h("p", { class: "pm-hold small" }, `⏸ The next batch round waits: ${data.hold.why}` +
         (data.hold.until ? `, until ${fmtDay(data.hold.until.slice(0, 10))} ${pmTime(data.hold.until)}.` : ".")) : null,
       items.length ? h("ul", { class: "pm-items" }, items.map(i => pmItemRow(i, data, act)))

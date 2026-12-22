@@ -79,6 +79,7 @@ from . import (
     leftback,
     legalanswers,
     levels,
+    limitcli,
     llmorder,
     logos,
     managejudge,
@@ -4823,6 +4824,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_suggest)
 
     vcgapcli.add_parser(sub)
+    limitcli.add_parser(sub)
 
     p = sub.add_parser("offices", help="companies with an office near you: their jobs elsewhere pass your place "
                        "filter, to ask the recruiter about working from that office",

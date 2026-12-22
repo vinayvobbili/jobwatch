@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import knockout, offices, reached, rolespread, travel
+from . import applylimit, knockout, offices, reached, rolespread, travel
 from . import quiet as quiet_
 from .ai import INSTALL_SCORE
 from .config import Config, Quiet
@@ -28,7 +28,8 @@ CLOSE = 60  # a fit score under this isn't a close match: the verdict says skip 
 # say to find a referral first. Older ones don't count either way.
 TURNED_DOWN = 2
 TURNED_DOWN_DAYS = 183  # about 6 months
-HOLDS = ("busy", "turned_down")  # skip codes that are only a pause: the verdict says hold off, never skip
+# skip codes that are only a pause: the verdict says hold off, never skip
+HOLDS = ("busy", "turned_down", "apply_limit")
 OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops saying it's unconfirmed (one is thin)
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
 IN_FLIGHT = ("applied", "screening", "interviewing", "offer")  # an application still open
@@ -163,6 +164,17 @@ class History:
         self.store = store
         self._tech: Counter | None = None
         self._kinds: dict[str, bool] | None = None
+        self._book: applylimit.Book | None = None
+
+    def apply_limit(self, entry: Entry) -> "applylimit.Standing | None":
+        """How the job's company stands against its limit on applications (applylimit.py), from the applications
+        read above; None when it has none. Read once, the first time it's asked."""
+        if self._book is None:
+            kept = applylimit.limits(self.store.db)
+            sent = {name: [(key, day) for key, day, status in rows if status in STAGES]
+                    for name, rows in self.by_company.items() if name in kept} if kept else {}
+            self._book = applylimit.Book(kept, sent, self.today)
+        return self._book.standing(entry.job)
 
     def office_proof(self, cfg: Config, job) -> int | None:
         """How many tech jobs the job's company has posted in your places (offices.tech_seen, read once for the
@@ -366,6 +378,9 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     # outweighs them. Cold ones never count against a job: the verdict only says to find a referral first.
     if entry.record.get("status") not in STAGES and (held := history.hold_for_rejections(entry)):
         skip.append(("turned_down", held))
+    # every application the company allows in its window is used (applylimit.py): hold off until the next one opens
+    if entry.record.get("status") not in STAGES and (limit := history.apply_limit(entry)) and limit.why:
+        skip.append(("apply_limit", limit.why))
     if top and floor and top * (1 + FX_MARGIN if rough else 1) < floor:
         skip.append(("under_floor", f"the posted pay tops out at {about}{_k(top)}"
                                     f"{' a year (' + job.pay() + ')' if job.is_rate else theirs}, under your floor"))
@@ -482,6 +497,8 @@ def _verdict(entry: Entry, history: History, said: Advice | None) -> dict | None
         return {"call": "hold", "text": f"Hold off: {spread.why(company)}, and scattered applications confuse "
                                         f"recruiters; {ask}{later}", "keys": spread.keys,
                 "named": spread.named, "named_key": spread.key}
+    if "apply_limit" in why:  # the company's form would refuse it now: a date, not a judgment
+        return {"call": "hold", "text": f"Hold off: {why['apply_limit']}. Prepare it if you like, apply from then."}
     if "turned_down" in why:  # rejected after a call there lately: a pause, not a no for good
         return {"call": "hold", "text": f"Hold off: {why['turned_down']}; snooze it, don't skip: give it time before "
                                         "you try there again.", "keys": history.turned_down_keys(entry)}
@@ -528,6 +545,8 @@ REASONS = {
                    f"interview on record) in the past 6 months: hold off there, don't skip. Rejections with no call "
                    f"on record never hold a job back: {TURNED_DOWN} or more only say to find a referral first. Older "
                    "ones don't count, and a live conversation there outweighs them",
+    "apply_limit": "the company limits applications (jobwatch limit) and every one its window allows is used, "
+                   "rejected and withdrawn ones included: hold off until the next one opens",
     "under_floor": "the posted pay, or Levels.fyi's median base when none is posted, is under pay.floor",
     "knockout": "the posting states a must-have your own files say you'd answer No to (jobwatch knockouts), and "
                 "you haven't chosen to apply anyway",

@@ -85,7 +85,7 @@ A posting that may have closed, or one more than 60 days old that is not known t
 
 **Not now**
 
-These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a job you already applied to; the same opening as one you already applied to, skipped or queued earlier (the one queued first stays in the order); a job whose note says it is out of the queue or on hold; and a job whose posting states a must-have your own files say you'd answer No to (years managing people, a tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card puts a must-have job back in the order for good. A job that only might be a duplicate stays in the order, flagged.
+These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a job you already applied to; the same opening as one you already applied to, skipped or queued earlier (the one queued first stays in the order); a job whose note says it is out of the queue or on hold; a job at a company that limits applications (`jobwatch limit set`) when every one its window allows is used, rejected and withdrawn ones included, until the day the next one opens; and a job whose posting states a must-have your own files say you'd answer No to (years managing people, a tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card puts a must-have job back in the order for good. A job that only might be a duplicate stays in the order, flagged.
 
 **An order, not a go**
 

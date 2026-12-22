@@ -439,6 +439,23 @@ not_staffing_firms: [Initech]
 
 Both are lists of their own, not filters: they are not allowed under `filters:`.
 
+### A company's limit on applications
+
+Some employers refuse an application past a number per window, across all their roles ("we limit applicants to 2
+applications across all roles per 60 days"). Say so once and jobwatch counts for you:
+
+```sh
+jobwatch limit set Initech 2 60   # 2 applications per 60 days
+jobwatch limit list               # every limit, how many are used, when the next opens
+jobwatch limit clear Initech
+```
+
+Over MCP the tool is `set_company_limit`. Every application there counts from the day it was sent, rejected and
+withdrawn ones too. Its jobs then carry a chip after the company line ("2 of 2 used, opens Jan 3"; "1 of 2 used, 1
+left" while one is free), the job dialog says to hold off with the days sent, and with every slot used Apply next,
+the overnight packets and Batch Prepare's quick picks leave them out under Not now until the day the next one opens.
+Prepare and Fill still work: a packet made early waits on its Batch Prepare row, marked with the day.
+
 ## Finding companies for you
 
 You don't have to name a company. Give your titles and places and jobwatch finds the companies hiring for them. The

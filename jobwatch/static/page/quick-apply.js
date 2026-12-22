@@ -142,7 +142,7 @@ function openQuickApply(opener) {
     const meta = [h("b", { class: "co" }, job.company), placeItem(job.locations),
       age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job)].filter(Boolean);
     const tags = [closedBadge(job), dupeBadge(job.duplicate_of), knockoutBadge(job), travelBadge(job), staffingBadge(job),
-      returnshipBadge(job)].filter(Boolean);
+      limitChip(job), returnshipBadge(job)].filter(Boolean);
     const score = job.fit ? Math.round(job.fit.score) : null, ways = triageWays(job.where);
     const [ic, word] = QUICK_STAMP[done] || [], entry = st.log.findLast(e => e.job === job);
     return h("article", { class: `tri-card qa-card fit-${job.fit ? fitClass(job.fit.score) : "none"}`, "data-key": job.key, "data-done": done || null },

@@ -154,7 +154,7 @@ function openTriage(opener) {
     const meta = [h("b", { class: "co" }, job.company), placeItem(job.locations),
       age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job)].filter(Boolean);
     const tags = [job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-      dupeBadge(job.duplicate_of), staffingBadge(job), returnshipBadge(job)].filter(Boolean);
+      dupeBadge(job.duplicate_of), staffingBadge(job), limitChip(job), returnshipBadge(job)].filter(Boolean);
     const ways = triageWays(job.where);
     const [ic, word] = TRIAGE_STAMP[done] || [];
     return h("article", { class: `tri-card fit-${job.fit ? fitClass(job.fit.score) : "none"}`, "data-key": job.key, "data-done": done || null },

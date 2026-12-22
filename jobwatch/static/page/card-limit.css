@@ -1,0 +1,14 @@
+/* A company's limit on applications (card-limit.js): a glossy pill on the meta line, amber once every slot is used,
+   calm while some are left; the same lock and colour on the Batch Prepare picker and its ready-to-review rows. */
+.badge.applimit { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0;
+  font-weight: 650; cursor: help; color: var(--chip-text); border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, transparent), transparent 55%), var(--chip); }
+.badge.applimit[data-full] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, transparent), transparent 55%),
+    color-mix(in srgb, var(--warn) 14%, transparent); }
+.btn.applimit-btn { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); font-weight: 600; }
+.btn.applimit-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.pm-pick li[data-limit] .pm-job { opacity: .75; }
+.pm-what .badge.applimit, .pm-pick .badge.applimit { margin-left: 6px; vertical-align: 1px; }
+.pm-waiting { margin: 6px 0 0; }

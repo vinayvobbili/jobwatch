@@ -19,6 +19,7 @@ from . import (
     __version__,
     alerts,
     answers,
+    applylimit,
     applynext,
     appstatus,
     askedpay,
@@ -106,7 +107,8 @@ server = MCPServer(
         "mark_job and save_application_package.\n"
         "- After applying: read_status_emails, list_applications, get_rounds and set_round, get_interview_prep (then "
         "save_story for its story_gaps), draft_followup, set_comp, set_company_health and get_comps.\n"
-        "- Also: get_company (everything at one company), mark_company_jobs, set_company_staffing, add_contact, "
+        "- Also: get_company (everything at one company), mark_company_jobs, set_company_staffing, set_company_limit, "
+        "add_contact, "
         "rate_contact, remove_contact, read_profile, list_skill_gaps; open_page for \"open jobwatch\" (its page)."
     ),
     version=__version__,
@@ -1031,6 +1033,32 @@ def set_comp(
         except (KeyError, ValueError) as e:
             raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
         return {"key": job.key, "company": job.display_company, "title": job.title, "comp": store.comp(job.key)}
+    finally:
+        store.close()
+
+
+@server.tool(annotations=_hints(destructive=True, idempotent=True))
+def set_company_limit(
+    company: Annotated[str, Field(description="The company's name, or the key of one of its jobs.")],
+    max_applications: Annotated[int, Field(description=(
+        "Applications the company accepts in the window, across all its roles; 0 clears the limit."), ge=0)],
+    days: Annotated[int, Field(description="The window, in days (\"per 60 days\": 60).", ge=0)] = 0,
+) -> dict:
+    """Keep a company's limit on applications, as its form or careers page states it ("we limit applicants to 2
+    applications across all roles per 60 days"); only what the person or the page said, never a guess. Every
+    application there counts from the day it was sent, rejected and withdrawn ones too. With all used, the company's
+    jobs show when the next one opens, their advice says hold off, and list_queued_jobs leaves them out under Not now.
+    Returns the limit with how it stands (used, opens, chip), or cleared."""
+    _, store = _open()
+    try:
+        name = comps.company_of(store, company)
+        if not max_applications:
+            return {"company": name, "cleared": applylimit.clear(store.db, name)}
+        try:
+            applylimit.set_limit(store.db, name, max_applications, days)
+        except ValueError as e:
+            raise ToolError(str(e)) from None
+        return applylimit.Book.read(store).company(applylimit.company_key(name)).to_dict()
     finally:
         store.close()
 

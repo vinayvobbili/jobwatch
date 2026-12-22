@@ -32,7 +32,8 @@ its place by the rules above, with its age ("posted 77 days ago") as one of its 
 
 Not now, with the reason, and left out of the order: a posting that is closed, the same opening as one you
 already applied to, skipped or queued earlier (a possible duplicate of an application too), a job whose note says
-it is out of the queue or on hold ("2026-11-02: Out of the queue ..."; a later "Back in the queue" lifts it), and a
+it is out of the queue or on hold ("2026-11-02: Out of the queue ..."; a later "Back in the queue" lifts it), a job
+at a company whose limit on applications is used up until the day the next one opens (applylimit.py), and a
 job whose posting states a must-have your own files say you'd answer No to (knockout.py), unless you chose to apply
 anyway.
 
@@ -105,6 +106,7 @@ class Pick:
     group: int = NORMAL
     key: tuple = ()                                      # what it was sorted by
     hold: str = ""  # why to hold off there for now (History.hold_for_rejections, else History.scattered)
+    limit: dict | None = None  # the company's limit on applications and how it stands (applylimit.Standing.to_dict)
 
     @property
     def line(self) -> str:
@@ -124,7 +126,7 @@ class Pick:
     def to_dict(self) -> dict:
         return {"rank": self.rank, "not_now": self.not_now or None, "line": self.line,
                 "reasons": [r.to_dict() for r in self.reasons], "flags": [r.to_dict() for r in self.flags],
-                "card_reasons": [r.to_dict() for r in self.card_reasons]}
+                "card_reasons": [r.to_dict() for r in self.card_reasons], "limit": self.limit}
 
 
 @dataclass
@@ -313,10 +315,14 @@ def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None 
     checks, watched = store.board_checks(), {b.entry for b in cfg.boards}
     ranked, left = [], []
     for e in entries:
-        if why := _excluded(e):
-            left.append(Pick(e, not_now=why))
+        limit = history.apply_limit(e)  # the company's limit on applications (applylimit.py), None when it has none
+        said = limit.to_dict() if limit else None
+        if why := _excluded(e) or (f"Application limit: {limit.why}" if limit and limit.why else ""):
+            left.append(Pick(e, not_now=why, limit=said))
             continue
-        ranked.append(_pick(cfg, e, history, now, still_listed(e, checks, watched, now)))
+        pick = _pick(cfg, e, history, now, still_listed(e, checks, watched, now))
+        pick.limit = said
+        ranked.append(pick)
     ranked.sort(key=lambda p: p.key)
     for n, p in enumerate(ranked, 1):
         p.rank = n
@@ -452,7 +458,9 @@ def rules(cfg: Config | None = None) -> Rules:
         {"heading": "Not now", "paragraphs": [
             "These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a "
             "job you already applied to; the same opening as one you already applied to, skipped or queued earlier "
-            "(the one queued first stays in the order); a job whose note says it is out of the queue or on hold; and "
+            "(the one queued first stays in the order); a job whose note says it is out of the queue or on hold; a job "
+            "at a company that limits applications (`jobwatch limit set`) when every one its window allows is used, "
+            "rejected and withdrawn ones included, until the day the next one opens; and "
             "a job whose posting states a must-have your own files say you'd answer No to (years managing people, a "
             "tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the "
             "queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card "

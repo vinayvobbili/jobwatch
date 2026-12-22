@@ -247,7 +247,8 @@ ATS_FACTS_WAIT = 60  # seconds /api/ats/facts?wait=1 holds for the model judging
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
 GZIP_TYPES = ("text/html", "application/json", "text/calendar", "text/javascript", "text/css")  # what compresses well
 IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background scorer works through
-NO_ADVICE = {"advice": None, "verdict": None, "why_points": None}  # a card with no advice yet, or past it
+# a card with no advice yet, or past it
+NO_ADVICE = {"advice": None, "verdict": None, "why_points": None, "apply_limit": None}
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
@@ -1204,7 +1205,9 @@ class App:
         queued = (e.record or {}).get("status") == "queued"
         why = {name: advice.why_points(said, e.fit, line, queued)
                for name, line in (("beside", (bottom or {}).get("text", "")), ("alone", ""))}
-        return {"advice": said.to_dict() if said else None, "verdict": bottom, "why_points": why}
+        limit = history.apply_limit(e)  # the company's limit on applications, for the card's chip (applylimit.py)
+        return {"advice": said.to_dict() if said else None, "verdict": bottom, "why_points": why,
+                "apply_limit": limit.to_dict() if limit else None}
 
     # -- endpoints
 
@@ -3146,6 +3149,7 @@ class App:
                     "why_points": (now["why_points"] or {}).get("alone", []),
                     # the place note's link ("has an office in <city>", the same one the card's Why row uses)
                     "advice": now["advice"],
+                    "apply_limit": now["apply_limit"],  # the company's limit on applications (applylimit.py)
                     **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen", "next_step",
                                                "round", "follow_up", "applied_at")},
                     "length": length_of(rec)}

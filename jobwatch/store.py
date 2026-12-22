@@ -18,6 +18,7 @@ from . import (
     actjobs,
     aifields,
     aireading,
+    applylimit,
     copymark,
     gapjudge,
     gaptier,
@@ -527,7 +528,8 @@ _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
 _LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
 # Every table, index and trigger a state file has, each made by name `IF NOT EXISTS`: a file holding all of them (and
 # every later column) needs no change, so opening it takes no write lock.
-_FULL_SCHEMA = _SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA + passlog.SCHEMA
+_FULL_SCHEMA = _SCHEMA + scorestate.SCHEMA + notestore.SCHEMA + interviewerdb.SCHEMA + passlog.SCHEMA \
+    + applylimit.SCHEMA
 _SCHEMA_NAMES = frozenset(re.findall(r"CREATE (?:TABLE|INDEX|TRIGGER) IF NOT EXISTS (\w+)", _FULL_SCHEMA))
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
 
@@ -2749,6 +2751,7 @@ class Store(NoteEntries):
             self.db.execute("UPDATE OR IGNORE profile_links SET company_key=?, company=? WHERE company=?",
                             (company_key(new), new, old))
             interviewerdb.rename_company(self.db, old, new, company_key(new))
+            applylimit.rename(self.db, old, new)
 
     # Checks for new jobs: when each ran and what it found, so the page can say when the boards were last checked
     # and the next check can be planned from it, whoever ran the last one (the page, `jobwatch fetch`, MCP).

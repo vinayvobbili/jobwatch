@@ -16,9 +16,9 @@ function prepPickerView({ back, started }) {
   const drawList = () => fill(list, ranked.map(j => {
     const tick = h("input", { type: "checkbox", checked: picked.has(j.key), onchange: e => { e.target.checked ? picked.add(j.key) : picked.delete(j.key); changed(); } });
     const f = fitOf(j), made = j.resume || j.prepare?.resume;
-    return h("li", {}, h("label", {}, tick,
+    return h("li", { "data-limit": limitFull(j) ? "1" : null }, h("label", {}, tick,
       h("span", { class: "pm-fit", "data-band": f == null ? "none" : fitClass(f) }, f == null ? "–" : f),
-      h("span", { class: "pm-job" }, h("b", {}, j.company), " ", j.title),
+      h("span", { class: "pm-job" }, h("b", {}, j.company), " ", j.title, limitChip(j)),
       made ? h("span", { class: "small muted" }, "Has a resume: the rest is made, the resume kept") : null));
   }));
   const quote = async () => {
@@ -44,7 +44,9 @@ function prepPickerView({ back, started }) {
     fill(start, icon("sparkle", 14), mode === "batch" ? `Prepare ${picked.size || ""} at half price` : `Prepare ${picked.size || ""} now`);
     quote();
   };
-  const top = n => { picked.clear(); ranked.slice(0, n).forEach(j => picked.add(j.key)); drawList(); changed(); };
+  // the quick picks pass over a job whose company's limit is used up (card-limit.js): no packet paid for before the
+  // day it can be sent; ticking it by hand still works
+  const top = n => { picked.clear(); ranked.filter(j => !limitFull(j)).slice(0, n).forEach(j => picked.add(j.key)); drawList(); changed(); };
   const quickPick = (ico, label, n) => h("button", { class: "btn", type: "button", onclick: () => top(n) }, icon(ico, 13), label);
   start.onclick = async () => {
     start.disabled = true;

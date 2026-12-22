@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: **a company's limit on applications** ("2 applications per 60 days"). `jobwatch limit set NAME MAX DAYS`
+  (`clear`, `list`; the `set_company_limit` tool over MCP) keeps it, and every application there counts from the day
+  it was sent, rejected and withdrawn ones too. Its jobs show a chip after the company line ("2 of 2 used, opens
+  Jan 3") on Today, the Queue, triage, quick apply, the sheet and the job dialog, whose Why says to hold off with the
+  days sent. With every slot used, Apply next, `jobwatch queue` and `list_queued_jobs` put the job under Not now with
+  the day it opens, the overnight packets leave it out (and say why), Batch Prepare's quick picks pass it over, and a
+  packet already made waits on its row behind a "Limit reached, opens ..." button instead of Review.
 - Fixed: **attaching a file under a name already in the package replaces the old copy** instead of keeping both
   ("Resume-2.pdf"). The old one is moved to the package's `.removed` folder; a copy marked as sent is never replaced.
 - Fixed: **`jobwatch contact` no longer lists a site as a person.** A note like "applied from Indeed" took the site

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from . import prepbatch, prepgate, prepmany, prepnight, prepnotes
+from . import applylimit, prepbatch, prepgate, prepmany, prepnight, prepnotes
 from .store import STAGES
 
 
@@ -36,21 +36,26 @@ def view(cfg, store) -> dict:
     the keys of packets ready to review (not reviewed, not applied to), in the order they were asked for."""
     data = prepmany.load(store)
     now = datetime.now().astimezone()
+    book = applylimit.Book.read(store)
     items = []
     for item in data["items"].values():
         try:
-            _, rec = store.find(item["key"])
+            job, rec = store.find(item["key"])
         except KeyError:
             continue
         since = datetime.fromisoformat(item.get("since") or now.isoformat())
         gate = prepgate.state(cfg, store, item["key"]) if item["state"] == "ready" else None
+        applied = rec.get("status") in STAGES
         items.append({**item, "seconds": max(0, int((now - since).total_seconds())),
-                      "applied": rec.get("status") in STAGES, "gate": gate})
+                      "applied": applied, "gate": gate,
+                      # the company's limit on applications: a packet at one used up waits for the day it opens
+                      "limit": None if applied else book.card(job)})
     items.sort(key=lambda i: (i.get("added") or "", i["key"]))
     o = cfg.prepare.overnight
     night = {"on": o.on, "at": o.at, "ready": o.ready, "min_fit": o.min_fit, "last": data["night"].get("last", ""),
              "summary": data["night"].get("summary"), "next": _next(o.at, now) if o.on else ""}
-    review = [i["key"] for i in items if i["state"] == "ready" and not i["reviewed"] and not i["applied"]]
+    review = [i["key"] for i in items if i["state"] == "ready" and not i["reviewed"] and not i["applied"]
+              and not (i["limit"] or {}).get("full")]  # one that can't be sent yet waits on its own row
     return {"items": items, "hold": data["hold"], "night": night, "notes": prepnotes.listing(store), "review": review,
             "at_once": prepmany.LIVE_AT_ONCE, "each": prepbatch.quote(store, 1, True)}
 
