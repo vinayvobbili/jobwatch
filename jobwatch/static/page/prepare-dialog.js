@@ -178,12 +178,15 @@ function openPrepare(ctl, review = null) {
   const box = h("div", { class: "dialog story-dialog prep-dialog", role: "dialog", "aria-modal": "true",
     "aria-label": ctl.word(), tabindex: "-1" });
   const body = h("div", { class: "sd-body" });
-  // back from the application's tab: it may be marked applied by now
-  const onReturn = () => { if (!document.hidden && state) refresh(); };
+  // back from the application's tab: it may be marked applied by now (prepare-applied.js)
+  const flow = prepAppliedFlow({ job, refresh: () => refresh(), redraw: () => draw() });
+  const onReturn = () => { if (!document.hidden && state) flow.back(); };
+  const onShut = () => { if (state) refresh(); };
   const close = (refocus = true) => {
-    gone = true; clearTimeout(timer); ctl.watch = null; unwatch();
+    gone = true; clearTimeout(timer); flow.stop(); ctl.watch = null; unwatch();
     document.removeEventListener("visibilitychange", onReturn);
-    document.removeEventListener("jw-posting-closed", onReturn);
+    window.removeEventListener("focus", onReturn);
+    document.removeEventListener("jw-posting-closed", onShut);
     if (ctl.panels.cover.dirty()) PREP_EDITS.set(key, ctl.panels.cover); else PREP_EDITS.delete(key);
     shade.remove(); document.removeEventListener("keydown", keys, true);
     if (refocus) (back?.isConnected ? back : document.querySelector(`[data-prep="${CSS.escape(key)}"]`))?.focus();
@@ -308,10 +311,11 @@ function openPrepare(ctl, review = null) {
   // still offers Apply then) beside why. Gone, with the reason, where it can't work. `ready`: it is the next step.
   const applyNext = () => {
     const s = state, now = { ...job, ...s.job };
-    const done = APPLIED.includes(now.status) ? "Marked applied: nothing left to open."
-      : now.status === "skipped" ? "You skipped this job. Queue it again to apply." : "";
+    const applied = APPLIED.includes(now.status);
+    if (applied) return appliedFoot();
+    const done = now.status === "skipped" ? "You skipped this job. Queue it again to apply." : "";
     const shut = ctl.gate?.state === "closed";  // just found closed: nothing to apply to, whatever the card said
-    const b = done || shut ? null : applyButton(now), hold = jobHold(now.note);
+    const b = done || shut ? null : applyButton(now, () => { flow.opened(); draw(); }), hold = jobHold(now.note);
     const waits = hold ? `This job is on hold: ${hold.text}` : ctl.busy?.step === "open" ? "Checking the job is still open first."
       : ctl.gate ? "jobwatch couldn't confirm it's still open: see above."
       : ctl.busy ? `Still preparing the ${PREP_WORDS[ctl.busy.step]}. Wait for it, or apply with what's saved so far.`
@@ -321,7 +325,13 @@ function openPrepare(ctl, review = null) {
     const why = done || (!b ? (shut || closedState(now) === "closed" ? "The posting is closed: there's nothing to apply to."
       : "This job has no link to apply at.") : waits || `Ready: ${s.resume || "your general resume"}. ` +
       "The form opens in a new tab; you review it and submit it there." + (scoring() ? " No need to wait for the score." : ""));
-    const ready = !!b && !waits;
+    const ready = !!b && !waits && !flow.asking();
+    if (flow.asking()) {
+      return { ready: false, el: h("div", { class: "prep-next pn-ask", "data-ready": "ask", role: "group", "aria-label": "Next step" },
+        h("div", { class: "pn-say" }, h("b", {}, "Did you submit it?"),
+          h("span", { class: "small" }, "Yes records it as applied, as Mark applied does, with Undo. Not yet leaves it queued. " +
+            "If the extension saw the Submit, it is recorded already.")), flow.buttons(), b) };
+    }
     if (b) {
       b.dataset.open = "apply";  // a redraw gives it the focus back
       if (!ready) {
@@ -332,7 +342,17 @@ function openPrepare(ctl, review = null) {
     }
     return { ready, el: h("div", { class: "prep-next", "data-ready": ready ? "yes" : "no", role: "group", "aria-label": "Next step" },
       h("div", { class: "pn-say" }, h("b", {}, ready ? "Next: apply" : b ? (hold ? "On hold" : "Not ready to apply yet") : "Apply"),
-        h("span", { class: "small" }, why)), b) };
+        h("span", { class: "small" }, why)), done ? null : flow.buttons(), b) };
+  };
+  // Applied (the extension saw the Submit, or a click here): said, and in the morning review the next packet offered.
+  const appliedFoot = () => {
+    const more = review && review.at + 1 < review.n;
+    return { ready: false, el: h("div", { class: "prep-next pn-applied", "data-ready": "applied", role: "group", "aria-label": "Next step" },
+      h("div", { class: "pn-say" }, h("b", {}, icon("check", 15), " Applied"),
+        h("span", { class: "small" }, "jobwatch has this job as applied: it has left Ready to Apply." +
+          (more ? " On to the next packet when you're ready." : ""))),
+      more ? h("button", { class: "btn primary", type: "button", "data-open": "next-packet",
+        onclick: () => { close(false); review.go(1, true); } }, `Next: packet ${review.at + 2} of ${review.n}`) : null) };
   };
   const draw = () => {
     head.setLabel(ctl.word()); box.setAttribute("aria-label", ctl.word());
@@ -370,6 +390,7 @@ function openPrepare(ctl, review = null) {
       const s = await api("/api/prepare?key=" + encodeURIComponent(key));
       if (gone) return;
       state = s; error = "";
+      flow.seen(s.job.status);
     } catch (e) { if (gone) return; error = e.message; }
     if (state) {
       if (!tone.options.length) {
@@ -415,7 +436,8 @@ function openPrepare(ctl, review = null) {
       || [...box.querySelectorAll("input[data-typed]")].some(el => el.value) });
   document.addEventListener("keydown", keys, true);
   document.addEventListener("visibilitychange", onReturn);
-  document.addEventListener("jw-posting-closed", onReturn);  // its Apply's look found it closed (apply-check.js)
+  window.addEventListener("focus", onReturn);  // the form opened in another window: no visibilitychange here
+  document.addEventListener("jw-posting-closed", onShut);  // its Apply's look found it closed (apply-check.js)
   document.body.append(shade);
   box.focus();
   draw();

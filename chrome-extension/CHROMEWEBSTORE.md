@@ -297,6 +297,8 @@ degree, typed in and picked only when the list has it plainly; otherwise it says
 certificate goes in its own certification entry's Attachments box, a blank "Websites 1" the page draws by itself is
 filled instead of counted as an entry to add, and a run of Add that stops short says why instead of leaving the panel
 on its first read (added 2026-12-21). No new permission or file.
+• A page that asks for a security or verification code sent by email after Submit is no longer taken as the
+confirmation: the application is recorded when the page after the code says it went through (added 2026-12-22).
 • A form embedded from another site (an ATS form framed in a company's careers page) is named in the panel with an
 "Allow <site>" button; Chrome then asks the user for that one site, and the form is read again.
 

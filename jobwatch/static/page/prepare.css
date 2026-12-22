@@ -127,6 +127,13 @@
 .prep-next .pn-say { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
 .prep-next .btn.act { flex: none; display: inline-flex; align-items: center; gap: 7px; }
 .prep-next[data-ready="yes"] .btn.act { padding: 10px 28px; font-size: 15.5px; font-weight: 700; }
+/* back from the form's tab (prepare-applied.js): "I applied", "Did you submit it?", then Applied in the success green */
+.prep-next .btn[data-applied] { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.prep-next.pn-ask { border-top-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--panel-solid); }
+.prep-next.pn-applied { border-top-color: color-mix(in srgb, var(--good, #0c9468) 55%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--good, #0c9468) 16%, transparent), transparent 60%), var(--panel-solid); }
+.prep-next.pn-applied .pn-say b { display: inline-flex; align-items: center; gap: 6px; color: var(--good, #0c9468); }
 .prep-dialog { scroll-padding-bottom: 90px; }
 /* "Changed, refresh" (prepare-live.js): the job was changed elsewhere while something is typed here */
 .prep-changed { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; flex: none; margin: 10px 18px 0; }

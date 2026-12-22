@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **the review dialog follows the application.** It kept saying "Next: apply" after you applied: it now reads
+  the job again when you come back to its tab or window, and every 20 seconds while the form is open, says Applied
+  when the extension recorded it, takes the job out of Ready to Apply and offers the next packet in the morning review.
+  An "I applied" button sits beside Apply all along (Mark applied's own path, with an 8-second Undo), and after Apply it
+  asks "Did you submit it?" when you come back: only a click marks it, never a guess.
+- Fixed: **the extension no longer records an application at the first Submit when the site then asks for an emailed
+  security code.** A page asking for that code is not the confirmation; the page after the code is.
 - Changed: **the fit scorer's own pay read is kept as the job's pay.** The scoring call already returns the posting's
   range as fields (low, high, currency, period), checked against the posting's words. It now also says when the
   range spans geographic markets. Scoring keeps that range on the job, marked as the model's, so the card, Apply

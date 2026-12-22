@@ -47,7 +47,8 @@ function pending(card, btn = lastAct, text = "") {
 const slowGuard = (call) => Promise.race([call, new Promise((_, no) => setTimeout(() => no(new Error(
   "The server didn't answer in time. Reload to see whether it went through.")), SLOW_MS))]);
 
-async function mark(job, status, note, label, undoStatus) {
+// `undone`: also run after its Undo (an open dialog reads the job again). True once the mark is saved.
+async function mark(job, status, note, label, undoStatus, undone) {
   const origin = document.activeElement;
   const row = document.getElementById("job-" + job.key);
   // a table row acted on from itself: the focus goes to the row that takes its place
@@ -55,7 +56,7 @@ async function mark(job, status, note, label, undoStatus) {
   const done = pending(row);
   let r;
   try { r = await slowGuard(api("/api/mark", { keys: job.keys || [job.key], status, note })); }
-  catch (e) { done(); toast(e.message); return; }
+  catch (e) { done(); toast(e.message); return false; }
   if (r.warning) label = `${label}. ${r.warning}`;
   const card = document.getElementById("job-" + job.key);
   if (status === "applied") { confetti(origin); label = `🎉 Applied: ${job.title}. ${cheer()}`; drawPace(); }
@@ -77,8 +78,8 @@ async function mark(job, status, note, label, undoStatus) {
   if (beside) document.getElementById(beside)?.querySelector(".sh-open")?.focus({ preventScroll: true });
   toast(label, undoStatus ? async () => {
     await api("/api/mark", { keys: job.keys || [job.key], status: undoStatus });
-    render();
-  } : null, TONES[status]);
+    render(); undone?.();
+  } : null, TONES[status], "Undo", undoStatus ? 8000 : undefined);
   // (a queue with only held jobs left has no rows either, but isn't cleared: drawQueue has said so)
   if (!main.querySelector(JOB_ROWS) && (tab === "today" || (tab === "queue" && !queueJobs.length))) {
     const [title, text] = tab === "today"
@@ -89,6 +90,7 @@ async function mark(job, status, note, label, undoStatus) {
       : h("div", { class: "empty done" }, h("div", { class: "big" }, "✨"), h("h2", {}, title), text));
     confetti(null, { count: 60, power: .8 });
   }
+  return true;
 }
 
 // The recurring actions (Queue, Apply, Skip, Details, Score, Prepare, Snooze, Remove) each keep one

@@ -415,6 +415,17 @@ console.log(JSON.stringify([review, review + ' Error: accept the terms.',
 
 
 @needs_node
+def test_an_emailed_code_step_after_submit_is_not_the_confirmation(tmp_path):
+    """An application was recorded at the first Submit, before the emailed security code step that really sends it."""
+    got = run_js(tmp_path, """
+const code = 'Thank you for applying to Initech! We sent an 8-character security code to you. Enter the code to submit.';
+const done = 'Thank you for applying to Initech! Your application has been received.';
+console.log(JSON.stringify([JW.looksSubmitted(code), JW.newConfirmation({}, code),
+  JW.looksSubmitted(done), JW.newConfirmation(JW.successPhrases('Apply for this job'), done)]));""")
+    assert got == [False, False, True, True]
+
+
+@needs_node
 def test_a_one_line_box_gets_spaces_for_line_breaks(tmp_path):
     """Ashby asks long questions in one-line boxes, which drop line breaks: "the first.The second" otherwise."""
     got = run_js(tmp_path, r"console.log(JSON.stringify(JW.oneLine('I build guardrails.\n\nThe tools are tagged. \r\n Done.\n')));")

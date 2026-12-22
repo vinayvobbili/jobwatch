@@ -11,8 +11,19 @@
     'application (has been |was )?(successfully )?(submitted|received|sent)|(we have|weve) received your application|' +
     'received your application|successfully submitted|application complete)\\b');
 
+  // A step after Submit that still has to be passed before the application goes: a security or verification code sent
+  // by email (Greenhouse's "enter the code we sent you"). A thank-you line on such a page is not the confirmation.
+  const AWAITS_CODE = new RegExp('\\b((enter|type|input|paste)\\b.{0,60}\\b(security|verification|confirmation|one time|' +
+    'access) ?code|code (we|that we|has been|was) sent|sent (you )?an? (\\d+ (digit|character) )?(security |verification |' +
+    'confirmation )?code|not (been )?submitted yet)\\b');
+
+  function awaitsCode(text) {
+    return AWAITS_CODE.test(normalize(text));
+  }
+
   function looksSubmitted(text) {
-    return SUCCESS.test(normalize(text));
+    const t = normalize(text);
+    return SUCCESS.test(t) && !AWAITS_CODE.test(t);
   }
 
   // A thank-you phrase after a press of Submit records an application by itself only on a tab where an application
@@ -49,6 +60,7 @@
 
   /** Whether the page says it went through: a phrase it didn't show (as often) when Submit was pressed (`before`). */
   function newConfirmation(before, text) {
+    if (awaitsCode(text)) return false; // the code step: the confirmation comes after it
     return Object.entries(successPhrases(text)).some(([phrase, n]) => n > ((before || {})[phrase] || 0));
   }
 
@@ -511,7 +523,7 @@
     return bounds;
   }
 
-  Object.assign(JW, { looksSubmitted, applicationForm, formSeen, hostOf, successPhrases, newConfirmation, isSubmitLabel, oneLine, urlOf, linkedinJobId,
+  Object.assign(JW, { looksSubmitted, awaitsCode, applicationForm, formSeen, hostOf, successPhrases, newConfirmation, isSubmitLabel, oneLine, urlOf, linkedinJobId,
     postingMode, listMode, LIST_SITES, listSupported, LIST_PAGES_MAX, LIST_PAGES_DEFAULT, clampListPages, listPagesLine,
     listFinishedText, checkListPages, IMPORT_RUNNING, IMPORT_HIDDEN, importOnTab, importStageText, progressIsMine,
     isOffsiteApply, isEasyApply, sameCompany, tidyText, formReplaced, unseenFrames, replyMode, pickRead, pickFill,
