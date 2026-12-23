@@ -18,7 +18,7 @@ from .config import Config
 from .store import Store
 from .watch import build_digest, quiet_applications
 
-AHEAD = 7                          # days ahead the brief looks for interviews
+LOOK_DAYS = 7                      # days on the brief looks for interviews
 NEW_FOR = timedelta(hours=24)      # a match first seen in this long is "new"
 MEETINGS = 3                       # most meetings of today it reads out
 NAMED = 3                          # most companies it names for follow-ups
@@ -127,7 +127,7 @@ def facts(cfg: Config, store: Store, now: datetime | None = None) -> Facts:
     wall, today = now.replace(tzinfo=None), now.date()
     rows = store.applications()
     meetings = []
-    for i in interviews.upcoming(rows, today=today, ahead=AHEAD, stored=store.rounds_for()):
+    for i in interviews.upcoming(rows, today=today, ahead=LOOK_DAYS, stored=store.rounds_for()):
         if i.follow_only:
             continue  # a day to follow up, not a meeting
         m = i.meeting

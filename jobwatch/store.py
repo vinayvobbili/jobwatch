@@ -1542,6 +1542,13 @@ class Store(NoteEntries):
         rows = self.db.execute("SELECT data FROM jobs WHERE source=?", (MANUAL,))
         return [Job.from_dict(json.loads(r["data"])) for r in rows]
 
+    def form_links(self) -> list[tuple[Job, str]]:
+        """(job, link) for every application form a job added by hand or from an alert was seen to go to (FORM_NOTE)."""
+        rows = self.db.execute("SELECT data, note FROM jobs WHERE source=? AND instr(COALESCE(note, ''), ?)",
+                               (MANUAL, FORM_NOTE))
+        return [(Job.from_dict(json.loads(r["data"])), u) for r in rows
+                for u in re.findall(rf"{re.escape(FORM_NOTE)}(\S+)", r["note"])]
+
     def open_board_jobs(self, source: str, company: str) -> list[tuple[Job, str]]:
         """One board's jobs still open, newest first, each with when it was first seen."""
         rows = self.db.execute("SELECT data, first_seen FROM jobs WHERE source=? AND company=? AND closed IS NULL "

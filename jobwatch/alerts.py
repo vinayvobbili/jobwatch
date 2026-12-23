@@ -989,6 +989,10 @@ class _Resolver:
         for job in store.manual_jobs() if store else []:
             for entry in suggest.posted_on(job):
                 self.known.setdefault(linkedin._bare(job.display_company), entry)
+        # The board an application form went to (the extension saw it): the surest sign of a slug no name gives away
+        for job, link in store.form_links() if store else []:
+            if (on := sources.detect(link)) and not self.watched(job.display_company):
+                self.known.setdefault(linkedin._bare(job.display_company), f"{on[0]}:{on[1]}")
         lately = (now or datetime.now(UTC)) - LOOKUP_AGAIN
         for u in store.unwatched(dismissed=True) if store else []:
             if u["entry"] and u["company"] not in self.known:

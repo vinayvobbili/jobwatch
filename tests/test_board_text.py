@@ -99,6 +99,15 @@ def test_a_watched_board_is_matched_from_the_kept_postings_without_asking_it(web
     assert state.find(key)[0].url == "https://job-boards.greenhouse.io/umbrellacorp/jobs/7"
 
 
+def test_the_board_an_application_form_went_to_finds_a_slug_the_name_does_not_give_away(web, cfg, state):
+    board(web, "thinkinitech", posting("thinkinitech", 9, "Principal Platform Engineer, Security"))
+    key = linkedin_job(state, "Principal Platform Engineer, Security", "Initech")
+    state.add_note(key, "Its application form: https://boards.greenhouse.io/thinkinitech/jobs/9")
+    r = boardfirst.backfill_text(cfg, state)
+    assert r.keys == [key]
+    assert state.find(key)[0].url == "https://job-boards.greenhouse.io/thinkinitech/jobs/9"
+
+
 # --- what is left alone ----------------------------------------------------------------------------------------------
 
 

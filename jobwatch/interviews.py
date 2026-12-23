@@ -34,7 +34,7 @@ from .boardfirst import alert_link
 from .models import Job
 from .store import ENDED
 
-AHEAD = 14  # days ahead the tab lists
+LOOK_DAYS = 14  # days on the tab lists
 SHEET_TYPES = (".html", ".htm")
 # What the page serves from the sheets folder: the sheets, and what a sheet shows from next to it.
 FILE_TYPES = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css",
@@ -83,7 +83,7 @@ def _dated_rounds(stored: list[dict], rec: dict) -> list[tuple[ics.Meeting | Non
     return out
 
 
-def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int = AHEAD,
+def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int = LOOK_DAYS,
              stored: dict[str, list[dict]] | None = None) -> list[Interview]:
     """The interviews and calls open applications' next steps name, from today to `ahead` days on, soonest first
     (an application naming two is listed twice), then those not scheduled yet (by follow-up day). A next step that
