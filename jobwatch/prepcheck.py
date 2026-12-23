@@ -97,6 +97,19 @@ def _letter(store: Store, job: Job, resume: dict, built: str) -> dict:
     return {"version": letter["version"], "items": items}
 
 
+def letter_check(store: Store, job: Job) -> list[str]:
+    """The letter half of the check, alone, for a letter made on the go (coverlive.py): what still needs your eye in
+    the newest letter, in words. No model and nothing kept: the resume half is the last one kept, when there is one."""
+    try:
+        resume = json.loads((cover.folder_of(store, job.key) / FILE).read_text(encoding="utf-8")).get("resume")
+    except (OSError, ValueError, AttributeError):
+        resume = None
+    kept = store.package(job.key).resume()
+    built = store.package(job.key).file(kept.name).get("added", "") if kept else ""
+    got = _letter(store, job, resume if isinstance(resume, dict) else {}, built)
+    return [i["say"] for i in got["items"] if i["state"] == "open"]
+
+
 def run(cfg: Config, store: Store, key: str) -> dict:
     """Check the job's resume and newest letter (fixing the resume where it can) and keep the result; see state()."""
     job, rec = store.find(key)

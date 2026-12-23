@@ -98,7 +98,7 @@ function prepareButton(job) {
         b.dataset.prepared = word === "Review" && !job.prepare?.resume?.auto_draft ? "yes" : "no";
       }
       b.title = [...lines, (word === "Review" ? "Opens what is prepared for this job: " : "Lists what can be prepared for this job: ") +
-        "the tailored resume, the ATS keyword check, the resume score and the cover letter, each with where it stands. " +
+        "the tailored resume, the ATS keyword check, the resume score and an optional cover letter, each with where it stands. " +
         "Nothing starts until you press a button there."].join("\n");
       preparedHeard?.(job.key);
     } };
@@ -166,8 +166,8 @@ function prepareButton(job) {
 
 // The Prepare dialog (Review, once the resume is built), headed by its job (jobHead): one row per action (resume, ATS
 // check, resume score, cover letter) with what it does, where it stands, how long it takes, what it would replace and
-// that step's own result, and "Do what's missing" for all that has no result or an outdated one (never a new letter
-// over one you have). Esc, the backdrop and Close shut it; work already started goes on, and the card's button says how
+// that step's own result, and "Do what's missing" for all that has no result or an outdated one (never a cover letter:
+// few forms ask for one, so the extension drafts it when a form does; its own button here drafts one on request). Esc, the backdrop and Close shut it; work already started goes on, and the card's button says how
 // it ends. `ctl` is prepareButton's: the job's panels, what is running, and run(). `review`: the morning review's
 // place in the packets to step through (prepare-many.js), shown above the rows.
 function openPrepare(ctl, review = null) {
@@ -211,8 +211,7 @@ function openPrepare(ctl, review = null) {
     const s = state, ids = [], builds = s.can_tailor && !s.resume;
     if (builds) ids.push("tailor");
     if (builds || (s.resume && (!s.ats || s.ats.older))) ids.push("ats");  // never a check of the general resume
-    if (!s.cover) ids.push("cover");
-    if (builds || !s.cover || ((s.resume || s.cover) && (!s.check || s.check.older))) ids.push("check");
+    if (builds || ((s.resume || s.cover) && (!s.check || s.check.older))) ids.push("check");
     if ((builds || (s.resume && !s.score.score)) && !scoring()) ids.push("score");
     return ids;
   };
@@ -287,14 +286,15 @@ function openPrepare(ctl, review = null) {
           sc || old ? openButton("score", "What it says is missing", "Open the job's details",
             () => { close(false); openDetails(key); }) : null]),
       row("cover", "note", "Cover letter",
-        orderText("A draft from the posting, your resume and stories, written by the local model. Nothing is sent.",
-          i => `A draft from the posting, your resume and stories, written by the first of your llm.order that answers (${i.label}). ` +
-            "No letter is sent."),
+        orderText("Optional: the extension drafts one while it fills a form that asks for a letter. A draft from the " +
+          "posting, your resume and stories, written by the local model. Nothing is sent.",
+          i => "Optional: the extension drafts one while it fills a form that asks for a letter. A draft from the " +
+            `posting, your resume and stories, written by the first of your llm.order that answers (${i.label}). No letter is sent.`),
         c ? ["ok", `v${c.version} · ${c.tone || "letter"} · ${c.words} words${c.edited ? " · edited by you" : ""}`] : ["none", "No draft"],
         [!c ? "Replaces nothing." : `A new draft is added as a new version and becomes the one shown; v${c.version}` +
           `${c.edited ? ", with your edits," : ""} stays saved as it is.`,
           ctl.panels.cover.dirty() ? "Your unsaved edit in the open letter is kept as a version first." : ""],
-        [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft letter", "Draft with the tone and emphasis chosen",
+        [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft a cover letter", "Draft with the tone and emphasis chosen",
           () => ({ tone: tone.value, emphasis: emphasis.value }))],
         [checkBlock(s.check, "cover"), c ? notes.cover : null]),
       row("check", "search", "Final check",
@@ -372,7 +372,7 @@ function openPrepare(ctl, review = null) {
             onclick: () => ctl.run(missing(), { tone: tone.value, emphasis: emphasis.value }) },
             icon("sparkle", 15), "Do what's missing"),
           h("span", { class: "small" }, ids.length ? `Runs, in order: ${words.join(", ")}. Only what has no result or an ` +
-            "outdated one; a letter you have is left alone." : "Everything is prepared. Redo one with its own button below.")),
+            "outdated one; never a letter (the extension drafts one when a form asks for it)." : "Everything is prepared. Redo one with its own button below.")),
         h("div", { class: "prep-acts" }, rows()),
         madeSection(state.made, () => close(false)),
         next.el);

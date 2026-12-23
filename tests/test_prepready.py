@@ -1,21 +1,20 @@
-"""Which queued jobs are ready to review and apply (prepready.py): a tailored resume, a letter, an ATS check of that
-resume that passes the bar, and a place in Apply next's order. Made-up data."""
+"""Which queued jobs are ready to review and apply (prepready.py): a tailored resume, an ATS check of that resume that
+passes the bar, and a place in Apply next's order. No cover letter is needed: the extension drafts one when a form asks
+(coverlive.py). Made-up data."""
 
 import pytest
 
 from jobwatch import prepready
 
-READY = {"tailored": True, "letter": True, "ats_done": True, "gate_ok": True, "rank": 1, "closed": False,
-         "status": "queued"}
+READY = {"tailored": True, "ats_done": True, "gate_ok": True, "rank": 1, "closed": False, "status": "queued"}
 
 
-def test_a_finished_packet_in_the_order_is_ready():
+def test_a_finished_packet_in_the_order_is_ready_with_no_cover_letter():
     assert prepready.blocked(**READY) == ""
 
 
 @pytest.mark.parametrize("change, why", [
     ({"tailored": False}, "no tailored resume"),  # a general resume never counts
-    ({"letter": False}, "no cover letter"),
     ({"ats_done": False}, "no ATS check of this resume"),
     ({"gate_ok": False}, "under the ready bar"),
     ({"rank": None}, "not now"),  # an application limit, one in flight at the company in 30 days, on hold, a duplicate

@@ -65,6 +65,7 @@ def ext(stack):
     stack.server.score_calls.clear()
     stack.server.score_answers = []
     stack.server.ats_answer, stack.server.cover_answer, stack.server.cover_delay = {}, {}, 0.0
+    stack.server.cover_kept, stack.server.cover_drafted = "", 0
     stack.server.draft_delay, stack.server.draft_error = 0.0, ""
     yield page
     page.close()
@@ -1218,6 +1219,32 @@ def test_a_page_with_no_cover_letter_box_offers_only_copy(stack, ext, panels):
         panel.click("#cover")
         panel.wait_for_selector("#cover-text", timeout=30000)
         assert panel.locator("#cover-fill").count() == 0 and "No cover letter box" in panel.inner_text("#cover-box")
+    finally:
+        page.close()
+
+
+def test_fill_drafts_a_cover_letter_only_for_a_form_that_asks_for_one(stack, ext, panels):
+    """Prepare no longer drafts letters ahead of time: the one Fill press drafts it when the form has a cover letter
+    field and the job has no letter, puts it in the box and shows it; a form with no such field calls no model."""
+    stack.server.cover_delay = 2.0
+    page, panel, _url = careers_panel(stack, ext, panels)
+    try:
+        panel.click("#scan")
+        panel.wait_for_selector("#cover-working .elapsed", timeout=20000)  # its seconds while the model writes
+        panel.wait_for_function("() => document.getElementById('cover-tag')?.textContent === 'In the form'", timeout=30000)
+        assert page.input_value("#cl").startswith("Hello Initech team,")
+        assert panel.inner_text("#cover-letter").startswith("Hello Initech team,")
+        assert stack.server.cover_drafted == 1 and any(c.get("reuse") is True for c in stack.server.covers)
+        assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
+    finally:
+        page.close()
+    calls = len(stack.server.covers)
+    url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")  # a form with no cover letter field
+    page = open_form(stack, ext, url)
+    try:
+        panel = start_panel(stack, panels, url)
+        assert panel.locator("#cover-card").count() == 0
+        assert len(stack.server.covers) == calls and stack.server.cover_drafted == 1
     finally:
         page.close()
 

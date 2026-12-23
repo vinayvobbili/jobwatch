@@ -38,9 +38,12 @@
     if ($('summary-line')) $('summary-line').textContent = JWFill.still(mine.fillStage);
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
+    // the cover letter (panel-cover.js): drafted now if needed, beside this fill, and put in once the fill is over
+    let fillOver = () => {};
+    if (!Array.isArray(only)) coverOnFill(mine, new Promise((ok) => { fillOver = ok; }));
     const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact, cites, certId, cert, key, question }, i) => ({ id, kind, value, source, which, certId, cert, key, question,
       suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', cites: cites || [], essay: kind === 'textarea' } : undefined })) });
-    const stop = () => { busy = false; mine.filling = false; mine.fillStage = null; done('Fill'); };
+    const stop = () => { busy = false; mine.filling = false; mine.fillStage = null; done('Fill'); fillOver(); };
     if (state !== mine) return stop();
     if (!r.ok) {
       stop();

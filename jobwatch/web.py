@@ -257,7 +257,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                 "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
-                "ai-rules", "profile-read", "pick", "match")
+                "ai-rules", "profile-read", "pick", "match", "cover-live")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
@@ -1655,7 +1655,8 @@ class App:
                 return autofill.cover_letter(cfg, store, str(body.get("url") or ""), str(body.get("company") or ""),
                                              str(body.get("title") or ""), str(body.get("tone") or ""),
                                              str(body.get("emphasis") or ""), str(body.get("question") or ""),
-                                             str(body.get("help") or ""), body.get("no_ai") is True)
+                                             str(body.get("help") or ""), body.get("no_ai") is True,
+                                             reuse=body.get("reuse") is True, peek=body.get("peek") is True)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
         return self._with_store(run)

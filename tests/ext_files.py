@@ -13,8 +13,8 @@ EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 LOGIC_FILES = ("logic.js", "logic-entries.js", "logic-match.js", "logic-rows.js", "logic-plan.js", "logic-pages.js")
 FORM_FILES = ("page-see.js", "page-sites.js", "page-labels.js", "page-combo.js", "page-write.js", "page-marks.js",
               "page-submit.js", "page.js")
-PANEL_FILES = ("panel-base.js", "panel-home.js", "panel-rows.js", "panel-resume.js", "panel-summary.js",
-               "panel-drafts.js", "panel-import.js", "panel-fill.js", "sidepanel.js")
+PANEL_FILES = ("panel-base.js", "panel-home.js", "panel-rows.js", "panel-resume.js", "panel-cover.js",
+               "panel-summary.js", "panel-drafts.js", "panel-import.js", "panel-fill.js", "sidepanel.js")
 PARTS = {"logic.js": LOGIC_FILES, "page.js": FORM_FILES, "sidepanel.js": PANEL_FILES}
 
 

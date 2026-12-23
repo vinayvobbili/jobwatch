@@ -331,6 +331,14 @@ minute or two, so the extension waits up to 120 seconds. Only shown when `/ext/p
 extension puts the letter in the form's cover letter box only when the person presses **Fill the cover letter box** (an
 empty textarea; replacing text is a separate press) and never presses Submit.
 
+With `"peek": true` or `"reuse": true` (when `features` has `cover-live`), it is the letter for a form being filled that
+has a cover letter field (`coverlive.py`). `peek` never drafts: it answers the job's newest letter when it isn't older
+than the resume kept for the job, else `letter: ""` (`older: true` when one exists but is older). `reuse` answers that
+same letter, or drafts and keeps a new one. Both add `kept` (an earlier letter, not drafted now), `older` and `check`
+(what the final check's letter half says still needs your eye, in words). The extension peeks when it reads a form with
+such a field, reuses on the Fill press, and puts the letter in an empty textarea or attaches it as a PDF
+(`/ext/cover-pdf`) to an empty file field. A form with no such field makes no call.
+
 ### `POST /ext/cover-pdf`
 
 `{"url": "<the page's address>", "company": "", "title": "", "letter": "<the letter as the person edited it>"}`: for a

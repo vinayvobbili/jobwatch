@@ -436,17 +436,21 @@ def ats_check(cfg: Config, store: Store, url: str, company: str = "", title: str
 
 
 def cover_letter(cfg: Config, store: Store, url: str, company: str = "", title: str = "", tone: str = "",
-                 emphasis: str = "", question: str = "", help: str = "", no_ai: bool = False) -> dict:
+                 emphasis: str = "", question: str = "", help: str = "", no_ai: bool = False, reuse: bool = False,
+                 peek: bool = False) -> dict:
     """A cover letter for the job at this page, drafted the way the Cover letter on a job's card is (see cover.py: the
     shared local model, kept as the job's next version): what POST /ext/cover answers, with `matched_by`. `letter` is
-    "" when nothing was drafted, with the why in `warnings`. KeyError when jobwatch doesn't track the job; ValueError
-    for an unknown tone or a job with no posting text."""
-    from . import cover
+    "" when nothing was drafted, with the why in `warnings`. `reuse` (a form being filled that asks for a letter): the
+    job's newest letter when it isn't older than its resume, else a new draft; `peek`: only that letter, never a
+    draft (see coverlive.py). KeyError when jobwatch doesn't track the job; ValueError for an unknown tone or a job
+    with no posting text."""
+    from . import cover, coverlive
     if no_ai or aimed.rule(question, help):
         raise ValueError("This form's own words rule out an AI-written cover letter: write it yourself.")
     job, _, how = _tracked(store, url, company, title)
     try:
-        got = cover.draft(cfg, store, job.key, tone=tone or cover.DEFAULT_TONE, emphasis=emphasis)
+        got = coverlive.for_form(cfg, store, job, peek, tone, emphasis) if reuse or peek else \
+            cover.draft(cfg, store, job.key, tone=tone or cover.DEFAULT_TONE, emphasis=emphasis)
     except ValueError as e:
         if "no posting text" in str(e):
             raise ValueError(f"{job.display_company}: {job.title} has no posting text to write to. Press Save this "

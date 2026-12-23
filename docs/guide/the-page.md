@@ -212,7 +212,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   undoes, the arrows step, D opens the details, O the posting, R reads a posting that has no text yet and F scores.
 - **Quick apply** on the Queue works down your queue the same way, in the order the Queue shows (closed postings left
   out). Each job is large, with its pay, fit, why and gaps, the people you know and your note, and a strip saying what
-  is ready: tailored resume, ATS keywords, cover letter and resume score. **P** opens Prepare, and **A** is the card's
+  is ready: tailored resume, ATS keywords, cover letter (when one was drafted) and resume score. **P** opens Prepare, and **A** is the card's
   Apply: the form opens in a new tab and you submit it there, then it asks **Did you submit it?** Only **Yes** (or
   **Y**) marks the job applied; **Not yet** moves on. A job on **HOLD** shows why, and Apply asks first. **S** skips
   the job off the queue, **N** or → steps on without changing anything, ← goes back, **U** undoes and Esc closes.

@@ -280,6 +280,23 @@ def test_the_cover_letter_is_drafted_for_the_matched_job_and_kept_with_it(app, c
         autofill.cover_letter(cfg, store, LI_BOARD, tone="rude")
 
 
+def test_a_form_that_asks_for_a_letter_peeks_without_a_model_then_drafts_once_and_reuses_it(app, ctx, model):
+    """The extension's cover letter made on the go (coverlive.py): peek never drafts; reuse drafts when the job has no
+    letter, keeps it, and answers that same letter the next time with no model call."""
+    cfg, store = ctx
+    role = (GLOBEX_SITE, "Globex", "Machine Learning Engineer")
+    peeked = autofill.cover_letter(cfg, store, *role, peek=True)
+    assert peeked["letter"] == "" and not peeked["drafted"] and "prompt" not in model
+    made = autofill.cover_letter(cfg, store, *role, reuse=True)
+    assert made["drafted"] and not made["kept"] and made["version"] == 1 and made["letter"].startswith("Hello Globex")
+    assert isinstance(made["check"], list) and [v["version"] for v in cover.versions(store, LEVER)] == [1]
+    model.pop("prompt")
+    for mode in ({"peek": True}, {"reuse": True}):
+        again = autofill.cover_letter(cfg, store, *role, **mode)
+        assert again["kept"] and again["version"] == 1 and again["letter"] == made["letter"].strip()
+    assert "prompt" not in model and [v["version"] for v in cover.versions(store, LEVER)] == [1]
+
+
 def test_the_reviewed_cover_letter_comes_back_as_a_pdf_resume_kit_made(app, ctx, monkeypatch):
     import base64
     import subprocess

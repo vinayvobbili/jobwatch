@@ -44,8 +44,9 @@ def due(cfg: Config, night: dict, now: datetime) -> bool | None:
 
 
 def _packet_done(cfg: Config, store: Store, key: str) -> bool:
-    """The job has a packet: a resume and a letter (only an update of a check or a score could be missing)."""
-    return not {"tailor", "cover"} & set(prepsteps.missing(cfg, store, key))
+    """The job has a packet: a resume (only an update of a check or a score could be missing; a cover letter is drafted
+    only when a form asks for one, coverlive.py)."""
+    return "tailor" not in prepsteps.missing(cfg, store, key)
 
 
 def pick(cfg: Config, store: Store, items: dict) -> dict:

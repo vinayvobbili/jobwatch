@@ -211,7 +211,7 @@ def test_prepare_on_a_job_that_has_closed_builds_nothing(page, steps, web, watch
     assert dot(card) == "bad"
     notice.get_by_role("button", name="Prepare anyway").click()  # in case the look is wrong
     finished(card)
-    assert "resume draft" in steps and "cover draft" in steps
+    assert "resume draft" in steps and "cover draft" not in steps  # a letter only when a form asks (coverlive.py)
     assert page.errors == []
 
 
@@ -234,7 +234,7 @@ def test_the_prepare_button_opens_a_dialog_of_actions_and_starts_nothing(page, s
     assert "Build the resume first" in said["score"] and "10 minutes or more" in said["score"]
     assert "No draft" in said["cover"] and "Nothing is sent" in said["cover"]
     assert action(dialog, "score").get_by_role("button", name="Score resume").is_disabled()
-    assert "resume, ATS check, cover letter, final check, resume score" in dialog.locator(".prep-all").inner_text()
+    assert "resume, ATS check, final check, resume score" in dialog.locator(".prep-all").inner_text()
     # Esc, then the backdrop, shut it; focus goes back to the button each time
     close_dialog(page, dialog)
     assert button.evaluate("b => b === document.activeElement")
@@ -261,7 +261,7 @@ def test_a_running_step_shows_its_seconds_and_carries_on_with_the_dialog_shut(pa
     card = page.locator(CARD)
     try:
         dialog = prepare_dialog(page)
-        action(dialog, "cover").get_by_role("button", name="Draft letter").click()
+        action(dialog, "cover").get_by_role("button", name="Draft a cover letter").click()
         clock = action(dialog, "cover").locator(".busy-note .spin-clock")
         sync_api.expect(clock).to_contain_text("s")
         assert dialog.get_by_role("button", name="Do what's missing").is_disabled()
@@ -343,13 +343,13 @@ def test_the_resume_score_runs_in_the_background_and_shows_when_it_lands(page, s
     assert page.errors == []
 
 
-def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_score(page, queued, steps, watchlist):
+def test_do_whats_missing_runs_resume_ats_check_and_final_check_then_starts_the_score(page, queued, steps, watchlist):
     card = page.locator(CARD)
     prepare(page)
-    # the order: the resume is built before the ATS check reads it (once for the facts' own adds, once for the page),
-    # then the letter; the final check reads both, and the score is started last
+    # the order: the resume is built before the ATS check reads it (once for the facts' own adds, once for the page);
+    # no letter (the extension drafts one when a form asks); the final check reads the resume; the score starts last
     read = "ats read Jordan_Rivera_Resume_X.pdf"
-    assert steps == ["resume draft", "resume build", read, read, "cover draft", "resume verify", "score start"]
+    assert steps == ["resume draft", "resume build", read, read, "resume verify", "score start"]
     sync_api.expect(card.get_by_role("button", name="Review", exact=True)).to_be_enabled()  # a resume is built
     assert dot(card) in ("ok", "warn")
     score = ats_badge(card).inner_text()
@@ -363,7 +363,7 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     store = Store(config.load(watchlist).state)
     try:
         assert store.package(KEY).resume().name == "Jordan_Rivera_Resume_X.pdf"
-        assert [v["version"] for v in cover.versions(store, KEY)] == [1]
+        assert cover.versions(store, KEY) == []
     finally:
         store.close()
     assert page.errors == []
@@ -377,22 +377,19 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     assert action(dialog, "tailor").get_by_role("button", name="Open PDF").is_enabled()
     assert "Rebuilding replaces" in action(dialog, "tailor").inner_text()
     assert f"{ats_figure(score)} real keywords" in action(dialog, "ats").locator(".pa-pill").inner_text()
-    assert "v1 · direct" in action(dialog, "cover").inner_text()
-    # the final check's result sits beside each document, and how it was made is one fold below
+    assert "No draft" in action(dialog, "cover").inner_text()
+    # the final check's result sits beside the resume, and how it was made is one fold below
     assert "Final check" in action(dialog, "tailor").locator(".prep-check").inner_text()
-    assert action(dialog, "cover").locator(".prep-check").count() == 1
     assert dialog.locator(".prep-made summary").inner_text().startswith("How this was made")
-    sync_api.expect(step_panel(dialog, "cover").locator("textarea")).to_be_visible()
-    assert dialog.locator(".prep-all span").inner_text().endswith("resume score. Only what has no result or an "
-                                                                 "outdated one; a letter you have is left alone.")
     assert steps == ran
-    for name in ("Rebuild resume", "Check again", "Draft a new version"):
+    for name, after in (("Rebuild resume", "Rebuild resume"), ("Check again", "Check again"),
+                        ("Draft a cover letter", "Draft a new version")):  # a letter only on request
         dialog.get_by_role("button", name=name, exact=True).click()
         finished(card)
-        sync_api.expect(dialog.get_by_role("button", name=name, exact=True)).to_be_enabled()
+        sync_api.expect(dialog.get_by_role("button", name=after, exact=True)).to_be_enabled()
     # not redrafted; a new resume or letter is checked again
     assert steps[len(ran):] == ["resume build", read, "resume verify", read, "cover draft", "resume verify"]
-    sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v2")
+    sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v1")
     assert step_panel(dialog, "cover").get_by_role("button", name="Copy").is_visible()
     # on from the dialog: the keyword pass over it (Esc closes that one only)
     action(dialog, "ats").get_by_role("button", name="Keyword pass").click()
@@ -415,13 +412,8 @@ def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, 
     dialog = prepare_dialog(page)
     assert "Tailoring needs resume-kit" in action(dialog, "tailor").inner_text()
     assert action(dialog, "tailor").get_by_role("button", name="Build resume").is_enabled()
-    close_dialog(page, dialog)
-    prepare(page)
-    # no resume-kit: no resume is built, and the general resume is what the ATS check reads; no model: a warning
-    assert dot(card) == "warn"
-    dialog = prepare_dialog(page)
-    assert "local model isn't running" in step_panel(dialog, "cover").inner_text()
-    assert step_panel(dialog, "cover").locator("textarea").count() == 0
+    # no resume-kit: no resume to build or check, and Prepare drafts no letter, so nothing is missing that can run
+    assert dialog.get_by_role("button", name="Do what's missing").is_disabled()
     action(dialog, "tailor").get_by_role("button", name="Build resume").click()  # asked for all the same: it says why
     finished(card)
     sync_api.expect(action(dialog, "tailor").locator(".pa-why")).to_contain_text("Tailoring needs resume-kit")
@@ -446,7 +438,7 @@ def test_a_step_that_fails_is_marked_and_the_next_one_still_runs(page, queued, s
     assert "Can't read the PDF's text." in tip and "poppler" not in tip  # the tooltip has the first sentence only
     dialog = prepare_dialog(page)
     assert "brew install poppler" in action(dialog, "ats").locator(".pa-why").inner_text()  # the whole message
-    sync_api.expect(step_panel(dialog, "cover").locator("textarea")).to_be_visible()
+    assert "resume verify" in steps  # the final check after it still ran
 
 
 def company_card(page, port):

@@ -1,5 +1,5 @@
 "use strict";
-// The Queue's first jobs: those whose packet (tailored resume, cover letter, ATS check) is finished, from Batch Prepare, the
+// The Queue's first jobs: those whose packet (tailored resume, ATS check) is finished, from Batch Prepare, the
 // overnight run or a Prepare (prepready.py; the server decides what is ready and sends it as `job.ready`). They come first,
 // best fit first and then the newest packet, with no heading, each marked by a "Ready to apply" badge; their main action opens the morning review
 // (openPrepReview, prepare-many.js) and Apply opens the site. jobwatch never applies: the person presses Submit there.
@@ -24,11 +24,12 @@ function readyWhen(iso) {
   return `${at.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
 }
 // The green badge on a ready card's meta line (after the company, never before the title): every artifact is built.
-// Its tooltip lists what is ready (resume, letter, ATS) so the card itself stays compact.
+// Its tooltip lists what is ready (resume, a letter when there is one, ATS) so the card itself stays compact.
 function readyBadge(job) {
   const r = job.ready, ats = r.ats == null ? "ATS checked" : `ATS ${r.ats}%`;
   return h("span", { class: "badge ready", "data-ready": job.key,
-    title: `Everything is built: tailored resume (${r.resume}), cover letter v${r.letter}, ${ats}. Review it, then apply from the site.` },
+    title: `Everything is built: tailored resume (${r.resume}), ${r.letter ? `cover letter v${r.letter}, ` : ""}${ats}. ` +
+      "Review it, then apply from the site." + (r.letter ? "" : " The extension drafts a cover letter if the form asks for one.") },
   icon("check", 12), "Ready to apply");
 }
 // The quiet line under a ready card: when the packet was finished, and the one thing worth a look.

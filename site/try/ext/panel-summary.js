@@ -152,7 +152,8 @@
     const top = kept ? kept.scrollTop : 0;
     const open = [...document.querySelectorAll('#view details.tier[open]')].map((d) => d.id);
     const card = resumeItem();
-    const rest = items.filter((it) => it !== card && !it.waiting); // a waiting answer is on its own card, not a row
+    const letter = coverItem(); // the cover letter field has its own card too (panel-cover.js)
+    const rest = items.filter((it) => it !== card && it !== letter && !it.waiting); // a waiting answer is on its own card, not a row
     const of = (tier) => rest.filter((it) => it.tier === tier);
     const past = items.filter((it) => it.source === 'past').length;
     // a short top (what happened, what to check, what needs you), then every row behind Details
@@ -165,6 +166,7 @@
         askCard(),
         h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
+        letter ? h('div', { class: 'rows rtight' }, coverCard()) : null,
         h('details', { id: 'details', class: 'tier t-more' },
           h('summary', {}, h('span', { textContent: 'Details' }), h('span', { class: 'n', textContent: String(rest.length) })),
           past ? h('div', { class: 'gwhy', textContent: `${past} answer${past === 1 ? '' : 's'} came from earlier applications.` }) : null,

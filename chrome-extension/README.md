@@ -221,6 +221,12 @@ press **Save this posting to jobwatch** first.
   letter box** types it into the form's cover letter box when the page has one, only if that box is empty; **Replace what
   is in the box** is a separate press. A form that takes the letter as a file gets no fill button: copy the letter and
   attach it yourself. Submit stays yours.
+- **A cover letter field on the form you fill** gets its own **Cover letter** card, with no tile to press. jobwatch's
+  Prepare no longer drafts a letter ahead of time (few forms ask for one), so the letter is made on the go: the job's own
+  letter goes in when it isn't older than its resume, else the Fill press drafts one (its seconds show on the card; the
+  rest of the form is filled meanwhile). It is typed into an empty box or attached as a PDF to an empty upload, and the
+  card shows it to read before you submit. A failed draft says why, with **Draft it again**. A form with no cover letter
+  field gets no card and no call to a model. Needs a jobwatch with `cover-live` in `/ext/ping`.
 
 Both need a jobwatch with the `ats` and `cover` calls (the tiles are absent on an older one). The extension sends your
 jobwatch the page's address and the company and job title the page shows (not on LinkedIn or Indeed pages), nothing else.

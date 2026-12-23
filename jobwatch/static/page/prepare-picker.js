@@ -66,7 +66,8 @@ function prepPickerView({ back, started }) {
     h("div", { class: "pm-col" },
       h("section", { class: "pm-card pm-mode" }, h("h3", {}, "⏱ When"),
         h("p", { class: "small muted" }, "Each ticked job gets what Prepare makes: the tailored resume, the keyword check, the " +
-          "cover letter, the final check, the score and how each was made. Then you review and submit!"),
+          "final check, the score and how each was made. A cover letter is drafted while you fill a form that asks " +
+          "for one. Then you review and submit!"),
         segmented([["batch", "Overnight · half price"], ["live", "Now · normal price"]], mode, v => { mode = v; changed(); }),
         h("p", { class: "small muted" }, "Half price goes through the batch service, one question at a time: usually under an hour, at most a day. " +
           "Now runs three at a time at the normal price.")),

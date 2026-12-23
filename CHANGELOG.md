@@ -5,6 +5,13 @@
 - Changed: **Rescan fills what it finds still empty once Fill was pressed on the page.** It only listed the leftovers
   ("1 to fill") and wanted a second press, for example after a resume that could not be matched the first time. Without
   a Fill on that page it still only reads; pay held for the person's click still waits for it.
+- Changed: **cover letters are drafted on the go, only for forms that ask.** Prepare, Do what's missing, Batch Prepare
+  and the overnight run no longer draft a letter, and a packet is Ready without one (a letter you have is still checked
+  and shown; **Draft a cover letter** in Prepare makes one on request). When a form filled with the extension has a
+  cover letter field, its side panel shows a Cover letter card: the job's letter goes in if it isn't older than the
+  resume, else the Fill press drafts one (the same draft, rules and final check), puts it in the box or attaches it as
+  a PDF, and shows it to read before Submit. A failed draft says why with Draft it again; a form with no such field
+  calls no model.
 - Fixed: **a form whose company posts its title more than once finds its job.** A form on another board for a job
   queued with its tailored resume said "doesn't track this job" when the company also had a skipped job of that
   title: the name fit two, so nothing was matched (while Save this posting found the job). The one queued or applied

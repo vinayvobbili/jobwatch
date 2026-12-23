@@ -136,6 +136,7 @@
       return count();
     }
     Object.assign(mine, { job: { title: r.title, company: r.company }, canTailor: true });
+    coverTracked(mine); // its cover letter, now that jobwatch has the job (panel-cover.js)
     return buildResume();
   }
 

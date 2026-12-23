@@ -36,7 +36,9 @@ class StepFailed(Exception):
 
 
 def missing(cfg: Config, store: Store, key: str) -> list[str]:
-    """What has no result, or an outdated one, in the order a Prepare runs them (the dialog's `missing()`)."""
+    """What has no result, or an outdated one, in the order a Prepare runs them (the dialog's `missing()`). Never a
+    cover letter: few forms ask for one, so the extension drafts it when a form does (coverlive.py); the dialog's own
+    button still drafts one on request."""
     job, _ = store.find(key)
     kept = Package(store.packages, job.key).resume()
     s = prepare.state(cfg, store, job, kept.name if kept else None)
@@ -49,9 +51,7 @@ def missing(cfg: Config, store: Store, key: str) -> list[str]:
     if "ats" in out or ((kept or builds) and prepgate.missing(cfg, store, job.key)):
         if cfg.prepare.ats_floor:
             out.append("gate")
-    if not letter:
-        out.append("cover")
-    if builds or not letter or ((kept or letter) and (not check or check.get("older"))):
+    if builds or ((kept or letter) and (not check or check.get("older"))):
         out.append("check")
     if (builds or (kept and not score["score"])) and not score["running"]:
         out.append("score")

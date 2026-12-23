@@ -244,13 +244,42 @@ def next_step(out_dir: Path, headless: bool = True, playwright=None, extension: 
     return written
 
 
+def cover_card(out_dir: Path, headless: bool = True, playwright=None) -> list[Path]:
+    """The Cover letter card on a made-up careers form with a cover letter box: while Fill drafts the letter (its
+    seconds), and once it is in the form, in light and dark."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if playwright is None:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            return cover_card(out_dir, headless, pw)
+    written: list[Path] = []
+    with harness.demo_stack(playwright, headless) as stack:
+        stack.server.cover_delay = 4.0
+        url = stack.url("careers.initech.example", "/openings/platform-engineer")
+        form = stack.context.new_page()
+        form.goto(url)
+        panel = harness.side_panel(stack, url)
+        panel.set_viewport_size({"width": 400, "height": 900})
+        panel.wait_for_selector("#lead", timeout=20000)
+        panel.click("#scan")
+        for state, ready in (("drafting", "#cover-working .elapsed"), ("placed", "#cover-letter")):
+            panel.wait_for_selector(ready, timeout=30000)
+            for theme in THEMES:
+                panel.emulate_media(color_scheme=theme)
+                panel.wait_for_timeout(500)
+                written.append(out_dir / f"cover-{state}-{theme}.png")
+                panel.screenshot(path=str(written[-1]))
+    return written
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--headed", action="store_true", help="show the browser while capturing")
-    parser.add_argument("--only", choices=["suggested", "next-step", "imported"],
-                        help="only this state: the review with suggested answers, a form step's next step, or a job "
-                             "list just imported")
+    parser.add_argument("--only", choices=["suggested", "next-step", "imported", "cover"],
+                        help="only this state: the review with suggested answers, a form step's next step, a job "
+                             "list just imported, or the Cover letter card drafting and filled")
     parser.add_argument("--extension", type=Path, help="with --only: another copy of the extension (an older checkout)")
     parser.add_argument("--tag", default="after", help="with --only: the files' name prefix (before, after)")
     parser.add_argument("--text-size", default="default", choices=["default", "large", "larger"],
@@ -263,6 +292,8 @@ def main(argv=None) -> int:
         paths = next_step(args.out, not args.headed, extension=args.extension)
     elif args.only == "imported":
         paths = imported(args.out, not args.headed)
+    elif args.only == "cover":
+        paths = cover_card(args.out, not args.headed)
     else:
         paths = capture(args.out, headless=not args.headed)
     for path in paths:

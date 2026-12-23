@@ -30,14 +30,14 @@ SITE = ROOT / "site" / "try"
 LOGIC = ("logic.js", "logic-entries.js", "logic-match.js", "logic-rows.js", "logic-plan.js", "logic-pages.js")
 FORM = ("page-see.js", "page-sites.js", "page-labels.js", "page-combo.js", "page-write.js", "page-marks.js",
         "page-submit.js", "page.js")
-PANEL = ("panel-base.js", "panel-home.js", "panel-rows.js", "panel-resume.js", "panel-summary.js", "panel-drafts.js",
-         "panel-import.js", "panel-fill.js", "sidepanel.js")
+PANEL = ("panel-base.js", "panel-home.js", "panel-rows.js", "panel-resume.js", "panel-cover.js", "panel-summary.js",
+         "panel-drafts.js", "panel-import.js", "panel-fill.js", "sidepanel.js")
 COPIED = (*LOGIC, "fill-check.js", *FORM, "pip.js", "pip.css", "style.css",  # the form's scripts, Pip
           "sidepanel.html", *PANEL, "auto-read.js", "look.js",
           "panel-unsure.js", "panel-unsure.css", "panel-frames.js", "panel-frames.css", "panel-entries.js",
           "fill-state.js", "list-pages.js",
           "panel-profile.js", "panel-passed.js", "panel-passed.css", "panel-learned.js", "panel-learned.css",
-          "radar-spin.css")
+          "radar-spin.css", "panel-cover.css")
 HOST = "jobwatch-try.localhost"
 # The side panel page as the extension has it, with two changes for the demo: the page's policy forbids requests,
 # and panel-bg.js (the stand-in for the extension's service worker and jobwatch) comes in before the panel's scripts.

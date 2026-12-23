@@ -69,7 +69,7 @@ def _packet(item: dict) -> dict | None:
     """{usd, minutes} of a whole packet made through the batch service (not a redo, or a job part of it was made for
     already); None for anything else."""
     if item.get("mode") != "batch" or item.get("state") != "ready" or item.get("redo") or not item.get("usd") \
-            or not {"tailor", "cover"} <= set(item.get("steps") or []):
+            or "tailor" not in (item.get("steps") or []):  # a packet has no cover letter since the extension drafts it
         return None
     try:
         span = datetime.fromisoformat(item["finished"]) - datetime.fromisoformat(item["added"])

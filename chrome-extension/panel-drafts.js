@@ -34,8 +34,10 @@
     state.res = { build: null };
     state.ask = ask || null;
     state.run = null;
+    markCover(state); // a cover letter field gets its own card (panel-cover.js)
     render();
     settleResume(press === true); // first: a resume it starts building is held, and goes in once built
+    settleCover();
     loadCues(state.items);
     if (press === true) await fill();
     if (scanId !== tabId) return;

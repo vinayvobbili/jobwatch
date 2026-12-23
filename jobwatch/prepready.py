@@ -3,7 +3,8 @@ finished, so the Queue puts them first, each with a "Ready to apply" badge (stat
 
 A job is ready when all of these hold (`blocked` says which one does not, in plain words; "" is ready):
 - its own TAILORED resume is kept (Package.resume): a general resume never counts;
-- a cover letter is kept;
+- (no cover letter is needed: few forms ask for one, and the extension drafts it when one does, see coverlive.py; a
+  letter that exists is still read by the final check and shown);
 - the ATS check ran on that resume (not older than it) and the ready bar (prepgate.py) passes;
 - Apply next ranks it (applynext.py): a job under Not now (an application limit or one in flight at the company in the
   past 30 days, closed, on hold, a duplicate, a must-have you'd answer No to) never enters, and no job that was
@@ -22,8 +23,7 @@ from .package import Package
 from .store import STAGES, Store
 
 
-def blocked(*, tailored: bool, letter: bool, ats_done: bool, gate_ok: bool, rank: int | None, closed: bool,
-            status: str) -> str:
+def blocked(*, tailored: bool, ats_done: bool, gate_ok: bool, rank: int | None, closed: bool, status: str) -> str:
     """Why a job is not ready; "" when it is. The one place the rule lives."""
     if status in (*STAGES, "skipped"):
         return "already acted on"
@@ -33,8 +33,6 @@ def blocked(*, tailored: bool, letter: bool, ats_done: bool, gate_ok: bool, rank
         return "not now"
     if not tailored:
         return "no tailored resume"
-    if not letter:
-        return "no cover letter"
     if not ats_done:
         return "no ATS check of this resume"
     if not gate_ok:
@@ -54,7 +52,8 @@ def _at(state: dict, item: dict | None) -> str:
 
 
 def packets(cfg: Config, store: Store, order) -> dict[str, dict]:
-    """{job key: {at, by, reviewed, resume, ats (percent or None), letter (version), auto_draft}} of the ready jobs.
+    """{job key: {at, by, reviewed, resume, ats (percent or None), letter (version, None with no letter), auto_draft}}
+    of the ready jobs.
     `order`: applynext.Order of the queue."""
     items = prepmany.load(store)["items"]
     out = {}
@@ -64,14 +63,14 @@ def packets(cfg: Config, store: Store, order) -> dict[str, dict]:
         if not kept:
             continue  # no tailored resume (`blocked` says so too): skip the file reads below for most of the queue
         state = prepare.state(cfg, store, job, kept.name)
-        why = blocked(tailored=True, letter="cover" in state, ats_done=_ats_done(state.get("ats")),
-                      gate_ok="gate" not in state, rank=p.rank, closed=bool(rec.get("closed")),
-                      status=rec.get("status") or "")
+        why = blocked(tailored=True, ats_done=_ats_done(state.get("ats")), gate_ok="gate" not in state, rank=p.rank,
+                      closed=bool(rec.get("closed")), status=rec.get("status") or "")
         if why:
             continue
         item = items.get(job.key)
         item = item or {}
         out[job.key] = {"at": _at(state, item), "by": item.get("by") or "", "reviewed": bool(item.get("reviewed")),
                         "resume": state["resume"]["name"], "ats": prepgate.percent(state["ats"]),
-                        "letter": state["cover"]["version"], "auto_draft": state["resume"]["auto_draft"]}
+                        "letter": (state.get("cover") or {}).get("version"),
+                        "auto_draft": state["resume"]["auto_draft"]}
     return out

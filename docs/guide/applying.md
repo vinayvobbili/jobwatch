@@ -322,10 +322,13 @@ how long it takes and what it would replace, and holding its result:
 - **ATS check**: how many of the posting's real keywords the resume's text shows ("5 of 7"), and
   [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword) for the missing ones.
 - **Resume score**: a screener's read of the built resume; it runs in the background for ten minutes or more.
-- **Cover letter**: draft one in a tone you pick, then edit and copy it in the same row. A new draft is added as a new
-  version, never over an earlier one, and a letter you edited on the page is kept as a version of its own first.
+- **Cover letter** (optional): few forms ask for one, so a packet has none until you want it. **Draft a cover letter**
+  drafts one in a tone you pick, then edit and copy it in the same row. A new draft is added as a new version, never
+  over an earlier one, and a letter you edited on the page is kept as a version of its own first. When a form you fill
+  with the extension has a cover letter field, the extension drafts the letter there (see
+  [A cover letter, drafted while you fill](#a-cover-letter-drafted-while-you-fill)).
 - **Do what's missing** runs, in that order, whatever has no result or an outdated one, starting the score last. It
-  never drafts a letter when you have one.
+  never drafts a cover letter.
 
 At the dialog's foot is the next step, the card's own **Apply**: it opens the application form in a new tab and leaves
 the dialog open (nothing is submitted or marked). While a step is running, with no tailored resume built yet, or while
@@ -573,6 +576,22 @@ jobwatch cover c1 --check letter.md                       # ... or a letter you 
   model. Claims left to check count on the card's **Prepare** (or **Review**) button.
 - Nothing is sent or submitted. When you've edited the one you'll use, keep it with the application:
   `jobwatch attach c1 --message letter.md`.
+
+### A cover letter, drafted while you fill
+
+Few forms ask for a cover letter, so Prepare, **Do what's missing**, Batch Prepare and the overnight run don't draft
+one, and a packet is ready without it. When a form you fill with the extension has a cover letter field (a box or an
+upload whose label says cover letter, required or not), the side panel shows a **Cover letter** card:
+
+- The job's own letter goes in when it has one that isn't older than its resume.
+- With none, or only an older one, the **Fill** press drafts one (the same draft, rules and checks as above), showing
+  its seconds as it works; the rest of the form is filled meanwhile and never waits on it.
+- The letter is typed into an empty box, or made into a PDF with your resume letterhead and attached to an empty
+  upload. A box or upload that already holds something is left alone.
+- The card shows the letter so you can read it before you submit, with what the final check says to look at. It is
+  kept with the job as its next version, so later forms and the saved application find it.
+- A draft that fails says why on the card, with **Draft it again**; the rest of the fill is not affected. A form whose
+  words rule out an AI-written letter gets none. A form with no cover letter field shows no card and calls no model.
 
 ## Filling application forms
 

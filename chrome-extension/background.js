@@ -191,7 +191,7 @@ async function handle(msg, tabId, sender) {
     case 'reveal': return inField(tabId, msg.id, (id) => globalThis.JWPage.reveal(id));
     case 'unmark': return inField(tabId, msg.id, (id) => globalThis.JWPage.unmark(id));
     case 'ats': return ats(tabId);
-    case 'cover': return cover(tabId, msg.tone, msg.emphasis);
+    case 'cover': return cover(tabId, msg.tone, msg.emphasis, msg.mode);
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
     case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
@@ -660,14 +660,17 @@ async function coverBox(tabId, text, replace) {
  * "Cover letter": jobwatch drafts one for this page's job with the model on its own computer and keeps it with the job
  * as its next version (the same draft the Cover letter step of Prepare makes). The answer says where it was written
  * and whether the form has a cover letter box to put it in (`box`). Nothing is put in the page until fillCover.
+ * `mode` 'peek' or 'reuse' (the panel's Cover letter card, panel-cover.js): the job's own letter when it can be used,
+ * never a draft with 'peek', else a draft (API.md).
  */
-async function cover(tabId, tone, emphasis) {
+async function cover(tabId, tone, emphasis, mode) {
   const settings = await pairedSettings();
   const box = await coverBox(tabId, null, false);
   if (box.reason === 'no-ai') throw new Expected(NO_LETTER);
+  const live = mode === 'peek' ? { peek: true } : mode === 'reuse' ? { reuse: true } : {};
   let r;
   try {
-    r = await api('/ext/cover', { method: 'POST', body: { ...(await where(tabId)), tone: tone || '', emphasis: emphasis || '' }, settings });
+    r = await api('/ext/cover', { method: 'POST', body: { ...(await where(tabId)), tone: tone || '', emphasis: emphasis || '', ...live }, settings });
   } catch (e) {
     throw oldJobwatch(e, 'Cover letter');
   }

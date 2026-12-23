@@ -124,6 +124,8 @@ class State:
         self.ats_answer: dict = {}  # /ext/ats: fields to change in the canned answer (score, checks, ...)
         self.cover_answer: dict = {}  # /ext/cover: fields to change in the canned answer (local, warnings, ...)
         self.cover_delay = 0.0  # /ext/cover: seconds to take before answering, to see the panel's working view
+        self.cover_kept = ""  # /ext/cover peek and reuse: a letter the job has already, newer than its resume
+        self.cover_drafted = 0  # /ext/cover: how many letters the "model" wrote (a peek, or a kept letter, writes none)
         self.submitted: list[dict] = []
         self.answers: list[dict] = []  # /ext/answers: a snapshot per Submit press
         self.typed: list[dict] = []  # /ext/learn: the answers typed by hand, per send
@@ -148,7 +150,7 @@ class State:
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                          "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
-                         "ai-rules"]
+                         "ai-rules", "cover-live"]
         self.mascot = True  # /ext/ping's look.mascot: the watchlist's display.mascot (Pip shown)
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
@@ -294,13 +296,20 @@ def _handler(state: State):
                     file = TAILORED if state.tailored else "resume.pdf"
                     return self._json(200, {**ATS, "tailored": state.tailored, "file": file, **state.ats_answer})
                 state.covers.append(body)
+                # peek and reuse (coverlive.py): the job's kept letter when it has one; peek never drafts
+                if (body.get("peek") or body.get("reuse")) and (state.cover_kept or body.get("peek")):
+                    return self._json(200, {"letter": state.cover_kept, "version": 1 if state.cover_kept else None,
+                                            "kept": bool(state.cover_kept), "older": False, "drafted": False,
+                                            "warnings": [], "model": None, "local": True, "check": [],
+                                            "matched_by": "link"})
                 if state.cover_delay:
                     time.sleep(state.cover_delay)
+                state.cover_drafted += 1
                 # the real endpoint (autofill.cover_letter) has the local model write it and keeps it as a version
                 self._json(200, {"key": "ashby:initech/4f1c", "company": "Initech", "title": "Platform Engineer",
                                  "tone": body.get("tone") or "direct", "emphasis": body.get("emphasis") or "",
                                  "letter": COVER, "warnings": [], "model": "fake-local-model", "local": True,
-                                 "drafted": True, "version": len(state.covers), "path": "", "changes": "",
+                                 "drafted": True, "version": state.cover_drafted, "path": "", "changes": "",
                                  "matched_by": "link", **state.cover_answer})
             elif self.path == "/ext/resume-score":
                 if "resume-score" not in state.features:

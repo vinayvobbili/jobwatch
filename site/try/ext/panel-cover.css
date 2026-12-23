@@ -1,0 +1,15 @@
+/* Copied from chrome-extension/panel-cover.css by scripts/try_demo.py build: don't edit here. */
+/* The Cover letter card (panel-cover.js): the resume card's look, its edge and tag in the colour of where it stands. */
+.rcard.cl { --k: var(--accent-2); margin-top: 8px; }
+.rcard.cl.cl-good { --k: var(--good); }
+.rcard.cl.cl-busy { --k: var(--accent); }
+.rcard.cl.cl-warn { --k: var(--warn); }
+.rcard.cl.cl-bad { --k: var(--bad); }
+.rcard.cl .tag { font-variant-numeric: tabular-nums; }
+.rcard.cl .elapsed { flex: none; white-space: nowrap; min-width: 3.2em; text-align: right; }
+/* the letter itself, to read before Submit: its own scroll, the page's gradient scrollbar */
+.cl-text {
+  margin-top: 6px; max-height: 240px; overflow: auto; overscroll-behavior: contain; padding: 8px 10px; border-radius: 10px;
+  background: var(--soft); border: 1px solid var(--line); white-space: pre-wrap; font-size: 13px; line-height: 1.5;
+}
+.cl-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

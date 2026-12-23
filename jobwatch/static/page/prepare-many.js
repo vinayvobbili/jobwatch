@@ -97,7 +97,7 @@ function prepBatchView(data, { act, pick }) {
     h("div", { class: "pm-col" },
       h("section", { class: "pm-card pm-start" }, h("h3", {}, "✨ Start a batch"),
         h("p", { class: "small muted" }, "Tick several queued jobs and they are prepared in the background: the resume, " +
-          "the keyword check, the letter and the final check, as Prepare makes them."),
+          "the keyword check and the final check, as Prepare makes them. A cover letter is drafted only when a form asks for one."),
         h("button", { class: "btn primary", type: "button", "data-k": "pick", onclick: pick },
           icon("sparkle", 14), "Pick jobs to prepare")),
       h("section", { class: "pm-card" }, h("h3", {}, "🌙 Overnight"), pmNight(data)),
