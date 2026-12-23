@@ -7,6 +7,7 @@ degrees.profile_file finds it) as a school, a degree level, a field of study and
       field: Computer Science                 # optional: says the subject when `degree` doesn't
       dates: '2017'                           # the year it ended (the last year in it)
       gpa: '3.5'                              # optional: a form's GPA or Overall Result box
+      start_year: '2013'                      # optional: a form's From year; end_year (To) is `dates`' last year
 
 The extension fills a form's Education entries from these (a school search box, a Degree dropdown, a Field of Study
 search box), so nothing is guessed: a degree whose level isn't named has `level` "", and a missing field is "".
@@ -49,10 +50,14 @@ def from_profile(raw) -> list[dict]:
         text = " ".join(str(e.get("degree") or "").split())
         parsed = degrees.parse_degree(text) if text else None
         years = _YEAR.findall(str(e.get("dates") or ""))
-        out.append({"school": " ".join(str(e.get("school") or "").split()), "degree": text,
+        # a form's From and To years: written ones win; the end falls back to the last year in `dates`
+        start, end = (_YEAR.fullmatch(str(e.get(k) or "").strip()) for k in ("start_year", "end_year"))
+        out.append({"start_year": start[0] if start else "",
+                    "end_year": end[0] if end else (years[-1] if years else ""),
+                    **{"school": " ".join(str(e.get("school") or "").split()), "degree": text,
                     "level": LEVEL_NAMES.get(parsed.level, "") if parsed else "",
                     "field": " ".join(str(e.get("field") or "").split()) or field_of(text),
-                    "year": years[-1] if years else "", "gpa": " ".join(str(e.get("gpa") or "").split())})
+                    "year": years[-1] if years else "", "gpa": " ".join(str(e.get("gpa") or "").split())}})
     return out
 
 

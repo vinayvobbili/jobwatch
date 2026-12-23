@@ -63,7 +63,8 @@
 
   /** A split date's boxes, each given its part of `value` ("04/2023"): { ok, picked } or { ok: false, error }. */
   async function fillDate(reg, value) {
-    const d = JW.parseDate(value);
+    // a bare year (an education's From / To) fits a box that asks only for the year
+    const d = JW.parseDate(value) || (/^(19|20)\d\d$/.test(String(value).trim()) ? { year: String(value).trim(), month: '', day: '' } : null);
     if (!d) return { ok: false, error: 'Not a date: use MM/YYYY' };
     const want = reg.parts.map((p) => d[p]);
     if (want.some((w) => !w)) return { ok: false, error: `Needs the ${reg.parts.filter((p, i) => !want[i]).join(' and ')} too` };

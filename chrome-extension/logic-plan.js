@@ -4,7 +4,7 @@
   const JW = root.JW;
   const { ASK_FIRST, classify, classifyField, DETAIL_FIELDS, EEO, HIGH, isLegal, isPhoneCode, LEGAL_KEYS, legalElsewhere,
     nationalPhone, normalize, optionIndex, PAY_ASKED, readLegal, valueFor, veteranChoice, YESNO } = JW;
-  const { educationEntry, educationKey, educationValue, entryOwn, entryRoles, entrySchools, fitsShape,
+  const { educationDateKey, educationEntry, educationKey, educationValue, entryOwn, entryRoles, entrySchools, fitsShape,
     SEARCH_PICK, shapeOf, uploadedAlready, workEntry, workKey, workValue } = JW; // logic-entries.js
   const { pastAnswer } = JW; // logic-match.js
   const { payHeld, payValue, tierOf, whyCheck } = JW; // logic-rows.js
@@ -368,11 +368,11 @@
         return item;
       }
       // An Education entry's school, degree and field of study come from the profile's education, entry n from school n.
-      const school = !entry && f.kind !== 'date' ? educationEntry(f.sections, f.hint) : null;
-      const ek = school ? educationKey(f.question, f.hint) : null;
+      const school = !entry ? educationEntry(f.sections, f.hint) : null;
+      const ek = school ? (f.kind === 'date' ? educationDateKey(f.question) : educationKey(f.question, f.hint) || educationDateKey(f.question)) : null;
       // the entry's own detail no profile field holds (a GPA, "Overall Result"): never an earlier form's answer or a
       // draft, which would make one up (seen live: a drafted "Overall Result" on a live form's Education entry)
-      if (school && !ek) return Object.assign(item, { edu: school.n, note: f.required ? `Education ${school.n}: jobwatch has no answer for this on file.` : '' });
+      if (school && !ek && f.kind !== 'date') return Object.assign(item, { edu: school.n, note: f.required ? `Education ${school.n}: jobwatch has no answer for this on file.` : '' });
       if (school && ek) {
         item.edu = school.n;
         item.key = `education.${ek}`;
@@ -394,7 +394,9 @@
         // schools from A), the rest only for words typed: its value isn't checked against what the scan read, Fill
         // searches the list for it (page-write.js searchCombo) and says so when the list has no entry that is it
         const searched = f.kind === 'combobox' && (ek === 'school' || ek === 'field');
-        if (got.value && (searched || !(isChoice(f) && optionIndex(got.value, f.options) < 0))) Object.assign(item, { source: 'education', value: got.value, checked: true });
+        // a year-only split date (Workday's From and To) takes the bare year: fillDate reads it
+        const yearBox = f.kind === 'date' && (ek === 'start' || ek === 'end');
+        if (got.value && (yearBox || searched || !(isChoice(f) && optionIndex(got.value, f.options) < 0))) Object.assign(item, { source: 'education', value: got.value, checked: true });
         else if (got.pick) item.pick = got.pick;
         return item;
       }

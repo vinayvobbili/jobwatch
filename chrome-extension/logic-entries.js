@@ -132,6 +132,14 @@
     return null;
   }
 
+  /** 'start' or 'end' for an education entry's From / To (Actual or Expected) box, else null. */
+  function educationDateKey(question) {
+    const q = normalize(question);
+    if (/^(from|start|start date|start year|date from|from date|from year|started|attended from)\b/.test(q)) return 'start';
+    if (/^(to|end|end date|end year|date to|to date|to year|ended|graduation( date| year)?|year (of )?graduat\w*)\b/.test(q)) return 'end';
+    return null;
+  }
+
   /** The option of a Degree list that is `level` ("Bachelor's", "Master's", "Doctorate"): one naming that level and no
    * "in progress" or "associate" word; the only one when several do, so a list that tells apart a "Bachelor of Arts" from
    * a "Bachelor of Science" is left to the person. -1 when none or not just one. */
@@ -162,6 +170,12 @@
     if (key === 'school') return { value: edu.school || '', note: edu.school ? '' : 'Your profile gives no school for this degree.' };
     if (key === 'field') return { value: edu.field || '', note: edu.field ? '' : 'Your profile gives no field of study for this degree.' };
     if (key === 'gpa') return { value: edu.gpa || '', note: edu.gpa ? '' : 'Your profile gives no GPA for this degree (gpa: under it in profile.yaml).' };
+    if (key === 'start' || key === 'end') {
+      const year = String((key === 'start' ? edu.start_year : edu.end_year || edu.year) || '');
+      // only a year is on file: a box that also wants a month is the person's (a month is never made up)
+      if (year && (f.parts || []).some((p) => p !== 'year')) return { value: '', note: `Your profile gives only the year (${year}) for this degree: yours to type with its month.` };
+      return { value: year, note: year ? '' : `Your profile gives no ${key === 'start' ? 'start' : 'end'} year for this degree (${key}_year: under it in profile.yaml).` };
+    }
     // a list of options: the one at this level; a list not read yet (a button that opens it) is handed the level to match
     if (f.options && f.options.length) {
       const i = degreeOption(edu.level, f.options, edu.degree);
@@ -375,7 +389,7 @@
     }
     return best;
   }
-  Object.assign(JW, { datePart, parseDate, GENERIC, shapeOf, fitsShape, workEntry, educationEntry, educationKey, degreeOption,
+  Object.assign(JW, { datePart, parseDate, GENERIC, shapeOf, fitsShape, workEntry, educationEntry, educationKey, educationDateKey, degreeOption,
     educationValue, entryOwn, workKey, entryRoles, entrySchools, uploadedFiles, uploadedAlready, SEARCH_PICK, listedIndex, workValue,
     matchPastAnswer });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

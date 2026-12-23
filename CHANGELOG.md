@@ -8,6 +8,9 @@
   to is taken now; with several, the resume card asks which one and remembers it. A form told by its name is kept in
   the job's note ("Its application form: …"), so its later steps, and its answers at Submit, find the job by its
   address alone.
+- Fixed: **an Education entry's From and To (Actual or Expected) year boxes are filled.** They were treated as "yours
+  to give" and left empty. An `education:` entry in profile.yaml may carry `start_year` and `end_year` (the end falls
+  back to the last year in `dates`); the resume still prints `dates` as written.
 - Fixed: **Fill's Add Another no longer stops with "jobwatch took too long to answer".** Every read of the form asked
   jobwatch for your past answers, and finding them read every job in the store (seconds on a big store, past the
   extension's 20 on a busy Mac). Only the jobs whose package keeps answers are read now.
