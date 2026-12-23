@@ -77,6 +77,8 @@ LISTINGS = ("public", "private")
 # a technology company; consulting; a non-tech business whose IT builds for itself
 COMPANY_KINDS = ("tech", "consulting", "enterprise")
 MANUAL = "manual"  # the source of applications added by hand (found elsewhere, not on a watched board)
+# A note line naming the application form a job's posting opens on another board (formjob.keep): with_req finds it
+FORM_NOTE = "Its application form: "
 # A post listing several roles in a thread of many companies' posts (HN's Who is hiring) isn't fit-scored (see
 # watch.scorable): a score saved for one before that is left out when scores are read (it stays in the file, unused).
 # A post for one role is scored, so its score counts. one_role is names_one_role, added to each connection.
@@ -1731,16 +1733,18 @@ class Store(NoteEntries):
     def with_req(self, source: str, board: str, pid: str) -> tuple[Job, dict] | None:
         """The job a board's posting id names written another way: a key or a link on that board with the same
         requisition, its copy suffix aside (the form says R0123456-1 where the job was kept as R0123456), or
-        under another locale (/en-US/). The one queued or applied to when several are."""
+        under another locale (/en-US/); or a job kept from another board whose note names it as its application form
+        (FORM_NOTE). The one queued or applied to when several are."""
         digits = re.sub(r"\D", "", re.sub(r"-\d{1,2}$", "", pid))
         if len(digits) < 4:
             return None
         found = []
-        for r in self.db.execute(f"{_ROW} WHERE instr(key, ?) OR instr(json_extract(data, '$.url'), ?) ORDER BY key",
-                                 (digits, digits)).fetchall():
+        for r in self.db.execute(f"{_ROW} WHERE instr(key, ?) OR instr(json_extract(data, '$.url'), ?) "
+                                 "OR instr(COALESCE(note, ''), ?) ORDER BY key", (digits, digits, digits)).fetchall():
             job = Job.from_dict(json.loads(r["data"]))
             ref = (job.source, job.company, job.id) if job.source != MANUAL else posting_ref(job.url or "")
-            if ref and ref[:2] == (source, board) and _same_req(pid, ref[2]):
+            forms = [posting_ref(u) for u in re.findall(rf"{re.escape(FORM_NOTE)}(\S+)", r["note"] or "")]
+            if any(f and f[:2] == (source, board) and _same_req(pid, f[2]) for f in [ref, *forms]):
                 found.append((job, {k: r[k] for k in r.keys() if k != "data"}))
         return next((f for f in found if f[1]["status"] in ("queued", *STAGES)), found[0] if found else None)
 

@@ -183,6 +183,7 @@ async function handle(msg, tabId, sender) {
     case 'importPassive': return importPassive();
     case 'addApplications': return addApplications(msg.applications);
     case 'tailor': return tailor(tabId);
+    case 'choose': return choose(tabId, msg.key);
     case 'track': return track(tabId, msg.any === true);
     case 'resumeFile': return resumeFile(tabId, msg.general === true);
     case 'resumeScore': return resumeScore(tabId, msg.start);
@@ -378,6 +379,7 @@ async function analyze(tabId, skip) {
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
     canTailor: !!ctx.can_tailor,
+    choices: ctx.choices || [], // no job: its name fits several, and the person says which (choose)
     workCount: (ctx.work_history || []).length, // the roles on file: how many work experience entries the form is given
     eduCount: (ctx.education || []).length, // the degrees on file: how many education entries (added only when there is more than one)
     certCount: certs.length, // the certifications on file: how many certification entries
@@ -451,6 +453,12 @@ async function inField(tabId, id, func) {
   const [frame, field] = String(id).split(':');
   const [r] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [+frame] }, func, args: [field] });
   return { result: r ? r.result : null };
+}
+
+/** The job this form is for, of the several its name fits (the resume card's choice): jobwatch keeps the form's
+ * address on that job, so the next read of the form, and each later step, finds it. */
+async function choose(tabId, key) {
+  return api('/ext/choose', { method: 'POST', body: { ...(await where(tabId)), key } });
 }
 
 /** Tailor a resume to this page's job with resume-kit (in jobwatch), and attach that one from now on. */

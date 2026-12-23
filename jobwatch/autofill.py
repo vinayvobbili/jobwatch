@@ -29,6 +29,7 @@ from . import (
     degrees,
     dupes,
     filltext,
+    formjob,
     languages,
     legalanswers,
     linkedin,
@@ -261,34 +262,16 @@ def _with_ids(store: Store, pid: str, jk: str) -> tuple[Job, dict] | None:
     return next(((j, r) for j, r in found if r["status"] in ("queued", *STAGES)), found[0] if found else None)
 
 
-def _on_board(job: Job, board: tuple[str, str]) -> bool:
-    """Whether the job is kept from this (source, board), or added by hand with a link to a posting on it."""
-    ref = (job.source, job.company) if job.source != MANUAL else sources.posting_ref(job.url or "")
-    return bool(ref) and tuple(ref[:2]) == board
-
-
-def _by_name(store: Store, company: str, title: str, board: tuple[str, str] | None = None) -> tuple[Job, dict] | None:
-    """The one open job at this company with this title (the same words, what's in brackets aside), else None: with
-    two or more it doesn't guess. `board`: the (source, board) of the page's own posting, whose jobs are left out
-    (another posting id there is another opening), and whose jobs with that name make it no guess at all."""
-    if not (company.strip() and title.strip()):
-        return None
-    like = [(j, r) for j, r in store.open_at(linkedin.company_names(company)[-1])
-            if linkedin.same_company(j.display_company, company)
-            and any(linkedin.same_words(t, title) for t in j.titles)]
-    if board and any(_on_board(j, board) for j, _ in like):
-        return None
-    return like[0] if len(like) == 1 else None
-
-
 def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[Job, dict, str] | None:
     """The job an application page is for and how it was told: (job, record, how). `how` is "board" (the posting id
     in the address, on a supported board), "link" (the link kept for the job), "linkedin" or "indeed" (the job's id
     on that site, in the page's address: how a job an alert found is told when its board link is the one kept) or
     "name" (the company and title the page shows: for a page on a host jobwatch can't read, such as the company's own
     careers site, where the application of a job found on LinkedIn or Indeed goes). A name matches only when exactly
-    one open job has that company and title, and never for a page on a supported board (another posting id there is
-    another opening) or on LinkedIn or Indeed (the page's title is theirs). None when jobwatch doesn't have the job."""
+    one open job has that company and title, or one of several is queued or applied to (formjob.by_name), and never
+    when a job of the page's own supported board has it (another posting id there is another opening) or on LinkedIn
+    or Indeed (the page's title is theirs). A form's address kept on its job (formjob.keep) is "board". None when
+    jobwatch doesn't have the job."""
     ref = sources.posting_ref(url)
     pid = ref[2] if ref and ref[1] else None  # board "": a careers page that doesn't say which board
     if pid:
@@ -306,7 +289,7 @@ def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[J
     on_site = urlparse(url).netloc.lower().endswith(("linkedin.com", "indeed.com"))
     # on a supported board, a job of that board with the same name is another opening there; one kept from another
     # board (a careers site whose Apply opens this form) is told by its name, as on a company's own careers page
-    if not on_site and (got := _by_name(store, company, title, ref[:2] if pid else None)):
+    if not on_site and (got := formjob.by_name(store, company, title, ref[:2] if pid else None)):
         return *got, "name"
     return None
 
@@ -393,8 +376,11 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
              "applied_at": a["applied"]} for a in answers.find(store, full=True)
             if a["answer"] and not secretfields.is_secret_answer(a)]  # never offered back, masked or not
     kit = tailor.ready(cfg.resume_kit)
-    # kit_ready: resume-kit is set up, so a job saved from the page could have one tailored (can_tailor needs the job)
-    return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
+    # kit_ready: resume-kit is set up, so a job saved from the page could have one tailored (can_tailor needs the job);
+    # choices: no job, as its name fits several: the person picks one (POST /ext/choose)
+    return {"job": _job(*matched) if matched else None,
+            "choices": [] if matched else formjob.choices(store, url, company, title),
+            "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
             "work_history": _work_history(cfg, store, job),
             "education": load_education(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job),
@@ -413,9 +399,14 @@ NO_POSTING_TEXT = "this page and its posting link show no job description to tai
 
 
 def _tracked(store: Store, url: str, company: str, title: str) -> tuple[Job, dict, str]:
-    """The job for the page (see `match`), or KeyError saying to save the posting first."""
+    """The job for the page (see `match`), or KeyError saying to save the posting first, or, when its name fits
+    several, to choose one. A form on a supported board told by its name keeps its address on the job (formjob.keep),
+    so its later steps, and its answers at Submit, find the job by the address alone."""
     if not (matched := match(store, url, company, title)):
-        raise KeyError(NOT_TRACKED)
+        several = formjob.choices(store, url, company, title)
+        raise KeyError(formjob.ambiguous(len(several), company, title) if several else NOT_TRACKED)
+    if matched[2] == "name":
+        formjob.keep(store, matched[0].key, url)
     return matched
 
 

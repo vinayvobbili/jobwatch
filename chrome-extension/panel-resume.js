@@ -14,8 +14,10 @@
     const building = res.build === 'running';
     // a failed build, or no job description to tailor from: nothing went in, and the card's buttons say what can
     const stuck = (res.build === 'failed' || res.build === 'notext') && !(item.result && item.result.ok);
-    const untracked = !state.job && state.kitReady && item.hold && !res.build;
-    const tag = building ? ['building', 'Building...'] : stuck ? ['none', 'None'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
+    // no job: its name fits several jobs jobwatch has, and the person says which one this form is for
+    const choosing = !!res.choose && !state.job && !building;
+    const untracked = !state.job && state.kitReady && item.hold && !res.build && !choosing;
+    const tag = building ? ['building', 'Building...'] : stuck || choosing ? ['none', 'None'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
     const fileName = item.value;
     const acts = [];
     if (fileName && !building) acts.push(h('button', { id: 'resume-open', class: 'small', textContent: 'Open', title: `Open ${fileName} to read it before you submit`, onclick: (e) => openResume(e.currentTarget) }));
@@ -24,7 +26,10 @@
         ? h('button', { id: 'resume-swap', class: 'small', textContent: `Use the ${r.auto_draft ? 'auto draft' : 'tailored one'}`, onclick: () => swapResume('kept') })
         : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
     }
-    if (stuck) {
+    if (choosing) {
+      for (const c of state.choices) acts.push(h('button', { class: 'small choice', textContent: [c.title, c.status, c.where].filter(Boolean).join(' · '), title: c.key, onclick: (e) => chooseJob(c.key, e.currentTarget) }));
+      if (r) acts.push(h('button', { id: 'resume-general', class: 'small', textContent: 'Attach general resume', onclick: () => attachGeneral() }));
+    } else if (stuck) {
       // a job jobwatch doesn't track: one press saves its posting and tailors, never a Try again that says the same
       acts.push(res.build === 'failed' && res.untracked
         ? h('button', { id: 'resume-build', class: 'small go', textContent: 'Save the posting and tailor one', onclick: () => { state.pressed = true; trackThenBuild(); } })
@@ -38,7 +43,7 @@
     // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
     const held = label.tag === 'auto' && item.which !== 'general' && !item.checked && !item.removed;
     const inForm = !!(item.result && item.result.ok);
-    if (stuck || untracked || item.listed) { /* its buttons are above, or the page has this very file: nothing to attach */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
+    if (stuck || untracked || choosing || item.listed) { /* its buttons are above, or the page has this very file: nothing to attach */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
       const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
       acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
         onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
@@ -62,8 +67,9 @@
         h('span', { class: 'elapsed', 'data-since': String(res.started || Date.now()), textContent: JW.elapsedLabel((Date.now() - (res.started || Date.now())) / 1000) })) : null,
       res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}. Nothing is attached.` }) : null,
       res.build === 'notext' ? h('div', { id: 'resume-notext', class: 'meta bad', textContent: `No resume attached: ${res.error || 'this page and its posting link show no job description to tailor one from'}.` }) : null,
-      !building && !stuck && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
-      !building && !stuck ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
+      choosing ? h('div', { id: 'resume-choose', class: 'meta warnline', textContent: `jobwatch has ${state.choices.length} open jobs at ${state.choices[0].company} named ${state.choices[0].title}. Which one is this form for? Its own resume goes in, and jobwatch remembers the choice for this form.` }) : null,
+      !building && !stuck && !choosing && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
+      !building && !stuck && !choosing ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
       res.flag ? h('div', { class: 'meta warnline', textContent: `resume-kit flagged it: ${res.flag}` }) : null,
       ats && item.which !== 'general' && !building ? h('div', { id: 'resume-ats', class: `meta${ats.error ? ' bad' : ''}`, textContent: ats.error ? `ATS check: ${ats.error}`
         : ats.score == null ? 'ATS check: the posting names no keywords.' : `Keywords: ${ats.found_n ?? ats.found.length} of ${ats.total ?? ats.found.length + ats.missing.length} in the resume${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
@@ -93,6 +99,11 @@
     item.which = 'kept';
     if (r && r.tailored) return resumeChecks();
     if (state.canTailor) return buildResume();
+    if (!state.job && (state.choices || []).length) {
+      item.hold = true; // nothing goes in, and nothing is saved or built, until the person says which job this is
+      state.res.choose = true;
+      return drawResume();
+    }
     if (!state.job && state.kitReady) {
       if (press) return trackThenBuild();
       item.hold = true; // Fill saves the posting and builds one; the general resume never goes in meanwhile
@@ -155,12 +166,27 @@
     count();
   }
 
+  /** One of the jobs the form's name fits, pressed on the card: jobwatch keeps the form's address on it, and the form
+   * is read again, now with that job (and its own resume). */
+  async function chooseJob(key, btn) {
+    const label = btn.textContent;
+    const done = busyButton(btn, 'Saving...');
+    const r = await send({ type: 'choose', tabId, key });
+    if (!r.ok) {
+      done(label);
+      return toast(r.error, false);
+    }
+    toast(`${r.said}. Press Fill to attach its resume.`, true);
+    scan();
+  }
+
   /** Attach general resume, pressed on the card after a failed build or on a page with no job description. */
   function attachGeneral() {
     const item = resumeItem();
-    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, removed: false, result: null });
-    state.res.why = state.res.build === 'failed' ? 'building a tailored one failed, so you chose this one' : 'no job description to tailor from, so you chose this one';
-    Object.assign(state.res, { build: null, error: '' });
+    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, removed: false, result: null, hold: false });
+    state.res.why = state.res.build === 'failed' ? 'building a tailored one failed, so you chose this one'
+      : state.res.choose ? 'you chose it over saying which job this form is for' : 'no job description to tailor from, so you chose this one';
+    Object.assign(state.res, { build: null, error: '', choose: false });
     drawResume();
     count();
     state.pressed = true;

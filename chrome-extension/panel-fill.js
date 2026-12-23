@@ -83,9 +83,10 @@
     const later = now.attachAfter;
     now.attachAfter = null;
     if (later) attachPressed(later);
-    // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
+    // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume (one
+    // whose name fits several jobs waits for the person to say which, on the resume card)
     const res = resumeItem();
-    if (res && res.hold && !now.job && now.kitReady && now.res && !now.res.build) trackThenBuild();
+    if (res && res.hold && !now.job && now.kitReady && now.res && !now.res.build && !now.res.choose) trackThenBuild();
   }
 
   /** At the end of a press, the page asked which fields still hold an answer (JWFill.kept): one Fill put in that the

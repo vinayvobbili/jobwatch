@@ -86,6 +86,7 @@ from . import (
     fitstanding,
     floorpreview,
     followup,
+    formjob,
     hardreqs,
     ics,
     importruns,
@@ -1626,6 +1627,15 @@ class App:
         """Which earlier question each of a form's questions asks again, as a model judges (questionmatch.py)."""
         from . import questionmatch
         return questionmatch.match(self._cfg(), body)
+
+    def ext_choose(self, body) -> dict:
+        """The job a form is for, as the person chose it of the ones its name fits (see formjob.choose)."""
+        def run(cfg, store):
+            try:
+                return formjob.choose(store, body)
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
 
     def ext_ats(self, body) -> dict:
         """The ATS check of the resume kept for the job on the extension's page (see autofill.ats_check)."""
@@ -5089,7 +5099,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
                                                        "/ext/resume-score", "/ext/cover-pdf", "/ext/learn",
                                                        "/ext/interviewer-profile", "/ext/pick", "/ext/learned",
-                                                       "/ext/match"):
+                                                       "/ext/match", "/ext/choose"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -5103,7 +5113,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/resume-score": app.ext_resume_score,
                             "/ext/cover-pdf": app.ext_cover_pdf, "/ext/learn": app.ext_learn,
                             "/ext/pick": app.ext_pick, "/ext/learned": app.ext_learned_act,
-                            "/ext/match": app.ext_match,
+                            "/ext/match": app.ext_match, "/ext/choose": app.ext_choose,
                             "/ext/interviewer-profile": lambda b: interviewerweb.ext_profile(app, b)}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)

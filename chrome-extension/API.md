@@ -66,17 +66,22 @@ to a jobwatch that has them).
 `title` the page shows (the extension sends them on a page that is not LinkedIn or Indeed; on those two it sends the
 address only). The job is found, in this order, by:
 
-1. the posting id of a supported board's address (`matched_by: "board"`);
+1. the posting id of a supported board's address (`matched_by: "board"`), also when the job was kept from another board
+   and its note names this form as its application form (kept there by a name match or the person's choice, below);
 2. a link jobwatch stored for the job (`"link"`);
 3. a LinkedIn job number (the address's `currentJobId` or `/jobs/view/<n>`, in the job's link or in the note saying where
    an alert found it) (`"linkedin"`), or an Indeed `jk` or `vjk` (in the job's link, or a note) (`"indeed"`);
-4. company plus normalised title (`"name"`): only for a page on a company's own site (not linkedin.com or indeed.com, and
-   not a supported board's page with a posting id of its own), and only when exactly one open job at that company has
-   that title. Never a guess among several; a closed job is never matched this way.
+4. company plus normalised title (`"name"`): not on linkedin.com or indeed.com, and not when a job of the page's own
+   supported board has that title (another posting id there is another opening). It takes the one open job at that
+   company with that title, or of several the one queued or applied to; a closed job is never matched this way. When
+   that still leaves several, nothing is guessed: `context` lists them in `choices` and the person picks one
+   (`POST /ext/choose`). A form on a supported board told by its name is kept on the job at the first `tailor`, `ats`,
+   `cover` or `resume-score` call, so its later steps find the job by the address alone.
 
 `matched_by` is in `job` (`context`) and in every `ats` and `cover` answer, so the panel can tell the person when a job
 was matched by name alone. A page with no match: `job` is `null` (`context`), or `404 {"error": "jobwatch doesn't track
-this job yet: save the posting to jobwatch first"}` (`ats`, `cover`). `/ext/submitted` and `/ext/answers` still match by
+this job yet: save the posting to jobwatch first"}` (`ats`, `cover`), or, when its name fits several jobs, `404
+{"error": "jobwatch has 2 open jobs at … named …: choose which one this form is for on the resume card"}`. `/ext/submitted` and `/ext/answers` still match by
 address only (a wrong name match there would mark the wrong job applied).
 
 ### `GET /ext/context?url=<the page's address>&company=&title=`
@@ -106,6 +111,9 @@ What jobwatch knows for the application on that page.
   the person (whose they are, the headline, and to approve or edit them in the Prepare dialog); such a resume isn't
   ready to send, so the panel doesn't attach it unless the person says so. And `general`: the watchlist resume's file
   name, to swap in instead (`null` when there's none).
+- `choices` (new) is `[]` unless `job` is `null` because the form (on a supported board) has a company and title that
+  fit several open jobs, none of them alone queued or applied to: then `[{"key", "title", "company", "status",
+  "where"}]`, one per job, for the resume card to ask which one the form is for. The general resume is held meanwhile.
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
   `kit_ready` (new) is true when resume-kit is set up, whether or not the job is known: on a press of Fill this
   application for a job jobwatch doesn't track, the extension then saves the posting (`POST /ext/posting` with
@@ -168,6 +176,13 @@ it in the form's certifications documents box and sends it nowhere else.
 keeps it with the job's application, so `/ext/resume` gives that one from now on. Answers what jobwatch's own
 Tailor resume does (`version`, `new`, `auto_draft`, `pages`, `ok`: resume-kit's checks passed, `problems`), plus
 `resume`, as in `context`. 404 when jobwatch doesn't track the job; 400 when resume-kit isn't set up or fails.
+
+### `POST /ext/choose`
+
+`{"url": "<the page's address>", "company": "", "title": "", "key": "<one of context's choices>"}`: the person said
+which job the form is for. Its address is kept in that job's note ("Its application form: <link>"), so `context` and
+every later call find the job by the address (`matched_by: "board"`). Answers `{"key", "said"}`; 400 when `key` isn't
+one of the form's `choices`.
 
 ### `POST /ext/resume-score`
 

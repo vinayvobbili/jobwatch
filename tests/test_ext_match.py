@@ -175,6 +175,36 @@ def test_a_form_for_a_job_kept_from_another_board_is_told_by_its_name(ctx):
     assert how(store, WD_FORM, "Vandelay", "Platform Engineer") is None
 
 
+def test_a_form_whose_name_fits_several_jobs_takes_the_queued_one_or_asks_and_keeps_the_answer(app, ctx):
+    """Seen live: a form on another board for a job queued with its tailored resume, where the company also had a
+    skipped job of that title. The name fit two, so the resume step said "doesn't track this job" after the posting
+    was found. The queued one is the one applied to; with two queued the person chooses; either way the form's address
+    is kept on the job, so a later step that shows no company or title still finds it."""
+    from jobwatch import formjob
+    from jobwatch.models import Job
+    cfg, store = ctx
+    a, b = "lever:vandelay:aaaa-2222", "lever:vandelay:aaaa-3333"
+    store.sync("lever", "vandelay", [Job("lever", "vandelay", i, "Platform Engineer", f"https://jobs.lever.co/vandelay/{i}",
+                                         company_name="Vandelay") for i in ("aaaa-2222", "aaaa-3333")])
+    store.set_status([a, b], "queued", None)
+    store.package(a).attach("Jordan_Rivera_Vandelay.pdf", b"%PDF-1 tailored", "resume")
+    named = (WD_FORM, "Vandelay", "Platform Engineer")
+    got = autofill.context(cfg, store, *named)
+    assert got["job"] is None and {c["key"] for c in got["choices"]} == {a, b}
+    with pytest.raises(KeyError, match="choose which one this form is for"):
+        autofill.tailored(cfg, store, *named)
+    with pytest.raises(ValueError):
+        formjob.choose(store, {"url": WD_FORM, "company": "Vandelay", "title": "Platform Engineer", "key": LEVER})
+    formjob.choose(store, {"url": WD_FORM, "company": "Vandelay", "title": "Platform Engineer", "key": b})
+    assert how(store, WD_FORM) == (b, "board")
+    store.set_status([b], "skipped", None)
+    other = WD_FORM.replace("JR2041-1", "JR2099-1")
+    got = autofill.context(cfg, store, other, "Vandelay", "Platform Engineer")
+    assert got["job"]["key"] == a and got["resume"]["tailored"] is True and got["choices"] == []
+    autofill.resume_score(cfg, store, other, "Vandelay", "Platform Engineer")  # a step's POST keeps the form on it
+    assert how(store, other) == (a, "board")
+
+
 def test_linkedin_and_indeed_pages_are_never_matched_by_what_their_title_says(ctx):
     for page in ("https://www.linkedin.com/jobs/view/4000000099/", "https://www.indeed.com/viewjob?jk=ffffffffffffffff"):
         assert how(ctx[1], page, "Globex", "Machine Learning Engineer") is None
