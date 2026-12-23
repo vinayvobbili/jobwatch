@@ -30,6 +30,7 @@
     if (busy || !go) return;
     busy = true;
     const mine = state;
+    filledPage = writtenAt;
     // pressed: what the press covered goes in by itself when it is ready (a resume still being built)
     Object.assign(mine, { pressed: true, filling: Date.now(), fillStage: { answers: chosen.length } }); // when it started: its seconds show on the card
     if ($('fill-foot')) $('fill-foot').disabled = true;

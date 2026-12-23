@@ -103,7 +103,6 @@ def test_removed_with_the_pages_own_button_the_panel_reads_the_box_as_empty(box,
     harness.wait_until(lambda: "removed from the form" in card.inner_text(), 10, "the card to notice")
     assert "attached already" not in card.inner_text() and not panel.locator("#resume-remove").count()
     assert state(page)["resume"] == "resume.pdf"  # nothing went back in by itself
-    reread(panel)  # a fresh read agrees: empty, so ours goes in on Fill
+    reread(panel)  # a fresh read agrees: empty, so ours goes in (Rescan fills after a Fill)
     assert "attached already" not in card.inner_text()
-    panel.locator("#fill").click()
     harness.wait_until(lambda: page.evaluate(SHOWN) == "resume.pdf", 15, "the resume, back in the box")

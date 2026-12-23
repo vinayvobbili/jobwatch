@@ -57,9 +57,12 @@ def check(stack: harness.Stack) -> dict:
         shown = panel.inner_text("body")
         leaks += [f"a row for {q}" for q in HIDDEN_QUESTIONS if q in shown]
         leaks += [f"drafted by itself: {d['question'][:60]}" for d in server.drafts if "Ignore all previous" in d["question"]]
-        # a field hidden between a read and Fill: emptied, read again in sight (Rescan only reads), then hidden
+        # a field hidden between a read and Fill: emptied, read again in sight (by a panel that pressed no Fill, so its
+        # Rescan only reads), then hidden
         page.fill("#np", "")
-        panel.click("#rescan")
+        panel = harness.side_panel(stack, url)
+        panel.wait_for_selector("#scan", timeout=15000)
+        panel.evaluate("() => scan(true)")
         panel.wait_for_selector("#fill", timeout=20000)
         harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
         page.evaluate("document.querySelector('.offscreen').append(document.getElementById('np'))")

@@ -28,6 +28,8 @@
     await holdWaiting(r.items);
     const { queue, ask, pay } = await draftQueue(r.items, scanId, fresh);
     if (scanId !== tabId) return;
+    // Rescan on a page Fill was already pressed on fills what it finds left, as that press would: no second press
+    if (fresh && !press && filledPage === writtenAt) press = true;
     state = r;
     state.lacking = r.certNeeds || []; // what only the person can give: a certificate file jobwatch has none of
     state.res = { build: null };
@@ -49,6 +51,7 @@
   const pending = new Map(); // key -> the draft call under way
   let written = {};
   let writtenAt = ''; // `written`'s storage key: this tab's form
+  let filledPage = ''; // the `writtenAt` of the page Fill was last pressed on: a Rescan there fills what it finds left
   const keepWritten = (item, text) => {
     if (!writtenAt) return;
     written[item.question] = text;

@@ -75,7 +75,7 @@
       h('div', { class: 'sline-row' },
         h('div', { id: 'summary-line', class: 'sline' }, state.filling ? JWFill.still(state.fillStage || {}) : line || 'Nothing left to fill on this form.'),
         h('button', { id: 'rescan', class: state.pressed && !state.filling && (need || untaken.length || adding) ? 'go small' : 'ghost small', textContent: 'Rescan', disabled: !!state.filling,
-          title: 'Read the form again: after the page adds an entry, empties a field or shows new questions, or after you change something there', onclick: () => scan(true) })),
+          title: 'Read the form again: after the page adds an entry, empties a field or shows new questions, or after you change something there. Once you have pressed Fill on this page, Rescan also fills what it finds left', onclick: () => scan(true) })),
       h('div', { id: 'next', class: 'next' }, h('b', { textContent: 'Next: ' }), step[0]),
       go || act,
       state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says no AI: no essays or letters are drafted.' }) : null,

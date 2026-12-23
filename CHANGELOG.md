@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **Rescan fills what it finds still empty once Fill was pressed on the page.** It only listed the leftovers
+  ("1 to fill") and wanted a second press, for example after a resume that could not be matched the first time. Without
+  a Fill on that page it still only reads; pay held for the person's click still waits for it.
 - Fixed: **a form whose company posts its title more than once finds its job.** A form on another board for a job
   queued with its tailored resume said "doesn't track this job" when the company also had a skipped job of that
   title: the name fit two, so nothing was matched (while Save this posting found the job). The one queued or applied
