@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Fixed: **a form opened with a card's Apply is that job's, on any host.** An applicant-profile page behind a
+  company's own login named no job jobwatch keeps, so the panel offered no resume ("jobwatch can't read that link").
+  The jobwatch page now tells the extension which job an Apply press opened, the extension remembers it for that tab
+  (six hours, until the tab closes), and the form's address is kept on the job ("Its application form: …", with and
+  without its query), so every later step and Submit find it too. A tab opened any other way is matched as before.
+- Fixed: **a date picker is no dropdown, and a start date is never guessed.** A text box with a calendar button, a
+  date-format placeholder or a calendar popup was read as a list and written "2 weeks" or "No matching option". It is
+  a date box now: filled only from a date your settings really hold, in the box's own format, else left to you.
+- Changed: **"Need you" lists what the plan left to you, with why.** A date a form wants in full (MM/DD/YYYY) when
+  your profile has only the month, a certificate number it lacks, a start date, a home address not in Settings, or no
+  choice reading like your state: each row says so instead of staying empty and quiet, and the month-only date offers
+  `07/DD/2022` to finish.
+- Added: **"Have you ever been employed by <this company>?" is answered No** unless your profile's roles name that
+  employer (then it is yours to answer). The company comes from the job or the page, never from a list.
+- Changed: **Education entries are listed newest first** (by the year each ended, then the higher degree), whatever
+  order profile.yaml lists them.
+
 - Changed: **Rescan fills what it finds still empty once Fill was pressed on the page.** It only listed the leftovers
   ("1 to fill") and wanted a second press, for example after a resume that could not be matched the first time. Without
   a Fill on that page it still only reads; pay held for the person's click still waits for it.

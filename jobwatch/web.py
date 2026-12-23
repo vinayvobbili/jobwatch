@@ -1590,11 +1590,11 @@ class App:
             pass
         return dict.fromkeys(config.LOOK, True)
 
-    def ext_context(self, url: str, company: str = "", title: str = "") -> dict:
+    def ext_context(self, url: str, company: str = "", title: str = "", opened: str = "") -> dict:
         if not self.path.is_file():  # the panel has a Settings of its own: say which page to go to
             raise ApiError("jobwatch isn't set up yet. Open the jobwatch page (not these extension settings), finish "
                            "its setup with your companies and details, then press Fill again.", HTTPStatus.CONFLICT)
-        return self._with_store(lambda cfg, store: autofill.context(cfg, store, url, company, title))
+        return self._with_store(lambda cfg, store: autofill.context(cfg, store, url, company, title, opened))
 
     def ext_resume(self, url: str, company: str = "", title: str = "", general: bool = False) -> tuple[bytes, str, str]:
         return self._with_store(lambda cfg, store: autofill.resume_file(cfg, store, url, company, title, general))
@@ -5083,7 +5083,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 if method == "GET" and url.path == "/ext/ping":
                     data = app.ext_ping()
                 elif method == "GET" and url.path == "/ext/context":
-                    data = app.ext_context(page, company, title)
+                    data = app.ext_context(page, company, title, (query.get("job") or [""])[0])
                 elif method == "GET" and url.path == "/ext/resume":
                     return self._send(HTTPStatus.OK, *app.ext_resume(page, company, title,
                                                                      (query.get("general") or [""])[0] == "1"))

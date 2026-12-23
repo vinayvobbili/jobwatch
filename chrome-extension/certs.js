@@ -61,7 +61,14 @@
     if (key === 'status') return { value: c.status === 'expired' ? 'Expired' : c.status === 'active' ? 'Active' : '', note: c.status ? '' : 'Your profile says no status for it.' };
     const point = key === 'issued' ? c.issued : c.expires;
     if (key === 'expires' && !c.expires) return { value: '', leave: c.status !== 'expired', note: c.status === 'expired' ? 'Expired, with no expiry month on file: yours to give.' : 'No expiry on file: it does not expire.' };
-    const value = f.kind === 'date' && (f.parts || []).includes('day') ? '' : month(point, f);
+    // a form that wants a full date (a Day box, or one box in MM/DD/YYYY) is given no day jobwatch doesn't have: the person chooses one
+    if ((f.kind === 'date' && (f.parts || []).includes('day')) || f.datebox) {
+      const have = point && point.year && point.month ? `${point.month}/${point.year}` : '';
+      return have ? { value: '', dateHint: `${point.month}/DD/${point.year}`,
+        note: `Your profile has only the month (${have}), and this form asks for a full date: type the day here (MM/DD/YYYY), or leave it empty.` }
+        : { value: '', note: point && point.year ? `Your profile gives only the year (${point.year}), and this form asks for a full date: yours to give.` : 'Your profile has no date for it.' };
+    }
+    const value = month(point, f);
     return { value, note: value ? '' : point && point.year ? `Your profile gives only the year (${point.year}): type the month here (MM/${point.year}).` : 'Your profile has no date for it.' };
   }
 

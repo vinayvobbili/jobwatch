@@ -6,7 +6,8 @@
   const { ASK_FIRST, classify, classifyField, DETAIL_FIELDS, EEO, HIGH, isLegal, isPhoneCode, LEGAL_KEYS, legalElsewhere,
     nationalPhone, normalize, optionIndex, PAY_ASKED, readLegal, valueFor, veteranChoice, YESNO } = JW;
   const { educationDateKey, educationEntry, educationKey, educationValue, entryOwn, entryRoles, entrySchools, fitsShape,
-    SEARCH_PICK, shapeOf, uploadedAlready, workEntry, workKey, workValue } = JW; // logic-entries.js
+    formatDate, parseDate, priorEmployer, SEARCH_PICK, shapeOf, uploadedAlready, workEntry, workKey, workValue } = JW; // logic-entries.js
+  const ADDRESS = new Set(['address_line_1', 'city', 'state', 'postal_code', 'country']); // settings' address: said when it is empty
   const { pastAnswer } = JW; // logic-match.js
   const { payHeld, payValue, tierOf, whyCheck } = JW; // logic-rows.js
 
@@ -339,9 +340,11 @@
         }
         item.certId = c.id; // which certification on file the entry is (grow-entries.js: one the form's list lacks is passed over)
         const got = C.certValue(ck, c, f);
-        Object.assign(item, { note: got.note || '', leave: !!got.leave });
+        Object.assign(item, { note: got.note || '', leave: !!got.leave, dateHint: got.dateHint || '' });
         if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) Object.assign(item, { source: 'cert', value: got.value, checked: true });
         else if (got.value && isChoice(f)) item.note = `None of the choices is "${got.value}": pick it yourself.`;
+        // a detail the profile lacks or holds only in part (a certificate number, a month for a full date) is said in "Need you", never skipped quietly
+        if (!item.value && !got.leave && !f.filled && ['number', 'issued', 'expires', 'issuer'].includes(ck) && item.note) item.left = item.note;
         return item;
       }
       // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
@@ -408,8 +411,25 @@
         item.note = 'A search box: type the first three letters of the name and press Enter to pick it.';
         return item;
       }
+      // "Have you ever been employed by <this company>?": No, unless the profile's roles name that employer
+      const prior = isChoice(f) ? priorEmployer(f.question, opts && opts.company, history) : null;
+      if (prior) {
+        if (prior.left) item.left = prior.left;
+        else if (!f.filled && optionIndex(prior.value, f.options) >= 0) {
+          Object.assign(item, { key: 'prior_employer', source: 'details', value: prior.value, checked: true, why: `Your profile's roles name no job at ${opts.company}.` });
+        }
+        return item;
+      }
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
+      // A date picker takes only a date the settings really hold, written in its own format. A start date is never guessed:
+      // not from a notice period ("2 weeks"), not from an earlier form's answer (that date has passed); the person picks it.
+      if (f.datebox) {
+        const day = key ? formatDate(parseDate(valueFor(key, details)), f.dateFormat) : '';
+        if (day && !f.filled) Object.assign(item, { key, source: 'details', value: day, checked: sure });
+        else if (!f.filled) item.left = key === 'notice_period' ? 'A date box asking when you can start: jobwatch never guesses a start date, so pick the day yourself.' : 'A date box: jobwatch fills no date it was not given, so pick it yourself.';
+        return item;
+      }
       if (key === 'salary') {
         // the pay you have or had is yours to give; a desired figure comes from jobwatch's pay rules (opts.pay), with the
         // reason for the page (payWhy: never the floor) and the panel's own (why)
@@ -431,11 +451,8 @@
       let given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
       if (given && key === 'phone' && codeField) given = nationalPhone(given, codeField);
       if (given && key === 'veteran' && isChoice(f)) given = veteranChoice(given, f.options);
-      // a date picker asking when you can start gets no notice period ("2 weeks"): the page would empty it
-      const value = given && fitsShape(f.datebox ? 'datebox' : '', given) ? given : '';
-      if (given && !value) item.note = 'A date box: pick the date yourself.';
-      if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
-        Object.assign(item, { key, source: 'details', value });
+      if (given && !(isChoice(f) && optionIndex(given, f.options) < 0)) {
+        Object.assign(item, { key, source: 'details', value: given });
       } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key)) && !(item.noDraft && f.kind === 'textarea')) {
         // the closest earlier answer by words, or the one a model matched it to (logic-match.js, opts.mapped)
         item.askMatch = true;
@@ -455,6 +472,12 @@
         ((item.source === 'details' && sure) || (item.source === 'past' && !item.legal && item.matched.score >= HIGH));
       if (!item.checked && item.value && !f.filled) item.why = whyCheck(item, key, sure);
       if (item.legal && !f.filled && item.source !== 'details') item.note = away ? `Left to you: ${away}.` : legalNote(f, key, details);
+      // an address box nothing fills is said in "Need you" with why: the setting is empty (the street address is only ever typed into forms), or no choice reads like it
+      if (sure && ADDRESS.has(key) && !f.filled && !item.value) {
+        const label = key === 'address_line_1' ? 'home address' : DETAIL_FIELDS.find((d) => d[0] === key)[1].toLowerCase();
+        item.left = given ? `None of the choices reads "${given}": pick it yourself.`
+          : `Left for you: ${label}. It is not in jobwatch Settings${key === 'address_line_1' ? ', and jobwatch only ever types it into a form' : ': set it there and it fills next time'}.`;
+      }
       return item;
     });
   }

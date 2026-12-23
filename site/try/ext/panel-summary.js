@@ -20,6 +20,7 @@
         // why it is yours: what the page refused when Fill tried it, else why a legal one was left (another country, a
         // country jobwatch doesn't know, a setting not set) or why an entry's box has no answer
         it.result && !it.result.ok && it.result.error ? h('span', { class: 'reason', textContent: `Fill tried: ${it.result.error}` })
+          : it.left ? h('span', { class: 'reason', textContent: it.left })
           : (it.legal || it.typeahead || it.entry || it.edu || it.cert || it.certDoc) && it.note ? h('span', { class: 'reason', textContent: it.note }) : null))),
         lacking.map((m) => h('li', {}, h('div', { class: 'blank' }, h('span', { class: 'bq', textContent: m.question }), h('span', { class: 'reason', textContent: m.error }))))),
     ] : []));

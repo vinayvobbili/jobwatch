@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Initech Careers | Candidate profile</title>
+<style>
+body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; } p { margin: 12px 0; }
+.dp { display: inline-flex; gap: 4px; } .dp button { width: 28px; }
+</style>
+</head>
+<body>
+<h1>Candidate profile: Platform Engineer</h1>
+<!-- An applicant-profile page behind a company's own host: sections on one page, an address, a date picker that calls
+     itself a combobox (its popup is a calendar), and an "ever employed by" question. Made-up company. -->
+<form action="#" novalidate>
+  <fieldset><legend>Contact Information</legend>
+    <p><label for="fn">First name</label><br><input id="fn" name="fn" type="text"></p>
+    <p><label for="ln">Last name</label><br><input id="ln" name="ln" type="text"></p>
+    <p><label for="street">Street address</label><br><input id="street" name="street" type="text"></p>
+    <p><label for="city">City</label><br><input id="city" name="city" type="text"></p>
+    <p><label for="zip">ZIP code</label><br><input id="zip" name="zip" type="text"></p>
+  </fieldset>
+  <fieldset><legend>Additional Application Information</legend>
+    <p><label for="start">When can you start?</label><br>
+      <span class="dp"><input id="start" name="start" type="text" role="combobox" aria-haspopup="grid" aria-expanded="false" placeholder="DD MMM YYYY">
+        <button type="button" aria-label="Open calendar">&#128197;</button></span></p>
+    <p><label for="prior">Have you ever been employed by Initech?</label><br>
+      <select id="prior" name="prior"><option value="">Select one</option><option>Yes</option><option>No</option></select></p>
+  </fieldset>
+  <button type="submit">Save and continue</button>
+</form>
+<script src="/fixture.js"></script>
+</body>
+</html>

@@ -16,6 +16,19 @@ def test_a_degree_named_of_its_kind_gives_the_subject_after_it_not_the_kind():
     assert got[0]["field"] == "Physics" and got[0]["gpa"] == "3.5"
 
 
+def test_education_is_listed_most_recent_and_highest_first_whatever_the_profile_order():
+    """Entry 1 of a form is the newest degree; of two that ended the same year, the higher one. A degree with no end
+    year leaves the profile's own order (nothing says where it belongs)."""
+    items = [{"school": "Globex College", "degree": "BS in Physics", "dates": "2019"},
+             {"school": "Initech University", "degree": "MS in Physics", "dates": "2025"},
+             {"school": "Umbrella Institute", "degree": "BS in Chemistry", "dates": "2025"}]
+    assert [e["school"] for e in education.from_profile({"education": items})] == [
+        "Initech University", "Umbrella Institute", "Globex College"]
+    items[0]["dates"] = ""
+    assert [e["school"] for e in education.from_profile({"education": items})] == [
+        "Globex College", "Initech University", "Umbrella Institute"]
+
+
 def test_form_years_come_from_the_profile_and_reach_the_year_boxes(tmp_path):
     """Seen live: a form's Education entry's From and To (Actual or Expected) year boxes stayed empty. The profile's
     start_year / end_year (the end falling back to `dates`) are what the plan puts in them."""

@@ -9,6 +9,8 @@ person says which (POST /ext/choose). Either way, on a supported board the form'
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from . import linkedin, sources
 from .models import Job
 from .store import FORM_NOTE, MANUAL, STAGES, Store
@@ -62,6 +64,37 @@ def keep(store: Store, key: str, url: str) -> bool:
     if found and found[0].key == key:
         return False
     store.add_note(key, f"{FORM_NOTE}{_link(url)}")
+    return True
+
+
+def opened(store: Store, key: str, url: str) -> tuple[Job, dict, str] | None:
+    """The job the person opened this page for: its Apply button on jobwatch's page opened the tab (the extension says
+    which job, `key`), so a form on any host belongs to it, even one whose address and words name no job jobwatch
+    keeps (an applicant-profile page behind a company's own login). Its address is kept in the job's note (`adopt`),
+    so every later step and Submit find the job by the address alone. None for a key jobwatch doesn't have, or a page
+    that isn't an https form (jobwatch's own page, LinkedIn, Indeed)."""
+    try:
+        job, rec = store.find(key)
+    except KeyError:
+        return None
+    if not adopt(store, job.key, url):
+        return None
+    return job, rec, "opened"
+
+
+def adopt(store: Store, key: str, url: str) -> bool:
+    """Keep the form's address (any https page that is not LinkedIn's or Indeed's) in the job's note, so
+    Store.with_form_link tells the job by it from now on: without its query (a later step, or the same form with other
+    tracking words, finds it) and, when the query is what tells two jobs' forms apart, with it too. True when the
+    page is one a job may be kept for (also when its address was kept already)."""
+    full = url.strip().split("#")[0]
+    bare = _link(url)
+    if not bare.startswith("https://") or urlparse(bare).netloc.lower().endswith(("linkedin.com", "indeed.com")):
+        return False
+    for link in dict.fromkeys([bare, full]):
+        found = store.with_form_link([link])
+        if not (found and found[0].key == key):
+            store.add_note(key, f"{FORM_NOTE}{link}")
     return True
 
 

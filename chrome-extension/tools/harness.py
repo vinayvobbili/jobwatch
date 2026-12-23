@@ -29,10 +29,12 @@ DEMO_DIR = EXTENSION_DIR / "demo"
 
 HOSTS = ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com",
          "careers.initech.example", "www.linkedin.com", "www.theladders.com",
-         "my.greenhouse.io", "initech.wd5.myworkdayjobs.com", "apply.workable.com")
+         "my.greenhouse.io", "initech.wd5.myworkdayjobs.com", "apply.workable.com",
+         "apply.talent.example")  # a company's own applicant-profile host: nothing in its address names a job
 TLS_HOSTS = ("jobs.ashbyhq.com", "apply.workable.com")
 ROUTES = [
     (r"^/jobs/platform-engineer$", "job-posting.html"),  # the videos' job posting (careers.initech.example)
+    (r"^/candidate/profile$", "candidate-profile.html"),  # an applicant-profile page on a company's own host
     (r"^/hostile$", "hostile.html"),  # a page that hides questions and fakes a Submit (careers.initech.example)
     (r"^/hostile-frame$", "hostile-frame.html"),  # the see-through frame it holds, from another site
     (r"^/(apply-pages|alerts)$", "paged.html"),  # an application a page load per step, and a job-alerts form

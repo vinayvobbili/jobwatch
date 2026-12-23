@@ -176,6 +176,26 @@
     return JW.isSecretField({ question: sectionsOf(el)[0] || '' });
   }
 
+  // a date format or an invitation to pick a date, as a box's placeholder
+  const DATE_PLACEHOLDER = /\b(mm|dd|yyyy|yy)\b|\bmmm\b|\b(pick|select|choose|enter) (a |the )?date\b/i;
+  const CALENDAR = /calendar|date-?picker|pick-?date|choose-?date|open-?date|datepick/i;
+
+  /** Whether a text box is a date picker: it opens a calendar, not a list (never a dropdown, so no list is read from it
+   * and no option is searched for). Told by what the page says of the box itself: it names a dialog or grid as its
+   * popup, its placeholder is a date format, or a calendar button sits beside it with no other field between. A box
+   * that only has the word "date" in its label is not one. A native date input is left to its own handling. */
+  function datePicker(el) {
+    if (el.tagName !== 'INPUT' || ['date', 'datetime-local', 'month', 'week', 'time'].includes((el.type || '').toLowerCase())) return false;
+    if (/^(dialog|grid)$/i.test(el.getAttribute('aria-haspopup') || '')) return true;
+    if (DATE_PLACEHOLDER.test(el.getAttribute('placeholder') || '')) return true;
+    for (let box = el.parentElement, i = 0; box && i < 2; box = box.parentElement, i++) {
+      if ([...box.querySelectorAll('input, select, textarea')].some((n) => n !== el && n.type !== 'hidden')) break; // reached another field
+      const named = (n) => CALENDAR.test(`${n.getAttribute('aria-label') || ''} ${n.getAttribute('title') || ''} ${typeof n.className === 'string' ? n.className : n.className && n.className.baseVal || ''}`);
+      if ([...box.querySelectorAll('button, [role="button"], svg, i, span, img')].some(named)) return true;
+    }
+    return false;
+  }
+
   /** A box that searches the site or its job list, or sorts it, asks nothing of an application: iCIMS shows its search
    * form where a closed posting was. A form that takes a file or writing is never one. */
   function siteSearch(el) {
@@ -187,5 +207,5 @@
   }
 
   Object.assign(P, { FIELDS, WD_DROPDOWN, WD_DATE_INPUT, helpOf, comboControl, comboValue, windowed, walkList, optionTexts,
-    comboListbox, comboOptions, openCombo, closeCombo, secretControl, siteSearch });
+    comboListbox, comboOptions, openCombo, closeCombo, secretControl, siteSearch, datePicker });
 })();

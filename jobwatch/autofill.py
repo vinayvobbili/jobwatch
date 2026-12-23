@@ -262,10 +262,14 @@ def _with_ids(store: Store, pid: str, jk: str) -> tuple[Job, dict] | None:
     return next(((j, r) for j, r in found if r["status"] in ("queued", *STAGES)), found[0] if found else None)
 
 
-def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[Job, dict, str] | None:
+def match(store: Store, url: str, company: str = "", title: str = "", opened: str = "") -> tuple[Job, dict, str] | None:
     """The job an application page is for and how it was told: (job, record, how). `how` is "board" (the posting id
     in the address, on a supported board), "link" (the link kept for the job), "linkedin" or "indeed" (the job's id
-    on that site, in the page's address: how a job an alert found is told when its board link is the one kept) or
+    on that site, in the page's address: how a job an alert found is told when its board link is the one kept),
+    "opened" (`opened`: the key of the job whose Apply button on jobwatch's page opened this tab, which the extension
+    tells; that is the person's own word, so it is taken before a name or a kept form address, on any host, and the
+    page's address is kept on the job: formjob.opened), "form" (an address kept on the job as its application
+    form, on any host) or
     "name" (the company and title the page shows: for a page on a host jobwatch can't read, such as the company's own
     careers site, where the application of a job found on LinkedIn or Indeed goes). A name matches only when exactly
     one open job has that company and title, or one of several is queued or applied to (formjob.by_name), and never
@@ -286,6 +290,10 @@ def match(store: Store, url: str, company: str = "", title: str = "") -> tuple[J
     li, jk = _page_ids(url)
     if got := _with_ids(store, li, jk):
         return *got, "linkedin" if li else "indeed"
+    if opened and (got := formjob.opened(store, opened, url)):
+        return got
+    if got := store.with_form_link(_links(url)):
+        return *got, "form"
     on_site = urlparse(url).netloc.lower().endswith(("linkedin.com", "indeed.com"))
     # on a supported board, a job of that board with the same name is another opening there; one kept from another
     # board (a careers site whose Apply opens this form) is told by its name, as on a company's own careers page
@@ -366,10 +374,11 @@ def _work_history(cfg: Config, store: Store, job: Job | None) -> list[dict]:
     return load_work_history(profile, picks)
 
 
-def context(cfg: Config, store: Store, url: str, company: str = "", title: str = "") -> dict:
+def context(cfg: Config, store: Store, url: str, company: str = "", title: str = "", opened: str = "") -> dict:
     """What GET /ext/context answers (see API.md). `company` and `title` are what the page shows, to tell a job
-    found on LinkedIn or Indeed from the company's own page for it (see `match`)."""
-    matched = match(store, url, company, title)
+    found on LinkedIn or Indeed from the company's own page for it; `opened` is the key of the job whose Apply
+    opened the tab, when the extension knows (see `match`)."""
+    matched = match(store, url, company, title, opened)
     found = matched[:2] if matched else None
     job = found[0] if found else None
     past = [{"question": a["question"], "answer": a["answer"], "company": a["company"], "title": a["title"],

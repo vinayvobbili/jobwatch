@@ -856,7 +856,7 @@ def test_a_lone_box_takes_only_a_yes_or_no_and_a_date_picker_no_notice_period(tm
               {"id": "f5", "kind": "text", "question": "When can you start a new role?", "options": []}]
     rows = run_js(tmp_path, f"console.log(JSON.stringify(JW.buildPlan({json.dumps(fields)}, {json.dumps(FORM_DETAILS)}, [], {{}})));")
     assert [r["value"] for r in rows] == ["", "", "Yes", "", "2 weeks"]
-    assert rows[3]["note"] == "A date box: pick the date yourself."
+    assert "never guesses a start date" in rows[3]["left"]  # said in "Need you", not left quietly empty
 
 
 @needs_node

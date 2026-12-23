@@ -16,6 +16,7 @@
  *   bridge -> page   { type: 'jobwatch:auto-read-status', status: { state, done, planned, nextAt, reason, buttons,
  *                      reads, rechecks, cap, pages: [{ url, title, company, reason }], kept: { name, open } | null } | null }
  * (the last two: reading postings by itself, see auto-reader.js; the page shows its status and the buttons)
+ *   page -> bridge   { type: 'jobwatch:apply-pressed', key }   (a card's Apply was pressed: the tab it opens is that job's, see apply-bind.js; no answer)
  * The bridge marks the page (<html data-jobwatch-bridge="1">) so the page knows, without waiting, whether to ask, and
  * then asks the service worker what it can do (a `ping`) and writes the answer to <html data-jobwatch-caps="...">, a
  * space-separated list ("readInBackground"; empty for a service worker that does not know `ping`, which is an older
@@ -27,6 +28,7 @@
 
   const REQUEST = 'jobwatch:read-posting';
   const DONE = 'jobwatch:read-posting-done';
+  const APPLY = 'jobwatch:apply-pressed';
 
   /** The message the page gets for an answer: only the fields the page uses, whatever the service worker sent. */
   function doneMessage(result) {
@@ -107,6 +109,7 @@
   function standDown() {
     window.removeEventListener('message', onRead);
     window.removeEventListener('message', onAutoRead);
+    window.removeEventListener('message', onApply);
     delete document.documentElement.dataset.jobwatchBridge;
     delete document.documentElement.dataset.jobwatchCaps;
   }
@@ -144,8 +147,16 @@
     window.postMessage(statusMessage(r), location.origin);
   }
 
+  // The card's Apply was pressed: the tab it opens is this job's (apply-bind.js). Said, never answered.
+  function onApply(e) {
+    if (e.source !== window || !e.data || e.data.type !== APPLY || typeof e.data.key !== 'string' || !e.data.key) return;
+    if (!alive()) return standDown();
+    chrome.runtime.sendMessage({ type: 'applyPressed', key: e.data.key.slice(0, 300) }).catch(() => {});
+  }
+
   window.addEventListener('message', onRead);
   window.addEventListener('message', onAutoRead);
+  window.addEventListener('message', onApply);
 
   // The service worker tells the page how the read went: done (the posting is saved) or why not.
   chrome.runtime.onMessage.addListener((msg) => {

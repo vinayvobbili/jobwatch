@@ -18,6 +18,7 @@ import './grow-entries.js';
 import './certs.js';
 import './more-entries.js';
 import * as autoReader from './auto-reader.js';
+import * as applyBind from './apply-bind.js';
 import { keepTyped, learnedAct, learnedKey, learnedList, noteLearned } from './learn-keep.js';
 import { readProfile } from './profile-keep.js';
 import { ApiError, api, getSettings, toBase64 } from './lib.js';
@@ -173,6 +174,7 @@ async function handle(msg, tabId, sender) {
     case 'readPosting': return (await autoReader.owns(sender)) ? autoReader.onPosting(msg, sender) : readPosting(msg, sender);
     case 'recheckPage': return (await autoReader.owns(sender)) ? autoReader.onRecheck(msg, sender) : { ok: false }; // from no other tab
     case 'readInBackground': return readInBackground(msg, sender);
+    case 'applyPressed': return applyPressed(msg, sender);
     case 'readFailed': return (await autoReader.owns(sender)) ? autoReader.onFailed(msg, sender) : readFailed(msg, sender);
     case 'closeReadTab': return closeReadTab(sender);
     case 'importList': return importList(tabId);
@@ -352,11 +354,13 @@ async function analyze(tabId, skip) {
   if (before && before.url === url && before.info) info = { company: info.company || before.info.company || '', title: info.title || before.info.title || '' };
 
   // the page's company and title go along: on the company's own careers page of a job found on LinkedIn, they are what tells the job
-  const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
+  // `job`: the key of the job whose Apply opened this tab (apply-bind.js), so a form on any host is still that job's
+  const opened = await applyBind.jobFor(tabId);
+  const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title, ...(opened ? { job: opened } : {}) })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
   const certs = (ctx.certifications || []).filter((c) => !skip.includes(c.id));
-  const planOpts = { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length, languages: ctx.languages };
+  const planOpts = { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], education: ctx.education || [], company: (ctx.job && ctx.job.company) || info.company || '', jobCountry: (ctx.job && ctx.job.country) || '', jobCountries: (ctx.job && ctx.job.countries) || [],pay: ctx.pay || null, noAi, certifications: certs, certsLeftOut: (ctx.certifications || []).length - certs.length, languages: ctx.languages };
   let items = JW.buildPlan(fields, details, ctx.answers || [], planOpts);
   // a question asked in other words than an earlier one: a model's kept verdict says which (past-match.js)
   const mapped = await matchedPast(items, ctx.answers || [], settings);
@@ -980,6 +984,17 @@ async function readInBackground(msg, sender) {
   const tab = await chrome.tabs.create({ url, active: false, windowId: sender.tab.windowId, openerTabId: sender.tab.id });
   await chrome.storage.session.set({ [readTabKey(tab.id)]: { from: sender.tab.id, key: String(msg.key || '') } });
   return { tabId: tab.id };
+}
+
+/**
+ * jobwatch's page says the person pressed Apply on a job's card: the tab it opens is that job's (apply-bind.js). Only
+ * the person's own jobwatch page may say so, as with Read posting.
+ */
+async function applyPressed(msg, sender) {
+  const settings = await pairedSettings();
+  if (!sender.tab || !JWRead.sameJobwatch(sender.origin || sender.url, settings.serverUrl)) return {};
+  await applyBind.applyPressed(String(msg.key || ''), sender.tab.id, sender.tab.windowId);
+  return {};
 }
 
 /** The posting tab's own script could not read the page (a sign-in wall, a captcha): the tab stays for the person to deal with. */

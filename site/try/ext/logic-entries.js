@@ -41,6 +41,26 @@
     return null;
   }
 
+  /** A date with a day ({month, year, day}) written the way a box's own format reads ("DD MMM YYYY", "MM/DD/YYYY",
+   * "yyyy-mm-dd"), the way a US form reads when it has none. '' for a date with no day: a day is never made up. */
+  function formatDate(d, format) {
+    if (!d || !d.month || !d.year || !d.day) return '';
+    const fmt = /y{2,4}/i.test(format || '') && /d{1,2}/i.test(format || '') ? String(format) : 'MM/DD/YYYY';
+    const words = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return fmt.replace(/yyyy|yy|mmmm|mmm|mm|dd|m|d/gi, (t) => {
+      switch (t.toLowerCase()) {
+        case 'yyyy': return d.year;
+        case 'yy': return d.year.slice(2);
+        case 'mmmm': return words[Number(d.month) - 1];
+        case 'mmm': return words[Number(d.month) - 1].slice(0, 3);
+        case 'mm': return d.month;
+        case 'm': return String(Number(d.month));
+        case 'dd': return d.day;
+        default: return String(Number(d.day));
+      }
+    });
+  }
+
   /** What shape a field's answer must have: 'date' (a split date), 'month', 'year', 'day' (one box of one), 'number',
    * 'email', 'tel', 'url', 'isodate' (a date input), 'yearmonth' (a month input), or '' for any text. */
   function shapeOf(f) {
@@ -390,7 +410,31 @@
     }
     return best;
   }
-  Object.assign(JW, { datePart, parseDate, GENERIC, shapeOf, fitsShape, workEntry, educationEntry, educationKey, educationDateKey, degreeOption,
+  // --- "have you ever worked for this company?" ----------------------------------------------------
+
+  const WORKED_FOR = /\b(?:employed|worked|working|employee|contractor|consultant|intern)\b/;
+  // about someone else, or the government, or a referral: no answer of the person's own work history
+  const NOT_MINE = /\b(?:relative|relatives|family|spouse|partner|friend|friends|member|referred|referral|know|anyone|someone|related|parent|sibling|child|government|federal|public official|military)\b/;
+  const COMPANY_SUFFIX = /\b(?:inc|incorporated|llc|ltd|limited|corp|corporation|co|company|group|holdings|plc|gmbh|the)\b/g;
+  const bare = (name) => normalize(name).replace(COMPANY_SUFFIX, ' ').replace(/\s+/g, ' ').trim();
+
+  /** A yes or no question asking whether you have worked for this job's company ("Have you ever been employed by
+   * Initech?", "Are you a current or former employee of Initech?"): { value: 'No' } when the profile's roles name no such
+   * employer, { left } (to answer yourself) when one does, null when the question isn't that or the company is not
+   * known. The company comes from the page's job, never from a list. */
+  function priorEmployer(question, company, history) {
+    const q = normalize(question);
+    const name = bare(company);
+    if (!name || !WORKED_FOR.test(q) || NOT_MINE.test(q) || !/\b(?:ever|previously|formerly|former|current|currently|prior|before|past|been)\b/.test(q)) return null;
+    const first = name.split(' ')[0];
+    const asked = ` ${q} `.includes(` ${name} `) || (first.length >= 4 && ` ${q} `.includes(` ${first} `)) ||
+      /\b(?:us|our (?:company|organi[sz]ation)|this (?:company|organi[sz]ation)|the company)\b/.test(q);
+    if (!asked) return null;
+    const listed = (history || []).some((r) => { const n = bare(r.company); return !!n && (n === name || n.split(' ')[0] === first); });
+    return listed ? { left: `Your profile lists ${company} as an employer: this one is yours to answer.` } : { value: 'No' };
+  }
+
+  Object.assign(JW, { datePart, parseDate, formatDate, priorEmployer, GENERIC, shapeOf, fitsShape, workEntry, educationEntry, educationKey, educationDateKey, degreeOption,
     educationValue, entryOwn, workKey, entryRoles, entrySchools, uploadedFiles, uploadedAlready, SEARCH_PICK, listedIndex, workValue,
     matchPastAnswer });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -158,9 +158,10 @@
   }
 
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
-   * on the page and nothing Fill will put there. */
+   * on the page and nothing Fill will put there, and any row the plan left to you with a reason (`left`: a start date
+   * never guessed, a date the profile has only the month of, the home address), required or not. */
   function leftBlank(items) {
-    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.byHand && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+    return (items || []).filter((it) => (it.required || it.legal || it.left) && !it.filled && !it.byHand && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
   }
 
   /** The page says which of a frame's fields hold an answer now ({ f1: true }): a listed row the person answered

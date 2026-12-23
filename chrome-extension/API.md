@@ -71,6 +71,11 @@ address only). The job is found, in this order, by:
 2. a link jobwatch stored for the job (`"link"`);
 3. a LinkedIn job number (the address's `currentJobId` or `/jobs/view/<n>`, in the job's link or in the note saying where
    an alert found it) (`"linkedin"`), or an Indeed `jk` or `vjk` (in the job's link, or a note) (`"indeed"`);
+3a. `context` only: `&job=<key>`, the job whose Apply button on jobwatch's own page opened this tab (the extension
+   remembers it per tab, apply-bind.js). The person's own word, so it comes before a kept form address or a name, on any
+   host: `matched_by: "opened"`. The page's address (https, not LinkedIn or Indeed) is kept in the job's note ("Its
+   application form: <link>", without its query and, with a query, with it too), so later calls with no `job`, and
+   Submit, find it by that address (`"form"`);
 4. company plus normalised title (`"name"`): not on linkedin.com or indeed.com, and not when a job of the page's own
    supported board has that title (another posting id there is another opening). It takes the one open job at that
    company with that title, or of several the one queued or applied to; a closed job is never matched this way. When

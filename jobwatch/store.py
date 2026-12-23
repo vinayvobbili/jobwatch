@@ -1737,6 +1737,20 @@ class Store(NoteEntries):
             return None
         return Job.from_dict(json.loads(rows[0]["data"])), {k: rows[0][k] for k in rows[0].keys() if k != "data"}
 
+    def with_form_link(self, links: list[str]) -> tuple[Job, dict] | None:
+        """The job whose note names one of these as its application form (FORM_NOTE): a form on any host, kept
+        when the person opened it from the job's Apply (formjob.adopt). The first link of `links` any note names wins
+        (the page's own address before the same without its query); of several jobs, the one queued or applied to."""
+        for link in links:
+            tag = FORM_NOTE + link
+            rows = self.db.execute(f"{_ROW} WHERE instr(COALESCE(note, ''), ?) ORDER BY key", (tag,)).fetchall()
+            rows = [r for r in rows if re.search(re.escape(tag) + r"(?=\s|$)", r["note"] or "")]
+            rows = [r for r in rows if r["status"] in ("queued", *STAGES)] or rows
+            if rows:
+                row = rows[0]
+                return Job.from_dict(json.loads(row["data"])), {k: row[k] for k in row.keys() if k != "data"}
+        return None
+
     def with_req(self, source: str, board: str, pid: str) -> tuple[Job, dict] | None:
         """The job a board's posting id names written another way: a key or a link on that board with the same
         requisition, its copy suffix aside (the form says R0123456-1 where the job was kept as R0123456), or

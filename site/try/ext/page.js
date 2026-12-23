@@ -30,7 +30,7 @@
   const { labelText, drawnAs, onScreen, choiceText, markedRequired, comboStandIn, nearby, questionOf, fileQuestion,
     fileRequired, groupQuestion, sectionsOf, dateGroup, dateLabel, optionLabel, hintOf } = P; // page-labels.js
   const { WD_DROPDOWN, WD_DATE_INPUT, helpOf, comboValue, optionTexts, openCombo, closeCombo, secretControl,
-    siteSearch } = P; // page-combo.js
+    siteSearch, datePicker } = P; // page-combo.js
   const { setNative, settle, typeInto, fillWorkdayText, fillMonthBox, fillDate, submitsByName, press, stays, suggestBox,
     fillSuggested, fillCombo, searchCombo, certFiles, mainFiles, listedFiles, alreadyThere, attachFile,
     noteBox, boxEmptied, staleRows, clearBox, redrawn } = P; // page-write.js
@@ -135,15 +135,18 @@
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
       if (siteSearch(el)) continue;
       // Paylocity's dropdowns are a text box inside a box that opens a list, with no role of their own
-      const combo = wdDropdown || el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
+      // a calendar box that calls itself a combobox is a date, never a dropdown: no list is read from it (the calendar's
+      // days would be its "options") and no option is searched for
+      const picker = !wdDropdown && datePicker(el);
+      const combo = !picker && (wdDropdown || el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]')));
       // Workday's search box shrinks away once its choice sits beside it as a pill: the box around both is the field
       const prompt = tag === 'INPUT' && el.closest('[data-automation-id="multiSelectContainer"]');
       const pills = prompt ? [...prompt.querySelectorAll('[data-automation-id="selectedItem"]')].map(textOf).filter(Boolean) : [];
       // Workday draws a date's boxes under its own MM / YYYY text (the box may be see-through): the date's wrapper is what shows
       const wdWrap = el.matches(WD_DATE_INPUT) ? el.closest('[data-automation-id="dateInputWrapper"]') : null;
       if (pills.length ? concealed(prompt) : type === 'file' ? !fileInSight(el) : wdWrap ? !onScreen(wdWrap) || concealed(wdWrap) : !onScreen(el) || !inSight(el)) continue;
-      if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
-      if (!combo && type !== 'file' && comboStandIn(el)) continue;
+      if (tag === 'INPUT' && el.readOnly && !combo && !picker && !sent) continue; // a picker's box is read-only: still asked of the person
+      if (!combo && !picker && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
         // Workday's dropdown button says it in its own name ("Degree Select One Required"), with no label pointing at it
@@ -214,9 +217,10 @@
       // a text box that is a date picker (Ashby's "Pick date..."): it takes a date, never words like "2 weeks"
       // one text box for a month and year (placeholder "MM/YYYY"): it builds its own value from key presses
       const monthbox = tag === 'INPUT' && /^\s*mm\s*[/-]\s*yyyy\s*$/i.test(el.getAttribute('placeholder') || el.getAttribute('aria-label') || '');
-      const datebox = !monthbox && tag === 'INPUT' && (/\bdate\b|datepicker|mm\s*\/\s*dd/i.test(`${el.className} ${el.getAttribute('placeholder') || ''}`) || !!el.closest('[class*="datepicker" i]'));
+      const datebox = !monthbox && tag === 'INPUT' && (picker || /\bdate\b|datepicker|mm\s*\/\s*dd/i.test(`${el.className} ${el.getAttribute('placeholder') || ''}`) || !!el.closest('[class*="datepicker" i]'));
       add({ ...base, kind: tag === 'TEXTAREA' ? 'textarea' : 'text', question: questionOf(el), options: [], filled: !!el.value.trim(), current: el.value,
-        ...(datebox ? { datebox: true } : {}), ...(monthbox ? { monthbox: true } : {}) }, { els: [el], search: !!base.typeahead, monthbox });
+        // the box's own format, from its placeholder ("DD MMM YYYY"), so a date it is given is written the way it reads
+        ...(datebox ? { datebox: true, dateFormat: el.getAttribute('placeholder') || '' } : {}), ...(monthbox ? { monthbox: true } : {}) }, { els: [el], search: !!base.typeahead, monthbox });
     }
     const done = new Set();
     // a radio group drawn with no input at all (role="radio" boxes): its choices are pressed like buttons

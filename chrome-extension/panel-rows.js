@@ -67,7 +67,7 @@
     // a Yes / No pair (kind 'buttons') is picked like any other group, never typed into a free-text box
     const listed = (item.kind === 'radio' || item.kind === 'checkboxes' || item.kind === 'buttons') && item.options.length > 0;
     const edit = listed ? choices(item) : h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: long && item.source === 'draft' ? 8 : 3, disabled: !!item.skipped,
-      placeholder: item.yearOnly ? `MM/${item.yearOnly}` : item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
+      placeholder: item.dateHint || (item.yearOnly ? `MM/${item.yearOnly}` : item.kind === 'date' ? 'MM/YYYY' : 'Type an answer'), 'aria-label': item.question || 'Answer' });
     const meta = h('div', { class: 'meta' });
     const will = h('span', { class: 'will' });
     const refresh = () => {
@@ -124,6 +124,7 @@
       aiLines(item),
       item.postingNote ? h('div', { class: 'meta warnline own', textContent: item.postingNote }) : null,
       (item.legal || item.typeahead) && item.note && !item.entry && !item.edu ?h('div', { class: 'meta why legal', textContent: item.note }) : null,
+      item.left && !item.value ? h('div', { class: 'meta why left', textContent: item.left }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
       resultLine(item),

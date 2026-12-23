@@ -300,10 +300,15 @@ function applyButton(job, then) {
         "click its icon there to fill the form; it marks the job applied when you submit.",
     onclick: e => {
       const link = e.currentTarget;
+      // the browser extension (if there is one) learns which job the tab about to open is for, whatever host its form moves to
+      if (e.button === 0) window.postMessage({ type: "jobwatch:apply-pressed", key: job.key }, location.origin);
       if (!hold) return applyChecked(job, e, link, then);
       e.preventDefault();
       askHold(hold, href, go => applyChecked(job, go, link, then));
     },
-    onauxclick: e => { if (hold) e.preventDefault(); } });
+    onauxclick: e => {
+      if (hold) e.preventDefault();
+      else if (e.button === 1) window.postMessage({ type: "jobwatch:apply-pressed", key: job.key }, location.origin);
+    } });
 }
 

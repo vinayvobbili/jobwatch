@@ -11,7 +11,9 @@ degrees.profile_file finds it) as a school, a degree level, a field of study and
 
 The extension fills a form's Education entries from these (a school search box, a Degree dropdown, a Field of Study
 search box), so nothing is guessed: a degree whose level isn't named has `level` "", and a missing field is "".
-Newest first, as the profile lists them. Read from the person's own profile on their computer; nothing is sent on.
+Newest first (by the year each ended, then the higher degree), whatever order the profile lists them; entry 1 of a
+form is the first, and Add Another adds the rest in this order. Read from the person's own profile on their computer;
+nothing is sent on.
 """
 
 from __future__ import annotations
@@ -58,7 +60,17 @@ def from_profile(raw) -> list[dict]:
                     "level": LEVEL_NAMES.get(parsed.level, "") if parsed else "",
                     "field": " ".join(str(e.get("field") or "").split()) or field_of(text),
                     "year": years[-1] if years else "", "gpa": " ".join(str(e.get("gpa") or "").split())}})
-    return out
+    return newest_first(out)
+
+
+def newest_first(entries: list[dict]) -> list[dict]:
+    """The most recent degree first, and of two that ended the same year the higher one: the order a form's Education
+    entries are filled in, whatever order the profile lists them. With a degree's end year missing the profile's own
+    order stands (it says newest first), since nothing says where that one belongs."""
+    if not all(e["end_year"] for e in entries):
+        return entries
+    rank = {name: n for n, name in LEVEL_NAMES.items()}
+    return sorted(entries, key=lambda e: (-int(e["end_year"]), -rank.get(e["level"], 0)))
 
 
 def load(path: Path | None) -> list[dict]:

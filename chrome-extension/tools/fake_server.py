@@ -210,7 +210,9 @@ def _handler(state: State):
             if not self._allowed():
                 return
             page = parse_qs(url.query).get("url", [""])[0]
-            known = state.know_every_page or "initech" in page or page in state.saved_pages
+            # `job`: the key of the job whose Apply opened the tab (the extension says so): that page is the job's
+            opened = bool(parse_qs(url.query).get("job"))
+            known = state.know_every_page or "initech" in page or page in state.saved_pages or opened
             if url.path == "/ext/import-status":
                 run = parse_qs(url.query).get("run", [""])[0]
                 if run in state.import_stages:
